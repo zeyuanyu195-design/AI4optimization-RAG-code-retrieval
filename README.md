@@ -13,6 +13,10 @@
 
 > 严格评分 = HiGHS 求最优 + 可行性残差校验 + 目标值一致；v2 vs no_RAG 配对符号检验 p≈0.050。
 > 单次运行噪声地板约 ±4–8 题（同配置重复采样实测），阶梯方向一致但逐级差在噪声范围内。
+>
+> **实验模型**：DeepSeek `deepseek-flash`（API 模型 ID，对应 DeepSeek V4.1 Flash；官方目录仅此与 `deepseek-v4-pro` 两个 ID）。
+> 重排与生成两阶段共用同一模型：思考模式开启（`thinking: enabled`）、`reasoning_effort = low`、temperature 默认、max_tokens 393216。
+> 全部 359 个服务端响应的 model 字段一致，且均含推理内容。检索编码用本地 BGE-M3。
 
 ## 📖 交互式报告
 
