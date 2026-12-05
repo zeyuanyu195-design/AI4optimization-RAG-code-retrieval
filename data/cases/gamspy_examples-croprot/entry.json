@@ -1,0 +1,88 @@
+{
+ "case_id": "gamspy_examples-croprot",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/croprot/croprot.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/tree/main/models/croprot",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license (croprot.py)",
+  "objective": 778600.0,
+  "sense": "max",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "F: agricultural fields\nY = (y_0, ..., y_|P|): ordered years consisting of initial base year y_0 and active planning years P, with predecessor pred(y)",
+  "parameters": "a_f: size of field f in acres; c0_f in {0, 1}: initial base-year corn planting state of field f\nL_y: minimum contracted corn acres required in planning year y in P\nm_c, m_s: per-acre profit margins for corn and soybeans; b_rot: per-acre crop-switching rotation bonus; U_dry: maximum annual corn acres imposed by grain dryer capacity",
+  "variables": "corn_fy in {0, 1} binary: 1 if field f is planted with corn in year y (0 for soybeans), for all f in F, y in Y\nrotated_fy in {0, 1} binary: 1 if field f changes crop between pred(y) and y, for all f in F, y in P",
+  "objective": "maximize total multi-year crop margin and rotation bonus sum_{f in F} sum_{y in P} a_f * (m_s + (m_c - m_s) * corn_fy + b_rot * rotated_fy)",
+  "constraints": "initial base-year state: corn_{f,y_0} = c0_f for all f in F\nannual ethanol delivery floor: sum_{f in F} a_f * corn_fy >= L_y for all y in P\nannual grain dryer limit: sum_{f in F} a_f * corn_fy <= U_dry for all y in P\nlogical XOR rotation linearization: rotated_fy <= corn_fy + corn_{f,pred(y)}, rotated_fy >= corn_fy - corn_{f,pred(y)}, rotated_fy >= corn_{f,pred(y)} - corn_fy, and rotated_fy <= 2 - corn_fy - corn_{f,pred(y)} for all f in F, y in P"
+ },
+ "tags": [
+  "crop rotation",
+  "agricultural planning",
+  "logical XOR linearization",
+  "multi-period",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "6-field 4-planning-year corn-soybean rotation planning MIP with XOR crop-switching bonus; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    f_rows = read_csv(\"data/fields.csv\")\n    y_rows = read_csv(\"data/years.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    F = [r[\"field\"] for r in f_rows]\n    ac = {r[\"field\"]: float(r[\"acres\"]) for r in f_rows}\n    ic = {r[\"field\"]: float(r[\"initial_corn\"]) for r in f_rows}\n\n    Y = [r[\"year\"] for r in y_rows]\n    P = [r[\"year\"] for r in y_rows if r[\"is_planning\"] == \"1\"]\n    P_set = set(P)\n    y0 = Y[0]\n    ct = {r[\"year\"]: float(r[\"min_corn_acres\"]) for r in y_rows if r[\"is_planning\"] == \"1\"}\n\n    mc, ms, bf, dr = par[\"margin_corn\"], par[\"margin_soy\"], par[\"rotation_benefit\"], par[\"dryer_capacity\"]\n\n    C = {(f, y): f\"corn[{f},{y}]\" for f in F for y in Y}\n    R = {(f, y): f\"rotated[{f},{y}]\" for f in F for y in P}\n\n    variables = [{\"name\": C[f, y], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for f in F for y in Y]\n    variables += [{\"name\": R[f, y], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for f in F for y in P]\n\n    obj = {}\n    const = 0.0\n    for f in F:\n        for y in P:\n            obj[C[f, y]] = ac[f] * (mc - ms)\n            obj[R[f, y]] = ac[f] * bf\n            const += ac[f] * ms\n\n    constraints = []\n    for f in F:\n        constraints.append({\"name\": f\"init[{f}]\", \"coefficients\": {C[f, y0]: 1.0}, \"sense\": \"=\", \"rhs\": ic[f]})\n\n    for y in P:\n        constraints.append({\"name\": f\"min_corn[{y}]\", \"coefficients\": {C[f, y]: ac[f] for f in F}, \"sense\": \">=\", \"rhs\": ct[y]})\n        constraints.append({\"name\": f\"max_corn[{y}]\", \"coefficients\": {C[f, y]: ac[f] for f in F}, \"sense\": \"<=\", \"rhs\": dr})\n\n    for idx, y in enumerate(Y):\n        if y in P_set:\n            yp = Y[idx - 1]\n            for f in F:\n                constraints.append({\"name\": f\"xor1[{f},{y}]\", \"coefficients\": {R[f, y]: 1.0, C[f, y]: -1.0, C[f, yp]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n                constraints.append({\"name\": f\"xor2[{f},{y}]\", \"coefficients\": {R[f, y]: 1.0, C[f, y]: -1.0, C[f, yp]: 1.0}, \"sense\": \">=\", \"rhs\": 0.0})\n                constraints.append({\"name\": f\"xor3[{f},{y}]\", \"coefficients\": {R[f, y]: 1.0, C[f, y]: 1.0, C[f, yp]: -1.0}, \"sense\": \">=\", \"rhs\": 0.0})\n                constraints.append({\"name\": f\"xor4[{f},{y}]\", \"coefficients\": {R[f, y]: 1.0, C[f, y]: 1.0, C[f, yp]: 1.0}, \"sense\": \"<=\", \"rhs\": 2.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": const}, \"constraints\": constraints}\n",
+ "description": "A farm plans annual corn and soybean planting decisions across a set of agricultural fields over a multi-year horizon starting from a known base-year crop assignment followed by consecutive planning years. Each field has a fixed acreage and a binary indicator specifying whether it was planted with corn in the base year; in every planning year, each field must be planted entirely with either corn or soybeans.\n\nPlanting corn earns a per-acre corn margin, whereas planting soybeans earns a per-acre soybean margin. In addition, switching crops on a field between consecutive years (planting corn when the prior year was soybeans, or soybeans when the prior year was corn — an exclusive-or relationship between consecutive years' corn indicators) earns a per-acre crop rotation benefit. Every planning year requires planting at least a contracted minimum total corn acreage for ethanol delivery, while total harvested corn acreage in any planning year cannot exceed the farm's annual grain dryer capacity. Maximize total net profit plus rotation benefits across all fields and planning years.\n\nAvailable input files:\n- data/fields.csv — field sizes and base-year crop status: field, acres, initial_corn (1 if corn in base year, 0 if soybeans).\n- data/years.csv — ordered horizon years and annual corn contracts: year, is_planning (0 for base year, 1 for planning years), min_corn_acres.\n- data/parameters.csv — scalar parameters (parameter, value): margin_corn, margin_soy, rotation_benefit, dryer_capacity.\n",
+ "mathematical_model": "Sets\n- F: farm fields (data/fields.csv: field)\n- Y = (y_0, y_1, …, y_{|P|}): ordered years (data/years.csv: year), with base year y_0 (is_planning = 0) and planning years P = {y ∈ Y : is_planning = 1}, where pred(y) denotes the immediately preceding year in Y\n\nParameters\n- a_f: acreage of field f (data/fields.csv: acres)\n- c^0_f ∈ {0, 1}: base-year corn indicator for field f (data/fields.csv: initial_corn)\n- L_y: minimum contracted corn acreage in planning year y ∈ P (data/years.csv: min_corn_acres)\n- m_c, m_s, b_rot, U_dry: corn margin per acre, soybean margin per acre, rotation benefit per acre, and maximum annual corn dryer capacity in acres (data/parameters.csv: margin_corn, margin_soy, rotation_benefit, dryer_capacity)\n\nVariables\n- corn_{f,y} ∈ {0, 1}, binary: 1 if field f is planted with corn in year y (0 if soybeans), ∀ f ∈ F, y ∈ Y\n- rotated_{f,y} ∈ {0, 1}, binary: 1 if field f switches crops between pred(y) and y, ∀ f ∈ F, y ∈ P\n\nObjective\n- max Σ_{f∈F} Σ_{y∈P} a_f · (m_s + (m_c − m_s) · corn_{f,y} + b_rot · rotated_{f,y})\n\nConstraints\n- Base-year crop state: corn_{f,y_0} = c^0_f, ∀ f ∈ F\n- Ethanol contract floor: Σ_{f∈F} a_f · corn_{f,y} ≥ L_y, ∀ y ∈ P\n- Grain dryer cap: Σ_{f∈F} a_f · corn_{f,y} ≤ U_dry, ∀ y ∈ P\n- Exclusive-or crop rotation linearization (∀ f ∈ F, y ∈ P):\n  - rotated_{f,y} − corn_{f,y} − corn_{f,pred(y)} ≤ 0\n  - rotated_{f,y} − corn_{f,y} + corn_{f,pred(y)} ≥ 0\n  - rotated_{f,y} + corn_{f,y} − corn_{f,pred(y)} ≥ 0\n  - rotated_{f,y} + corn_{f,y} + corn_{f,pred(y)} ≤ 2\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 54,
+    "num_constraints": 110,
+    "num_integer": 54
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 778600.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 778600.0,
+    "original": 778600.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 386,
+    "model": 689,
+    "code": 1181,
+    "total": 2256
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/fields.csv": "524b1b9e762c8330965bac95c38afad437fad6f51822d5cf4edc88ec3747ec55",
+   "data/parameters.csv": "85aab0aba565089fa33eb58d5f234cf7a061e062a0d50db13d3e9dcbf25a96d3",
+   "data/years.csv": "c969cacfb6c196dc03dcac17fc358abf48bbf6f6f6785341e63eeda551592ddc"
+  }
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-dienstknecht2024",
+ "source_dataset": "FrontierOR",
+ "source_id": "dienstknecht2024",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/dienstknecht2024",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 0.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "C: on-site containers indexed by c; J: construction trades indexed by j\nP' = {p in {2..P} : (exists j in J : s_j = p) or (exists c in C : f_c + 1 = p)}: critical re-assignment periods; W = {0..m-1}: consecutive time windows w_i = [s_{w_i}, f_{w_i}) induced by sorted({1} U P')\nC_i subseteq C: containers available throughout window i in W; J_i subseteq J: trades active in window i in W\nA_i = {(c_1, c_2) : c_1 < c_2, c_1, c_2 in C_i, c_2 in A_{c_1}}: ordered adjacent container pairs available in window i in W",
+  "parameters": "P: number of project periods\ns_c, f_c, A_c: on-site availability start period, availability end period, and symmetric adjacent container set of container c in C\ns_j, f_j, n_j, d_j^{max}: start period, end period, per-period container demand, and maximum connected cluster dispersion of trade j in J",
+  "variables": "x_{c,j,i} in {0,1}: binary assignment indicator of container c in C_i to trade j in J_i in window i in W\ny_{c_1,c_2,j,i} in {0,1}: binary indicator that adjacent containers (c_1, c_2) in A_i belong to the same cluster of trade j in J_i in window i in W\nz_{c,j,i} in {0,1}: binary cluster flow-source indicator for container c in C_i and trade j in J_i in window i in W\nf_{c_1,c_2,j,i} >= 0, f_{c_2,c_1,j,i} >= 0: continuous directed cluster-connectivity flows on adjacent pair (c_1, c_2) in A_i for trade j in J_i in window i in W\n0 <= r_{j,i} <= 1: continuous re-assignment indicator for continuing trade j in J_i (s_j < s_{w_i}) at window i in W \\ {0}",
+  "objective": "minimize sum_{i=1..m-1} sum_{j in J_i : s_j < s_{w_i}} r_{j,i}: total number of trade container re-assignments over the project horizon",
+  "constraints": "sum_{c in C_i} x_{c,j,i} = n_j for all i in W, j in J_i, and sum_{j in J_i} x_{c,j,i} <= 1 for all i in W (J_i != empty), c in C_i: exact trade container demand and single-trade container occupancy\nz_{c,j,i} <= x_{c,j,i} for all c in C_i and y_{c_1,c_2,j,i} <= x_{c_1,j,i}, y_{c_1,c_2,j,i} <= x_{c_2,j,i}, y_{c_1,c_2,j,i} + z_{c_2,j,i} <= 1 for all (c_1, c_2) in A_i, i in W, j in J_i: source/edge activation and lowest-index source symmetry breaking\nn_j * z_{c,j,i} + sum_{c' in N_i(c)} (f_{c',c,j,i} - f_{c,c',j,i}) >= x_{c,j,i} for all c in C_i, with f_{c_1,c_2,j,i} <= n_j * y_{c_1,c_2,j,i} and f_{c_2,c_1,j,i} <= n_j * y_{c_1,c_2,j,i} for all (c_1, c_2) in A_i, i in W, j in J_i: single-commodity flow cluster connectivity\nsum_{c in C_i} z_{c,j,i} <= d_j^{max} for all i in W, j in J_i: maximum cluster dispersion limit per trade\nx_{c,j,i} - x_{c,j,i-1} <= r_{j,i} for all c in C_i cap C_{i-1} and x_{c,j,i} <= r_{j,i} for all c in C_i \\ C_{i-1}, i in {1..m-1}, j in J_i (s_j < s_{w_i}): window-to-window re-assignment detection"
+ },
+ "tags": [
+  "construction logistics",
+  "container assignment",
+  "graph connectivity",
+  "single-commodity flow",
+  "time-window aggregation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Dienstknecht & Briskorn 2024, EJOR)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    P = int(d[\"problem_parameters\"][\"num_periods\"])\n    cons, trs = d[\"containers\"], d[\"trades\"]\n    starts = sorted(\n        {1}\n        | {int(t[\"start_period\"]) for t in trs if 2 <= int(t[\"start_period\"]) <= P}\n        | {int(c[\"availability_end\"]) + 1 for c in cons if 2 <= int(c[\"availability_end\"]) + 1 <= P}\n    )\n    m = len(starts)\n    W = [(starts[k], starts[k + 1] if k + 1 < m else P + 1) for k in range(m)]\n    adj = {(int(c[\"id\"]), int(a)) for c in cons for a in c[\"adjacent_containers\"] if int(c[\"id\"]) < int(a)}\n    tmap = {int(t[\"id\"]): t for t in trs}\n    Cw = [sorted(int(c[\"id\"]) for c in cons if int(c[\"availability_start\"]) <= sw and int(c[\"availability_end\"]) >= fw - 1) for sw, fw in W]\n    Cs = [set(Cw[i]) for i in range(m)]\n    Jw = [[int(t[\"id\"]) for t in trs if int(t[\"start_period\"]) <= sw <= int(t[\"end_period\"])] for sw, _ in W]\n    Aw = [sorted((c1, c2) for c1, c2 in adj if c1 in Cs[i] and c2 in Cs[i]) for i in range(m)]\n    As = [set(Aw[i]) for i in range(m)]\n    Nw = [{c: [c2 for c2 in Cw[i] if c2 != c and (min(c, c2), max(c, c2)) in As[i]] for c in Cw[i]} for i in range(m)]\n\n    x = {(c, j, i): f\"x_{c}_{j}_{i}\" for i in range(m) for j in Jw[i] for c in Cw[i]}\n    y = {(c1, c2, j, i): f\"y_{c1}_{c2}_{j}_{i}\" for i in range(m) for j in Jw[i] for c1, c2 in Aw[i]}\n    z = {(c, j, i): f\"z_{c}_{j}_{i}\" for i in range(m) for j in Jw[i] for c in Cw[i]}\n    f = {(u, v, j, i): f\"f_{u}_{v}_{j}_{i}\" for i in range(m) for j in Jw[i] for c1, c2 in Aw[i] for u, v in ((c1, c2), (c2, c1))}\n    r = {(j, i): f\"r_{j}_{i}\" for i in range(1, m) for j in Jw[i] if int(tmap[j][\"start_period\"]) < W[i][0]}\n\n    V = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*x.values(), *y.values(), *z.values())]\n    V += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in f.values()]\n    V += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for nm in r.values()]\n\n    rows = []\n    for i in range(m):\n        for j in Jw[i]:\n            nj, dm = float(tmap[j][\"container_demand\"]), float(tmap[j][\"max_dispersion\"])\n            rows.append(({x[c, j, i]: 1 for c in Cw[i]}, \"=\", nj))\n            rows.append(({z[c, j, i]: 1 for c in Cw[i]}, \"<=\", dm))\n            for c in Cw[i]:\n                rows.append(({z[c, j, i]: 1, x[c, j, i]: -1}, \"<=\", 0))\n                co = {z[c, j, i]: nj, x[c, j, i]: -1}\n                for c2 in Nw[i][c]:\n                    co[f[c2, c, j, i]] = 1\n                    co[f[c, c2, j, i]] = -1\n                rows.append((co, \">=\", 0))\n            for c1, c2 in Aw[i]:\n                rows.append(({y[c1, c2, j, i]: 1, x[c1, j, i]: -1}, \"<=\", 0))\n                rows.append(({y[c1, c2, j, i]: 1, x[c2, j, i]: -1}, \"<=\", 0))\n                rows.append(({y[c1, c2, j, i]: 1, z[c2, j, i]: 1}, \"<=\", 1))\n                rows.append(({f[c1, c2, j, i]: 1, y[c1, c2, j, i]: -nj}, \"<=\", 0))\n                rows.append(({f[c2, c1, j, i]: 1, y[c1, c2, j, i]: -nj}, \"<=\", 0))\n        if Jw[i]:\n            for c in Cw[i]:\n                rows.append(({x[c, j, i]: 1 for j in Jw[i]}, \"<=\", 1))\n\n    for i in range(1, m):\n        for j in Jw[i]:\n            if int(tmap[j][\"start_period\"]) < W[i][0]:\n                for c in Cw[i]:\n                    co = {x[c, j, i]: 1, r[j, i]: -1}\n                    if c in Cs[i - 1]:\n                        co[x[c, j, i - 1]] = -1\n                    rows.append((co, \"<=\", 0))\n\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {nm: 1 for nm in r.values()}, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A construction logistics planner assigns on-site containers in a container unit to active construction trades over `num_periods` periods (`1..P`). Each container `c` is available during `[availability_start, availability_end]` and has symmetric physical neighbors (`adjacent_containers`). Each trade `j` is active during `[start_period, end_period]`, requires `container_demand` containers per active period, and allows at most `max_dispersion` connected container clusters per period.\n\nIn every period, each active trade receives its exact `container_demand` from available containers, each container hosts at most one trade, and trade `j`'s assigned containers induce at most `max_dispersion` connected components on the adjacency graph. Since re-assignments only need to occur at critical periods `P'` where a trade starts (`start_period >= 2`) or a container leaves (`availability_end + 1 <= P`), `{1} U P'` partitions `{1..P}` into consecutive time windows `w_i = [sw_i, fw_i)` with constant assignments within each window.\n\nIn each window `w_i`, cluster connectivity for trade `j` uses single-commodity flow over available adjacent container pairs: selected cluster sources supply up to `container_demand` flow along active intra-cluster edges to satisfy unit demand at every container assigned to `j`, while symmetry breaking forbids the higher-indexed endpoint of an active intra-cluster edge from being a source. In window `w_i` (`i >= 1`), any continuing trade `j` (`start_period < sw_i`) incurs a re-assignment if assigned a newly available container or one not assigned to `j` in `w_{i-1}`. Minimize total trade re-assignments across the horizon.\n\nAvailable input files:\n- data/instance.json: `problem_parameters` (`num_periods`, `num_containers`, `num_trades`, `cu_width`, `cu_depth`, `cu_height`, `d_max`), `containers` (list of `{id, position, availability_start, availability_end, adjacent_containers}`), and `trades` (list of `{id, start_period, end_period, container_demand, max_dispersion}`).\n",
+ "mathematical_model": "Sets\n- C: containers c (instance.json: containers[].id); J: trades j (trades[].id)\n- P' = {p in {2..P} : (exists j in J: s_j = p) or (exists c in C: f_c + 1 = p)}: critical periods; ordered S = sorted({1} U P') of size m defines windows W = {0..m-1} with [sw_i, fw_i) = [S[i], S[i+1]] (fw_{m-1} = P + 1)\n- C_i = {c in C : s_c <= sw_i and f_c >= fw_i - 1}: containers available throughout window i in W\n- J_i = {j in J : s_j <= sw_i <= f_j}: trades active in window i in W\n- A_i = {(c1, c2) : c1 < c2, c1 in C_i, c2 in C_i, c2 in A_{c1}}: ordered adjacent pairs in window i in W; N_i(c) = {c2 in C_i : (min(c, c2), max(c, c2)) in A_i}\n\nParameters (from data/instance.json)\n- P: number of project periods (problem_parameters.num_periods)\n- s_c, f_c, A_c: availability start, availability end, and adjacent containers of c in C (containers)\n- s_j, f_j, n_j, dmax_j: start period, end period, container demand, and max cluster dispersion of j in J (trades)\n\nVariables\n- x_{c,j,i} in {0,1}: 1 if trade j in J_i uses container c in C_i in window i in W\n- y_{c1,c2,j,i} in {0,1}: 1 if adjacent pair (c1, c2) in A_i is in the same cluster of trade j in J_i in window i in W\n- z_{c,j,i} in {0,1}: 1 if container c in C_i is a cluster flow source for trade j in J_i in window i in W\n- f_{c1,c2,j,i} >= 0, f_{c2,c1,j,i} >= 0 (continuous): directed cluster flows on (c1, c2) in A_i for j in J_i, i in W\n- 0 <= r_{j,i} <= 1 (continuous): re-assignment indicator for continuing trade j in J_i (s_j < sw_i), i in {1..m-1}\n\nObjective\n- Minimize total re-assignments: min sum_{i=1..m-1} sum_{j in J_i : s_j < sw_i} r_{j,i}\n\nConstraints\n- Demand: sum_{c in C_i} x_{c,j,i} = n_j, for all i in W, j in J_i\n- Capacity: sum_{j in J_i} x_{c,j,i} <= 1, for all i in W (J_i != empty), c in C_i\n- Activation & symmetry breaking: z_{c,j,i} <= x_{c,j,i} for all c in C_i; y_{c1,c2,j,i} <= x_{c1,j,i}, y_{c1,c2,j,i} <= x_{c2,j,i}, and y_{c1,c2,j,i} + z_{c2,j,i} <= 1 for all (c1, c2) in A_i, i in W, j in J_i\n- Cluster flow balance: n_j * z_{c,j,i} + sum_{c2 in N_i(c)} (f_{c2,c,j,i} - f_{c,c2,j,i}) - x_{c,j,i} >= 0, for all i in W, j in J_i, c in C_i\n- Flow capacity: f_{c1,c2,j,i} <= n_j * y_{c1,c2,j,i} and f_{c2,c1,j,i} <= n_j * y_{c1,c2,j,i}, for all i in W, j in J_i, (c1, c2) in A_i\n- Dispersion: sum_{c in C_i} z_{c,j,i} <= dmax_j, for all i in W, j in J_i\n- Re-assignment: x_{c,j,i} - x_{c,j,i-1} <= r_{j,i} for all c in C_i cap C_{i-1}, and x_{c,j,i} <= r_{j,i} for all c in C_i \\ C_{i-1}, for all i in {1..m-1}, j in J_i with s_j < sw_i\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 2215,
+    "num_constraints": 3615,
+    "num_integer": 1133
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0,
+    "elapsed_seconds": 7.49,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0,
+    "original": 0.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 616,
+    "model": 1285,
+    "code": 1801,
+    "total": 3702
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "af583de6a6fc35375c26b499838cd900657c0ca1069f34a38cb561b2ea55ceb8"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

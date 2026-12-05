@@ -1,0 +1,91 @@
+{
+ "case_id": "gamslib-mrp2",
+ "source_dataset": "gamslib",
+ "source_id": "mrp2 (SEQ=207)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_mrp2.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Voss & Woodruff, Introduction to Computational Optimization Models for Production Planning in a Supply Chain",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; third (final) solve: model mrp2l = defobj+defreq+deflot+defprod+defcap (full MRP with lot sizes, big-M indicators and capacity). Other solves in the file: mrp (MIP without capacity, 6800) and mrp2 (LP with capacity only, 530).",
+  "objective": 6800.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "P: five SKUs in a two-level product tree\nT: eight weekly time buckets\nK: two shared resources",
+  "parameters": "lead time LT_p, lot size LS_p, initial inventory I_p\nbill-of-materials usage R_pq of component p per parent q\nexternal demand D_pt for the end item\nresource capacity fraction U_pk per unit\nrecursive total requirement TD_p and big-M M_p = max(TD_p, LS_p)",
+  "variables": "x_pt >= 0 production quantity started\nd_pt binary production indicator",
+  "objective": "minimize time-weighted production sum (|T|-ord(t)+1) x_pt to push production as late as possible",
+  "constraints": "cumulative material requirement with lead-time offset covering cumulative external demand plus dependent demand from parents\nminimum lot size x >= LS*d\nbig-M indicator x <= M*d\nper-bucket resource capacity sum_p U_pk x_pt <= 1"
+ },
+ "tags": [
+  "MRP",
+  "lot sizing",
+  "bill of materials",
+  "lead times",
+  "capacity planning",
+  "big-M",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod (lot-sizing production planning)"
+  ],
+  "verdict": "clear",
+  "note": "small multi-level MRP lot-sizing model; no MIPLIB-NL family derives from GAMS mrp2"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    skus = read_csv(\"data/skus.csv\")\n    bom = read_csv(\"data/bom.csv\")\n    T = [r[\"period\"] for r in read_csv(\"data/periods.csv\")]\n    P = [r[\"sku\"] for r in skus]\n    LT = {r[\"sku\"]: int(float(r[\"lead_time\"])) for r in skus}\n    LS = {r[\"sku\"]: float(r[\"lot_size\"]) for r in skus}\n    I0 = {r[\"sku\"]: float(r[\"initial_inventory\"]) for r in skus}\n    R = {(r[\"component\"], r[\"parent\"]): float(r[\"quantity_per_parent\"]) for r in bom}\n    dem = {(p, t): 0.0 for p in P for t in T}\n    for r in read_csv(\"data/demand.csv\"):\n        dem[(r[\"sku\"], r[\"period\"])] = float(r[\"demand\"])\n    ures = read_csv(\"data/resource_usage.csv\")\n    U = {k: {r[\"sku\"]: float(r[\"usage_fraction\"]) for r in ures if r[\"resource\"] == k} for k in sorted(set(r[\"resource\"] for r in ures))}\n    own = {p: sum(dem[(p, t)] for t in T) for p in P}\n    TD = dict(own)\n    for it in range(len(P)):\n        TD = {p: own[p] + sum(q * TD[par] for (c, par), q in R.items() if c == p) for p in P}\n    M = {p: max(TD[p], LS[p]) for p in P}\n    nT = len(T)\n    x = {(p, t): f\"x[{p},{t}]\" for p in P for t in T}\n    d = {(p, t): f\"d[{p},{t}]\" for p in P for t in T}\n\n    V = [{\"name\": x[p, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P for t in T]\n    V += [{\"name\": d[p, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for p in P for t in T]\n    obj = {x[p, T[k]]: nT - k for p in P for k in range(nT)}\n    C = []\n    for p in P:\n        for k, t in enumerate(T):\n            c = {}\n            for kk in range(nT):\n                if kk + 1 <= k + 1 - LT[p]:\n                    c[x[p, T[kk]]] = c.get(x[p, T[kk]], 0) + 1\n                if kk <= k:\n                    for (comp, par), q in R.items():\n                        if comp == p:\n                            c[x[par, T[kk]]] = c.get(x[par, T[kk]], 0) - q\n            rhs = sum(dem[(p, T[kk])] for kk in range(k + 1)) - I0[p]\n            if c or rhs > 0:\n                C.append({\"name\": f\"req[{p},{t}]\", \"coefficients\": c, \"sense\": \">=\", \"rhs\": rhs})\n            C.append({\"name\": f\"lot[{p},{t}]\", \"coefficients\": {x[p, t]: 1, d[p, t]: -LS[p]}, \"sense\": \">=\", \"rhs\": 0})\n            C.append({\"name\": f\"prod[{p},{t}]\", \"coefficients\": {x[p, t]: 1, d[p, t]: -M[p]}, \"sense\": \"<=\", \"rhs\": 0})\n    for t in T:\n        for k_, use in U.items():\n            C.append({\"name\": f\"cap[{t},{k_}]\", \"coefficients\": {x[p, t]: u for p, u in use.items()}, \"sense\": \"<=\", \"rhs\": 1})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "A manufacturer plans production of a small product family over a horizon of consecutive time buckets using material requirements planning. Each stock-keeping unit (SKU) is either an end item with external demand or a component that is consumed when its parent items are produced, according to a bill of materials (how many units of a component are needed per unit of a parent). Production of an SKU started in one bucket becomes available only after the SKU's lead time (in buckets), and each SKU has an initial inventory on hand.\n\nMaterial requirement: for every SKU and every bucket, the cumulative quantity of that SKU that has become available (all production started at least a lead time earlier, plus initial inventory) must cover the cumulative external demand up to that bucket plus the cumulative quantity consumed by production of its parents up to that bucket (parents consume components in the bucket in which their production starts).\n\nLot sizing: whenever an SKU is produced in a bucket, the quantity must be at least its lot size. The quantity is also bounded above by a big-M equal to the larger of the lot size and the SKU's total requirement over the horizon (its own total external demand plus, recursively, the per-parent usage times the total requirement of each parent).\n\nCapacity: some SKUs use shared resources; each produced unit consumes a fraction of a resource's capacity per bucket, and in every bucket the total fraction used of each resource may not exceed one.\n\nTo discourage early production, each unit produced in a bucket is charged the number of buckets from that bucket to the end of the horizon (inclusive). Decide production quantities and production indicators to minimize the total charge.\n\nAvailable input files (paths relative to working directory):\n- data/skus.csv — one row per SKU. Columns: sku, lead_time (buckets), lot_size, initial_inventory.\n- data/bom.csv — bill of materials. Columns: component, parent, quantity_per_parent.\n- data/periods.csv — time buckets in chronological order. Columns: period.\n- data/demand.csv — external demand (missing combinations are zero). Columns: sku, period, demand.\n- data/resource_usage.csv — resource consumption. Columns: sku, resource, usage_fraction (share of the resource's per-bucket capacity used per unit produced).\n",
+ "mathematical_model": "Sets\n- P: SKUs (data/skus.csv: sku)\n- T: time buckets in order, ord(t) = 1..|T| (data/periods.csv: period)\n- K: resources (data/resource_usage.csv: resource)\n\nParameters\n- LT_p, LS_p, I_p: lead time, lot size, initial inventory (skus.csv)\n- R_pq: units of component p per unit of parent q (bom.csv: quantity_per_parent; 0 if absent)\n- D_pt: external demand (demand.csv; 0 if absent)\n- U_pk: capacity fraction of resource k used per unit of p (resource_usage.csv)\n- TD_p = Σ_t D_pt + Σ_q R_pq · TD_q: total requirement, computed recursively from the end items\n- M_p = max(TD_p, LS_p)\n\nVariables\n- x_pt ≥ 0, continuous: quantity of SKU p started in bucket t, ∀ p ∈ P, t ∈ T\n- d_pt ∈ {0,1}: 1 if SKU p is produced in bucket t, ∀ p, t\n\nObjective\n- min Σ_{p∈P} Σ_{t∈T} (|T| − ord(t) + 1) · x_pt\n\nConstraints\n- Requirement: Σ_{t'∈T: ord(t') ≤ ord(t) − LT_p} x_pt' + I_p ≥ Σ_{t'∈T: ord(t') ≤ ord(t)} ( D_pt' + Σ_{q∈P} R_pq · x_qt' ), ∀ p ∈ P, t ∈ T\n- Lot size: x_pt ≥ LS_p · d_pt, ∀ p, t\n- Production indicator: x_pt ≤ M_p · d_pt, ∀ p, t\n- Capacity: Σ_{p∈P} U_pk · x_pt ≤ 1, ∀ t ∈ T, k ∈ K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 80,
+    "num_constraints": 134,
+    "num_integer": 40
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6800.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6800.0,
+    "original": 6800.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 571,
+    "model": 508,
+    "code": 1166,
+    "total": 2245
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bom.csv": "265e28bb7802b1c09e4157ae7d64875b58c11a262176fd7286a809b2346f943d",
+   "data/demand.csv": "9f36e3dc43b4866e11b649a941c89032ecc0783df42c7dacb02f59e4d4602eca",
+   "data/periods.csv": "6c5ff643e09e31d085cbc8d5a2ead090e6a227241dcb7219be358ea4dcd669f2",
+   "data/resource_usage.csv": "393c2b0f65da6b63fe92ab9dacab03c6157421b989bf4752408a283eb969488d",
+   "data/skus.csv": "f28089936fb879ac8feb0678aa6bdc4d836a383e29c6390899b4e532abb1fd3f"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

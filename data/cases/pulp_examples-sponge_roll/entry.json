@@ -1,0 +1,88 @@
+{
+ "case_id": "pulp_examples-sponge_roll",
+ "source_dataset": "pulp_examples",
+ "source_id": "examples/SpongeRollProblem1.py",
+ "source_url": "https://github.com/coin-or/pulp/blob/master/examples/SpongeRollProblem1.py",
+ "source_revision": "15ceb811e9e013033c61240967fd408faae5c7f9",
+ "license": "MIT",
+ "original": {
+  "tool": "PuLP 4.3.1 + pulp.HiGHS(msg=False)",
+  "objective": 300.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "L: requested finished sponge roll lengths\nP: predefined stock-roll cutting patterns",
+  "parameters": "d_l: minimum customer demand for finished rolls of length l\na_{l,p}: number of finished rolls of length l produced per stock roll cut under pattern p\nc: fixed cost per standard stock roll consumed",
+  "variables": "x_p >= 0 integer: number of standard stock rolls cut using pattern p for all p in P",
+  "objective": "minimize total stock roll production cost sum_{p in P} c x_p",
+  "constraints": "finished roll length demand coverage: sum_{p in P} a_{l,p} x_p >= d_l for all l in L"
+ },
+ "tags": [
+  "cutting stock",
+  "trim loss",
+  "pattern selection",
+  "integer programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Small 3-length 3-pattern static cutting-stock tutorial MILP; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    dm = read_csv(\"data/demands.csv\")\n    pt = read_csv(\"data/patterns.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    L = [r[\"roll_length\"] for r in dm]\n    dem = {r[\"roll_length\"]: float(r[\"demand\"]) for r in dm}\n    P = []\n    for r in pt:\n        if r[\"pattern\"] not in P:\n            P.append(r[\"pattern\"])\n    yld = {(r[\"roll_length\"], r[\"pattern\"]): float(r[\"yield_count\"]) for r in pt}\n    c = par[\"stock_roll_cost\"]\n    x = {p: f\"x[{p}]\" for p in P}\n\n    variables = [{\"name\": x[p], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for p in P]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[p]: c for p in P}, \"constant\": 0}\n    constraints = [{\"name\": f\"dem[{l}]\", \"coefficients\": {x[p]: yld[l, p] for p in P}, \"sense\": \">=\", \"rhs\": dem[l]} for l in L]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A manufacturer cuts standard large stock sponge rolls into smaller finished sponge rolls of requested lengths using a predefined catalog of feasible cutting patterns. Each cutting pattern specifies how many finished rolls of each length are produced from one standard stock roll, and cutting one stock roll under any pattern incurs a fixed cost per stock roll used.\n\nEach finished roll length has a minimum customer order quantity that must be met, and the number of stock rolls cut according to each pattern must be a nonnegative integer.\n\nDetermine how many stock rolls to cut using each pattern so that the demand for every finished roll length is satisfied at minimum total stock-roll production cost.\n\nAvailable input files:\n- data/demands.csv — ordered finished roll lengths with columns: roll_length, demand.\n- data/patterns.csv — cutting pattern yields with columns: roll_length, pattern, yield_count.\n- data/parameters.csv — scalar parameters with columns: parameter, value (contains stock_roll_cost).\n",
+ "mathematical_model": "Sets\n- L: finished sponge roll lengths (data/demands.csv: roll_length)\n- P: predefined cutting patterns (data/patterns.csv: pattern)\n\nParameters\n- d_l: minimum required quantity of finished roll length l ∈ L (data/demands.csv: demand)\n- a_{l,p}: number of finished rolls of length l ∈ L yielded by one stock roll cut with pattern p ∈ P (data/patterns.csv: yield_count)\n- c: cost per standard stock roll used (data/parameters.csv: stock_roll_cost)\n\nVariables\n- x_p ≥ 0, integer: number of stock sponge rolls cut using pattern p, ∀ p ∈ P\n\nObjective\n- min Σ_{p∈P} c · x_p\n\nConstraints\n- Finished roll demand satisfaction: Σ_{p∈P} a_{l,p} · x_p ≥ d_l, ∀ l ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 3,
+    "num_constraints": 3,
+    "num_integer": 3
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 300.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 300.0,
+    "original": 300.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 249,
+    "model": 246,
+    "code": 415,
+    "total": 910
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demands.csv": "b81a669dd2115129561bc9978c90dd48edb2240e6bff6fa07b0888e081e33cd8",
+   "data/parameters.csv": "cc29d134c13bd3f8286582caa91a35a8cdead5d8566eb1ebd11db72b7962fc08",
+   "data/patterns.csv": "b9b5ddc57d06641bdbac2aff352b9f57a651642174438f35d882df74e2a8e008"
+  }
+ }
+}

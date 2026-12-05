@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-wu2022",
+ "source_dataset": "FrontierOR",
+ "source_id": "wu2022",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/wu2022",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 15938.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "J: items indexed by j\nT: planning periods indexed by t, ell, s, p\nK: candidate production plants indexed by k\nC: customers indexed by c\nK_j subseteq K: plants capable of producing item j\nJ_k = {j in J : k in K_j}: items producible at plant k\nC_j subseteq C: customers ordering item j",
+  "parameters": "d_{j,c,t}: demand of customer c for item j in period t\ntd_{j,t} = sum_{c in C_j} d_{j,c,t}: aggregate demand of item j in period t\nsd_{j,t,ell} = sum_{s=t..ell} td_{j,s}: cumulative demand of item j over interval [t, ell]\nsc_{j,k,t}, pc_{j,k,t}, hc_{j,k,t}: setup cost, unit production cost, and unit holding cost for item j at plant k in period t\nst_{j,k,t}, pt_{j,k,t}: lot setup time and unit processing time for item j at plant k in period t\ncap_{k,t}: time capacity of plant k in period t\nfc_k: fixed horizon opening cost of plant k\ntc_{j,c,k,t}: unit delivery cost of item j from plant k to customer c in period t\ntr_{j,k} = sum_{t in T} sum_{c in C_j} d_{j,c,t} * tc_{j,c,k,t}: horizon delivery cost when item j is single-sourced at plant k\ncv_{j,k,t,ell} = pc_{j,k,t} * sd_{j,t,ell} + sum_{s=t+1..ell} (sum_{p=t..s-1} hc_{j,k,p}) * td_{j,s}: production plus holding cost of covering [t, ell] demand from period t",
+  "variables": "Z_k in {0, 1} binary: 1 if candidate plant k in K is opened\nU_{j,k} in {0, 1} binary: 1 if item j in J is single-sourced to capable plant k in K_j\nY_{j,k,t} in {0, 1} binary: 1 if production setup occurs for item j at plant k in K_j in period t in T\nW_{j,k,t,ell} >= 0 continuous: fraction of cumulative demand on [t, ell] (t <= ell) for item j produced at plant k in K_j in period t",
+  "objective": "min sum_{k in K} fc_k * Z_k + sum_{j in J} sum_{k in K_j} (tr_{j,k} * U_{j,k} + sum_{t in T} (sc_{j,k,t} * Y_{j,k,t} + sum_{ell=t..|T|-1} cv_{j,k,t,ell} * W_{j,k,t,ell})): minimize plant opening, single-source customer transportation, setup, production, and inventory holding costs",
+  "constraints": "sum_{k in K_j} U_{j,k} = 1 for all j in J: single-source assignment of each item to one capable plant\nU_{j,k} <= Z_k for all j in J, k in K_j: items assigned only to open plants\nY_{j,k,t} <= U_{j,k} for all j in J, k in K_j, t in T: setups allowed only at the assigned plant\nsum_{k in K_j} sum_{t in T} W_{j,k,0,t} = 1 for all j in J: full coverage starting from period 0\nsum_{ell=0..t-1} W_{j,k,ell,t-1} = sum_{ell=t..|T|-1} W_{j,k,t,ell} for all j in J, k in K_j, t in T \\ {0}: Wagner-Whitin interval network flow conservation\nsum_{j in J_k} (st_{j,k,t} * Y_{j,k,t} + sum_{ell=t..|T|-1} pt_{j,k,t} * sd_{j,t,ell} * W_{j,k,t,ell}) <= cap_{k,t} * Z_k for all k in K, t in T: plant period time capacity gated by plant opening\nsum_{ell=t..|T|-1} W_{j,k,t,ell} <= Y_{j,k,t} for all j in J, k in K_j, t in T: setup forcing on outgoing interval arcs"
+ },
+ "tags": [
+  "capacitated facility location",
+  "lot sizing",
+  "network reformulation",
+  "single sourcing",
+  "two-echelon supply chain",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Wu et al. 2022, European Journal of Operational Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    dim = data[\"dimensions\"]\n    J, T, K, C = dim[\"num_items\"], dim[\"num_periods\"], dim[\"num_plants\"], dim[\"num_customers\"]\n    K_j = [list(data[\"plant_capabilities\"][j]) for j in range(J)]\n    J_k = [[j for j in range(J) if k in K_j[j]] for k in range(K)]\n    C_j = [[] for _ in range(J)]\n    for c in range(C):\n        for j in data[\"customer_item_demands\"][c]:\n            C_j[j].append(c)\n    d, sc, pc, hc = data[\"demand\"], data[\"setup_cost\"], data[\"production_cost\"], data[\"holding_cost\"]\n    st, pt, cap, f_k, tc = data[\"setup_time\"], data[\"production_time\"], data[\"capacity\"], data[\"plant_opening_cost\"], data[\"transportation_cost\"]\n\n    td = [[sum(float(d[j][c][t]) for c in C_j[j]) for t in range(T)] for j in range(J)]\n    sd = {(j, t, ell): sum(td[j][s] for s in range(t, ell + 1)) for j in range(J) for t in range(T) for ell in range(t, T)}\n\n    V, obj, rows = [], {}, []\n    for j in range(J):\n        for k in K_j[j]:\n            un = f\"U_{j}_{k}\"\n            V.append({\"name\": un, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            tr = sum(float(d[j][c][t]) * float(tc[j][c][k][t]) for t in range(T) for c in C_j[j])\n            if tr:\n                obj[un] = tr\n            rows.append(({un: 1.0, f\"Z_{k}\": -1.0}, \"<=\", 0.0))\n            for t in range(T):\n                yn = f\"Y_{j}_{k}_{t}\"\n                V.append({\"name\": yn, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n                if sc[j][k][t]:\n                    obj[yn] = float(sc[j][k][t])\n                rows.append(({yn: 1.0, un: -1.0}, \"<=\", 0.0))\n                sf = {yn: -1.0}\n                for ell in range(t, T):\n                    wn = f\"W_{j}_{k}_{t}_{ell}\"\n                    V.append({\"name\": wn, \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n                    hold = sum(sum(float(hc[j][k][p]) for p in range(t, s)) * td[j][s] for s in range(t + 1, ell + 1))\n                    cv = float(pc[j][k][t]) * sd[j, t, ell] + hold\n                    if cv:\n                        obj[wn] = cv\n                    sf[wn] = 1.0\n                rows.append((sf, \"<=\", 0.0))\n        rows.append(({f\"U_{j}_{k}\": 1.0 for k in K_j[j]}, \"=\", 1.0))\n        rows.append(({f\"W_{j}_{k}_0_{t}\": 1.0 for k in K_j[j] for t in range(T)}, \"=\", 1.0))\n        for t in range(1, T):\n            for k in K_j[j]:\n                co = {f\"W_{j}_{k}_{ell}_{t-1}\": 1.0 for ell in range(t)}\n                co.update({f\"W_{j}_{k}_{t}_{ell}\": -1.0 for ell in range(t, T)})\n                rows.append((co, \"=\", 0.0))\n    for k in range(K):\n        zn = f\"Z_{k}\"\n        V.append({\"name\": zn, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n        if f_k[k]:\n            obj[zn] = float(f_k[k])\n        for t in range(T):\n            co = {zn: -float(cap[k][t])}\n            for j in J_k[k]:\n                co[f\"Y_{j}_{k}_{t}\"] = float(st[j][k][t])\n                for ell in range(t, T):\n                    co[f\"W_{j}_{k}_{t}_{ell}\"] = float(pt[j][k][t]) * sd[j, t, ell]\n            rows.append((co, \"<=\", 0.0))\n\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A manufacturing company plans facility locations, single-source item assignments, and multi-period lot-sizing across candidate plants serving customers over a discrete horizon. Each plant can produce only a subset of items, and each customer orders a subset of items with known period demands. Opening a plant incurs a one-time fixed cost and unlocks its period time capacities.\n\nEach item must be single-sourced to one open, capable plant that serves all customer demands for that item across the horizon. Producing a lot of an item at its assigned plant in period `t` requires a setup in period `t` (incurring setup cost and setup time) plus unit production cost and time. Units produced ahead of demand are held at the plant at per-unit period holding cost from `t` through `s - 1` before period-`s` demand, with zero initial inventory and no backlogging. In the interval network reformulation, variable `W_{j,k,t,ell}` gives the fraction of cumulative demand over `[t, ell]` produced in period `t`, governed by period-to-period flow conservation. Total setup and processing time at each plant in each period cannot exceed capacity (zero if closed). Delivering demands from an item's assigned plant incurs unit transportation costs. Minimize total plant opening, setup, production, holding, and transportation costs.\n\nAvailable input files:\n- `data/instance.json`:\n  - `dimensions`: `{num_items, num_periods, num_plants, num_customers}`.\n  - `plant_capabilities[j]`: 0-based capable plants `k` for item `j`.\n  - `customer_item_demands[c]`: 0-based items `j` ordered by customer `c`.\n  - `demand[j][c][t]`: demand of item `j` for customer `c` in period `t`.\n  - `setup_cost`, `production_cost`, `holding_cost`, `setup_time`, `production_time`: 3D arrays `[j][k][t]`.\n  - `capacity[k][t]`: time capacity of plant `k` in period `t`.\n  - `plant_opening_cost[k]`: fixed opening cost of plant `k`.\n  - `transportation_cost[j][c][k][t]`: unit shipping cost for item `j`, customer `c`, plant `k`, period `t`.\n",
+ "mathematical_model": "Sets\n- `J = {0..num_items-1}` (items `j`), `T = {0..num_periods-1}` (periods `t, ell, s, p`), `K = {0..num_plants-1}` (plants `k`), `C = {0..num_customers-1}` (customers `c`) from `dimensions`.\n- `K_j` (`plant_capabilities[j]`): capable plants for `j`; `J_k = {j in J : k in K_j}`; `C_j = {c in C : j in customer_item_demands[c]}`.\n\nParameters\n- `d_{j,c,t}` (`demand[j][c][t]`); `td_{j,t} = sum_{c in C_j} d_{j,c,t}`; `sd_{j,t,ell} = sum_{s=t..ell} td_{j,s}` (`t <= ell`).\n- `sc_{j,k,t}, pc_{j,k,t}, hc_{j,k,t}, st_{j,k,t}, pt_{j,k,t}` (`setup_cost`, `production_cost`, `holding_cost`, `setup_time`, `production_time` at `[j][k][t]`).\n- `cap_{k,t}` (`capacity[k][t]`); `fc_k` (`plant_opening_cost[k]`); `tc_{j,c,k,t}` (`transportation_cost[j][c][k][t]`).\n- `tr_{j,k} = sum_{t in T} sum_{c in C_j} d_{j,c,t} * tc_{j,c,k,t}`.\n- `cv_{j,k,t,ell} = pc_{j,k,t} * sd_{j,t,ell} + sum_{s=t+1..ell} (sum_{p=t..s-1} hc_{j,k,p}) * td_{j,s}` (`t <= ell`).\n\nVariables\n- `Z_k in {0, 1}` (binary): `1` if plant `k in K` is open.\n- `U_{j,k} in {0, 1}` (binary): `1` if item `j` is assigned to `k in K_j`.\n- `Y_{j,k,t} in {0, 1}` (binary): `1` if item `j` is set up at `k in K_j` in `t in T`.\n- `W_{j,k,t,ell} >= 0` (continuous): fraction of `[t, ell]` (`t <= ell`) demand for `j` produced at `k in K_j` in `t`.\n\nObjective\n- `min sum_{k in K} fc_k * Z_k + sum_{j in J} sum_{k in K_j} (tr_{j,k} * U_{j,k} + sum_{t in T} (sc_{j,k,t} * Y_{j,k,t} + sum_{ell=t..|T|-1} cv_{j,k,t,ell} * W_{j,k,t,ell}))`\n\nConstraints\n- Single-sourcing: `sum_{k in K_j} U_{j,k} = 1`, for all `j in J`\n- Plant opening: `U_{j,k} - Z_k <= 0`, for all `j in J`, `k in K_j`\n- Setup-location: `Y_{j,k,t} - U_{j,k} <= 0`, for all `j in J`, `k in K_j`, `t in T`\n- Horizon start: `sum_{k in K_j} sum_{t in T} W_{j,k,0,t} = 1`, for all `j in J`\n- Flow balance: `sum_{ell=0..t-1} W_{j,k,ell,t-1} - sum_{ell=t..|T|-1} W_{j,k,t,ell} = 0`, for all `j in J`, `k in K_j`, `t in T \\ {0}`\n- Capacity: `sum_{j in J_k} (st_{j,k,t} * Y_{j,k,t} + sum_{ell=t..|T|-1} pt_{j,k,t} * sd_{j,t,ell} * W_{j,k,t,ell}) - cap_{k,t} * Z_k <= 0`, for all `k in K`, `t in T`\n- Setup forcing: `sum_{ell=t..|T|-1} W_{j,k,t,ell} - Y_{j,k,t} <= 0`, for all `j in J`, `k in K_j`, `t in T`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 170,
+    "num_constraints": 128,
+    "num_integer": 44
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 15938.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 15938.0,
+    "original": 15938.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 598,
+    "model": 1307,
+    "code": 1394,
+    "total": 3299
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "6065da50d1739ec4c573af4c9620d61d0769380dadf45388fdc180b8f012dd23"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

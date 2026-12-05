@@ -1,0 +1,88 @@
+{
+ "case_id": "ortools_examples-stigler_diet",
+ "source_dataset": "ortools_examples",
+ "source_id": "ortools/linear_solver/samples/stigler_diet.py",
+ "source_url": "https://github.com/google/or-tools/blob/9c35065ebccecaebfa80bacc171439dbcb7f68e5/ortools/linear_solver/samples/stigler_diet.py",
+ "source_revision": "9c35065ebccecaebfa80bacc171439dbcb7f68e5",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "Google OR-Tools 9.15.6755 pywraplp + Glop v9.15.6755 (daily expenditure objective; multiplying by 365 gives annual cost $39.6617)",
+  "objective": 0.10866227820675686,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "F: food commodities\nN: essential daily nutrients",
+  "parameters": "b_n: minimum required daily allowance of nutrient n in N\na_{f,n}: price-normalized yield of nutrient n per dollar spent on commodity f in F",
+  "variables": "x_f >= 0 continuous: daily dollar expenditure allocated to food commodity f, for all f in F",
+  "objective": "minimize total daily food expenditure sum_{f in F} x_f",
+  "constraints": "daily nutritional adequacy: sum_{f in F} a_{f,n} x_f >= b_n for all n in N"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "Stigler diet",
+  "diet problem",
+  "blending and nutrition",
+  "covering LP",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "George Stigler's classic 1939/1945 77-commodity, 9-nutrient minimum-cost diet LP from Google OR-Tools; no MIPLIB-NL test instance derives from it."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    F = [r[\"commodity\"] for r in read_csv(\"data/commodities.csv\")]\n    nut_rows = read_csv(\"data/nutrients.csv\")\n    N = [r[\"nutrient\"] for r in nut_rows]\n    min_daily = {r[\"nutrient\"]: float(r[\"min_daily\"]) for r in nut_rows}\n    content = {(r[\"commodity\"], r[\"nutrient\"]): float(r[\"amount_per_dollar\"]) for r in read_csv(\"data/nutrient_content.csv\")}\n\n    x = {f: f\"x[{f}]\" for f in F}\n    variables = [{\"name\": x[f], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for f in F]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[f]: 1.0 for f in F}, \"constant\": 0}\n    constraints = []\n    for n in N:\n        co = {x[f]: content[f, n] for f in F if content.get((f, n), 0.0) != 0.0}\n        constraints.append({\"name\": f\"nutrient_min[{n}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": min_daily[n]})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A nutrition planner constructs a minimum-cost daily diet from a catalog of food commodities so that daily nutritional intake meets or exceeds minimum daily allowances across a set of essential nutrients. Each commodity has a recorded retail unit and reference retail price (in cents) for context, while its nutritional composition table directly reports the amount of each nutrient supplied per one dollar of expenditure on that commodity.\n\nChoose nonnegative daily dollar expenditures across the food commodities so that the total daily intake of every nutrient is at least its prescribed minimum daily requirement, while minimizing total daily diet expenditure in dollars.\n\nAvailable input files:\n- data/commodities.csv — one row per food commodity with reference unit and price metadata. Columns: commodity, unit, price_1939_cents.\n- data/nutrients.csv — one row per tracked nutrient with its minimum daily requirement. Columns: nutrient, min_daily.\n- data/nutrient_content.csv — nutrient yield per one dollar of expenditure on each commodity. Columns: commodity, nutrient, amount_per_dollar.\n",
+ "mathematical_model": "Sets\n- F: food commodities (data/commodities.csv: commodity)\n- N: tracked nutrients (data/nutrients.csv: nutrient)\n\nParameters\n- b_n: minimum daily intake requirement for nutrient n ∈ N (data/nutrients.csv: min_daily)\n- a_{f,n}: amount of nutrient n ∈ N supplied per dollar spent on commodity f ∈ F (data/nutrient_content.csv: amount_per_dollar)\n\nVariables\n- x_f ≥ 0, continuous: daily expenditure in dollars on food commodity f, ∀ f ∈ F\n\nObjective\n- min Σ_{f∈F} x_f\n\nConstraints\n- Daily nutrient requirement: Σ_{f∈F} a_{f,n} · x_f ≥ b_n, ∀ n ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 77,
+    "num_constraints": 9,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.10866227820675685,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.10866227820675685,
+    "original": 0.10866227820675686,
+    "abs_diff": 1.3877787807814457e-17
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 266,
+    "model": 208,
+    "code": 392,
+    "total": 866
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/commodities.csv": "6e178ee9171ba10c36e337389f12b3e5bdeb2d5f815048edc9953b4cb5b0e73e",
+   "data/nutrient_content.csv": "207796550ad743dc5739346fe5e72006b6b8fb416d5017e37655d356e01ddaa2",
+   "data/nutrients.csv": "33468bb87aa6fed6bf2e8f7a1e884e270fa3526f7eba582b2d821e0e629ec174"
+  }
+ }
+}

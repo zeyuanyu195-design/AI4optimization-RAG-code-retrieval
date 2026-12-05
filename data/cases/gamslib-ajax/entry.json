@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-ajax",
+ "source_dataset": "gamslib",
+ "source_id": "ajax (SEQ=60)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_ajax.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: CDC, PDS/APEX Sample Model Library, Control Data Corporation (1977)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single LP solve 'ajax' maximizing profit (defining variable profit substituted directly into objective with constant revenue sum_g demand_g * price_g)",
+  "objective": 441003.5953104645,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "M: mill machines\nG: paper grades",
+  "parameters": "avail_m: monthly available machine hours on machine m\ndem_g: fixed monthly demand (tons) for paper grade g\nprice_g: unit selling price ($/ton) of paper grade g\nprate_{g,m}: production rate (tons/hour) of grade g on machine m\npcost_{g,m}: unit production cost ($/ton) of grade g on machine m",
+  "variables": "outp_{g,m} >= 0 continuous: monthly tons of paper grade g produced on machine m, for all g in G, m in M",
+  "objective": "maximize monthly profit sum_{g in G} dem_g * price_g - sum_{g in G, m in M} pcost_{g,m} * outp_{g,m}",
+  "constraints": "machine capacity: sum_{g in G} (1 / prate_{g,m}) * outp_{g,m} <= avail_m for all m in M\ndemand fulfillment: sum_{m in M} outp_{g,m} = dem_g for all g in G"
+ },
+ "tags": [
+  "production planning",
+  "paper industry",
+  "machine allocation",
+  "capacity allocation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod (prod1, prod2)"
+  ],
+  "verdict": "clear",
+  "note": "CDC PDS/APEX (1977) 4-grade 3-machine paper mill LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    machines = read_csv(\"data/machines.csv\")\n    grades = read_csv(\"data/grades.csv\")\n    specs = read_csv(\"data/production_specs.csv\")\n\n    M = [r[\"machine\"] for r in machines]\n    G = [r[\"grade\"] for r in grades]\n    avail = {r[\"machine\"]: float(r[\"available_hours\"]) for r in machines}\n    dem = {r[\"grade\"]: float(r[\"demand\"]) for r in grades}\n    price = {r[\"grade\"]: float(r[\"price\"]) for r in grades}\n    prate = {(r[\"grade\"], r[\"machine\"]): float(r[\"production_rate\"]) for r in specs}\n    pcost = {(r[\"grade\"], r[\"machine\"]): float(r[\"production_cost\"]) for r in specs}\n\n    outp = {(g, m): f\"outp[{g},{m}]\" for g in G for m in M}\n    variables = [{\"name\": outp[g, m], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for g in G for m in M]\n    revenue = sum(dem[g] * price[g] for g in G)\n    objective = {\n        \"sense\": \"max\",\n        \"coefficients\": {outp[g, m]: -pcost[g, m] for g in G for m in M},\n        \"constant\": revenue,\n    }\n\n    constraints = []\n    for m in M:\n        constraints.append({\n            \"name\": f\"cap[{m}]\",\n            \"coefficients\": {outp[g, m]: 1.0 / prate[g, m] for g in G},\n            \"sense\": \"<=\",\n            \"rhs\": avail[m],\n        })\n    for g in G:\n        constraints.append({\n            \"name\": f\"dem[{g}]\",\n            \"coefficients\": {outp[g, m]: 1.0 for m in M},\n            \"sense\": \"=\",\n            \"rhs\": dem[g],\n        })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A paper manufacturer produces several grades of paper across multiple mill machines over a monthly planning horizon. Each machine has a limited number of operating hours available during the month, and each paper grade has a fixed monthly demand (in tons) and a fixed selling price (in dollars per ton). Every grade can be manufactured on any machine at a machine- and grade-specific production rate (in tons per hour) and unit production cost (in dollars per ton). Production quantities may be fractional.\n\nDetermine how many tons of each paper grade to produce on each machine so that the exact monthly demand of every grade is satisfied without exceeding the available monthly operating hours on any machine, maximizing total monthly profit (monthly sales revenue from fulfilling all grade demands minus total production cost, in dollars).\n\nAvailable input files (paths relative to working directory):\n- data/machines.csv — one row per mill machine. Columns: machine, available_hours (hours per month).\n- data/grades.csv — one row per paper grade. Columns: grade, demand (tons per month), price (dollars per ton).\n- data/production_specs.csv — one row per (grade, machine) pair. Columns: grade, machine, production_rate (tons per hour), production_cost (dollars per ton).\n",
+ "mathematical_model": "Sets\n- M: mill machines (data/machines.csv: machine)\n- G: paper grades (data/grades.csv: grade)\n\nParameters\n- avail_m: available operating time on machine m in hours per month (machines.csv: available_hours), ∀ m ∈ M\n- dem_g: monthly demand for paper grade g in tons (grades.csv: demand), ∀ g ∈ G\n- price_g: selling price of paper grade g in dollars per ton (grades.csv: price), ∀ g ∈ G\n- prate_{g,m}: production rate of grade g on machine m in tons per hour (production_specs.csv: production_rate), ∀ g ∈ G, m ∈ M\n- pcost_{g,m}: production cost of grade g on machine m in dollars per ton (production_specs.csv: production_cost), ∀ g ∈ G, m ∈ M\n\nVariables\n- outp_{g,m} ≥ 0, continuous: monthly output of paper grade g on machine m in tons, ∀ g ∈ G, m ∈ M\n\nObjective\n- max Σ_{g∈G} dem_g · price_g − Σ_{g∈G} Σ_{m∈M} pcost_{g,m} · outp_{g,m}\n\nConstraints\n- Machine capacity: Σ_{g∈G} (1 / prate_{g,m}) · outp_{g,m} ≤ avail_m, ∀ m ∈ M\n- Grade demand: Σ_{m∈M} outp_{g,m} = dem_g, ∀ g ∈ G\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 12,
+    "num_constraints": 7,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 441003.5953104645,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 441003.5953104645,
+    "original": 441003.5953104645,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 296,
+    "model": 394,
+    "code": 585,
+    "total": 1275
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/grades.csv": "2a483d1639dc79e23e544cb2ae1ad1cf87ac796c51626fef42025fbde36f8f5f",
+   "data/machines.csv": "baefdc9d7b21a60a0436cf7641742622e4f9b4f775318fd9ff9168dc03a16cfa",
+   "data/production_specs.csv": "16fe02cbf31ab02aef46b3bf95964929b3c7e3633049874cc51f044dfd93d79e"
+  }
+ }
+}

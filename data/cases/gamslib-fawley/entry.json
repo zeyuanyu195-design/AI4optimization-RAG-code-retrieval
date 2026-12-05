@@ -1,0 +1,97 @@
+{
+ "case_id": "gamslib-fawley",
+ "source_dataset": "gamslib",
+ "source_id": "fawley (SEQ=65)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_fawley.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Palmer, A Model Management Framework for Mathematical Programming, EXXON Monograph Series, Wiley (1984)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model exxon maximizing profit. Quality slack/surplus variables ov are represented directly as >= / <= inequalities, and scalar accounting variables revenue, recurrent, purchase, transport, and profit are substituted into the objective.",
+  "objective": 2899.2527904230683,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "C: crude, intermediate, imported, and fuel-equivalent refinery streams (subsets CR crudes, CI imported components)\nCF: final products partitioned into recipe-blended CFR and quality-blended CFQ\nK: pipestill, reformer, and catalytic cracker units\nP: distillation, reforming, and cracking processes mapped to units via KUSE\nTR: internal fuel-equivalent transfer activities\nREC: active (product, recipe) pairs\nBPOSS: allowed quality-blending pairs\nM: weight and volume product measures",
+  "parameters": "crude supply limits, barrel prices, per-ton transport costs, and specific gravities\nimported component prices, fixed inventory changes, and component specific gravities\nfinal product demands and selling prices\nunit daily barrel capacities, operating days, and per-barrel operating costs\nprocess weight yields ap_{c,p}, transfer coefficients at_{c,tr}, recipe weight proportions, component quality properties, quality bounds with volume/weight measure mapping, barrel-to-cubic-meter conversion m3tob, and motor-gas lead content and price",
+  "variables": "u_{cr} bounded crude purchases, imp_c >= 0 component imports, z_p >= 0 process levels, cap_k bounded unit volumetric usages, trans_{tr} >= 0 fuel-equivalent transfers, bq_{c,cf} >= 0 quality-blending weights, rb_{cf,r} >= 0 recipe-blending weights, q_{cf,m} >= 0 quality-blended weight and volume totals, and fixed sales_{cf} = demand_{cf}",
+  "objective": "maximize period operating profit: final product sales revenue minus unit volumetric operating costs, motor-gasoline lead additive costs, plant-gate crude and imported component purchase costs, and crude transport costs",
+  "constraints": "commodity weight balances with inventory adjustments\nunit volumetric capacity accounting from feed-specific gravities\nexact demand fulfillment via quality-blended weight or recipe weight sums\nweight and volume measure balances for quality-blended products\nvolume-weighted and weight-weighted lower/upper product quality bounds"
+ },
+ "tags": [
+  "oil refinery",
+  "recipe blending",
+  "quality blending",
+  "specific gravity conversion",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Exxon Platoform Fawley refinery LP (Palmer 1984); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cm, crd, fp, un, prc, py, trf, rcp, qb, prp, qs, pa = [\n        read_csv_rows(f\"data/{f}.csv\")[1:]\n        for f in (\"commodities\", \"crudes\", \"final_products\", \"units\", \"processes\", \"process_yields\",\n                  \"transfers\", \"recipes\", \"quality_blends\", \"properties\", \"quality_specs\", \"parameters\")\n    ]\n    par = {k: float(v) for k, v in pa}\n    m3, ocpb = par[\"m3tob\"], par[\"pbmg\"] * par[\"ppb\"]\n    C, CI, pimp, inv, g0 = [], [], {}, {}, {}\n    for c, _, iim, pim, iv, gv in cm:\n        C.append(c)\n        inv[c], g0[c] = float(iv), float(gv)\n        if iim == \"1\":\n            CI.append(c)\n            pimp[c] = float(pim)\n    CR, sup, pcr, trc, g = [], {}, {}, {}, dict(g0)\n    for cr, sp, pb, tr, gv in crd:\n        CR.append(cr)\n        sup[cr], trc[cr], g[cr], pcr[cr] = float(sp), float(tr), float(gv), float(pb) * m3 / float(gv)\n    CF, dem, pf = [f for f, _, _ in fp], {f: float(d) for f, d, _ in fp}, {f: float(p) for f, _, p in fp}\n    K, kp, oc = [k for k, _, _, _ in un], {k: float(c) * float(d) / m3 for k, c, _, d in un}, {k: float(o) * m3 for k, _, o, _ in un}\n    P, ku = [p for p, _ in prc], {p: k for p, k in prc}\n    ap, at = {(c, p): float(v) for c, p, v in py}, {(c, t): float(v) for c, t, v in trf}\n    TR = sorted({t for _, t, _ in trf})\n    rec = {(f, c, r): float(v) for f, c, r, v in rcp}\n    CFR = {f for f, _, _, _ in rcp}\n    CFQ, REC = [f for f in CF if f not in CFR], sorted({(f, r) for f, _, r, _ in rcp})\n    BP, prop = [(f, c) for f, c in qb], {(c, s): float(v) for c, s, v in prp}\n    ch = {**{(c, \"weight\"): 1.0 for c in C}, **{(c, \"volume\"): (1.0 / g0[c] if g0[c] > 0 else 0.0) for c in C}}\n    bp = {p: 1.0 / sum(-ap[c, p] * g[c] for c in C if ap.get((c, p), 0.0) < 0) for p in P}\n    CFM = sorted({(f, \"weight\") for f in CFQ} | {(f, m) for f, _, _, m, _ in qs if f in CFQ})\n\n    sp = ([((\"u\", c), 0.0, sup[c]) for c in CR] + [((\"z\", p), 0.0, None) for p in P] + [((\"cap\", k), 0.0, kp[k]) for k in K]\n          + [((\"tr\", t), 0.0, None) for t in TR] + [((\"im\", c), 0.0, None) for c in CI] + [((\"bq\", c, f), 0.0, None) for f, c in BP]\n          + [((\"rb\", f, r), 0.0, None) for f, r in REC] + [((\"q\", f, m), 0.0, None) for f, m in CFM] + [((\"sl\", f), dem[f], dem[f]) for f in CF])\n    N = {k: str(k) for k, _, _ in sp}\n    V = [{\"name\": N[k], \"type\": \"continuous\", \"lb\": lo, \"ub\": hi} for k, lo, hi in sp]\n    obj = {**{N[\"sl\", f]: pf[f] for f in CF}, **{N[\"cap\", k]: -oc[k] for k in K}, N[\"q\", \"motor-gas\", \"volume\"]: -ocpb,\n           **{N[\"u\", c]: -(pcr[c] + trc[c]) for c in CR}, **{N[\"im\", c]: -pimp[c] for c in CI}}\n\n    rows = []\n    for c in C:\n        co = {**{N[\"z\", p]: ap[c, p] for p in P if (c, p) in ap}, **{N[\"tr\", t]: at[c, t] for t in TR if (c, t) in at},\n              **{N[\"bq\", c, f]: -1.0 for f, c2 in BP if c2 == c}, **{N[\"rb\", f, r]: -rec[f, c, r] for f, r in REC if (f, c, r) in rec}}\n        if c in sup:\n            co[N[\"u\", c]] = 1.0\n        if c in pimp:\n            co[N[\"im\", c]] = 1.0\n        if co or inv[c]:\n            rows.append((co, \"=\", inv[c]))\n    for k in K:\n        rows.append(({N[\"cap\", k]: 1.0, **{N[\"z\", p]: -bp[p] for p in P if ku[p] == k}}, \"=\", 0.0))\n    for f in CF:\n        co = {N[\"sl\", f]: 1.0, N[\"q\", f, \"weight\"]: -1.0} if f in CFQ else {N[\"sl\", f]: 1.0, **{N[\"rb\", f, r]: -sum(rec.get((f, c, r), 0.0) for c in C) for f2, r in REC if f2 == f}}\n        rows.append((co, \"=\", 0.0))\n    for f, m in CFM:\n        rows.append(({N[\"q\", f, m]: 1.0, **{N[\"bq\", c, f]: -ch[c, m] for f2, c in BP if f2 == f and ch[c, m]}}, \"=\", 0.0))\n    for f, lim, s, m, val in qs:\n        co = {N[\"q\", f, m]: -float(val), **{N[\"bq\", c, f]: prop[c, s] * ch[c, m] for f2, c in BP if f2 == f and prop.get((c, s), 0.0) * ch[c, m]}}\n        rows.append((co, \">=\" if lim == \"lower\" else \"<=\", 0.0))\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0},\n            \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for i, (co, s, b) in enumerate(rows)]}\n",
+ "description": "A refinery operates productive units over a planning period to satisfy exact demands (in thousand tons) for final products at maximum operating profit (in thousand dollars), measuring material flows in thousand tons and unit capacities in thousand cubic meters.\n\nCrude oils can be purchased up to supply limits. Using barrels-per-cubic-meter factor m3tob and crude gravity (tons/m3), barrel price converts to plant-gate price per ton as price_per_bbl · m3tob / gravity, plus a per-ton transport cost. Imported components can be purchased at a per-ton import price, and commodities have fixed net inventory changes (positive for stock buildup). Refining processes consume feeds (negative yields) and produce intermediates (positive yields), while transfer options convert light streams into fuel equivalent by weight. Each process uses its assigned unit at volumetric rate 1 / Σ_{c: yield<0} (−yield_{c,p} · gravity_c) m3 per ton of feed; each unit's period capacity is capacity_kbbl_day · oper_days / m3tob (1000 m3) at operating cost oper_cost_per_bbl · m3tob ($/m3).\n\nFinal products appearing in recipes.csv are blended in fixed weight shares via active recipes; all remaining final products are quality-blended from allowed components. Quality-blended products track weight (factor 1) and, where volume-measured specifications apply, volume (factor 1 / gravity_c m3/ton), and must satisfy lower or upper linear quality limits measured by weight or volume. Motor gasoline (\"motor-gas\") also incurs lead additive cost pbmg · ppb per m3 of motor-gas volume. Maximize sales revenue minus unit operating, lead additive, crude and import purchase, and crude transport costs.\n\nAvailable input files:\n- data/commodities.csv (commodity, is_crude, is_imported, import_price, inventory_change, gravity); data/crudes.csv (crude, supply, price_per_bbl, transport_per_ton, gravity).\n- data/final_products.csv (final_product, demand, price); data/units.csv (unit, capacity_kbbl_day, oper_cost_per_bbl, oper_days).\n- data/processes.csv (process, unit); data/process_yields.csv (commodity, process, yield); data/transfers.csv (commodity, transfer, coefficient).\n- data/recipes.csv (final_product, commodity, recipe, weight_share); data/quality_blends.csv (final_product, commodity).\n- data/properties.csv (commodity, spec, value); data/quality_specs.csv (final_product, limit_type, spec, measure, value); data/parameters.csv (parameter, value: m3tob, pbmg, ppb).\n",
+ "mathematical_model": "Sets\n- C (commodities.csv: commodity): crudes CR (is_crude=1), imports CI (is_imported=1), active subset C_act\n- CF (final_products.csv: final_product): recipe-blended CFR = {f : ∃(c,r) in recipes.csv}, quality-blended CFQ = CF ∖ CFR\n- K, P (units.csv, processes.csv): units and processes with mapping KUSE (process, unit); TR (transfers.csv: transfer)\n- REC: active (f, r) pairs in recipes.csv; BPOSS ⊆ CFQ × C (quality_blends.csv); SPEC: rows (f, l, s, m) of quality_specs.csv\n- CFM = {(f, weight) : f ∈ CFQ} ∪ {(f, m) : (f, l, s, m) ∈ SPEC, f ∈ CFQ}\n\nParameters\n- sup_c, pb_c, trc_c, gc_c (crudes.csv: supply, price_per_bbl, transport_per_ton, gravity)\n- pimp_c, inv_c, g0_c (commodities.csv: import_price, inventory_change, gravity); g_c = gc_c if c ∈ CR else g0_c\n- dem_f, pf_f (final_products.csv: demand, price); cap0_k, oc0_k, days_k (units.csv: capacity_kbbl_day, oper_cost_per_bbl, oper_days)\n- ap_cp (process_yields.csv: yield); at_ct (transfers.csv: coefficient); rec_fcr (recipes.csv: weight_share)\n- prop_cs (properties.csv: value); sp_fls (quality_specs.csv: value); m3tob, pbmg, ppb (parameters.csv: value), ocpb = pbmg · ppb\n- ch_{c,weight} = 1, ch_{c,volume} = 1/g0_c if g0_c > 0 else 0\n- bp_p = 1 / Σ_{c: ap_cp<0} (−ap_cp · g_c); kp_k = cap0_k · days_k / m3tob; oc_k = oc0_k · m3tob; pcr_c = pb_c · m3tob / gc_c\n\nVariables\n- 0 ≤ u_c ≤ sup_c (c ∈ CR); imp_c ≥ 0 (c ∈ CI); z_p ≥ 0 (p ∈ P); 0 ≤ cap_k ≤ kp_k (k ∈ K); trans_t ≥ 0 (t ∈ TR)\n- bq_cf ≥ 0 ((f, c) ∈ BPOSS); rb_fr ≥ 0 ((f, r) ∈ REC); q_fm ≥ 0 ((f, m) ∈ CFM); sales_f = dem_f (f ∈ CF); all continuous\n\nObjective\n- max Σ_{f∈CF} pf_f · sales_f − Σ_{k∈K} oc_k · cap_k − ocpb · q_{motor-gas,volume} − Σ_{c∈CR} (pcr_c + trc_c) · u_c − Σ_{c∈CI} pimp_c · imp_c\n\nConstraints\n- Σ_{p∈P} ap_cp z_p + Σ_{t∈TR} at_ct trans_t + u_c(CR) + imp_c(CI) − Σ_{f:(f,c)∈BPOSS} bq_cf − Σ_{(f,r)∈REC} rec_fcr rb_fr = inv_c, ∀ c ∈ C_act\n- cap_k − Σ_{p:(p,k)∈KUSE} bp_p z_p = 0, ∀ k ∈ K\n- sales_f − q_{f,weight} = 0 ∀ f ∈ CFQ; sales_f − Σ_{r:(f,r)∈REC} (Σ_{c∈C} rec_fcr) rb_fr = 0 ∀ f ∈ CFR\n- q_fm − Σ_{c:(f,c)∈BPOSS} ch_cm bq_cf = 0, ∀ (f, m) ∈ CFM\n- Σ_{c:(f,c)∈BPOSS} prop_cs ch_cm bq_cf − sp_fls q_fm ≥ 0 (l = lower) or ≤ 0 (l = upper), ∀ (f, l, s, m) ∈ SPEC\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 42,
+    "num_constraints": 32,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2899.2527904230665,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2899.2527904230665,
+    "original": 2899.2527904230683,
+    "abs_diff": 1.8189894035458565e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 738,
+    "model": 1161,
+    "code": 1927,
+    "total": 3826
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/commodities.csv": "e7754f605f7bf672c8a825aa7666ccddf1642632f1cca9e08167670bf75521e1",
+   "data/crudes.csv": "867da9cc042190a71d256d88a755b0f93342431e29641fc456be7bac9fb5aa58",
+   "data/final_products.csv": "77ff5c928adf8b717a9331b3b1bacb7006fa5f58480bc6938962e21228c29cb8",
+   "data/parameters.csv": "9b4ba5474eaa9f10b4de5a10eaccfb58626f4e6c9a516b491130fcc461289fa9",
+   "data/process_yields.csv": "68b929960603c3460d9d6276f6c5659d419deda87cc170981ef2c2b23b517344",
+   "data/processes.csv": "e0fd5110243fcfc42b65c3f28b28e3880c0596788eb2ea14ff7ed0146106e3e9",
+   "data/properties.csv": "ca4be2115e3cf27c18a64f782e6e0ad835332165b1bcf74aeb3ed3dca6d5475b",
+   "data/quality_blends.csv": "f5781b13a8981c06e5031ca51ac3abfe1d63ff3c5389a614ff6cbe4b01675fe3",
+   "data/quality_specs.csv": "93c0004577a0a1f16f860e03944286096a2408400a3905c16aa4095287462ff5",
+   "data/recipes.csv": "3aad7885217f0ec181b4117187f6f25a9e346e4eac119c6627c5d8e6091f1e72",
+   "data/transfers.csv": "f78e2063975b468d3b259095fa4abc543d6931d53b9cdba528d13dee59a4215b",
+   "data/units.csv": "5455b981b1517920f9f4be71f809f565ea4c834101c9fce223eac3c59889a631"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

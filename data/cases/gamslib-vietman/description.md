@@ -1,0 +1,12 @@
+An industrial planning agency must decide where to erect domestic ammonia and finished-fertilizer plants and how to route intermediate ammonia and finished fertilizer to meet demand across regional demand centers. Supply origins consist of candidate domestic plant sites together with non-domestic external supply sources. External sources can supply either intermediate ammonia to domestic fertilizer plants or finished fertilizer directly to demand centers without incurring any domestic plant erection cost.
+
+At each domestic site, opening an ammonia plant incurs a site-specific fixed erection cost, and opening a fertilizer plant independently incurs its own site-specific fixed erection cost. Any domestic ammonia plant that is erected is uncapacitated (up to total system fertilizer demand) and can ship ammonia to any domestic site (including co-located fertilizer production at the same site) at a pair-specific unit production-and-shipping cost. Similarly, any domestic fertilizer plant that is erected is uncapacitated (up to total system fertilizer demand) and can ship finished fertilizer to any demand center at a pair-specific unit production-and-shipping cost, provided the total ammonia received at that domestic site from all sources (external and domestic) is at least the total finished fertilizer shipped out of that site. Each demand center must receive at least its required fertilizer demand from external and domestic sources combined. Shipment quantities are continuous and nonnegative.
+
+Determine which domestic ammonia and fertilizer plants to erect and the shipment quantities of ammonia and fertilizer so as to minimize the sum of fixed plant erection costs and variable production-and-shipping costs.
+
+Available input files (paths relative to working directory):
+- data/sources.csv — supply sources. Columns: source, is_domestic (1 for candidate domestic plant sites, 0 for external sources).
+- data/fixed_costs.csv — fixed erection costs at candidate domestic plant sites. Columns: plant, ammonia_fixed_cost, fertilizer_fixed_cost.
+- data/demand_centers.csv — regional fertilizer demand centers. Columns: demand_center, demand.
+- data/ammonia_costs.csv — unit production and shipping cost for ammonia from any source to any domestic plant site. Columns: source, plant, unit_cost.
+- data/fertilizer_costs.csv — unit production and shipping cost for finished fertilizer from any source to any demand center. Columns: source, demand_center, unit_cost.

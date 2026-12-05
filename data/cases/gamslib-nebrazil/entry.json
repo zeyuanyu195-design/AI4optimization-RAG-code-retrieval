@@ -1,0 +1,96 @@
+{
+ "case_id": "gamslib-nebrazil",
+ "source_dataset": "gamslib",
+ "source_id": "nebrazil (SEQ=87)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_nebrazil.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kutcher & Scandizzo, The Agricultural Economy of Northeast Brazil, Johns Hopkins University Press, 1981",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); regional LP 'brazil' evaluated on selected submodel zone z = {'agreste'} (5th and final independent zone solve in loop(zz, ...) over {west, sertao, southeast, east, agreste}, matching the exact final GDX objective 3385.4330327125485; the general formulation in build_model.py also reproduces the other four independent zone solves 7581.3506, 11987.0267, 5032.9791, and 1556.5940 when sel=1). Defining accounting variables (xprodl, rationr, regcon, adc, revliv, revexp, vscdef, cropcost, hlcost, rescost, vetcost, cps) are substituted directly.",
+  "objective": 3385.4330327125485,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "ZZ: five Northeast Brazil agro-ecological zones with selected submodel subset Z (sel=1)\nC: twenty crops with long-cycle (CL), export (CX), demanded (CN), and produced (CP) subsets\nF: seven farm types with zone-active FZ and sharecropping SH subsets\nS: three active soil qualities with cascading downgrading SW\nP: thirty-seven monoculture and intercropping activities\nR: three livestock feeding recipes\nM: twelve months\nI: three family consumption bundles\nO: eleven piecewise demand segments\nT: ten historical revenue years",
+  "parameters": "zone livestock prices, labor supplies, temporary/permanent wages, self-consumption values, and sharecropper plot sizes\nfarm counts, family worker equivalents, sharecropping flags, and MOTAD risk factors\nfarm land structures, long-cycle land commitment percentages, and fourth-year pasture credits\nstratified crop yields, monthly crop labor, and input technology costs\nlivestock land and ration requirements plus monthly pasture maintenance labor\nfamily consumption bundles\nreference demands, prices, expenditure shares, Engel elasticities, and Frisch-derived demand welfare segments\nstate-weighted historical crop revenue deviations",
+  "variables": "x_{a,e} >= 0 total and u_{a,e} >= 0 sharecropper cropping areas\nh_{r,e} >= 0 livestock heads by recipe\nw_{s,e} >= 0 downgraded land\nb_{i,e}, g_{i,e} >= 0 proprietor and sharecropper consumption bundle allocations\ns_{k,e}, q_{k,e} >= 0 proprietor and sharecropper crop sales\nn_e >= 0 sharecropper families\nd_{e,t}, v_{e,t} >= 0 annual positive and negative price-deviation variables\nbounded f_{e,m} >= 0 family labor, t_{e,m} >= 0 temporary labor, p_e >= 0 permanent workers\nr_{k,o} >= 0 regional demand segment weights and e_k >= 0 crop exports",
+  "objective": "maximize regional consumer-producer surplus minus MOTAD risk penalties (in million cruzeiros): area under segmented regional demand curves plus export, livestock, and self-consumption values minus cropping technology, livestock ration/veterinary, family/temporary/permanent labor costs, and risk-weighted mean absolute revenue deviations",
+  "constraints": "annual and long-cycle land balances with soil downgrading and fourth-year cotton pasture credits\nproprietor and sharecropper crop output balances with sharecropper retention and proprietor marketing margins\nfamily and sharecropper consumption bundle balances and sharecropper plot-size definitions\nmonthly proprietor, sharecropper, and regional labor supply-demand bounds\nannual MOTAD price-deviation identities\nsegmented regional demand and export market-clearing balances with convexity weights"
+ },
+ "tags": [
+  "agricultural economics",
+  "sector equilibrium",
+  "piecewise-linear demand",
+  "sharecropping",
+  "MOTAD risk programming",
+  "intercropping",
+  "livestock feeding",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank Northeast Brazil multi-zone agricultural sector LP (Kutcher & Scandizzo 1981); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n yl,tb,cr,fm,dm,lv,zn,pa=[[r[:k]+[float(x) for x in r[k:]] for r in read_csv_rows(f\"data/{f}.csv\")[1:]] for k,fs in ((4,\"yields tables\"),(2,\"crops farms demand livestock\"),(1,\"zones parameters\")) for f in fs.split()]\n dpm,fr,lpa,vet,mk,fw,sfs,pwf,pmx,pmn,nG=[v for _,v in pa]; nG=int(nG); T={k:[] for k,*_ in tb}\n for k,*r in tb: T[k].append(r)\n ZP={z:w for z,*w in zn}; CP={c:w for c,*w in cr}; CL=[c for c,v in CP.items() if \"L\" in v[0]]\n FM={(z,f):(n/1000,fs0,sh>0,ph) for z,f,n,fs0,sh,ph in fm}\n S=[s for s,_,_,a in T[\"so\"] if a]; DT={s:d for s,d,_,a in T[\"so\"] if a and d}\n LC={(z,s,f):v for z,s,f,v in T[\"ld\"] if s in S}; LCC={(z,s,c):v for z,s,c,v in T[\"lc\"]}; PFM={(s,p):v for s,p,_,v in T[\"pf\"]}\n DR={d:1 for _,_,d,_ in T[\"cb\"]}; CB={(c,z,d):v for c,z,d,v in T[\"cb\"]}\n YL={(c,p,s,z):v/1000 for c,p,s,z,v in yl}; P={p:1 for _,p,*_ in yl}\n LB={(p,z,m):v for p,z,m,v in T[\"lb\"]}; M={m:v for m,_,_,v in T[\"mo\"]}\n SW={(st,z):v for st,z,_,v in T[\"wt\"]}; TY={t:1 for _,_,t,_ in T[\"rv\"]}; CRV={(st,c,t):v for st,c,t,v in T[\"rv\"]}\n tx=sum(v[1] for v in CP.values()); CPL={(c,p) for c in CL for p in P if any(YL.get((c,p,s,z),0) and LCC.get((z,s,c),0) for s in S for z in ZP)}\n PL={p for _,p in CPL}; gv,gr=[],[]\n for z,(sel,plv,rls,tw,pw0,vsc,sps) in ZP.items():\n  if not sel: continue\n  FZ=[f for zz,f in FM if zz==z]; PZ=list({(p,s):1 for _,p,s,z0,_ in yl if z0==z}); R={r:w for z0,r,*w in lv if z0==z}\n  QD={c:(q,1000*p0) for c,z0,q,p0 in dm if z0==z}; CN=[c for c,(q,_) in QD.items() if q>0]\n  YX={c:[(x,y) for x in PZ if (y:=YL.get((c,x[0],x[1],z)))] for c in CP}; CPZ=[c for c,v in YX.items() if v]\n  pc={p:sum(v for p0,z0,_,v in T[\"tc\"] if p0==p and z0==z) for p in P}\n  sw=[(st,v) for (st,zz),v in SW.items() if zz==z]; wsz=sum(v for _,v in sw); dv={}\n  for c in CPZ:\n   rz=[sum(v*CRV.get((st,c,t),0) for st,v in sw)/wsz for t in TY]; rm=sum(rz)/len(TY)\n   for t,rv in (zip(TY,rz) if rm else ()): dv[c,t]=QD.get(c,(0,0))[1]*(rv/rm-1)\n  for f in FZ:\n   fn,fs0,sh,ph=FM[z,f]; U=(0,1)[:1+sh]\n   fv=[((0,x),None,-pc[x[0]]) for x in PZ]+[(r,None,plv-vet-v[2]) for r,v in R.items()]+[((u,d),None,vsc) for u in U for d in DR]+[((k,m),u,-w/dpm) for m in M for k,u,w in ((5,dpm*fn*fs0,fw),(6,None,tw))]+[(7,None,-pw0*pwf)]+[(k,None,0) for k in [(1,x) for x in PZ]*sh+[s for s in DT if LC.get((z,s,f))]+[(u,c) for u in U for c in CPZ]+[11]*sh]+([((k,t),None,-ph/len(TY)) for t in TY for k in (12,13)] if ph else [])\n   frw=[({(u,d):1 for d in DR}|({11:-1} if u else {}),\"=\",0 if u else fn) for u in U]\n   for s in S:\n    if a0:=LC.get((z,s,f)):\n     frw.append(({(0,(p,s)):(1 if p not in PL else -PFM.get((s,p),0)) for p,s0 in PZ if s0==s}|({s:1} if s in DT else {})|{s0:-1 for s0,d in DT.items() if d==s and LC.get((z,s0,f))}|{r:v[s!=\"medium\"] for r,v in R.items() if s!=\"good\"},\"<=\",(1-sum(LCC.get((z,s,c),0) for c in CL)/100)*fn*a0))\n     frw+=[(co,\"<=\",fn*a0*LCC.get((z,s,c),0)/100) for c in CL if (co:={(0,(p,s)):1 for p,s0 in PZ if s0==s and (c,p) in CPL})]\n   for c in CPZ:\n    sp,yx=CP[c][3],YX[c]\n    for u in U: frw.append(({(u,c):-1}|{(u,d):-CB.get((c,z,d),0) for d in DR}|({(1,x):(1-sp)*y for x,y in yx} if u else {(0,x):y for x,y in yx}|({(1,c):mk}|{(1,x):-(1-sp)*y for x,y in yx} if sh else {})),\">=\",0))\n   for m,lm in M.items():\n    lx=[(x,v) for x in PZ if (v:=LB.get((x[0],z,m)))]\n    frw.append(({(5,m):-1,(6,m):-1,7:-dpm}|{(0,x):v for x,v in lx}|{r:lpa+v[1]*lm for r,v in R.items()}|({(1,x):-v for x,v in lx} if sh else {}),\"<=\",0))\n    if sh: frw.append(({11:-dpm*sfs}|{(1,x):v for x,v in lx},\"<=\",0))\n   if sh: frw.append(({(1,x):1 for x in PZ}|{11:-sps},\"=\",0))\n   if ph: frw+=[({(12,t):-1,(13,t):1}|{(0,c):dv.get((c,t),0) for c in CPZ}|({(1,c):(1-mk)*dv.get((c,t),0) for c in CPZ} if sh else {}),\"=\",0) for t in TY]\n   gv+=[((z,f,k),u,o) for k,u,o in fv]; gr+=[({(z,f,k):v for k,v in c.items()},s,b) for c,s,b in frw]\n  gr+=[({(z,f,(6,m)):1/dpm for f in FZ}|{(z,f,7):1 for f in FZ}|{(z,f,11):sfs for f in FZ if FM[z,f][2]},\"<=\",rls) for m in M]\n  for c in CN:\n   q0,pr=QD[c]; g0,ex,eg,_=CP[c]; bs=ex/tx; bt=pr/q0/(-eg*(bs-(1-bs*eg)/fr)); al=pr-bt*q0\n   qs=[((pmx+(pmn-pmx)*g/(nG-1))*pr-al)/bt/1000 for g in range(nG)]; gv+=[((z,c,g),None,al*qs[g]+500*bt*qs[g]**2) for g in range(nG)]+([((z,c,\"x\"),None,pr)] if \"X\" in g0 else [])\n   gr+=[({(z,c,g):qs[g] for g in range(nG)}|({(z,c,\"x\"):1} if \"X\" in g0 else {})|{(z,f,(0,c)):-1 for f in FZ}|{(z,f,(1,c)):mk-1 for f in FZ if FM[z,f][2]},\"=\",0),({(z,c,g):1 for g in range(nG)},\"=\",1)]\n return dict(variables=[dict(name=str(k),type=\"continuous\",lb=0,ub=u) for k,u,_ in gv],objective=dict(sense=\"max\",coefficients={str(k):.001*o for k,_,o in gv if o},constant=0),constraints=[dict(name=f\"c{i}\",coefficients={str(k):v for k,v in c.items()},sense=s,rhs=b) for i,(c,s,b) in enumerate(gr)])\n",
+ "description": "A regional farm model plans crops, livestock, soil downgrading, sharecropping, consumption, labor, demand, and exports on selected zones (sel = 1), maximizing consumer-producer surplus minus risk.\n\nFarms hold active soils (good, medium, pasture) with cascading downgrading. Long-cycle crops commit fixed shares, capping long-cycle activities (crops with positive share), reducing annual cropland, and crediting fourth-year pasture. Sharecropping farms (sh = 1) allot sps-ha plots to sharecroppers keeping 1 - spr of output, supplying sfs workers, and selling via proprietors (retaining mktmarg); both pick bundle mixes valued at vsc. Monthly crop and livestock labor uses bounded family, temporary, and permanent labor (wage pwf * pw0) within supply rls; sales split between exports and Frisch-segmented demand (nG steps between pmx and pmn), penalizing state-weighted revenue deviations where phi > 0.\n\nAvailable input files (under data/):\n- zones.csv (zone, sel, plv, rls, tw, pw0, vsc, sps); crops.csv (crop, grp, ex, eg, spr); farms.csv (zone, farm, fn0, fs, sh, phi)\n- yields.csv (crop, act, land, zone, y0); demand.csv (crop, zone, qd, p0); livestock.csv (zone, rec, med, pas, rat); tables.csv (kind, a, b, c, val); parameters.csv (parameter, value)\n",
+ "mathematical_model": "Sets\n- ZZ (zones, Z={sel=1}); C (crops: CL, CX, CN, CP); F (farms: FZ, SH); S (tables: so, SW)\n- P (yields: XP, Lₖ); R (livestock); M, I, T (tables: mo, cb, rv); O={0..nG-1}\n\nParameters\n- Scalars (parameters); zone, farm, crop, yield, livestock inputs (zones, farms, crops, yields, livestock)\n- Derived land, cycle, bundle, labor, cost, Frisch-step, and risk coefficients (tables, demand)\n\nVariables (≥0; z∈Z omitted; u,g,q,n on SH, w on SW, eₖ on CX)\n- xₐₑ,uₐₑ(XP), hᵣₑ(R), wₛₑ(S), bᵢₑ,gᵢₑ(I), sₖₑ,qₖₑ(CP), nₑ, dₑₜ,vₑₜ(T), fₑₘ≤Fₑ, tₑₘ(M), pₑ ∀e∈FZ; rₖₒ(O), eₖ ∀k∈CN\n\nObjective\n- max Σ_Z [Σₖ(Σₒ wsₖₒ rₖₒ + 0.001 prₖ eₖ) + 0.001 Σₑ(Σᵣ(plv-vet-ratᵣ)hᵣₑ + vsc Σᵢ(bᵢₑ+gᵢₑ) - Σₐ pcₐ xₐₑ - Σₘ(fw·fₑₘ+tw·tₑₘ)/dpm - pw·pₑ - (φₑ/|T|)Σₜ(dₑₜ+vₑₜ))]\n\nConstraints (∀z∈Z)\n- Σₐ cₐ xₐₑ + wₛₑ - w⁻ₛₑ + Σᵣ lioₛᵣ hᵣₑ ≤ (1-lcctₛ)fnₑ Lₛₑ ∀e∈FZ, s∈S (Lₛₑ>0)\n- Σ_Lₖ xₐₑ ≤ fnₑ Lₛₑ lccₛₖ/100 ∀e∈FZ, s∈S, k∈CL (active); Σᵢ bᵢₑ = fnₑ ∀e∈FZ\n- Σₐ yₖₐ(xₐₑ - (1-sprₖ)uₐₑ) + mk·qₖₑ - sₖₑ - Σᵢ cbₖᵢ bᵢₑ ≥ 0 ∀e∈FZ, k∈CP\n- (1-sprₖ)Σₐ yₖₐ uₐₑ - qₖₑ - Σᵢ cbₖᵢ gᵢₑ ≥ 0 ∀e∈SH, k∈CP\n- Σₐ lbₐₘ(xₐₑ - uₐₑ) + Σᵣ llᵣₘ hᵣₑ - fₑₘ - tₑₘ - dpm·pₑ ≤ 0 ∀e∈FZ, m∈M\n- Σₐ lbₐₘ uₐₑ ≤ dpm·sfs·nₑ ∀m, Σₐ uₐₑ = sps·nₑ, Σᵢ gᵢₑ = nₑ ∀e∈SH\n- Σₑ(tₑₘ/dpm + pₑ + sfs·nₑ) ≤ rls ∀m∈M; Σₖ dvₖₜ(sₖₑ + (1-mk)qₖₑ) - dₑₜ + vₑₜ = 0 ∀e∈FZ(φₑ>0), t∈T\n- Σₒ qsₖₒ rₖₒ + eₖ - Σₑ(sₖₑ + (1-mk)qₖₑ) = 0, Σₒ rₖₒ = 1 ∀k∈CN\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 296,
+    "num_constraints": 111,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3385.4330327125485,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3385.4330327125485,
+    "original": 3385.4330327125485,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 399,
+    "model": 727,
+    "code": 2860,
+    "total": 3986
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/crops.csv": "de2303475ee38068b53f3d59c11be6b876e19b1564dd809dbd94937bbd216d9c",
+   "data/demand.csv": "5a0c9edac16e98892da319625bf5aca7a9d4df0ae245a5fff5c227ff09b764e3",
+   "data/farms.csv": "a78407b76db7e351e491454329c39200153c503a2fb195acedd327e05a94d91d",
+   "data/livestock.csv": "26bff3cf496316319ab1d02b79dc0f4bb93799bf9c2da0cfb62f2b7cde925ae6",
+   "data/parameters.csv": "84e6c1085130b376dedeb0489536dff3651c3048c2c68c5dabf3b6ac8cd039d6",
+   "data/tables.csv": "18426deae35f2a5478e00b27e879f248c23bb90b9d7aaa35232d57b06c3b28b8",
+   "data/yields.csv": "1916eec97a90d047a65cae8c7070b3032014b3ad72d10c1a64bbdbd27c1d0e21",
+   "data/zones.csv": "24709ae48d800278e8a0ab5d190e6cff66c4afb18a502521fd65dd06a7ff5353"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,94 @@
+{
+ "case_id": "gurobi_examples-workforce_scheduling",
+ "source_dataset": "gurobi_examples",
+ "source_id": "workforce/workforce_scheduling.ipynb (workforce5 hierarchical fairness MILP, reltol=0.2)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/workforce",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license) with MIPGap=0 running the notebook's hierarchical multi-objective model workforce5 (priority 2: min totSlack -> Opt(totSlack) = 6.0 with reltol = 0.2; priority 1: min maxShift - minShift -> 1.0 at totSlack = 7.0 <= 1.2 * 6.0). Since shifts are uncoupled in the primary problem, Opt(totSlack) = sum_s max(0, requirement_s - |A_s|) is computed in closed form in build_model and the DSL encodes the notebook's exact Stage-2 fairness MILP (Equations 1, 3, 4, 5, 6, 7) -> 1.0 (original/gurobi_log.txt, original/run_summary.json)",
+  "objective": 1.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "S: daily shifts across the two-week planning horizon\nW: employed workers\nA subseteq W x S: feasible (worker, shift) availability pairs, with shift availability slices A_s and worker shift slices S_w",
+  "parameters": "r_s: required headcount on shift s in S\ntau: allowed relative increase above minimum temporary staffing (rel_tol)\nS^* = sum_{s in S} max(0, r_s - |A_s|): derived minimum total extra temporary workers from the primary staffing objective",
+  "variables": "x_{w,s} in {0, 1} binary: 1 if employed worker w works shift s, for all (w, s) in A\nSlack_s >= 0 continuous: extra temporary agency workers hired on shift s, for all s in S\ntotSlack >= 0 continuous: total extra temporary workers hired\nTotShifts_w >= 0 continuous: total shifts assigned to worker w, for all w in W\nminShift >= 0, maxShift >= 0 continuous: minimum and maximum shifts worked among employed workers",
+  "objective": "minimize workload imbalance spread maxShift - minShift across employed workers",
+  "constraints": "shift coverage: sum_{w in A_s} x_{w,s} + Slack_s = r_s for all s in S\ntotal temporary workers and relative tolerance cap: totSlack = sum_{s in S} Slack_s and totSlack <= (1 + tau) * S^*\nworker workload accounting: TotShifts_w = sum_{s in S_w} x_{w,s} for all w in W\nmin-max fairness envelope: minShift <= TotShifts_w <= maxShift for all w in W"
+ },
+ "tags": [
+  "workforce scheduling",
+  "shift assignment",
+  "workload balancing",
+  "min-max fairness",
+  "hierarchical multi-objective",
+  "temporary staffing slack",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched007",
+   "assign1-5-8"
+  ],
+  "verdict": "clear",
+  "note": "7-worker, 14-shift two-week restaurant workforce scheduling tutorial MILP (workforce5); standard shift-coverage and min-max fairness mechanism only, unrelated to MIPLIB-NL test instances"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    sh_rows = read_csv(\"data/shifts.csv\")\n    wk_rows = read_csv(\"data/workers.csv\")\n    av_rows = read_csv(\"data/availability.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    rel_tol = par[\"rel_tol\"]\n\n    S = [r[\"shift\"] for r in sh_rows]\n    req = {r[\"shift\"]: float(r[\"requirement\"]) for r in sh_rows}\n    W = [r[\"worker\"] for r in wk_rows]\n    A = [(r[\"worker\"], r[\"shift\"]) for r in av_rows]\n\n    av_by_s = {s: [] for s in S}\n    av_by_w = {w: [] for w in W}\n    for w, s in A:\n        av_by_s[s].append(w)\n        av_by_w[w].append(s)\n\n    opt_slack = sum(max(0.0, req[s] - len(av_by_s[s])) for s in S)\n\n    x = {(w, s): f\"x[{w},{s}]\" for w, s in A}\n    sl = {s: f\"Slack[{s}]\" for s in S}\n    ts = {w: f\"TotShifts[{w}]\" for w in W}\n\n    V = [{\"name\": x[w, s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for w, s in A]\n    V += [{\"name\": sl[s], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for s in S]\n    V.append({\"name\": \"totSlack\", \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n    V += [{\"name\": ts[w], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for w in W]\n    V.append({\"name\": \"minShift\", \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n    V.append({\"name\": \"maxShift\", \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n\n    obj = {\"maxShift\": 1.0, \"minShift\": -1.0}\n\n    cons = []\n    for s in S:\n        co = {x[w, s]: 1.0 for w in av_by_s[s]}\n        co[sl[s]] = 1.0\n        cons.append({\"name\": f\"shiftRequirement[{s}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": req[s]})\n\n    co_tot = {sl[s]: -1.0 for s in S}\n    co_tot[\"totSlack\"] = 1.0\n    cons.append({\"name\": \"totSlack_def\", \"coefficients\": co_tot, \"sense\": \"=\", \"rhs\": 0.0})\n    cons.append({\"name\": \"totSlack_tol\", \"coefficients\": {\"totSlack\": 1.0}, \"sense\": \"<=\", \"rhs\": (1.0 + rel_tol) * opt_slack})\n\n    for w in W:\n        co_w = {x[w, s]: -1.0 for s in av_by_w[w]}\n        co_w[ts[w]] = 1.0\n        cons.append({\"name\": f\"totShifts[{w}]\", \"coefficients\": co_w, \"sense\": \"=\", \"rhs\": 0.0})\n        cons.append({\"name\": f\"minShift_ub[{w}]\", \"coefficients\": {\"minShift\": 1.0, ts[w]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n        cons.append({\"name\": f\"maxShift_lb[{w}]\", \"coefficients\": {\"maxShift\": 1.0, ts[w]: -1.0}, \"sense\": \">=\", \"rhs\": 0.0})\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": cons}\n",
+ "description": "A service business plans daily shift staffing over a multi-day horizon using a pool of equally skilled employed workers supplemented by temporary agency workers. There is one shift per workday, and each shift `s` requires `requirement` total workers. Employed workers can only be assigned to shifts for which they are listed in the `availability` table (at most once per shift), while any remaining staffing shortfall on shift `s` is covered by hiring non-negative extra temporary workers `Slack[s]`.\n\nThe business follows a two-priority hierarchical policy with relative degradation tolerance `rel_tol`. The primary priority minimizes total hired temporary workers `totSlack = sum_s Slack[s]`. Because employed workers have no per-worker shift caps in the primary problem, each shift decouples and the minimum achievable total temporary staffing `Opt(totSlack)` equals the sum over all shifts `s` of `max(0, requirement[s] - |A_s|)`, where `|A_s|` is the number of employed workers available for shift `s`.\n\nAllowing total temporary workers `totSlack` to exceed `Opt(totSlack)` by at most fraction `rel_tol` — that is, enforcing `totSlack <= (1 + rel_tol) * Opt(totSlack)` — the secondary fairness problem assigns available employed workers to shifts so as to balance workloads. Specifically, let `TotShifts[w]` be the total number of shifts worked by employed worker `w`, with `minShift <= TotShifts[w] <= maxShift` for every worker `w`. Minimize the workload spread `maxShift - minShift` across all employed workers while satisfying every shift's staffing requirement and the primary temporary-worker tolerance cap.\n\nAvailable input files (paths relative to working directory):\n- data/shifts.csv — daily shifts and staffing requirements. Columns: shift, requirement.\n- data/workers.csv — employed workers and daily wage rates. Columns: worker, pay.\n- data/availability.csv — feasible `(worker, shift)` pairs indicating when each employed worker is available. Columns: worker, shift.\n- data/parameters.csv — scalar parameters (parameter, value): rel_tol.\n",
+ "mathematical_model": "Sets\n- S: scheduled daily shifts (data/shifts.csv: shift)\n- W: employed workers (data/workers.csv: worker)\n- A ⊆ W × S: available (worker, shift) pairs (data/availability.csv: worker, shift)\n- A_s = {w ∈ W : (w, s) ∈ A} for s ∈ S; S_w = {s ∈ S : (w, s) ∈ A} for w ∈ W\n\nParameters\n- r_s: number of workers required on shift s ∈ S (data/shifts.csv: requirement)\n- τ: relative degradation tolerance on minimum temporary staffing (data/parameters.csv: rel_tol)\n- S^* = Σ_{s∈S} max(0, r_s − |A_s|): exact minimum total temporary workers from the primary objective\n\nVariables\n- x_{w,s} ∈ {0, 1}, binary: 1 if employed worker w is assigned to shift s, ∀ (w, s) ∈ A\n- Slack_s ≥ 0, continuous: extra temporary workers hired for shift s, ∀ s ∈ S\n- totSlack ≥ 0, continuous: total temporary workers hired across all shifts\n- TotShifts_w ≥ 0, continuous: total shifts assigned to employed worker w, ∀ w ∈ W\n- minShift ≥ 0, maxShift ≥ 0, continuous: lower and upper bounds on shifts worked across employed workers\n\nObjective\n- min maxShift − minShift\n\nConstraints\n- Shift staffing requirement: Σ_{w∈A_s} x_{w,s} + Slack_s = r_s, ∀ s ∈ S\n- Total temporary workers: totSlack − Σ_{s∈S} Slack_s = 0\n- Primary-objective relative tolerance cap: totSlack ≤ (1 + τ) · S^*\n- Worker shift count: TotShifts_w − Σ_{s∈S_w} x_{w,s} = 0, ∀ w ∈ W\n- Minimum and maximum workload bounds: minShift − TotShifts_w ≤ 0 and maxShift − TotShifts_w ≥ 0, ∀ w ∈ W\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 96,
+    "num_constraints": 37,
+    "num_integer": 72
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1.0,
+    "original": 1.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 595,
+    "model": 563,
+    "code": 1153,
+    "total": 2311
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/availability.csv": "1e8e66fa6e2234fb5742a16f5b41c84b62c0298791665126cf320f93db3d7463",
+   "data/parameters.csv": "98c3afae9d10f57df853c185482783ade53fff85d1af5049fb51c555bc0f1627",
+   "data/shifts.csv": "a9b1448f7348b8f2aebc14cfeabc11424ab5d5e8253f5dc7932def796c1b4e09",
+   "data/workers.csv": "560aaa5782146c65671fa8ecf3e82185a7af479e899973e3c93f368a4e1e13bf"
+  }
+ }
+}

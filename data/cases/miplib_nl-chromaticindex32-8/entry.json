@@ -1,0 +1,89 @@
+{
+ "case_id": "miplib_nl-chromaticindex32-8",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "chromaticindex32-8",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/chromaticindex32-8",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 4.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "K = {0, ..., n - 1}: chained 12-unit server clusters\nV = {0, ..., 12n - 1}: processing unit vertices v\nE: undirected intra-cluster loop/bridge edges and inter-cluster trunk edges e, with incident edge sets delta(v)\nC = {0, ..., Delta}: candidate wavelength channels c under Vizing upper bound Delta + 1 (Delta = 3)",
+  "parameters": "n: number of 12-unit server clusters in the chained cubic-like snark network\nDelta = max_{v in V} |delta(v)|: maximum vertex degree defining candidate channel pool size Delta + 1",
+  "variables": "x_{e,c} in {0, 1}: binary variable equal to 1 if edge e is assigned channel c, for all e in E, c in C\nu_c in {0, 1}: binary variable equal to 1 if channel c is used by at least one edge, for all c in C",
+  "objective": "Minimize total number of distinct communication channels used: min sum_{c in C} u_c",
+  "constraints": "Exact edge coloring: sum_{c in C} x_{e,c} = 1 for all e in E\nIncident edge conflict and channel activation: sum_{e in delta(v)} x_{e,c} <= u_c for all v in V, c in C"
+ },
+ "tags": [
+  "edge coloring",
+  "chromatic index",
+  "wavelength assignment",
+  "graph coloring",
+  "combinatorial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "chromaticindex"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    params = {r[\"parameter\"]: int(round(float(r[\"value\"]))) for r in read_csv(\"data/parameters.csv\")}\n    n = params[\"n\"]\n\n    raw_edges = []\n    c7 = [0, 1, 2, 3, 4, 5, 6]\n    c5 = [7, 9, 11, 8, 10]\n    common = [(0, 7), (2, 8), (5, 10), (6, 11)]\n\n    for k in range(n):\n        base = 12 * k\n        for i in range(len(c7)):\n            a, b = base + c7[i], base + c7[(i + 1) % len(c7)]\n            raw_edges.append((a, b) if a < b else (b, a))\n        for i in range(len(c5)):\n            a, b = base + c5[i], base + c5[(i + 1) % len(c5)]\n            raw_edges.append((a, b) if a < b else (b, a))\n        for ul, vl in common:\n            a, b = base + ul, base + vl\n            raw_edges.append((a, b) if a < b else (b, a))\n        a, b = (base + 4, base + 9) if k == 0 else (base + 3, base + 9)\n        raw_edges.append((a, b) if a < b else (b, a))\n        if k > 0:\n            a, b = base + 4, 12 * (k - 1) + 1\n            raw_edges.append((a, b) if a < b else (b, a))\n\n    edges = sorted(set(raw_edges))\n    adj = {}\n    for e in edges:\n        u_node, v_node = e\n        if u_node not in adj:\n            adj[u_node] = []\n        if v_node not in adj:\n            adj[v_node] = []\n        adj[u_node].append(e)\n        adj[v_node].append(e)\n\n    max_deg = max(len(adj[v]) for v in adj)\n    colors = list(range(max_deg + 1))\n\n    x = {(e, c): f\"x_{e}_{c}\" for e in edges for c in colors}\n    u = {c: f\"u_{c}\" for c in colors}\n\n    variables = [{\"name\": x[e, c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for e in edges for c in colors]\n    variables += [{\"name\": u[c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for c in colors]\n\n    objective = {\"sense\": \"min\", \"coefficients\": {u[c]: 1.0 for c in colors}, \"constant\": 0}\n\n    constraints = []\n    for e in edges:\n        constraints.append({\"name\": f\"edge_color_{e}\", \"coefficients\": {x[e, c]: 1.0 for c in colors}, \"sense\": \"=\", \"rhs\": 1.0})\n    for v in adj:\n        for c in colors:\n            co = {x[e, c]: 1.0 for e in adj[v]}\n            co[u[c]] = -1.0\n            constraints.append({\"name\": f\"vertex_{v}_color_{c}\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A computing center is deploying an interconnection network across `n` server clusters indexed `0..n-1` (corresponding to clusters `1..n`), where each cluster contains `12` processing units labeled `0..11` (global vertex ID `12*k + u` for local unit `u` in cluster `k`). Differences in unit cooling methods and cable installation costs per meter do not affect channel assignment rules.\n\nWithin every cluster `k`:\n- A primary 7-unit loop connects local units `0-1-2-3-4-5-6-0`.\n- A secondary 5-unit loop connects local units `7-9-11-8-10-7`.\n- Internal bridge links connect local pairs `(0, 7)`, `(2, 8)`, `(5, 10)`, and `(6, 11)`.\n- In prototype cluster `k = 0`, an additional internal bridge connects `(4, 9)`; in every standard cluster `k >= 1`, that bridge instead connects `(3, 9)`.\n\nAcross clusters, for every `k >= 1`, an inter-cluster trunk link connects local unit `4` of cluster `k` to local unit `1` of cluster `k - 1`.\n\nEvery undirected network link in this simple graph must be assigned a communication channel (color) such that no two links incident to the same processing unit share the same channel. Because the constructed graph has maximum vertex degree `Delta = 3`, Vizing's theorem guarantees an upper bound of `Delta + 1` candidate channels. Determine an edge-channel assignment that minimizes the total number of distinct channels used across the network.\n\nAvailable input files:\n- `data/parameters.csv` — scalar parameter table with columns `parameter, value` containing `n` (number of 12-unit server clusters).\n",
+ "mathematical_model": "Sets\n- `K = {0, ..., n - 1}`: server clusters (`data/parameters.csv`: `n`)\n- `V = {0, ..., 12n - 1}`: processing units `v = 12k + u` (`k in K`, `u in {0, ..., 11}`)\n- `E`: undirected network links `e = (u, v)` (`u < v`) generated per `k in K` from primary cycle `(0,1,2,3,4,5,6)`, secondary cycle `(7,9,11,8,10)`, bridges `{(0,7), (2,8), (5,10), (6,11)}`, cluster-specific bridge `(4,9)` if `k = 0` else `(3,9)`, and inter-cluster trunk `(12(k-1)+1, 12k+4)` for `k >= 1`\n- `delta(v) subset E`: set of links incident to vertex `v in V`\n- `C = {0, ..., Delta}`: candidate channels `c`, where `Delta = max_{v in V} |delta(v)| = 3` (Vizing upper bound `Delta + 1` colors)\n\nParameters\n- `n`: number of 12-unit server clusters (`data/parameters.csv`: `n`)\n\nVariables\n- `x_{e,c} in {0, 1}`: binary variable equal to 1 if link `e` is assigned channel `c`, for all `e in E, c in C`\n- `u_c in {0, 1}`: binary variable equal to 1 if channel `c` is used by at least one link, for all `c in C`\n\nObjective\n- Minimize the number of distinct channels used:\n  `min sum_{c in C} u_c`\n\nConstraints\n- Single channel per link: `sum_{c in C} x_{e,c} = 1`, for all `e in E`\n- Conflict-free incidence and channel activation: `sum_{e in delta(v)} x_{e,c} - u_c <= 0`, for all `v in V, c in C`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 2304,
+    "num_constraints": 2111,
+    "num_integer": 2304
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4.0,
+    "elapsed_seconds": 9.16,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4.0,
+    "original": 4.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 444,
+    "model": 532,
+    "code": 904,
+    "total": 1880
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "9e369e15ac7885f6304e82c47ed11fb4ca5dc4f43d7f67d41ae4b05dbe9c888c"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

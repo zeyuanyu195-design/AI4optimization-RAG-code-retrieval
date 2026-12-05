@@ -1,0 +1,10 @@
+An oil refinery manufactures several grades of motor fuel (such as gasolines and diesel) by purchasing and blending multiple types of crude oil on a daily basis. Each crude oil type has a maximum daily purchase availability (in barrels), a purchase price per barrel, an octane rating, and a lead concentration rating. Each finished fuel grade has a baseline daily customer demand (in barrels), a unit selling price per barrel, a minimum required blend octane rating, and a maximum allowable blend lead rating.
+
+The refinery can also spend money on product-specific advertising: every monetary unit spent advertising a given fuel grade increases daily customer demand for that grade by a fixed number of barrels (`advert_return`). Refining incurs a constant transformation cost (`production_cost`) per barrel of crude oil blended into finished fuel, and total daily volume blended across all crude oils and fuel grades cannot exceed the refinery's maximum daily processing capacity (`production_max`). Quality ratings blend linearly by volume: for each fuel grade, the volume-weighted average octane rating of the crude oils blended into it must be at least its minimum octane rating, and the volume-weighted average lead rating must not exceed its maximum lead rating. Total daily output of each fuel grade must equal its baseline demand plus the demand induced by advertising for that grade.
+
+Decide the nonnegative barrel quantities of each crude oil blended into each fuel grade and the nonnegative advertising expenditure on each fuel grade so as to maximize daily net profit (total fuel sales revenue minus crude oil purchase costs, refining transformation costs, and advertising expenditures).
+
+Available input files (paths relative to working directory):
+- data/gasolines.csv — one row per finished fuel grade. Columns: gasoline, demand, price, octane, lead.
+- data/crude_oils.csv — one row per crude oil type. Columns: oil, capacity, price, octane, lead.
+- data/parameters.csv — scalar refinery parameters. Columns: parameter, value. Contains production_cost, production_max, and advert_return.

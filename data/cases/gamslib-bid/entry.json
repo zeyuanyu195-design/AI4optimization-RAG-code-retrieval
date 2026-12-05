@@ -1,0 +1,89 @@
+{
+ "case_id": "gamslib-bid",
+ "source_dataset": "gamslib",
+ "source_id": "bid (SEQ=19)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_bid.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Bracken & McCormick, Selected Applications of Nonlinear Programming (1968), pp. 28-36",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; MIP model bideval (defining cost variable c substituted into objective)",
+  "objective": 15210109.512,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "V: candidate vendors\nS: ordered volume discount segments\nVS: offered (vendor, segment) bid brackets",
+  "parameters": "R: required total quantity\nf0_vs: initial setup fee\np_vs: incremental unit price in bracket (v,s)\nqmin_vs, qmax_vs: bracket quantity limits\nderived cumulative intercept f_vs rippled across consecutive offered brackets",
+  "variables": "x_vs >= 0 continuous: total units purchased from vendor v under bracket s\ny_vs binary: 1 if bracket (v,s) is selected",
+  "objective": "minimize total procurement cost sum_{(v,s) in VS} (p_vs x_vs + f_vs y_vs)",
+  "constraints": "exact total purchase requirement\npurchase quantity bounded between qmin_vs y_vs and qmax_vs y_vs on every offered bracket\nat most one volume bracket selected per vendor"
+ },
+ "tags": [
+  "bid evaluation",
+  "procurement",
+  "piecewise-linear cost",
+  "quantity discounts",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Bracken & McCormick (1968) multi-vendor piecewise-linear quantity-discount bid evaluation MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    V = [r[\"vendor\"] for r in read_csv(\"data/vendors.csv\")]\n    S = [r[\"segment\"] for r in read_csv(\"data/segments.csv\")]\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    req = params[\"requirement\"]\n\n    setup, price, qmin, qmax, VS = {}, {}, {}, {}, []\n    for r in read_csv(\"data/bids.csv\"):\n        vs = (r[\"vendor\"], r[\"segment\"])\n        qm = float(r[\"q_max\"])\n        if qm > 0:\n            VS.append(vs)\n            setup[vs] = float(r[\"setup\"])\n            price[vs] = float(r[\"price\"])\n            qmin[vs] = float(r[\"q_min\"])\n            qmax[vs] = qm\n\n    vs_set = set(VS)\n    for v in V:\n        for s_cur, s_nxt in zip(S, S[1:]):\n            if (v, s_cur) in vs_set and (v, s_nxt) in vs_set:\n                setup[v, s_nxt] = setup[v, s_cur] + qmax[v, s_cur] * (price[v, s_cur] - price[v, s_nxt])\n\n    x = {vs: f\"pl[{vs[0]},{vs[1]}]\" for vs in VS}\n    y = {vs: f\"plb[{vs[0]},{vs[1]}]\" for vs in VS}\n\n    variables = [{\"name\": x[vs], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for vs in VS]\n    variables.extend([{\"name\": y[vs], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for vs in VS])\n\n    obj_coeff = {}\n    for vs in VS:\n        obj_coeff[x[vs]] = price[vs]\n        if setup[vs] != 0.0:\n            obj_coeff[y[vs]] = setup[vs]\n    objective = {\"sense\": \"min\", \"coefficients\": obj_coeff, \"constant\": 0.0}\n\n    constraints = [{\n        \"name\": \"demand\",\n        \"coefficients\": {x[vs]: 1.0 for vs in VS},\n        \"sense\": \"=\",\n        \"rhs\": req,\n    }]\n    for vs in VS:\n        c_min = {x[vs]: 1.0}\n        if qmin[vs] != 0.0:\n            c_min[y[vs]] = -qmin[vs]\n        constraints.append({\"name\": f\"minpl[{vs[0]},{vs[1]}]\", \"coefficients\": c_min, \"sense\": \">=\", \"rhs\": 0.0})\n        constraints.append({\n            \"name\": f\"maxpl[{vs[0]},{vs[1]}]\",\n            \"coefficients\": {x[vs]: 1.0, y[vs]: -qmax[vs]},\n            \"sense\": \"<=\",\n            \"rhs\": 0.0,\n        })\n    for v in V:\n        v_segs = [vs for vs in VS if vs[0] == v]\n        if v_segs:\n            constraints.append({\n                \"name\": f\"oneonly[{v}]\",\n                \"coefficients\": {y[vs]: 1.0 for vs in v_segs},\n                \"sense\": \"<=\",\n                \"rhs\": 1.0,\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A company solicits bids from multiple vendors to procure an exact required total quantity of an item. Each vendor offers one or more contiguous volume segments (brackets) over which incremental unit prices apply. Every offered vendor–segment bracket specifies a minimum total purchase quantity, a positive maximum total purchase quantity, a marginal unit price within that bracket, and an initial setup charge recorded on the first bracket.\n\nBecause unit prices on higher brackets apply incrementally above the previous bracket's upper limit, the effective fixed intercept of any consecutive offered segment s+1 of a vendor equals the effective fixed intercept of segment s plus the upper quantity limit of segment s multiplied by the unit price drop from segment s to segment s+1. Under this piecewise-linear cost structure, purchasing a total quantity within bracket (v, s) incurs the bracket's effective fixed intercept plus its marginal unit price times the total quantity purchased from vendor v.\n\nAt most one volume segment may be selected per vendor, and if a segment is selected, the purchase quantity on that segment must lie between its minimum and maximum limits (otherwise zero is purchased on that segment). Purchase quantities may be fractional. Determine which vendor brackets to activate and how many units to purchase on each so that total purchases exactly match the company's requirement at minimum total procurement cost.\n\nAvailable input files (paths relative to working directory):\n- data/vendors.csv — candidate vendors. Columns: vendor.\n- data/segments.csv — ordered volume segment labels. Columns: segment.\n- data/bids.csv — offered vendor–segment brackets (only pairs with positive q_max). Columns: vendor, segment, setup, price, q_min, q_max.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains requirement.\n",
+ "mathematical_model": "Sets\n- V: vendors (data/vendors.csv: vendor)\n- S: ordered volume segments (data/segments.csv: segment), with successor s+1 in S\n- VS = {(v, s) ∈ V × S : q^{max}_{v,s} > 0}: offered vendor–segment bid brackets (data/bids.csv: vendor, segment)\n\nParameters\n- R: total required purchase quantity (data/parameters.csv: requirement)\n- f^0_{v,s}: initial setup cost recorded on bracket (v, s) (data/bids.csv: setup)\n- p_{v,s}: marginal unit price on bracket (v, s) (data/bids.csv: price)\n- q^{min}_{v,s}, q^{max}_{v,s}: minimum and maximum purchase quantities on bracket (v, s) (data/bids.csv: q_min, q_max)\n- f_{v,s}: effective segment intercept rippled sequentially along S: initialized at f_{v,s} = f^0_{v,s}, and for each s ∈ S with (v, s) ∈ VS and (v, s+1) ∈ VS, updated via f_{v,s+1} = f_{v,s} + q^{max}_{v,s} · (p_{v,s} − p_{v,s+1})\n\nVariables\n- x_{v,s} ≥ 0, continuous: purchase quantity on bracket (v, s), ∀ (v, s) ∈ VS\n- y_{v,s} ∈ {0, 1}: 1 if bracket (v, s) is selected, ∀ (v, s) ∈ VS\n\nObjective\n- min Σ_{(v,s) ∈ VS} (p_{v,s} · x_{v,s} + f_{v,s} · y_{v,s})\n\nConstraints\n- Total requirement: Σ_{(v,s) ∈ VS} x_{v,s} = R\n- Segment lower bound: x_{v,s} ≥ q^{min}_{v,s} · y_{v,s}, ∀ (v, s) ∈ VS\n- Segment upper bound: x_{v,s} ≤ q^{max}_{v,s} · y_{v,s}, ∀ (v, s) ∈ VS\n- At most one segment per vendor: Σ_{s : (v,s) ∈ VS} y_{v,s} ≤ 1, ∀ v ∈ V\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 18,
+    "num_constraints": 24,
+    "num_integer": 9
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 15210109.511998003,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 15210109.511998003,
+    "original": 15210109.512,
+    "abs_diff": 1.996755599975586e-06
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 442,
+    "model": 648,
+    "code": 953,
+    "total": 2043
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bids.csv": "2073073491828ebc46d1b06bb7ec9bece93d3e859d7d8c3ae06e987a118f2323",
+   "data/parameters.csv": "9076afc588fe62f4bb1106ab167638ca15ea7f246ca1b22b4c4dcf063307f28d",
+   "data/segments.csv": "c21584f8d95f55035d5ff2953804c8d1791bc6da914b5305f2f11e048821e712",
+   "data/vendors.csv": "1dfa91ef63d2557ed625a1a80ead8d9ec0325b0d9a87cb84bc832390a18248e2"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

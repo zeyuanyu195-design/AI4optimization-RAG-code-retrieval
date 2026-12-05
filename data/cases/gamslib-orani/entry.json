@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-orani",
+ "source_dataset": "gamslib",
+ "source_id": "orani (SEQ=40)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_orani.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kendrick (1984), Style in Multisector Modeling",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model orani minimizing consumer price index rate of change pc",
+  "objective": -1.6032072084780773,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "C: commodities (agricultural food, manufacturing clothing)\nI: industries (agriculture, manufacturing)\nS: domestic and imported commodity sources\nF: labor and capital primary factors",
+  "parameters": "base-period social accounting flows amc(c,s,account) across industries, household families, exports, and import duties, factor inputs amf(f,i), multi-product outputs amq(c,i), household income elasticities epsilon(c,s), export demand elasticities gamma(c), employment shares wl(i), wage indexation parameter theta, exogenous percentage-change policy/shock values, and derived Johansen expenditure, cost, revenue, demand, and compensated/uncompensated elasticity matrices",
+  "variables": "52 free continuous percentage-change (and trade-balance) variables across prices (p, pc, pk, px, pm, w), quantities (q, x, z, cn, cr, k, kappa, li, l, e, et, mt, b), and policy/shift instruments (df, phi, t, v, ws, ye), with 13 exogenous closure variables fixed to given shock values",
+  "objective": "minimize percentage rate of change of the consumer price index pc",
+  "constraints": "Johansen-linearized household demand, export demand, multi-product industry supply, CES intermediate and primary factor demands, zero-profit industry pricing, export/import price parity, domestic commodity, labor, and capital market clearing, aggregate import/export and trade balance, CPI definition, wage indexation, real consumption, and upper bound on pc"
+ },
+ "tags": [
+  "macroeconomic modeling",
+  "Johansen linearized CGE",
+  "multisector",
+  "international trade",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Miniature ORANI 78 Australian multisector Johansen LP (Kendrick 1984); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cm, ind, cs, iof, oa, ex, pa = [\n        read_csv_rows(f\"data/{f}.csv\")[1:]\n        for f in (\"commodities\", \"industries\", \"demands\", \"io_flows\", \"outputs\", \"exogenous\", \"parameters\")\n    ]\n    par = {k: float(v) for k, v in pa}\n    D, M = \"domestic\", \"imported\"\n    S = [D, M]\n    C, gm = [c for c, _ in cm], {c: float(g) for c, g in cm}\n    I, wl, lb, kp = [i for i, *_ in ind], {i: float(w) for i, w, _, _ in ind}, {i: float(l0) for i, _, l0, _ in ind}, {i: float(k0) for i, _, _, k0 in ind}\n    fam, ex0, dty, ep = {}, {}, {}, {}\n    for c, s, fm, xp, dt, es in cs:\n        fam[c, s], ex0[c, s], dty[c, s], ep[c, s] = float(fm), float(xp), float(dt), float(es)\n    io, Q = {(c, s, i): float(v) for c, s, i, v in iof}, {(c, i): float(v) for c, i, v in oa}\n    fx = {g if idx == \"\" else (g, idx): float(v) for g, idx, v in ex}\n\n    amt = {i: sum(io[c, s, i] for c in C for s in S) + lb[i] + kp[i] for i in I}\n    tot = {(c, s): sum(io[c, s, i] for i in I) + fam[c, s] + ex0[c, s] + dty[c, s] for c in C for s in S}\n    net = {(c, s): tot[c, s] - dty[c, s] for c in C for s in S}\n    al = {(c, s, i): io[c, s, i] / sum(io[c, sp, i] for sp in S) for c in C for s in S for i in I}\n    ak = {i: kp[i] / (lb[i] + kp[i]) for i in I}\n    ae = {(c, s): fam[c, s] / sum(fam[c, sp] for sp in S) for c in C for s in S}\n    ft, el, ml = sum(fam.values()), sum(ex0.values()), sum(tot[c, M] for c in C)\n    sb = {(c, s): fam[c, s] / ft for c in C for s in S}\n    m = {(c, i): Q[c, i] / sum(Q[c, ip] for ip in I) for c in C for i in I}\n    r = {(c, i): Q[c, i] / sum(Q[cp, i] for cp in C) for c in C for i in I}\n    nm, nx = {c: tot[c, M] / ml for c in C}, {c: ex0[c, D] / sum(ex0[cp, D] for cp in C) for c in C}\n\n    sc0 = (\"b\", \"cr\", \"et\", \"l\", \"mt\", \"pc\", \"phi\", \"w\", \"ws\", \"ye\")\n    ks = (list(sc0) + [(g, c) for g in (\"df\", \"e\", \"px\", \"pm\", \"t\", \"v\") for c in C]\n          + [(g, i) for g in (\"k\", \"kappa\", \"li\", \"pk\", \"z\") for i in I]\n          + [(g, c, s) for g in (\"cn\", \"p\") for c in C for s in S]\n          + [(\"q\", c, i) for c in C for i in I] + [(\"x\", c, s, i) for c in C for s in S for i in I])\n    N = {k: k if k in sc0 else str(k) for k in ks}\n    P = {(c, s): N[\"p\", c, s] for c in C for s in S}\n    V = [{\"name\": N[k], \"type\": \"continuous\", \"lb\": fx.get(k), \"ub\": fx.get(k)} for k in ks]\n\n    rows = []\n    for c in C:\n        for s in S:\n            rows.append(({N[\"cn\", c, s]: 1, \"ye\": -ep[c, s],\n                          **{P[cp, sp]: ep[c, s] * sb[cp, sp] - ((ae[cp, sp] - (s == sp)) if c == cp else 0) for cp in C for sp in S}}, \"=\", 0))\n        rows += [\n            ({N[\"px\", c]: 1, N[\"e\", c]: gm[c], N[\"df\", c]: -1}, \"=\", 0),\n            ({P[c, D]: 1, N[\"px\", c]: -1, N[\"v\", c]: -1, \"phi\": -1}, \"=\", 0),\n            ({P[c, M]: 1, N[\"pm\", c]: -1, N[\"t\", c]: -1, \"phi\": -1}, \"=\", 0),\n            ({**{N[\"q\", c, i]: m[c, i] for i in I}, **{N[\"x\", c, D, i]: -io[c, D, i] / net[c, D] for i in I},\n              N[\"cn\", c, D]: -fam[c, D] / net[c, D], N[\"e\", c]: -ex0[c, D] / tot[c, D]}, \"=\", 0),\n        ]\n    for i in I:\n        for c in C:\n            rows.append(({N[\"q\", c, i]: 1, N[\"z\", i]: -1, **{P[cp, D]: r[cp, i] - (cp == c) for cp in C}}, \"=\", 0))\n            for s in S:\n                rows.append(({N[\"x\", c, s, i]: 1, N[\"z\", i]: -1, **{P[c, sp]: (sp == s) - al[c, sp, i] for sp in S}}, \"=\", 0))\n        rows += [\n            ({N[\"k\", i]: 1, N[\"z\", i]: -1, N[\"pk\", i]: 1 - ak[i], \"w\": ak[i] - 1}, \"=\", 0),\n            ({N[\"li\", i]: 1, N[\"z\", i]: -1, \"w\": ak[i], N[\"pk\", i]: -ak[i]}, \"=\", 0),\n            ({**{P[c, sp]: (r[c, i] if sp == D else 0) - io[c, sp, i] / amt[i] for c in C for sp in S},\n              N[\"pk\", i]: -kp[i] / amt[i], \"w\": -lb[i] / amt[i]}, \"=\", 0),\n            ({N[\"k\", i]: 1, N[\"kappa\", i]: -1}, \"=\", 0),\n        ]\n\n    rows += [\n        ({\"l\": -1, **{N[\"li\", i]: wl[i] for i in I}}, \"=\", 0),\n        ({\"mt\": 1, **{N[\"pm\", c]: -nm[c] for c in C}, **{N[\"cn\", c, M]: -nm[c] * fam[c, M] / net[c, M] for c in C},\n          **{N[\"x\", c, M, i]: -nm[c] * io[c, M, i] / net[c, M] for c in C for i in I}}, \"=\", 0),\n        ({\"et\": 1, **{N[\"px\", c]: -nx[c] for c in C}, **{N[\"e\", c]: -nx[c] for c in C}}, \"=\", 0),\n        ({\"b\": 1, \"et\": -el / 100, \"mt\": ml / 100}, \"=\", 0),\n        ({\"pc\": 1, **{P[c, s]: -sb[c, s] for c in C for s in S}}, \"=\", 0),\n        ({\"w\": 1, \"pc\": -par[\"theta\"], \"ws\": -1}, \"=\", 0),\n        ({\"cr\": 1, \"ye\": -1, \"pc\": 1}, \"=\", 0),\n        ({\"pc\": 1}, \"<=\", par[\"pc_upper\"]),\n    ]\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": {\"pc\": 1}, \"constant\": 0},\n            \"constraints\": [{\"name\": f\"c{n}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for n, (co, s, b) in enumerate(rows)]}\n",
+ "description": "A Johansen-linearized multisector model determines percentage changes in prices, outputs, factor demands, consumption, and trade across commodities, domestic/imported sources, industries, and labor/capital factors, minimizing the consumer price index percentage change (pc).\n\nBase-period accounts specify intermediate industry inputs, household consumption (\"families\"), exports, and negative import duties per (commodity, source), plus industry labor/capital payments and multi-product industry outputs. Industry total cost sums intermediate and factor inputs; each (commodity, source) total sums intermediate uses, families, exports, and duty, and subtracting duty gives pre-duty absorption. These flows determine source shares, factor shares, household budget shares (= CPI weights), Slutsky uncompensated price elasticities (from income elasticities and compensated elasticities: own-source share minus 1, same-commodity cross-source share, 0 across commodities), base export/import totals, market shares, revenue and cost shares, import/export shares, and domestic/absorption demand shares.\n\nAll variables are free continuous percentage changes (trade balance b is scaled by base export/import totals over 100), subject to fixed shocks in exogenous.csv and pc ≤ pc_upper, enforcing demand, supply, pricing, trade parity, market clearing, trade balance, CPI, wage indexation (theta), and real consumption equations.\n\nAvailable input files:\n- data/commodities.csv (commodity, gamma); data/industries.csv (industry, employment_share, labor, capital); data/demands.csv (commodity, source, families, exports, duty, epsilon).\n- data/io_flows.csv (commodity, source, industry, value); data/outputs.csv (commodity, industry, value); data/exogenous.csv (var_group, index, value); data/parameters.csv (parameter, value: theta, pc_upper).\n",
+ "mathematical_model": "Sets\n- C (commodities.csv: commodity), I (industries.csv: industry), S = {D, M} = {domestic, imported} (demands.csv: source)\n\nParameters\n- γ_c (commodities.csv); wl_i, L_i, K_i (industries.csv); fam_cs, exp_cs, dty_cs, ε_cs (demands.csv); io_csi (io_flows.csv); Q_ci (outputs.csv); fx (exogenous.csv); θ, pc_max (parameters.csv)\n- amt_i = Σ_{c,s} io_csi + L_i + K_i; tot_cs = Σ_i io_csi + fam_cs + exp_cs + dty_cs; net_cs = tot_cs − dty_cs\n- α_csi = io_csi / Σ_{s'} io_{cs'i}; αk_i = K_i / (L_i + K_i); αe_cs = fam_cs / Σ_{s'} fam_{cs'}; sb_cs = fam_cs / Σ_{c',s'} fam_{c's'}\n- η_{cs,c's'} = −ε_cs sb_{c's'} + I(c=c')(αe_{c's'} − I(s=s')); elev = Σ_{c,s} exp_cs; mlev = Σ_c tot_cM\n- m_ci = Q_ci / Σ_{i'} Q_{ci'}; r_ci = Q_ci / Σ_{c'} Q_{c'i}; nm_c = tot_cM / mlev; nx_c = exp_cD / Σ_{c'} exp_{c'D}\n\nVariables\n- Free continuous (fixed to fx where listed): b, cr, et, l, mt, pc, phi, w, ws, ye; df_c, e_c, px_c, pm_c, t_c, v_c; k_i, kappa_i, li_i, pk_i, z_i; cn_cs, p_cs; q_ci; x_csi\n\nObjective\n- min pc\n\nConstraints\n- cn_cs − ε_cs ye − Σ_{c',s'} η_{cs,c's'} p_{c's'} = 0 ∀ c, s; px_c + γ_c e_c − df_c = 0 ∀ c\n- q_ci − z_i + Σ_{c'} (r_{c'i} − I(c'=c)) p_{c'D} = 0 ∀ c, i; x_csi − z_i + Σ_{s'} (I(s'=s) − α_{cs'i}) p_{cs'} = 0 ∀ c, s, i\n- k_i − z_i + (1 − αk_i)(pk_i − w) = 0, li_i − z_i + αk_i(w − pk_i) = 0, k_i − kappa_i = 0 ∀ i\n- Σ_{c,s} (I(s=D) r_ci − io_csi/amt_i) p_cs − (K_i/amt_i) pk_i − (L_i/amt_i) w = 0 ∀ i\n- p_cD − px_c − v_c − phi = 0, p_cM − pm_c − t_c − phi = 0 ∀ c\n- Σ_i m_ci q_ci − Σ_i (io_cDi/net_cD) x_cDi − (fam_cD/net_cD) cn_cD − (exp_cD/tot_cD) e_c = 0 ∀ c; Σ_i wl_i li_i − l = 0\n- mt − Σ_c nm_c(pm_c + Σ_i (io_cMi/net_cM) x_cMi + (fam_cM/net_cM) cn_cM) = 0; et − Σ_c nx_c(px_c + e_c) = 0; b − (elev·et − mlev·mt)/100 = 0\n- pc − Σ_{c,s} sb_cs p_cs = 0; w − θ·pc − ws = 0; cr − ye + pc = 0; pc ≤ pc_max\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 52,
+    "num_constraints": 40,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": -1.6032072084780777,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": -1.6032072084780777,
+    "original": -1.6032072084780773,
+    "abs_diff": 4.440892098500626e-16
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 497,
+    "model": 1108,
+    "code": 2358,
+    "total": 3963
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/commodities.csv": "9e8ae0ec4c850636447e099291b1aedb74489ec1dbff45e9d8bc4421deb6f991",
+   "data/demands.csv": "cd33362824043f21af6bb7a8a22916969298fc8ff05a9762ff1e1f18f1bc7034",
+   "data/exogenous.csv": "6752fc2f33ff3f262f7a3432e71ce814f80563e80d18c7c135ffeb0c8783d4b4",
+   "data/industries.csv": "51822480984f4e2be207ca82ab421a308654c746b4779cc1d531e9ed70b34930",
+   "data/io_flows.csv": "6b4f7649606e00c9fab8d3256db2b37edc39994ec209b243152954dbd2ea5ab2",
+   "data/outputs.csv": "ad210ad3ba1fe4e567fdaf6bf813cef454dc612fe83a5aba01d5562e10d16d7b",
+   "data/parameters.csv": "12adadae9187e00067505314df520f81cf86a7ea612206700bdd27a789176ebb"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,95 @@
+{
+ "case_id": "docplex_examples-green_truck",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/green_truck.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/jupyter/green_truck.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex 2.32.264 export_as_lp + HiGHS (highspy, mip_rel_gap=0); official instance fetched from https://github.com/vberaudi/utwt/blob/master/trucking.json?raw=true (archived in original/trucking.json).",
+  "objective": 25850.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "H: transshipment hubs\nS: origin/destination spokes\nT: heterogeneous truck types\nR subset S x H: spoke-hub routes\nP = {(o, h, d) in S x H x S : (o, h) in R, (d, h) in R, o != d}: two-leg transshipment triples\nD subset S x S: origin-destination shipment pairs",
+  "parameters": "M_trk, M_vol: upper bounds on route truck count and triple flow volume\ntau_dep_s, tau_arr_s: earliest departure and latest return times at spoke s in S\nQ_t, c_t, v_t: payload capacity, cost per mile, and speed (mph) of truck type t in T\nell_ht: hub loading/unloading time at hub h for truck type t\ndelta_sh: one-way distance on route (s, h) in R; V_od: shipment volume for (o, d) in D\nE_sht = ceil(ell_ht + tau_dep_s + 60 * delta_sh / v_t), L_sht = floor(tau_arr_s - ell_ht - 60 * delta_sh / v_t), and feasibility indicator pi_sht = 1 if E_sht < L_sht else 0",
+  "variables": "n_sht in {0, ..., M_trk} integer: round-trip trucks of type t assigned to route (s, h) in R\nf_in_{o,h,d,t} in {0, ..., M_vol} integer: inbound volume on triple (o, h, d) in P carried to hub h by truck type t\nf_out_{o,h,d,t} in {0, ..., M_vol} integer: outbound volume on triple (o, h, d) in P carried from hub h by truck type t",
+  "objective": "minimize total round-trip trucking cost sum_{(s,h) in R} sum_{t in T} 2 * delta_sh * c_t * n_sht",
+  "constraints": "route time-window feasibility: n_sht <= pi_sht * M_trk for all (s, h) in R, t in T\ninbound truck capacity: sum_{d : (s,h,d) in P} f_in_{s,h,d,t} <= Q_t * n_sht for all (s, h) in R, t in T\nhub flow conservation: sum_{t in T} f_in_{o,h,d,t} = sum_{t in T} f_out_{o,h,d,t} for all (o, h, d) in P\nshipment demand satisfaction: sum_{h : (o,h,d) in P} sum_{t in T} f_in_{o,h,d,t} = V_od for all (o, d) in D\nhub departure volume availability: sum_{o : (o,h,s) in P} sum_{t1 : E_{o,h,t1} <= L_sht} f_in_{o,h,s,t1} >= sum_{o : (o,h,s) in P} sum_{t2 : L_{o,h,t2} <= L_sht} f_out_{o,h,s,t2} for all (s, h) in R, t in T"
+ },
+ "tags": [
+  "hub-and-spoke",
+  "freight transportation",
+  "fleet sizing",
+  "time synchronization",
+  "multi-commodity network design",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "drayage"
+  ],
+  "verdict": "clear",
+  "note": "Two-hub, six-spoke heterogeneous-speed hub-and-spoke transshipment MILP; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    par = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    hubs = [r[\"hub\"] for r in read_csv(\"data/hubs.csv\")]\n    spokes = {r[\"spoke\"]: (float(r[\"min_dep_time\"]), float(r[\"max_arr_time\"])) for r in read_csv(\"data/spokes.csv\")}\n    ttypes = {r[\"truck_type\"]: (float(r[\"capacity\"]), float(r[\"cost_per_mile\"]), float(r[\"miles_per_hour\"])) for r in read_csv(\"data/truck_types.csv\")}\n    ltimes = {(r[\"hub\"], r[\"truck_type\"]): float(r[\"load_time\"]) for r in read_csv(\"data/load_times.csv\")}\n    rrows = read_csv(\"data/routes.csv\")\n    srows = read_csv(\"data/shipments.csv\")\n\n    max_trk, max_vol = par[\"max_trucks\"], par[\"max_volume\"]\n    Hset = set(hubs)\n    T = list(ttypes)\n    R = [(r[\"spoke\"], r[\"hub\"]) for r in rrows if r[\"hub\"] in Hset]\n    dist = {(r[\"spoke\"], r[\"hub\"]): float(r[\"distance\"]) for r in rrows}\n    P = [(s1, h1, s2) for s1, h1 in R for s2, h2 in R if h1 == h2 and s1 != s2]\n\n    e_unld, l_load, poss = {}, {}, {}\n    for s, h in R:\n        dep, arr = spokes[s]\n        d = dist[s, h]\n        for t in T:\n            lt, mph = ltimes[h, t], ttypes[t][2]\n            eu = -int(-(lt + dep + 60.0 * d / mph) // 1)\n            ll = int((arr - lt - 60.0 * d / mph) // 1)\n            e_unld[s, h, t] = eu\n            l_load[s, h, t] = ll\n            poss[s, h, t] = 1 if eu < ll else 0\n\n    vn = {(s, h, t): f\"trk[{s},{h},{t}]\" for s, h in R for t in T}\n    vo = {(o, h, d, t): f\"out[{o},{h},{d},{t}]\" for o, h, d in P for t in T}\n    vi = {(o, h, d, t): f\"in[{o},{h},{d},{t}]\" for o, h, d in P for t in T}\n\n    V = [{\"name\": vn[k], \"type\": \"integer\", \"lb\": 0, \"ub\": max_trk} for k in vn]\n    V += [{\"name\": vo[k], \"type\": \"integer\", \"lb\": 0, \"ub\": max_vol} for k in vo]\n    V += [{\"name\": vi[k], \"type\": \"integer\", \"lb\": 0, \"ub\": max_vol} for k in vi]\n\n    obj = {vn[s, h, t]: 2.0 * dist[s, h] * ttypes[t][1] for s, h in R for t in T}\n\n    rows = []\n    for s, h in R:\n        for t in T:\n            rows.append(({vn[s, h, t]: 1}, \"<=\", poss[s, h, t] * max_trk))\n    for s, h in R:\n        for t in T:\n            co = {vi[o, h1, d, t]: 1 for o, h1, d in P if o == s and h1 == h}\n            co[vn[s, h, t]] = -ttypes[t][0]\n            rows.append((co, \"<=\", 0))\n    for o, h, d in P:\n        co = {vi[o, h, d, t]: 1 for t in T}\n        co.update({vo[o, h, d, t]: -1 for t in T})\n        rows.append((co, \"=\", 0))\n    for sr in srows:\n        o, d, vol = sr[\"origin\"], sr[\"destination\"], float(sr[\"total_volume\"])\n        co = {vi[o1, h, d1, t]: 1 for o1, h, d1 in P if o1 == o and d1 == d for t in T}\n        rows.append((co, \"=\", vol))\n    for s, h in R:\n        for t in T:\n            co = {}\n            thr = l_load[s, h, t]\n            for o, h0, s0 in P:\n                if h0 == h and s0 == s:\n                    for t1 in T:\n                        if e_unld[o, h, t1] <= thr:\n                            co[vi[o, h, s, t1]] = 1\n                    for t2 in T:\n                        if l_load[o, h, t2] <= thr:\n                            co[vo[o, h, s, t2]] = -1\n            rows.append((co, \">=\", 0))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for k, (c, s, b) in enumerate(rows)]\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A freight carrier operates a hub-and-spoke network linking regional spokes through transshipment hubs. Shipments specify an origin spoke, destination spoke, and integer demand volume, and may split across feasible two-leg spoke-hub-spoke triples (`origin != destination`) and truck types.\n\nEach spoke has an earliest departure time (`min_dep_time`, minutes) and latest return time (`max_arr_time`, minutes). Each truck type has payload capacity, cost per mile, and speed (mph), and each hub-truck-type pair has a handling time (`load_time`, minutes). Every truck assigned to a spoke-hub route makes a round trip costing `2 * distance * cost_per_mile`. Departing spokes as early as possible and leaving hubs as late as possible gives:\n- Earliest hub unloading completion time `E[s, h, t] = ceil(load_time[h, t] + min_dep_time[s] + 60 * distance[s, h] / miles_per_hour[t])`.\n- Latest hub loading start time `L[s, h, t] = floor(max_arr_time[s] - load_time[h, t] - 60 * distance[s, h] / miles_per_hour[t])`.\nA truck type is feasible on route `(s, h)` only if `E[s, h, t] < L[s, h, t]` (capped at `max_trucks`; otherwise fixed to zero).\n\nInteger inbound and outbound volumes (bounded by `max_volume`) are decided per `(origin, hub, destination)` triple and truck type:\n- On each route and truck type, inbound volume across all destinations cannot exceed assigned truck capacity.\n- On each triple, total inbound volume across truck types equals total outbound volume across truck types.\n- For each shipment, total inbound volume across connecting hubs and truck types equals `total_volume`.\n- Hub timing availability: for each route `(s, h)` and truck type `t`, cumulative inbound volume destined for `s` via `h` over origins `o` and types `t1` with `E[o, h, t1] <= L[s, h, t]` is at least cumulative outbound volume destined for `s` via `h` over origins `o` and types `t2` with `L[o, h, t2] <= L[s, h, t]`.\n\nMinimize total round-trip truck cost.\n\nAvailable input files:\n- data/parameters.csv (parameter, value: max_trucks, max_volume); data/hubs.csv (hub).\n- data/spokes.csv (spoke, min_dep_time, max_arr_time); data/truck_types.csv (truck_type, capacity, cost_per_mile, miles_per_hour).\n- data/load_times.csv (hub, truck_type, load_time); data/routes.csv (spoke, hub, distance); data/shipments.csv (origin, destination, total_volume).\n",
+ "mathematical_model": "Sets\n- H: hubs (data/hubs.csv: hub); S: spokes (data/spokes.csv: spoke); T: truck types (data/truck_types.csv: truck_type)\n- R ⊆ S × H: spoke-hub routes (data/routes.csv: spoke, hub)\n- P = {(o, h, d) ∈ S × H × S : (o, h) ∈ R, (d, h) ∈ R, o ≠ d}: transshipment triples\n- D ⊆ S × S: origin-destination shipments (data/shipments.csv: origin, destination)\n\nParameters\n- M_trk, M_vol: route truck cap and triple volume cap (data/parameters.csv: max_trucks, max_volume)\n- dep_s, arr_s: earliest departure and latest return minutes at spoke s (spokes.csv: min_dep_time, max_arr_time)\n- Q_t, c_t, v_t: capacity, cost per mile, and mph of truck type t (truck_types.csv: capacity, cost_per_mile, miles_per_hour)\n- l_ht: hub handling time in minutes (load_times.csv: load_time); d_sh: route distance in miles (routes.csv: distance)\n- V_od: shipment demand (shipments.csv: total_volume)\n- E_sht = ⌈l_ht + dep_s + 60·d_sh / v_t⌉, L_sht = ⌊arr_s − l_ht − 60·d_sh / v_t⌋, π_sht = 1 if E_sht < L_sht else 0\n\nVariables\n- n_sht ∈ {0, …, M_trk}, integer: round-trip trucks of type t on route (s, h) ∈ R, ∀ t ∈ T\n- fin_ohdt ∈ {0, …, M_vol}, integer: inbound volume on triple (o, h, d) ∈ P on truck type t ∈ T\n- fout_ohdt ∈ {0, …, M_vol}, integer: outbound volume on triple (o, h, d) ∈ P on truck type t ∈ T\n\nObjective\n- min Σ_{(s,h)∈R} Σ_{t∈T} 2 · d_sh · c_t · n_sht\n\nConstraints\n- Route feasibility: n_sht ≤ π_sht · M_trk, ∀ (s, h) ∈ R, t ∈ T\n- Inbound capacity: Σ_{d:(s,h,d)∈P} fin_shdt − Q_t · n_sht ≤ 0, ∀ (s, h) ∈ R, t ∈ T\n- Hub flow balance: Σ_{t∈T} fin_ohdt − Σ_{t∈T} fout_ohdt = 0, ∀ (o, h, d) ∈ P\n- Shipment demand: Σ_{h:(o,h,d)∈P} Σ_{t∈T} fin_ohdt = V_od, ∀ (o, d) ∈ D\n- Hub volume availability: Σ_{o:(o,h,s)∈P} Σ_{t1∈T: E_oht1 ≤ L_sht} fin_ohst1 − Σ_{o:(o,h,s)∈P} Σ_{t2∈T: L_oht2 ≤ L_sht} fout_ohst2 ≥ 0, ∀ (s, h) ∈ R, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 188,
+    "num_constraints": 132,
+    "num_integer": 188
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 25850.0,
+    "elapsed_seconds": 0.13,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 25850.0,
+    "original": 25850.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 771,
+    "model": 868,
+    "code": 1501,
+    "total": 3140
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/hubs.csv": "901f16a55c82727fc66ea79cbca351b96e702e6770607596da8dc3f907d08cd9",
+   "data/load_times.csv": "d8c430913a7fef7d806d88014edf7dd534ed4c1baf8949e64c40d922a749c706",
+   "data/parameters.csv": "330ee54a18551f69d3e26085d5d74c668014c3fbc863100a4084ff63c3fabeb7",
+   "data/routes.csv": "a858480e7c399588ba7607c5cb870d6a4ca4cf1598ffd2788a4c1350a7df73fc",
+   "data/shipments.csv": "dc5d9a219781c34edca88c748f282b8d9fc7c787bdff372f036e098080261939",
+   "data/spokes.csv": "63fe24d231771fdd87a9ae39336c154ac575f14acf0767e1a979d0bd8ab4da50",
+   "data/truck_types.csv": "f5350d50135eb438029f66faf36ba44dd2b9795283241dfe272ef66f069a2e5d"
+  }
+ }
+}

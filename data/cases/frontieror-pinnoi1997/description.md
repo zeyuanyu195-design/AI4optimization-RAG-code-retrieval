@@ -1,0 +1,8 @@
+An assembly line comprises a set of tasks and a fixed number of workstations arranged in series. Each task has an integer processing time, and immediate precedence relations require every predecessor task to be assigned to a station index no greater than that of its successor task. The line operates under a fixed cycle time representing the maximum total processing time permitted at any single station, with the station count fixed at the minimum feasible number of stations.
+
+Each task has an earliest and latest feasible station window derived from transitive predecessor and successor processing times relative to the cycle time, intersected with any instance-specified station bounds (falling back to the precedence-derived window if inconsistent). Every task must be assigned to exactly one station within its feasible window so that all immediate precedence relations and station cycle-time capacities are respected.
+
+The idle time at a station equals the cycle time minus the total processing time of tasks assigned to it. Determine a task-to-station assignment and worst-case station idle time that minimize the maximum idle time across all stations, subject to an optional aggregate slack lower bound when the floor of total line slack divided by cycle time is positive.
+
+Available input files:
+- `data/instance.json`: JSON object containing `cycle_time`, `num_stations`, `task_processing_times` (mapping task ID string to processing time), `precedence_arcs` (list of `[i, j]` immediate predecessor-successor task pairs), `earliest_station` (mapping task ID string to earliest station), and `latest_station` (mapping task ID string to latest station).

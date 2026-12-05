@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-covid19_facility_location",
+ "source_dataset": "gurobi_examples",
+ "source_id": "covid19_facility_location/covid19_facility_location.ipynb (Base Scenario)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/covid19_facility_location",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); reference: Klise & Bynum (2020), SAND2020-4693R",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license, MIPGap=0) on the Base Scenario -> 1521653.4243105084 (original/gurobi_log.txt, original/run_summary.json); verified via highspy on exported MPS -> 1521653.4243105082. Scenario 1 in the notebook re-solves the identical model with demands scaled by round(1.2 * demand)",
+  "objective": 1521653.4243105084,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "C: counties requiring hospitalized patient care\nE: existing healthcare facility locations\nT: candidate temporary healthcare facility locations\nF = E union T: all healthcare facility locations",
+  "parameters": "(X_c, Y_c): centroid coordinates of county c in units of 10 miles\nDem_c: forecasted patient treatment demand of county c\n(X_f, Y_f): coordinates of facility f in F in units of 10 miles\nCap_f: base patient capacity of facility f in F\nDist_{c,f} = sqrt((X_c - X_f)^2 + (Y_c - Y_f)^2): Euclidean county-to-facility distance in tens of miles\ndCost: per-patient driving cost per 10 miles\ntFCost: fixed cost of building a temporary facility\nM: penalty per unit of emergency extra capacity added at a temporary facility",
+  "variables": "y_t binary: 1 if a temporary facility is built at candidate site t, for all t in T\nx_{c,f} >= 0 continuous: number of patients from county c allocated to facility f, for all c in C, f in F\nz_t >= 0 continuous: extra emergency capacity added at temporary site t, for all t in T",
+  "objective": "minimize total patient travel, temporary facility construction, and overflow penalty cost sum_{c in C} sum_{f in F} dCost * Dist_{c,f} * x_{c,f} + sum_{t in T} tFCost * y_t + sum_{t in T} M * z_t",
+  "constraints": "sum_{f in F} x_{c,f} = Dem_c for all c in C: full county patient demand allocation\nsum_{c in C} x_{c,e} <= Cap_e for all e in E: existing hospital treatment capacity limit\nsum_{c in C} x_{c,t} - Cap_t * y_t - z_t <= 0 for all t in T: temporary facility capacity gated by opening decision plus extra capacity"
+ },
+ "tags": [
+  "capacitated facility location",
+  "healthcare capacity expansion",
+  "emergency logistics",
+  "soft capacity",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyC1",
+   "beasleyC2",
+   "beasleyC3"
+  ],
+  "verdict": "clear",
+  "note": "9-county / 23-facility pandemic healthcare facility location MILP from Klise & Bynum (2020); shares capacitated facility-location structure with beasleyC instances but is unrelated in origin and data"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    counties = read_csv(\"data/counties.csv\")\n    existing = read_csv(\"data/existing_facilities.csv\")\n    temporary = read_csv(\"data/temporary_facilities.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    dcost = par[\"driving_cost_per_10_miles\"]\n    tfcost = par[\"temp_facility_cost\"]\n    big_m = par[\"extra_capacity_penalty\"]\n\n    C = [r[\"county\"] for r in counties]\n    E = [r[\"facility\"] for r in existing]\n    T = [r[\"facility\"] for r in temporary]\n    F = E + T\n\n    c_xy = {r[\"county\"]: (float(r[\"x_coord\"]), float(r[\"y_coord\"])) for r in counties}\n    dem = {r[\"county\"]: float(r[\"demand\"]) for r in counties}\n    f_xy = {r[\"facility\"]: (float(r[\"x_coord\"]), float(r[\"y_coord\"])) for r in existing + temporary}\n    cap = {r[\"facility\"]: float(r[\"capacity\"]) for r in existing + temporary}\n\n    y = {t: f\"y[{t}]\" for t in T}\n    x = {(c, f): f\"x[{c},{f}]\" for c in C for f in F}\n    z = {t: f\"z[{t}]\" for t in T}\n\n    variables = [{\"name\": y[t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T]\n    variables += [{\"name\": x[c, f], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for c in C for f in F]\n    variables += [{\"name\": z[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n\n    obj = {}\n    for c in C:\n        cx, cy = c_xy[c]\n        for f in F:\n            fx, fy = f_xy[f]\n            dist = ((cx - fx) ** 2 + (cy - fy) ** 2) ** 0.5\n            obj[x[c, f]] = dcost * dist\n    for t in T:\n        obj[y[t]] = tfcost\n        obj[z[t]] = big_m\n\n    constraints = []\n    for c in C:\n        constraints.append({\"name\": f\"demand[{c}]\", \"coefficients\": {x[c, f]: 1.0 for f in F}, \"sense\": \"=\", \"rhs\": dem[c]})\n    for e in E:\n        constraints.append({\"name\": f\"existing_cap[{e}]\", \"coefficients\": {x[c, e]: 1.0 for c in C}, \"sense\": \"<=\", \"rhs\": cap[e]})\n    for t in T:\n        coef = {x[c, t]: 1.0 for c in C}\n        coef[y[t]] = -cap[t]\n        coef[z[t]] = -1.0\n        constraints.append({\"name\": f\"temp_cap[{t}]\", \"coefficients\": coef, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "Public health planners across a group of counties face a surge of hospitalized patients and must allocate all forecasted county patient demands to healthcare facilities while deciding where to open temporary treatment facilities. Each county is represented by its centroid coordinates (in units of 10 miles) and its forecasted number of hospitalized patients requiring treatment. Facilities fall into two categories: existing hospitals, which are already open and each have coordinates (in units of 10 miles) and a fixed patient capacity, and candidate temporary facility sites, each with coordinates (in units of 10 miles) and a base patient capacity if built.\n\nTravel distance between any county centroid and any facility is the Euclidean distance between their coordinate pairs (in units of 10 miles). Assigning patients from a county to a facility incurs a per-patient driving cost proportional to that Euclidean distance, given by a scalar driving cost per 10 miles. Opening a temporary facility at a candidate site incurs a fixed construction cost and provides its base treatment capacity. In addition, non-negative extra treatment capacity may be added at any candidate temporary site at a high per-patient penalty cost so that overloaded demand remains feasible; total patients assigned to a temporary site cannot exceed its base capacity (if built) plus any extra capacity added there. Patient allocations and extra capacities may be fractional, and every county's demand must be met in full.\n\nDetermine which temporary facilities to build, how much extra capacity (if any) to add at each temporary site, and how many patients from each county to assign to each existing or temporary facility so as to minimize total driving, temporary facility construction, and extra-capacity penalty costs.\n\nAvailable input files (paths relative to working directory):\n- data/counties.csv — one row per county. Columns: county, x_coord, y_coord, demand.\n- data/existing_facilities.csv — one row per existing healthcare facility. Columns: facility, x_coord, y_coord, capacity.\n- data/temporary_facilities.csv — one row per candidate temporary facility site. Columns: facility, x_coord, y_coord, capacity.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains driving_cost_per_10_miles, temp_facility_cost, extra_capacity_penalty.\n",
+ "mathematical_model": "Sets\n- C: counties (data/counties.csv: county)\n- E: existing healthcare facilities (data/existing_facilities.csv: facility)\n- T: candidate temporary healthcare facility sites (data/temporary_facilities.csv: facility)\n- F = E ∪ T: all healthcare facility locations\n\nParameters\n- (X_c, Y_c): centroid coordinates of county c in tens of miles (counties.csv: x_coord, y_coord)\n- Dem_c: patient treatment demand of county c (counties.csv: demand)\n- (X_f, Y_f): coordinates of facility f ∈ F in tens of miles (existing_facilities.csv, temporary_facilities.csv: x_coord, y_coord)\n- Cap_f: patient capacity of facility f ∈ F (existing_facilities.csv, temporary_facilities.csv: capacity)\n- Dist_{c,f} = √((X_c − X_f)² + (Y_c − Y_f)²): Euclidean distance between county c and facility f in tens of miles\n- dCost: driving cost per patient per 10 miles (parameters.csv: driving_cost_per_10_miles)\n- tFCost: fixed cost of building a temporary facility (parameters.csv: temp_facility_cost)\n- M: penalty per unit of extra capacity added at a temporary site (parameters.csv: extra_capacity_penalty)\n\nVariables\n- y_t ∈ {0, 1}: 1 if a temporary facility is built at site t, ∀ t ∈ T\n- x_{c,f} ≥ 0, continuous: number of patients from county c assigned to facility f, ∀ c ∈ C, f ∈ F\n- z_t ≥ 0, continuous: extra patient capacity added at temporary site t, ∀ t ∈ T\n\nObjective\n- min Σ_{c∈C} Σ_{f∈F} dCost · Dist_{c,f} · x_{c,f} + Σ_{t∈T} tFCost · y_t + Σ_{t∈T} M · z_t\n\nConstraints\n- County demand satisfaction: Σ_{f∈F} x_{c,f} = Dem_c, ∀ c ∈ C\n- Existing facility capacity: Σ_{c∈C} x_{c,e} ≤ Cap_e, ∀ e ∈ E\n- Temporary facility capacity: Σ_{c∈C} x_{c,t} − Cap_t · y_t − z_t ≤ 0, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 225,
+    "num_constraints": 32,
+    "num_integer": 9
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1521653.4243105084,
+    "elapsed_seconds": 0.1,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1521653.4243105084,
+    "original": 1521653.4243105084,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 569,
+    "model": 645,
+    "code": 957,
+    "total": 2171
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/counties.csv": "e2758f32f9232b2d1b1019b5b067c8afe52ad16b91de0b4e868a60afa53234c8",
+   "data/existing_facilities.csv": "3dc38faae93b5d7efe7e31d21e6d2bdeaf80f82bb39a32c9f8e87a2cbe623478",
+   "data/parameters.csv": "862cbeb4e4a2f841fdb13cc0f1827965f48f6264af3597e6796ceefacd3afe74",
+   "data/temporary_facilities.csv": "41a1b765316490a7dd550fbfb0490a938f630b8b0ea6c04fe3568b92dbc98496"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,10 @@
+A rural village grows maize and tobacco over an ordered multi-year horizon and needs fuelwood for household domestic use and tobacco curing, supplied either by clearing natural forest in concentric annular rings or by planting managed village timber stands.
+
+Natural forest rings start at inner radius `sr` with radial `width`; ring `k` has midpoint distance `sr − width/2 + k·width` and forest area `ha_per_km2 · pi_approx · dist · width` bounding cumulative clearing. Clearing one hectare yields `yw` cubic meters of wood, costs `tr · yw · dist` in transport, and takes `yw · labwc · whd / (whd − 2·dist/ws)` cutting man-days after round-trip walking at speed `ws` in a `whd`-hour workday. Planting timber costs `tc` per hectare, uses `timber-1` monthly labor in the planting year and `timber-2` in the next, yields `timber_yield` cubic meters at given tree ages, takes `labvc` cutting man-days per cubic meter, is capped at steady-state wood demand `tob · wrc + dwr · nfam` in post-horizon years, and earns residual credit `tr · sr` times discounted post-horizon yields.
+
+Wood cutting occurs only in cutting months at wage `resw · whd` per man-day. Monthly crop, timber-care, and cutting labor cannot exceed `nfam · (sfam · wdm − other_labor)`. Annual wood supply must cover curing (`wrc` per tobacco hectare) plus domestic use (`dwr · nfam`). Maize rotated after prior-year tobacco (at most `tob` in year one and current maize area) gains yield fraction `matr`; total maize output must meet `fdmaize · nfam`. Maximize discounted net village income (in `currency_scale` units) at discount rate `rho`.
+
+Available input files:
+- data/periods.csv (period); data/tree_ages.csv (age, timber_yield); data/months.csv (month, is_cutting_month); data/annuli.csv (annulus).
+- data/crops.csv (crop, input_cost, yield_kg_ha, price_tsh_kg); data/labor_requirements.csv (activity, month, man_days).
+- data/parameters.csv (parameter, value: nfam, sfam, resw, fdmaize, tob, sr, width, ws, whd, wdm, tr, tc, wrc, dwr, labwc, labvc, yw, rho, matr, pi_approx, ha_per_km2, currency_scale).

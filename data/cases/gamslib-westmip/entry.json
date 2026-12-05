@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-westmip",
+ "source_dataset": "gamslib",
+ "source_id": "westmip (SEQ=58)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_westmip.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Chenery & Westphal, Economies of Scale and Investment over Time (1979)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; second solve: MIP model westmip (maximize welfare). The first solve is the auxiliary CNS system 'one' (unit-consumption production xone), which is lower-triangular and is computed by forward substitution in build_model; its 4 equations/variables, which GAMS also carries inside model westmip (Model / all /) as an uncoupled block, are omitted. Defining variables wterm/welfare are substituted into the objective.",
+  "objective": 2891.2582,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "PE: ordered extended horizon periods (base, active periods T, terminal, with pre-terminal investment periods TB)\nI: four industrial sectors with importable subset IM, exportable subset IE, and nondecreasing-output subset INC\nR: foreign and domestic resources\nIN: required (sector, normal/auxiliary capacity) pairs with economies-of-scale subset ES",
+  "parameters": "Leontief input-output matrix a_ij, consumption increment shares alpha_i and base demands cbb_i, net domestic/foreign resource coefficients u_ir and base endowments, initial capacities kb_in, fixed and proportional investment resource costs, plant size cap vmax, borrowing cap dmax, minimum consumption growth cmin, foreign-exchange conversion yield, discount rate rho, derived unit-consumption output vector xone_i, reference average investment/resource costs aic and ar, and post-terminal perpetuity discount factors",
+  "variables": "x_ti >= 0 sector output, m_ti >= 0 imports, e_ti >= 0 exports, c_t >= 0 consumption increment, v_tin >= 0 capacity additions, f_tin binary fixed-charge triggers on ES, k_tin capacity stock (fixed at base), d_t <= dmax debt (unbounded below), ufe_t >= 0 carried foreign exchange, ms_t >= 0 converted foreign exchange, bounded/nonnegative post-terminal excess capacities ke3_in and ke8_in, and terminal valuation variables vr, vc3, vc8, vc >= 0",
+  "objective": "maximize discounted active-horizon consumption increments plus perpetuity-discounted post-terminal savings, excess-capacity, and utilized-capacity valuations",
+  "constraints": "Leontief sector material balances\noutput bounded by normal and auxiliary capacities\nintertemporal capacity stock accumulation\nbig-M fixed-charge plant expansion limits\nforeign and domestic intertemporal resource, trade, investment, debt-service, and currency-conversion balances\nminimum annual consumption increment growth and nondecreasing primary output\nterminal excess-capacity decomposition and post-terminal resource/capacity valuation bounds"
+ },
+ "tags": [
+  "macroeconomic planning",
+  "economies of scale",
+  "fixed-charge capacity expansion",
+  "input-output",
+  "multi-period",
+  "end-effects valuation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Chenery & Westphal (1979) four-sector dynamic economies-of-scale investment planning MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    sc, rs, cp, pa, pe, io, ru, iv = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"sectors\", \"resources\", \"capacity_units\", \"parameters\", \"periods\", \"io_matrix\", \"resource_use\", \"investment_costs\")]\n    par = {k: float(v) for k, v in pa}\n    PE = [p for (p,) in pe]\n    al, cb, IM, IE, INC = {}, {}, [], [], []\n    for s, q, d, im, ie, inc in sc:\n        al[s], cb[s] = float(q), float(d)\n        IM += [s] * (im == \"1\")\n        IE += [s] * (ie == \"1\")\n        INC += [s] * (inc == \"1\")\n    I = list(al)\n    fn, rb = {r: f == \"1\" for r, f, _ in rs}, {r: float(b) for r, _, b in rs}\n    R = list(rb)\n    a, u = {(i, j): float(v) for i, j, v in io}, {(i, r): float(v) for i, r, v in ru}\n    kb = {(i, n): float(b) for i, n, b, _ in cp}\n    IN, km = list(kb), {i: float(b) for i, _, b, m in cp if m == \"1\"}\n    fx, pp = {(i, n, r): float(f) for i, n, r, f, _ in iv}, {(i, n, r): float(p) for i, n, r, _, p in iv}\n    ES = [(i, n) for i, n in IN if any(fx[i, n, r] > 0 for r in R)]\n    rh, cm, C = par[\"discount_rate\"], par[\"min_consumption_increase\"], \"continuous\"\n    x0 = {}\n    for i in I:\n        x0[i] = (al[i] - sum(a.get((i, j), 0) * x0[j] for j in x0)) / a[i, i]\n    aic = {(i, n, r): fx[i, n, r] / (par[\"reference_capacity_use\"] * x0[i]) + pp[i, n, r] for i, n in IN for r in R}\n    ar = {r: sum(aic[i, n, r] * x0[i] for i, n in IN) for r in R}\n    base, term, T, TB = PE[0], PE[-1], PE[1:], PE[:-1]\n    nT, b = len(T), 1 / (1 + rh)\n    d1, d3, d8 = [b ** (nT + o) / (1 - b) for o in (0, par[\"vc3_start_offset\"], par[\"vc8_start_offset\"])]\n    pk = [(\"x\", t, i) for t in T for i in I] + [(\"m\", t, i) for t in T for i in IM] + [(\"e\", t, i) for t in T for i in IE]\n    pk += [(\"v\", t, i, n) for t in TB for i, n in IN] + [(\"ke8\", i, n) for i, n in IN] + [(\"c\", t) for t in T] + [(\"ufe\", t) for t in TB] + [(\"ms\", t) for t in PE] + [\"vr\", \"vc3\", \"vc8\", \"vc\"]\n    sp = [(k, C, 0, None) for k in pk] + [((\"ke3\", i, n), C, 0, par[\"first_excess_capacity_years\"] * cm * x0[i]) for i, n in IN]\n    sp += [((\"f\", t, i, n), \"binary\", 0, 1) for t in TB for i, n in ES] + [((\"d\", t), C, None, par[\"debt_limit\"]) for t in TB]\n    sp += [((\"k\", t, i, n), C, kb[i, n] if t == base else None, kb[i, n] if t == base else None) for t in PE for i, n in IN]\n    N = {k: str(k) for k, *_ in sp}\n    V = [{\"name\": N[k], \"type\": tp, \"lb\": lo, \"ub\": hi} for k, tp, lo, hi in sp]\n    obj = {**{N[\"c\", t]: b ** (h + 1) for h, t in enumerate(T)}, \"vr\": d1, \"vc3\": d3, \"vc8\": d8, \"vc\": d1}\n    rows = []\n    for t in T:\n        for i in I:\n            co = {**{N[\"x\", t, j]: a[i, j] for j in I if (i, j) in a}, N[\"c\", t]: -al[i]}\n            if i in IM:\n                co[N[\"m\", t, i]] = 1\n            if i in IE:\n                co[N[\"e\", t, i]] = -1\n            rows.append((co, \"=\", cb[i]))\n        for i, n in IN:\n            rows.append(({N[\"x\", t, i]: 1, N[\"k\", t, i, n]: -1}, \"<=\", 0))\n    for i, n in IN:\n        rows.append(({N[\"ke3\", i, n]: 1, N[\"ke8\", i, n]: 1, N[\"k\", term, i, n]: -1, N[\"x\", term, i]: 1}, \"=\", 0))\n        for p, t in zip(TB, T):\n            rows.append(({N[\"k\", t, i, n]: 1, N[\"k\", p, i, n]: -1, N[\"v\", p, i, n]: -1}, \"=\", 0))\n    for t in TB:\n        for i, n in ES:\n            rows.append(({N[\"v\", t, i, n]: 1, N[\"f\", t, i, n]: -par[\"max_plant_size\"]}, \"<=\", 0))\n    for h, t in enumerate(PE):\n        p = PE[h - 1]\n        for r in R:\n            co = {N[\"ms\", t]: 1 if fn[r] else -par[\"domestic_value_of_converted_fx\"]}\n            if t != base:\n                co.update({**{N[\"x\", t, i]: u[i, r] for i in I if (i, r) in u}, N[\"d\", p]: 1 + rh})\n                if fn[r]:\n                    co.update({**{N[\"m\", t, i]: 1 for i in IM}, **{N[\"e\", t, i]: -1 for i in IE}, N[\"ufe\", p]: -1})\n            if t != term:\n                co.update({**{N[\"v\", t, i, n]: pp[i, n, r] for i, n in IN}, **{N[\"f\", t, i, n]: fx[i, n, r] for i, n in ES if fx[i, n, r]}, N[\"d\", t]: -1})\n                if fn[r]:\n                    co[N[\"ufe\", t]] = 1\n            if t == term:\n                co[\"vr\"] = ar[r]\n            rows.append((co, \"<=\", rb[r] if t == base else 0))\n    for r in R:\n        rows.append(({**{N[w, i, n]: aic[i, n, r] for w in (\"ke3\", \"ke8\") for i, n in IN}, \"vc3\": -ar[r], \"vc8\": -ar[r]}, \">=\", 0))\n    for p, t in zip(T, T[1:]):\n        rows.append(({N[\"c\", t]: 1, N[\"c\", p]: -1}, \">=\", cm))\n        for i in INC:\n            rows.append(({N[\"x\", t, i]: 1, N[\"x\", p, i]: -1}, \">=\", 0))\n    for i in I:\n        rows.append(({**{N[\"x\", term, j]: a[i, j] for j in I if (i, j) in a}, \"vc\": -al[i]}, \">=\", sum(a[i, j] * km[j] for j in I if (i, j) in a)))\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 273,
+    "num_constraints": 232,
+    "num_integer": 20
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2891.2581980744117,
+    "elapsed_seconds": 0.66,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2891.2581980744117,
+    "original": 2891.2582,
+    "abs_diff": 1.925588549056556e-06
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 643,
+    "model": 1029,
+    "code": 2322,
+    "total": 3994
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/capacity_units.csv": "0887518052d16f8bfa6d232035ac512035539e3280f8c44ae35c349c60dedd08",
+   "data/investment_costs.csv": "f02edafcc3873827c4e9d2d66e8f1ad93687cbe4981845d44d025cd8b5d73609",
+   "data/io_matrix.csv": "e97172236840fbf234fb51eef4e6719e4b34dc706402f0594f9546bd0ca35914",
+   "data/parameters.csv": "b306b9f89e51ff6c7c98e6760dacc68ecdfb0c4f1260651cc97c5e988a8803b4",
+   "data/periods.csv": "670f18b77acf7ff6f02b213184f605ce22e598d2e7504f75b326905d19353541",
+   "data/resource_use.csv": "e5c777ee98668f6b4bc33d3f6c674e70c8647ca884bb1cfddf7f1a72e50bfb51",
+   "data/resources.csv": "0545556444a48a7e51e964fd09c25baa2390c3833d024aae217acce379c37c62",
+   "data/sectors.csv": "825db817ce6efe1d0b39c8b268dbb6199f9e159b7f85783581d110f1204f2906"
+  }
+ },
+ "description": "A planner coordinates sector production, trade, borrowing, and capacity expansions over an extended horizon: a base period, active periods T (after base), and a terminal period (investment periods TB = before terminal).\n\nIn each active period, every sector's net Leontief output plus imports (if importable) equals exports (if exportable), base demand, and its share of the consumption increment. Consumption increments grow by at least a minimum annual increase across active periods, and nondecreasing-output sectors cannot shrink. Output cannot exceed capacity in any required unit type; capacity starts at base capacities and accumulates TB expansions, with binary triggers capping expansion at maximum plant size when fixed cost is positive.\n\nForeign and domestic resources satisfy period balances (at most base endowments at base, zero thereafter): active periods use resources for production, net foreign imports minus exports, and repaying prior debt with interest; TB periods use investment resources, borrow up to the debt limit (unbounded below), and carry unused foreign exchange; any period may convert foreign exchange into domestic resource at a fixed yield.\n\nUsing Leontief unit-consumption outputs and reference average investment and resource costs, terminal equations credit terminal savings, split terminal idle capacity across two post-terminal windows (first bounded via first-window years) to value excess capacity, and value terminal net output above main base capacities. Maximize discounted active consumption increments plus perpetuity-discounted terminal savings, utilized-capacity, and offset-shifted excess-capacity values.\n\nAvailable input files:\n- data/periods.csv (period); data/sectors.csv (sector, consumption_share, base_demand, importable, exportable, nondecreasing_output).\n- data/resources.csv (resource, is_foreign, base_endowment); data/resource_use.csv (sector, resource, coefficient); data/io_matrix.csv (sector, input_sector, coefficient).\n- data/capacity_units.csv (sector, capacity_type, base_capacity, is_main); data/investment_costs.csv (sector, capacity_type, resource, fixed_cost, proportional_cost).\n- data/parameters.csv (parameter, value: min_consumption_increase, debt_limit, discount_rate, max_plant_size, reference_capacity_use, domestic_value_of_converted_fx, first_excess_capacity_years, vc3_start_offset, vc8_start_offset).\n",
+ "mathematical_model": "Sets\n- PE (periods.csv: period): base = first, term = last, T = PE∖{base} (index h, size nT), TB = PE∖{term}, p = predecessor\n- I (sectors.csv: sector): IM, IE, INC where importable, exportable, nondecreasing_output = 1\n- R (resources.csv: resource), φ_r = (is_foreign=1); IN (capacity_units.csv: sector, capacity_type), ES = {(i,n) ∈ IN : Σ_r fx_inr > 0}\n\nParameters\n- α_i, cbb_i (consumption_share, base_demand); rb_r (base_endowment); a_ij (io_matrix.csv); u_ir (resource_use.csv)\n- kb_in, km_i (base_capacity, is_main=1); fx_inr, pp_inr (fixed_cost, proportional_cost)\n- cmin, dmax, ρ, vmax, clev, γ, τe, ω3, ω8 (parameters.csv: min_consumption_increase, debt_limit, discount_rate, max_plant_size, reference_capacity_use, domestic_value_of_converted_fx, first_excess_capacity_years, vc3_start_offset, vc8_start_offset)\n- x0_i: Σ_j a_ij x0_j = α_i; aic_inr = fx_inr/(clev·x0_i) + pp_inr; ar_r = Σ_{IN} aic_inr x0_i; s_r = 1 if φ_r else −γ\n- b = 1/(1+ρ); d1 = b^{nT}/(1−b); d3 = b^{nT+ω3}/(1−b); d8 = b^{nT+ω8}/(1−b)\n\nVariables\n- x_ti, m_ti, e_ti, c_t ≥ 0 (T); v_tin ≥ 0, f_tin ∈ {0,1} (TB); k_tin free on T, k_{base,in} = kb_in\n- 0 ≤ ke3_in ≤ τe·cmin·x0_i, ke8_in ≥ 0; d_t ≤ dmax (free below), ufe_t ≥ 0 (TB); ms_t ≥ 0 (PE); vr, vc3, vc8, vc ≥ 0\n\nObjective\n- max Σ_h b^{h+1} c_{T[h]} + d1(vr + vc) + d3·vc3 + d8·vc8\n\nConstraints\n- Σ_j a_ij x_tj + m_ti(IM) − e_ti(IE) − α_i c_t = cbb_i, ∀ t ∈ T, i\n- x_ti ≤ k_tin, k_tin = k_pin + v_pin ∀ t ∈ T, (i,n); ke3_in + ke8_in = k_{term,in} − x_{term,i} ∀ (i,n); v_tin ≤ vmax·f_tin ∀ t ∈ TB, (i,n) ∈ ES\n- [Σ_i u_ir x_ti + φ_r(Σ_{IM} m_ti − Σ_{IE} e_ti − ufe_p) + (1+ρ)d_p](T) + [Σ_{IN} pp_inr v_tin + Σ_{ES} fx_inr f_tin − d_t + φ_r ufe_t](TB) + s_r ms_t + ar_r vr(term) ≤ rb_r(base), ∀ t ∈ PE, r\n- Σ_{IN} aic_inr(ke3_in + ke8_in) ≥ ar_r(vc3 + vc8), ∀ r; c_t − c_p ≥ cmin, x_ti − x_pi ≥ 0 (INC) ∀ t ∈ T after first; Σ_j a_ij(x_{term,j} − km_j) ≥ α_i vc ∀ i\n",
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

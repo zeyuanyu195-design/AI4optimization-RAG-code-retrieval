@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-alba2013",
+ "source_dataset": "FrontierOR",
+ "source_id": "alba2013",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/alba2013",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 6025.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "R = {1..n}: pickup-and-delivery customer requests; V = {0} U R: depot 0 and customer vertices\nT in {P, D}: pickup and delivery tour regions; A = {(i, j) in V x V : i != j}: directed routing arcs\nK = {1..s}: parallel LIFO stacks in the vehicle",
+  "parameters": "n, s, l: number of customer requests, number of vehicle stacks, and maximum item height per stack\nc^P_{ij}, c^D_{ij}: directed travel costs on arc (i, j) in A in the pickup and delivery regions",
+  "variables": "x^T_{ij} in {0,1}: binary indicator that tour T in {P, D} traverses directed arc (i, j) in A\no^T_{ij} in {0,1}: binary linear-ordering indicator that request i precedes request j in tour T in {P, D} for i != j in R\nz_{ik} in {0,1}: binary assignment indicator that request i in R is loaded into stack k in K",
+  "objective": "minimize sum_{T in {P,D}} sum_{(i,j) in A} c^T_{ij} * x^T_{ij}: total pickup and delivery tour routing cost",
+  "constraints": "sum_{j != i} x^T_{ij} = 1 and sum_{j != i} x^T_{ji} = 1 for all i in V, T in {P, D}: single-visit tour degree equations\no^T_{ij} + o^T_{ji} = 1 for all i < j in R and o^T_{ij} + o^T_{jq} - o^T_{iq} <= 1 for all distinct i, j, q in R, T in {P, D}: strict total ordering of requests on each tour\nx^T_{ij} <= o^T_{ij}, x^T_{0i} <= o^T_{ij}, and x^T_{j0} <= o^T_{ij} for all i != j in R, T in {P, D}: arc-to-precedence coupling and subtour elimination\nsum_{k in K} z_{ik} = 1 for all i in R and sum_{i in R} z_{ik} <= l for all k in K: unique stack assignment and stack height capacity\nz_{ik} + z_{jk} + o^P_{ij} + o^D_{ij} <= 3 for all i != j in R, k in K: LIFO stack unloading compatibility"
+ },
+ "tags": [
+  "traveling salesman problem",
+  "pickup and delivery",
+  "multiple stacks",
+  "LIFO loading",
+  "linear ordering",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Alba Martinez, Cordeau, Dell'Amico & Iori 2013, INFORMS J. Comput.)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    par = d[\"parameters\"]\n    n, s, l = int(par[\"num_requests_n\"]), int(par[\"num_stacks_s\"]), float(par[\"stack_height_l\"])\n    cM = {\"P\": d[\"pickup_region\"][\"distance_matrix\"], \"D\": d[\"delivery_region\"][\"distance_matrix\"]}\n    V, R, K, TS = list(range(n + 1)), list(range(1, n + 1)), list(range(1, s + 1)), (\"P\", \"D\")\n\n    x = {(t, i, j): f\"x{t}_{i}_{j}\" for t in TS for i in V for j in V if i != j}\n    o = {(t, i, j): f\"o{t}_{i}_{j}\" for t in TS for i in R for j in R if i != j}\n    z = {(i, k): f\"z_{i}_{k}\" for i in R for k in K}\n\n    vars_list = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*x.values(), *o.values(), *z.values())]\n    obj = {x[t, i, j]: float(cM[t][i][j]) for t, i, j in x}\n\n    rows = []\n    for t in TS:\n        for i in V:\n            rows.append(({x[t, i, j]: 1 for j in V if j != i}, \"=\", 1))\n            rows.append(({x[t, j, i]: 1 for j in V if j != i}, \"=\", 1))\n        for i in R:\n            for j in R:\n                if i < j:\n                    rows.append(({o[t, i, j]: 1, o[t, j, i]: 1}, \"=\", 1))\n                if i != j:\n                    rows.append(({x[t, i, j]: 1, o[t, i, j]: -1}, \"<=\", 0))\n                    rows.append(({x[t, 0, i]: 1, o[t, i, j]: -1}, \"<=\", 0))\n                    rows.append(({x[t, j, 0]: 1, o[t, i, j]: -1}, \"<=\", 0))\n                    for q in R:\n                        if q != i and q != j:\n                            rows.append(({o[t, i, j]: 1, o[t, j, q]: 1, o[t, i, q]: -1}, \"<=\", 1))\n\n    for i in R:\n        rows.append(({z[i, k]: 1 for k in K}, \"=\", 1))\n    for k in K:\n        rows.append(({z[i, k]: 1 for i in R}, \"<=\", l))\n    for i in R:\n        for j in R:\n            if i != j:\n                for k in K:\n                    rows.append(({z[i, k]: 1, z[j, k]: 1, o[\"P\", i, j]: 1, o[\"D\", i, j]: 1}, \"<=\", 3))\n\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{m}\", \"coefficients\": co, \"sense\": sn, \"rhs\": b} for m, (co, sn, b) in enumerate(rows)],\n    }\n",
+ "description": "A single vehicle serves `num_requests_n` pickup-and-delivery requests (`1..n`) across two separate regions: a pickup region and a delivery region. All pickups must be completed before any delivery begins. Starting at pickup depot `0`, the vehicle visits every pickup vertex `1..n` once, returns to pickup depot `0`, transfers at zero cost to delivery depot `0`, visits every delivery vertex `1..n` once, and returns to delivery depot `0`. Directed travel costs within each region are given by the `(n + 1) x (n + 1)` matrices `pickup_region.distance_matrix` and `delivery_region.distance_matrix`.\n\nThe vehicle's cargo bay consists of `num_stacks_s` parallel stacks (`1..s`), each holding at most `stack_height_l` unit-size items. During the pickup tour, each picked-up item is placed on top of its assigned stack; during the delivery tour, items are unloaded from the top of their stacks without re-handling (last-in-first-out, LIFO). Consequently, every request's item must be assigned to one stack, each stack can hold at most `stack_height_l` items in total, and if request `i` is picked up before request `j`, both items cannot share a stack if `i` is also delivered before `j`.\n\nDetermine a Hamiltonian pickup tour on `{0..n}`, a Hamiltonian delivery tour on `{0..n}`, and a LIFO-feasible stack assignment that minimize total pickup plus delivery routing cost.\n\nAvailable input files:\n- data/instance.json: `parameters` (`num_stacks_s`, `stack_height_l`, `num_requests_n`, `num_pickup_vertices`, `num_delivery_vertices`), `pickup_region` (`depot_index`, `coordinates`, `distance_matrix`), `delivery_region` (`depot_index`, `coordinates`, `distance_matrix`), and `requests` (list of `{request_id, pickup_vertex, delivery_vertex, item_size}`).\n",
+ "mathematical_model": "Sets\n- R = {1..n}: customer requests (instance.json: parameters.num_requests_n); V = {0} U R: depot 0 and customer vertices in each region\n- T in {P, D}: pickup (P) and delivery (D) tour regions; A = {(i, j) in V x V : i != j}: directed tour arcs\n- K = {1..s}: vehicle stacks (parameters.num_stacks_s)\n\nParameters (from data/instance.json)\n- n, s, l: number of requests, number of stacks, and max stack height (parameters.num_requests_n, num_stacks_s, stack_height_l)\n- c^P_{ij}, c^D_{ij}: routing cost on directed arc (i, j) in A in pickup and delivery regions (pickup_region.distance_matrix, delivery_region.distance_matrix)\n\nVariables\n- x^T_{ij} in {0,1}: 1 if tour T in {P, D} traverses arc (i, j) in A\n- o^T_{ij} in {0,1}: 1 if request i precedes request j in tour T in {P, D}, for all i, j in R (i != j)\n- z_{ik} in {0,1}: 1 if request i in R is loaded into stack k in K\n\nObjective\n- Minimize combined pickup and delivery routing cost:\n  min sum_{T in {P,D}} sum_{(i,j) in A} c^T_{ij} * x^T_{ij}\n\nConstraints\n- Tour out-degree and in-degree: sum_{j in V : j != i} x^T_{ij} = 1 and sum_{j in V : j != i} x^T_{ji} = 1, for all i in V, T in {P, D}\n- Pairwise ordering antisymmetry: o^T_{ij} + o^T_{ji} = 1, for all i, j in R with i < j, T in {P, D}\n- Ordering transitivity: o^T_{ij} + o^T_{jq} - o^T_{iq} <= 1, for all distinct i, j, q in R, T in {P, D}\n- Tour-to-order and depot-endpoint linking: x^T_{ij} <= o^T_{ij}, x^T_{0i} <= o^T_{ij}, and x^T_{j0} <= o^T_{ij}, for all i, j in R (i != j), T in {P, D}\n- Stack assignment: sum_{k in K} z_{ik} = 1, for all i in R\n- Stack height capacity: sum_{i in R} z_{ik} <= l, for all k in K\n- LIFO stack compatibility: z_{ik} + z_{jk} + o^P_{ij} + o^D_{ij} <= 3, for all i, j in R (i != j), k in K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 272,
+    "num_constraints": 1222,
+    "num_integer": 272
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6024.9999999999945,
+    "elapsed_seconds": 2.72,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6024.9999999999945,
+    "original": 6025.0,
+    "abs_diff": 5.4569682106375694e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 573,
+    "model": 779,
+    "code": 967,
+    "total": 2319
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "b0ef2179b3ecfe83be5d2a8c2017d0c1f401cb6ba72938cad31218b70803b04e"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

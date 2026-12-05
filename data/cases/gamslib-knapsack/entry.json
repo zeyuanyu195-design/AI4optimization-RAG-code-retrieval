@@ -1,0 +1,86 @@
+{
+ "case_id": "gamslib-knapsack",
+ "source_dataset": "gamslib",
+ "source_id": "knapsack (SEQ=436)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_knapsack.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kellerer, Pferschy & Pisinger, Knapsack Problems, Springer, 2004, p. 3",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model 'knapsack' (defining variable z substituted into the objective).",
+  "objective": 295.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: ten indivisible candidate items",
+  "parameters": "p_i: utility (profit) gained if item i is packed\nw_i: weight of item i\nc: total weight capacity of the knapsack",
+  "variables": "x_i binary: 1 if item i is packed into the knapsack, 0 otherwise, for all i in I",
+  "objective": "maximize total packed utility sum_{i in I} p_i * x_i",
+  "constraints": "single knapsack weight capacity constraint sum_{i in I} w_i * x_i <= c"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "0-1 knapsack",
+  "binary knapsack",
+  "combinatorial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic 10-item textbook 0-1 knapsack example from Kellerer, Pferschy & Pisinger (2004, p. 3); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    items = read_csv(\"data/items.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    I = [r[\"item\"] for r in items]\n    profit = {r[\"item\"]: float(r[\"profit\"]) for r in items}\n    weight = {r[\"item\"]: float(r[\"weight\"]) for r in items}\n    cap = params[\"capacity\"]\n\n    x = {i: f\"x[{i}]\" for i in I}\n    variables = [{\"name\": x[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[i]: profit[i] for i in I}, \"constant\": 0.0}\n    constraints = [{\"name\": \"cap_restr\", \"coefficients\": {x[i]: weight[i] for i in I}, \"sense\": \"<=\", \"rhs\": cap}]\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A planner must choose a subset of indivisible candidate items to pack into a single knapsack with a fixed maximum weight capacity. Each candidate item has a known utility (profit) and weight, and each item may either be selected once or left behind.\n\nSelect a subset of items whose combined weight does not exceed the knapsack's weight capacity so as to maximize the total utility of the selected items.\n\nAvailable input files (paths relative to working directory):\n- data/items.csv — candidate items with their utilities and weights. Columns: item, profit, weight.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains capacity.\n",
+ "mathematical_model": "Sets\n- I: candidate items (data/items.csv: item)\n\nParameters\n- p_i: utility (profit) of item i (data/items.csv: profit)\n- w_i: weight of item i (data/items.csv: weight)\n- c: maximum weight capacity of the knapsack (data/parameters.csv: capacity)\n\nVariables\n- x_i ∈ {0, 1}: 1 if item i is selected for the knapsack, 0 otherwise, ∀ i ∈ I\n\nObjective\n- max Σ_{i∈I} p_i · x_i\n\nConstraints\n- Knapsack weight capacity: Σ_{i∈I} w_i · x_i ≤ c\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 10,
+    "num_constraints": 1,
+    "num_integer": 10
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 295.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 295.0,
+    "original": 295.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 159,
+    "model": 172,
+    "code": 327,
+    "total": 658
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/items.csv": "9a19c340eeae67504c13370b95ccf01b56490e2c7b24f7ccfae1749a3ed01edf",
+   "data/parameters.csv": "1a17d1e4d460ba0ef19d297f74c02399435626b50762e14025ecddea9428965e"
+  }
+ }
+}

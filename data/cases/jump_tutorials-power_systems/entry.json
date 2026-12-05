@@ -1,0 +1,95 @@
+{
+ "case_id": "jump_tutorials-power_systems",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/applications/power_systems.jl (solve_unit_commitment, base scenario)",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/applications/power_systems.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "CC-BY-SA-4.0 (file header: Copyright (c) 2019 Yury Dvorkin, Miles Lubin, and contributors); JuMP.jl repository MPL-2.0",
+ "original": {
+  "tool": "independent re-implementation of solve_unit_commitment on the base scenario in pyomo + appsi_highs (original/run_original.py); the tutorial asserts primal_status(model) == FEASIBLE_POINT under OPTIMAL termination without a numeric @test and Julia is not installed",
+  "objective": 91000.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP",
+  "note": "encodes the main MILP model solve_unit_commitment on the base generators/wind/scenario data (lines 373-416). The earlier economic dispatch LP (solve_economic_dispatch, ignores fixed costs and on/off binaries, base cost 90000.0), the parametric scaling loops, and the final user-defined @operator nonlinear Ipopt demonstration (solve_nonlinear_economic_dispatch) are not encoded"
+ },
+ "five_elements": {
+  "sets": "I: thermal generating units",
+  "parameters": "g_min_i, g_max_i: minimum and maximum power output (MW) of thermal generator i when synchronized\nc^f_i: fixed commitment cost of thermal generator i\nc^g_i: incremental generation cost ($/MWh) of thermal generator i\nd^f: aggregated electricity demand forecast (MW)\nw^f: available wind power forecast (MW)\nc^w: incremental wind power dispatch cost ($/MWh)",
+  "variables": "0 <= g_i <= g_max_i continuous: thermal power output (MW) of generator i, for all i in I\n0 <= w <= w^f continuous: wind power injection (MW)\nu_i binary: 1 if thermal generator i is committed (on), 0 otherwise, for all i in I",
+  "objective": "minimize total fixed commitment and variable generation cost sum_{i in I} (c^g_i * g_i + c^f_i * u_i) + c^w * w",
+  "constraints": "system power balance: sum_{i in I} g_i + w = d^f\ncommitted maximum output: g_i <= g_max_i * u_i for all i in I\ncommitted minimum output: g_i >= g_min_i * u_i for all i in I"
+ },
+ "tags": [
+  "power systems",
+  "unit commitment",
+  "economic dispatch",
+  "semicontinuous generation",
+  "renewable integration",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "uccase8",
+   "uccase9",
+   "uccase10",
+   "uccase12"
+  ],
+  "verdict": "clear",
+  "note": "single-period 2-thermal-generator plus wind pedagogical unit commitment MILP (Dvorkin & Lubin 2019); shares on/off min/max dispatch coupling with unit commitment benchmarks but is not the origin of any MIPLIB-NL family"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    gen_rows = read_csv(\"data/generators.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    demand = params[\"demand_forecast\"]\n    wind_max = params[\"wind_forecast\"]\n    wind_cost = params[\"wind_variable_cost\"]\n\n    I = [r[\"generator\"] for r in gen_rows]\n    gmin = {r[\"generator\"]: float(r[\"min_output\"]) for r in gen_rows}\n    gmax = {r[\"generator\"]: float(r[\"max_output\"]) for r in gen_rows}\n    fcost = {r[\"generator\"]: float(r[\"fixed_cost\"]) for r in gen_rows}\n    vcost = {r[\"generator\"]: float(r[\"variable_cost\"]) for r in gen_rows}\n\n    g = {i: f\"g[{i}]\" for i in I}\n    u = {i: f\"u[{i}]\" for i in I}\n\n    variables = [{\"name\": g[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": gmax[i]} for i in I]\n    variables.append({\"name\": \"w\", \"type\": \"continuous\", \"lb\": 0, \"ub\": wind_max})\n    variables += [{\"name\": u[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I]\n\n    obj_coef = {\"w\": wind_cost}\n    for i in I:\n        obj_coef[g[i]] = vcost[i]\n        obj_coef[u[i]] = fcost[i]\n    objective = {\"sense\": \"min\", \"coefficients\": obj_coef, \"constant\": 0}\n\n    bal = {g[i]: 1 for i in I}\n    bal[\"w\"] = 1\n    constraints = [{\"name\": \"power_balance\", \"coefficients\": bal, \"sense\": \"=\", \"rhs\": demand}]\n    for i in I:\n        constraints.append({\"name\": f\"max_output[{i}]\", \"coefficients\": {g[i]: 1, u[i]: -gmax[i]}, \"sense\": \"<=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"min_output[{i}]\", \"coefficients\": {g[i]: 1, u[i]: -gmin[i]}, \"sense\": \">=\", \"rhs\": 0})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A power system operator schedules thermal generators and wind power injection to serve a single-period system electricity demand forecast at minimum total operating cost, ignoring transmission limits.\n\nEach thermal generator can either be committed (synchronized and on) or left uncommitted (off). If a thermal generator is committed, it incurs a fixed commitment cost, must generate between its minimum and maximum power output limits (in MW), and incurs an incremental generation cost per MWh of power output. If it is off, it incurs no fixed cost and its power output must be zero. Wind power can be injected continuously from zero up to the available wind power forecast (any unused wind power is spilled without penalty), incurring a given incremental cost per MWh injected. Total thermal generation plus wind power injection must exactly equal the system demand forecast.\n\nDecide which thermal generators to commit, how much power each thermal generator dispatches, and how much wind power to inject so that demand is met exactly and total fixed commitment plus variable dispatch cost is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/generators.csv — one row per thermal generator. Columns: generator, min_output (MW when committed), max_output (MW when committed), fixed_cost (cost when committed), variable_cost (cost per MWh generated).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains demand_forecast (MW), wind_forecast (MW), and wind_variable_cost (cost per MWh of wind power injected).\n",
+ "mathematical_model": "Sets\n- I: thermal generators (data/generators.csv: generator)\n\nParameters\n- g^{min}_i, g^{max}_i: minimum and maximum power output in MW of thermal generator i when committed (data/generators.csv: min_output, max_output)\n- c^f_i: fixed commitment cost of thermal generator i (data/generators.csv: fixed_cost)\n- c^g_i: variable generation cost in \\$/MWh of thermal generator i (data/generators.csv: variable_cost)\n- d^f: system electricity demand forecast in MW (data/parameters.csv: demand_forecast)\n- w^f: available wind power forecast in MW (data/parameters.csv: wind_forecast)\n- c^w: variable cost in \\$/MWh of wind power injection (data/parameters.csv: wind_variable_cost)\n\nVariables\n- 0 ≤ g_i ≤ g^{max}_i, continuous: power output in MW of thermal generator i, ∀ i ∈ I\n- 0 ≤ w ≤ w^f, continuous: wind power injection in MW\n- u_i ∈ {0,1}: 1 if thermal generator i is committed (on), 0 otherwise, ∀ i ∈ I\n\nObjective\n- min Σ_{i∈I} (c^g_i · g_i + c^f_i · u_i) + c^w · w\n\nConstraints\n- Power balance: Σ_{i∈I} g_i + w = d^f\n- Maximum output when committed: g_i ≤ g^{max}_i · u_i, ∀ i ∈ I\n- Minimum output when committed: g_i ≥ g^{min}_i · u_i, ∀ i ∈ I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 5,
+    "num_constraints": 5,
+    "num_integer": 2
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 91000.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 91000.0,
+    "original": 91000.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 376,
+    "model": 446,
+    "code": 745,
+    "total": 1567
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/generators.csv": "0ef92eea6c5431f3dacd2bc9a1d631b007f927f6af687e5573e2ca1aa1664919",
+   "data/parameters.csv": "2ac376b0deb7d0181d06d2efc38fa276d0bf2a1fb333a8f1e64b9bb420f5d9b6"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

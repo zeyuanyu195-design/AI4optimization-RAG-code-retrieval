@@ -1,0 +1,92 @@
+{
+ "case_id": "miplib_nl-neos-911970",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "neos-911970",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/neos-911970",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 54.75999999999999,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = {1, ..., N1}: employees i\nJ = {1, ..., N2}: shift patterns j",
+  "parameters": "w_{j,i}: operational workload contributed by employee i on shift pattern j\nc_{j,i}: labor cost incurred by employee i on shift pattern j\nW_j^{max}: soft maximum workload ceiling for shift pattern j\nC_j^{max}: soft maximum labor cost ceiling for shift pattern j",
+  "variables": "x_{i,j} in {0, 1}: binary variable equal to 1 if employee i is assigned to shift pattern j, for all i in I, j in J\ns_j^w >= 0, continuous: excess workload violation above W_j^{max} on shift pattern j, for all j in J\ns_j^c >= 0, continuous: excess labor cost violation above C_j^{max} on shift pattern j, for all j in J",
+  "objective": "Minimize total excess workload and labor cost violations across shifts: min sum_{j in J} (s_j^w + s_j^c)",
+  "constraints": "Employee single assignment: sum_{j in J} x_{i,j} = 1 for all i in I\nMandatory shift coverage: sum_{i in I} x_{i,j} >= 1 for all j in J\nSoft shift workload limit: sum_{i in I} w_{j,i} * x_{i,j} - s_j^w <= W_j^{max} for all j in J\nSoft shift labor cost limit: sum_{i in I} c_{j,i} * x_{i,j} - s_j^c <= C_j^{max} for all j in J"
+ },
+ "tags": [
+  "personnel rostering",
+  "shift assignment",
+  "soft capacity constraints",
+  "slack penalty minimization",
+  "coverage constraints",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "neos"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    params = {r[\"parameter\"]: int(round(float(r[\"value\"]))) for r in read_csv(\"data/parameters.csv\")}\n    n1, n2 = params[\"N1\"], params[\"N2\"]\n    employees = list(range(1, n1 + 1))\n    shifts = list(range(1, n2 + 1))\n\n    w = {}\n    for row in read_csv(\"data/C1.csv\"):\n        j = int(row[\"ShiftID\"])\n        for i in employees:\n            w[(j, i)] = float(row[f\"Emp{i}\"])\n\n    c = {}\n    for row in read_csv(\"data/C2.csv\"):\n        j = int(row[\"ShiftID\"])\n        for i in employees:\n            c[(j, i)] = float(row[f\"Emp{i}\"])\n\n    w_lim, c_lim = {}, {}\n    for row in read_csv(\"data/C3.csv\"):\n        j = int(row[\"ShiftID\"])\n        w_lim[j] = float(row[\"MaxWorkload\"])\n        c_lim[j] = float(row[\"MaxCost\"])\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in employees for j in shifts}\n    sw = {j: f\"s_w[{j}]\" for j in shifts}\n    sc = {j: f\"s_c[{j}]\" for j in shifts}\n\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in employees for j in shifts]\n    variables += [{\"name\": sw[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j in shifts]\n    variables += [{\"name\": sc[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j in shifts]\n\n    obj_coeffs = {sw[j]: 1.0 for j in shifts}\n    obj_coeffs.update({sc[j]: 1.0 for j in shifts})\n    objective = {\"sense\": \"min\", \"coefficients\": obj_coeffs, \"constant\": 0}\n\n    constraints = []\n    for i in employees:\n        constraints.append({\"name\": f\"Assign_Emp[{i}]\", \"coefficients\": {x[i, j]: 1.0 for j in shifts}, \"sense\": \"=\", \"rhs\": 1.0})\n    for j in shifts:\n        constraints.append({\"name\": f\"Cover_Shift[{j}]\", \"coefficients\": {x[i, j]: 1.0 for i in employees}, \"sense\": \">=\", \"rhs\": 1.0})\n    for j in shifts:\n        cw = {x[i, j]: w[(j, i)] for i in employees if w[(j, i)] != 0.0}\n        cw[sw[j]] = -1.0\n        constraints.append({\"name\": f\"Workload_Limit[{j}]\", \"coefficients\": cw, \"sense\": \"<=\", \"rhs\": w_lim[j]})\n    for j in shifts:\n        cc = {x[i, j]: c[(j, i)] for i in employees if c[(j, i)] != 0.0}\n        cc[sc[j]] = -1.0\n        constraints.append({\"name\": f\"Cost_Limit[{j}]\", \"coefficients\": cc, \"sense\": \"<=\", \"rhs\": c_lim[j]})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A facility scheduling manager must assign `N1` employees across `N2` distinct shift patterns. Every employee must be assigned to exactly one shift pattern, and every shift pattern must be covered by at least one assigned employee.\n\nEach shift pattern also has two soft operational target ceilings: a maximum total workload limit and a maximum total labor cost limit. Both the operational workload contributed by an employee and the financial labor cost incurred by that employee depend on the shift pattern to which the employee is assigned. While employee assignment and minimum shift coverage are strict requirements, a shift's total workload or total labor cost may exceed its respective ceiling by incurring an unweighted nonnegative excess violation equal to the amount above the ceiling.\n\nAssign each employee to a shift pattern so that all shift patterns are covered while minimizing the sum of excess workload violations and excess labor cost violations across all shift patterns.\n\nAvailable input files:\n- `data/parameters.csv` — scalar parameters with columns `parameter, value` (`N1` employees, `N2` shift patterns).\n- `data/C1.csv` — shift-employee workload matrix with column `ShiftID` (`1..N2`) followed by employee columns `Emp1..EmpN1`.\n- `data/C2.csv` — shift-employee labor cost matrix with column `ShiftID` (`1..N2`) followed by employee columns `Emp1..EmpN1`.\n- `data/C3.csv` — shift operational ceilings with columns `ShiftID, MaxWorkload, MaxCost`.\n",
+ "mathematical_model": "Sets\n- `I = {1, ..., N1}`: employees `i` (`data/parameters.csv`: `N1`, columns `Emp1..EmpN1` in `C1.csv` and `C2.csv`)\n- `J = {1, ..., N2}`: shift patterns `j` (`data/parameters.csv`: `N2`, `ShiftID` in `C1.csv`–`C3.csv`)\n\nParameters\n- `w_{j,i}`: workload contributed by employee `i` when assigned to shift pattern `j` (`data/C1.csv`)\n- `c_{j,i}`: labor cost incurred by employee `i` when assigned to shift pattern `j` (`data/C2.csv`)\n- `W_j^{max}`: soft maximum total workload ceiling for shift pattern `j` (`data/C3.csv`: `MaxWorkload`)\n- `C_j^{max}`: soft maximum total labor cost ceiling for shift pattern `j` (`data/C3.csv`: `MaxCost`)\n\nVariables\n- `x_{i,j} in {0, 1}`: binary variable equal to 1 if employee `i` is assigned to shift pattern `j`, for all `i in I, j in J`\n- `s_j^w >= 0, continuous`: excess workload above `W_j^{max}` on shift pattern `j`, for all `j in J`\n- `s_j^c >= 0, continuous`: excess labor cost above `C_j^{max}` on shift pattern `j`, for all `j in J`\n\nObjective\n- Minimize total excess workload and excess labor cost across all shift patterns:\n  `min sum_{j in J} (s_j^w + s_j^c)`\n\nConstraints\n- Single shift per employee: `sum_{j in J} x_{i,j} = 1`, for all `i in I`\n- Minimum shift coverage: `sum_{i in I} x_{i,j} >= 1`, for all `j in J`\n- Soft workload ceiling: `sum_{i in I} w_{j,i} * x_{i,j} - s_j^w <= W_j^{max}`, for all `j in J`\n- Soft labor cost ceiling: `sum_{i in I} c_{j,i} * x_{i,j} - s_j^c <= C_j^{max}`, for all `j in J`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 888,
+    "num_constraints": 107,
+    "num_integer": 840
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 54.760000000000076,
+    "elapsed_seconds": 4.5,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 54.760000000000076,
+    "original": 54.75999999999999,
+    "abs_diff": 8.526512829121202e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 387,
+    "model": 642,
+    "code": 995,
+    "total": 2024
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/C1.csv": "6e0feca6724c2d7bb5f0f9216551cb5d250278c79436b0487bb945002f341448",
+   "data/C2.csv": "82e0ca6a0f1fe3ccb612654f7d0863e7f1d7dd54c80b07a9d4b347ecc8c1c17b",
+   "data/C3.csv": "80e973573a5ccba28b1f604eee3bd7aae64204317f91df9938ad7f31f284a8e9",
+   "data/parameters.csv": "f1307244b255dd4784bb731d727bf2a59ae8bad4209cfea1840ed3f312a2d26d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

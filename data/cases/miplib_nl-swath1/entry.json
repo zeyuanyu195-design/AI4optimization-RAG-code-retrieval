@@ -1,0 +1,93 @@
+{
+ "case_id": "miplib_nl-swath1",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "swath1",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/swath1",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 379.07129574999993,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "A = {1, ..., N_ACTIONS}: candidate surveillance actions partitioned into unbounded quantity actions A_Q, unit-bounded share actions A_S, and binary commitment actions A_B\nP_cov, P_cfg: coverage packages and configuration packages with admissible action subsets O_cov(p) and O_cfg(p)\nC: route continuity checkpoints c with leaving action sets Leave(c) and entering action sets Enter(c)\nW = {(b^+, b^-) : b^+ != b^-}: ordered pairs of distinct reusable time blocks with coarse companion action sets Comp(b^+, b^-)\nD subset A: unavailable actions from checkpoint disabled blocks and tail range",
+  "parameters": "w_i: mission cost weight for action i\nL_chk, a_sing, a_lv, s_lv, n_lv, n_db, s_db, a_ap, s_ap, n_ap, a_rp, s_rp: lane/offset arithmetic progression parameters generating Leave(c), Enter(c), and disabled checkpoint blocks\na_tb, n_tb, s_tb, a_cb, m_cb, n_cb, s_cb, s_plus: stride and block-size parameters generating time blocks T(b) and companion sets Comp(b^+, b^-)\nw_u, w_c, R_tw: unit block weight, coarse companion weight, and right-hand-side budget for time-window policies",
+  "variables": "x_i >= 0, continuous: effort quantity for action i in A_Q\n0 <= x_i <= 1, continuous: fractional share allocation for action i in A_S\nx_i in {0, 1}, binary: commitment decision for action i in A_B",
+  "objective": "Minimize total weighted radar surveillance mission cost: min sum_{i in A} w_i * x_i",
+  "constraints": "Coverage package unit selection: sum_{i in O_cov(p)} x_i = 1 for all p in P_cov\nConfiguration package unit selection: sum_{i in O_cfg(p)} x_i = 1 for all p in P_cfg\nCheckpoint flow continuity: sum_{i in Leave(c)} x_i - sum_{i in Enter(c)} x_i = 0 for all c in C\nTime-window budget policies: sum_{i in T(b^+)} w_u * x_i - sum_{i in T(b^-)} w_u * x_i + sum_{i in Comp(b^+, b^-)} w_c * x_i <= R_tw for all (b^+, b^-) in W\nDisabled action fixing: x_i = 0 for all i in D"
+ },
+ "tags": [
+  "radar surveillance planning",
+  "airborne sensor scheduling",
+  "set partitioning",
+  "route continuity",
+  "time-window budget constraints",
+  "mixed continuous-binary domains",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "swath"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pr = {k: v for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    (n_act, q_end, s_end, n_chk, cpl, s1, lv1, lvs, lvl, dbs, dbsh, ap1, aps, apl, rp0, rps, n_tb, tb1, tbsz, tbst, cb0, cbc, cbsz, cbst, cbps, dt0, dt1) = [\n        int(pr[k]) for k in (\n            \"N_ACTIONS\", \"QUANTITY_ACTION_END\", \"SHARE_ACTION_END\", \"N_PATH_CHECKPOINTS\", \"CHECKPOINTS_PER_LANE\",\n            \"CHECKPOINT_SINGLETON_FIRST_ACTION_ID\", \"CHECKPOINT_LEAVE_WINDOW_FIRST_ACTION_ID\", \"CHECKPOINT_LEAVE_WINDOW_STEP\",\n            \"CHECKPOINT_LEAVE_WINDOW_LENGTH\", \"DISABLED_BLOCK_SIZE\", \"DISABLED_BLOCK_SHIFT_PER_LANE\",\n            \"CHECKPOINT_ENTER_AP_FIRST_ACTION_ID\", \"CHECKPOINT_ENTER_AP_STEP\", \"CHECKPOINT_ENTER_AP_LENGTH\",\n            \"CHECKPOINT_ENTER_REPLACEMENT_BASE_ACTION_ID\", \"CHECKPOINT_ENTER_REPLACEMENT_STEP\",\n            \"N_TIME_BLOCKS\", \"TIME_BLOCK_FIRST_ACTION_ID\", \"TIME_BLOCK_SIZE\", \"TIME_BLOCK_STEP\",\n            \"TIME_WINDOW_COARSE_BASE_ACTION_ID\", \"TIME_WINDOW_COARSE_BLOCK_COUNT\", \"TIME_WINDOW_COARSE_BLOCK_SIZE\",\n            \"TIME_WINDOW_COARSE_BLOCK_STRIDE\", \"TIME_WINDOW_COARSE_PLUS_STRIDE\",\n            \"DISABLED_TAIL_START_ACTION_ID\", \"DISABLED_TAIL_END_ACTION_ID\"\n        )\n    ]\n    uw, cw, tw_rhs = [float(pr[k]) for k in (\"UNIT_WEIGHT\", \"COARSE_WEIGHT\", \"TIME_WINDOW_RHS\")]\n    x = {i: f\"x_{i}\" for i in range(1, n_act + 1)}\n    V = [{\"name\": x[i], \"type\": \"continuous\" if i <= s_end else \"binary\", \"lb\": 0, \"ub\": None if i <= q_end else 1} for i in range(1, n_act + 1)]\n    obj = {x[int(i)]: float(w) for i, w in read_csv_rows(\"data/objective_terms.csv\")[1:]}\n\n    rows = []\n    for fn in (\"coverage_package_options\", \"configuration_package_options\"):\n        g = {}\n        for k, i in read_csv_rows(f\"data/{fn}.csv\")[1:]:\n            k_id = int(k)\n            if k_id not in g:\n                g[k_id] = []\n            g[k_id].append(int(i))\n        for k_id in sorted(g):\n            co = {}\n            for i in g[k_id]:\n                co[x[i]] = co.get(x[i], 0) + 1\n            rows.append((co, \"=\", 1))\n\n    dis = set(range(dt0, dt1 + 1))\n    for ci in range(n_chk):\n        ln, of = ci // cpl, ci % cpl\n        ls = lv1 + ci * lvs\n        db = set(range(ls + ln * dbsh, ls + ln * dbsh + dbs))\n        dis.update(db)\n        co = {x[i]: 1 for i in range(ls, ls + lvl) if i not in db}\n        ap = [ap1 + ci + aps * t for t in range(apl)]\n        if ln:\n            dr = set(ap[dbs * (ln - 1) : dbs * ln])\n            ap = [i for i in ap if i not in dr] + [rp0 + dbs * (ln - 1) + of + rps * j for j in range(dbs)]\n        for i in [s1 + ci] + ap:\n            co[x[i]] = co.get(x[i], 0) - 1\n        rows.append((co, \"=\", 0))\n\n    for pb in range(n_tb):\n        p0 = tb1 + pb * tbst\n        for mb in range(n_tb):\n            if pb != mb:\n                m0, b0 = tb1 + mb * tbst, cb0 + mb * tbsz + pb * cbps\n                co = {x[i]: uw for i in range(p0, p0 + tbsz)}\n                for i in range(m0, m0 + tbsz):\n                    co[x[i]] = co.get(x[i], 0) - uw\n                for r in range(cbc):\n                    for k in range(cbsz):\n                        i = b0 + r * cbst + k\n                        co[x[i]] = co.get(x[i], 0) + cw\n                rows.append((co, \"<=\", tw_rhs))\n\n    for i in sorted(dis):\n        rows.append(({x[i]: 1}, \"=\", 0))\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for k, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A radar surveillance center plans activity levels across candidate actions `1..N_ACTIONS` for an airborne sensor platform to minimize total weighted mission cost, using weights from `data/objective_terms.csv` (`0` if omitted).\n\nAction domains follow three contiguous index ranges from `data/parameters.csv`:\n- Quantity actions (`QUANTITY_ACTION_START..QUANTITY_ACTION_END`): continuous `>= 0` (unbounded above).\n- Share actions (`SHARE_ACTION_START..SHARE_ACTION_END`): continuous in `[0, 1]`.\n- Commitment actions (`COMMITMENT_ACTION_START..COMMITMENT_ACTION_END`): binary `{0, 1}`.\n\nFive operational rule families govern the plan:\n1. Coverage packages (`N_COVERAGE_PACKAGES`): For each package in `data/coverage_package_options.csv`, the activity sum over its listed actions equals `1`.\n2. Configuration packages (`N_CONFIGURATION_PACKAGES`): For each package in `data/configuration_package_options.csv`, the activity sum over its listed actions equals `1`.\n3. Route continuity checkpoints: For `ci` in `0..N_PATH_CHECKPOINTS - 1`, set `lane = ci // CHECKPOINTS_PER_LANE` and `off = ci % CHECKPOINTS_PER_LANE`. The raw leave window starts at `ls = CHECKPOINT_LEAVE_WINDOW_FIRST_ACTION_ID + ci * CHECKPOINT_LEAVE_WINDOW_STEP` with length `CHECKPOINT_LEAVE_WINDOW_LENGTH`, minus one disabled block of size `dbs = DISABLED_BLOCK_SIZE` starting at `ls + lane * DISABLED_BLOCK_SHIFT_PER_LANE`. The enter set joins singleton `CHECKPOINT_SINGLETON_FIRST_ACTION_ID + ci` with the `CHECKPOINT_ENTER_AP_LENGTH`-term progression starting at `CHECKPOINT_ENTER_AP_FIRST_ACTION_ID + ci` (step `CHECKPOINT_ENTER_AP_STEP`); when `lane >= 1`, progression slice `[dbs*(lane-1) : dbs*lane]` is replaced by `dbs` terms from `CHECKPOINT_ENTER_REPLACEMENT_BASE_ACTION_ID + dbs*(lane-1) + off` with step `CHECKPOINT_ENTER_REPLACEMENT_STEP`. Leaving and entering activity sums must match at every checkpoint.\n4. Time-window budgets: Reusable block `b` (`0..N_TIME_BLOCKS - 1`) spans `TIME_BLOCK_SIZE` consecutive actions from `TIME_BLOCK_FIRST_ACTION_ID + b * TIME_BLOCK_STEP`. For every ordered pair `pb != mb`, `UNIT_WEIGHT` times block `pb` minus `UNIT_WEIGHT` times block `mb` plus `COARSE_WEIGHT` times the companion set is at most `TIME_WINDOW_RHS`, where the companion set has `TIME_WINDOW_COARSE_BLOCK_COUNT` blocks of size `TIME_WINDOW_COARSE_BLOCK_SIZE` at stride `TIME_WINDOW_COARSE_BLOCK_STRIDE` from `TIME_WINDOW_COARSE_BASE_ACTION_ID + mb * TIME_BLOCK_SIZE + pb * TIME_WINDOW_COARSE_PLUS_STRIDE`.\n5. Disabled actions: All actions in checkpoint disabled blocks and tail range `DISABLED_TAIL_START_ACTION_ID..DISABLED_TAIL_END_ACTION_ID` are fixed to `0`.\n\nAvailable input files:\n- `data/parameters.csv` — scalar indexing and policy parameters (`parameter, value`).\n- `data/objective_terms.csv` — nonzero mission cost weights (`action_id, score_weight`).\n- `data/coverage_package_options.csv` — coverage package memberships (`coverage_package_id, action_id`).\n- `data/configuration_package_options.csv` — configuration package memberships (`configuration_package_id, action_id`).\n",
+ "mathematical_model": "Sets\n- `A = {1, ..., N_ACTIONS}` (`parameters.csv`): partitioned into `A_Q = [1..q_end]`, `A_S = [q_end+1..s_end]`, `A_B = [s_end+1..N_ACTIONS]`\n- `P_cov`, `O_cov(p)` (`coverage_package_options.csv`); `P_cfg`, `O_cfg(p)` (`configuration_package_options.csv`)\n- `C = {0, ..., n_chk - 1}`: checkpoints `c` with `ln = c // cpl`, `of = c mod cpl`, leaving set `Lv(c)`, entering set `En(c)`, disabled block `Db(c)`\n- `B = {0, ..., n_tb - 1}`: time blocks `T(b)`, ordered pairs `W = {(p, m) in B x B : p != m}`, companion sets `Cp(p, m)`\n- `D = [dt_0..dt_1] union union_{c in C} Db(c)`: disabled actions\n\nParameters\n- `w_i`: cost weight of action `i` (`objective_terms.csv`: `score_weight`, 0 if omitted)\n- Indexing scalars (`parameters.csv`): `q_end, s_end, n_chk, cpl, s_1, lv_1, lv_s, lv_l, db_s, db_sh, ap_1, ap_s, ap_l, rp_0, rp_s, n_tb, tb_1, tb_sz, tb_st, cb_0, cb_c, cb_sz, cb_st, cb_ps, dt_0, dt_1, u_w, c_w, R_tw`\n- `Db(c) = [ls + ln*db_sh .. ls + ln*db_sh + db_s - 1]` with `ls = lv_1 + c*lv_s`; `Lv(c) = [ls .. ls + lv_l - 1] \\ Db(c)`\n- `AP(c) = [ap_1 + c + t*ap_s : t = 0..ap_l-1]`; `En(c) = {s_1 + c} union AP(c)` if `ln = 0`, else `{s_1 + c} union (AP(c) \\ AP(c)[db_s*(ln-1):db_s*ln]) union {rp_0 + db_s*(ln-1) + of + j*rp_s : j = 0..db_s-1}`\n- `T(b) = [tb_1 + b*tb_st .. tb_1 + b*tb_st + tb_sz - 1]`; `Cp(p, m) = union_{r=0..cb_c-1} [b_0 + r*cb_st .. b_0 + r*cb_st + cb_sz - 1]` with `b_0 = cb_0 + m*tb_sz + p*cb_ps`\n\nVariables\n- `x_i >= 0` continuous (`i in A_Q`); `0 <= x_i <= 1` continuous (`i in A_S`); `x_i in {0, 1}` binary (`i in A_B`)\n\nObjective\n- `min sum_{i in A} w_i * x_i`\n\nConstraints\n- `sum_{i in O_cov(p)} x_i = 1`, for all `p in P_cov`; `sum_{i in O_cfg(p)} x_i = 1`, for all `p in P_cfg`\n- `sum_{i in Lv(c)} x_i - sum_{i in En(c)} x_i = 0`, for all `c in C`\n- `sum_{i in T(p)} u_w * x_i - sum_{i in T(m)} u_w * x_i + sum_{i in Cp(p, m)} c_w * x_i <= R_tw`, for all `(p, m) in W`\n- `x_i = 0`, for all `i in D`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6804,
+    "num_constraints": 883,
+    "num_integer": 2306
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 379.07129574999976,
+    "elapsed_seconds": 11.44,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 379.07129574999976,
+    "original": 379.07129574999993,
+    "abs_diff": 1.7053025658242404e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 1142,
+    "model": 1106,
+    "code": 1506,
+    "total": 3754
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/configuration_package_options.csv": "21641b82b41b44a73293d44537263b4f7e99369c3f167ec97541901a75566cd6",
+   "data/coverage_package_options.csv": "f9304660c137148bf01aa85f2047fde7f8c95352c8546f2b2de83a9e141b0644",
+   "data/objective_terms.csv": "537fc0542782a1e9ba5765834b101075d005680f4491ea9a0f400dad3b3218e1",
+   "data/parameters.csv": "92672044e4ebec648e09313443f7dc219cc98703f012a026587e25edf3e1bc85"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

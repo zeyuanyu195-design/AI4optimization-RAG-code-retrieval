@@ -1,0 +1,88 @@
+{
+ "case_id": "jump_tutorials-multi_commodity_network",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/multi_commodity_network.jl with commodity_nz.db",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/multi_commodity_network.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MPL-2.0 (JuMP.jl LICENSE.md)",
+ "original": {
+  "tool": "independent re-implementation in pyomo + appsi_highs reading commodity_nz.db directly (original/run_original.py); the tutorial asserts no objective value and Julia is not installed",
+  "objective": 143.228,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "LP",
+  "note": "lane capacity 30 is a literal in the tutorial, moved to parameters.csv; SQLite tables exported unchanged to data/*.csv"
+ },
+ "five_elements": {
+  "sets": "P: products milk and kiwifruit\nE: product-specific directed shipping lanes between New Zealand regions\nL: physical origin-destination lanes\nS: node-product pairs with local supply\nB: node-product pairs touched by the network",
+  "parameters": "kappa_p: per-km shipping cost of each product\ndelta_ijp: lane distance in km\nu^s, c^s: local supply capacity and unit cost\nd_np: node demand per product\nU: shared lane capacity for all products",
+  "variables": "x_ijp >= 0: units of product p shipped on lane (i,j)\n0 <= s_np <= u^s_np: units sourced locally",
+  "objective": "minimize distance-based shipping cost sum kappa_p delta_ijp x_ijp plus sourcing cost sum c^s_np s_np",
+  "constraints": "bundle capacity: sum over products on each lane <= U\nper node and product, supply + inflow - outflow = demand"
+ },
+ "tags": [
+  "multi-commodity flow",
+  "network flow",
+  "transshipment",
+  "bundle capacity",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "small multi-commodity transshipment LP on a 5-node New Zealand network; no MIPLIB-NL family originates from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    products = read_csv(\"data/products.csv\")\n    shipping = read_csv(\"data/shipping.csv\")\n    supply = read_csv(\"data/supply.csv\")\n    demand = read_csv(\"data/demand.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    cap = params[\"arc_capacity\"]\n    cpk = {r[\"product\"]: float(r[\"cost_per_km\"]) for r in products}\n    E = [(r[\"origin\"], r[\"destination\"], r[\"product\"]) for r in shipping]\n    dist = {(r[\"origin\"], r[\"destination\"], r[\"product\"]): float(r[\"distance_km\"]) for r in shipping}\n    Ssup = [(r[\"origin\"], r[\"product\"]) for r in supply]\n    scap = {(r[\"origin\"], r[\"product\"]): float(r[\"capacity\"]) for r in supply}\n    scost = {(r[\"origin\"], r[\"product\"]): float(r[\"cost\"]) for r in supply}\n    dem = {(r[\"destination\"], r[\"product\"]): float(r[\"demand\"]) for r in demand}\n    x = {e: f\"x[{e[0]},{e[1]},{e[2]}]\" for e in E}\n    s = {k: f\"s[{k[0]},{k[1]}]\" for k in Ssup}\n\n    variables = [{\"name\": x[e], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for e in E]\n    variables += [{\"name\": s[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": scap[k]} for k in Ssup]\n    coef = {x[e]: cpk[e[2]] * dist[e] for e in E}\n    for k in Ssup:\n        coef[s[k]] = scost[k]\n    objective = {\"sense\": \"min\", \"coefficients\": coef, \"constant\": 0}\n    constraints = []\n    arcs = sorted(set((e[0], e[1]) for e in E))\n    for (i, j) in arcs:\n        constraints.append({\"name\": f\"arc_cap[{i},{j}]\", \"coefficients\": {x[e]: 1 for e in E if e[0] == i and e[1] == j}, \"sense\": \"<=\", \"rhs\": cap})\n    pairs = sorted(set([(e[1], e[2]) for e in E] + [(e[0], e[2]) for e in E]))\n    for (n, p) in pairs:\n        c = {}\n        if (n, p) in s:\n            c[s[(n, p)]] = 1\n        for e in E:\n            if e[2] == p and e[1] == n:\n                c[x[e]] = 1\n            if e[2] == p and e[0] == n:\n                c[x[e]] = -1\n        constraints.append({\"name\": f\"balance[{n},{p}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": dem.get((n, p), 0.0)})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A distributor moves two products (milk and kiwifruit) around a network of regional nodes. Some nodes can source a product locally, up to a capacity and at a cost per unit sourced. Some nodes have a demand for a product that must be met exactly. Products can be shipped along directed shipping lanes between nodes; each lane is listed per product with its distance, and shipping one unit of a product costs that product's cost per kilometre times the lane distance. Each origin–destination lane has a common capacity that limits the total quantity of all products shipped on it.\n\nFor every node and product that is connected to the shipping network, the quantity sourced at the node plus the quantity shipped in, minus the quantity shipped out, must equal the node's demand for that product (zero if no demand is listed).\n\nDecide how much of each product to source at each node and how much to ship on each lane, so as to minimize total sourcing plus shipping cost.\n\nAvailable input files (paths relative to working directory):\n- data/products.csv — one row per product. Columns: product, cost_per_km (shipping cost per unit per kilometre).\n- data/shipping.csv — one row per lane and product that may be shipped. Columns: origin, destination, product, distance_km.\n- data/supply.csv — one row per node and product that can be sourced. Columns: origin, product, capacity (maximum units), cost (per unit).\n- data/demand.csv — one row per node and product with demand. Columns: destination, product, demand (units).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains arc_capacity (maximum total units of all products per origin–destination lane).\n",
+ "mathematical_model": "Sets\n- P: products (data/products.csv: product)\n- E: shippable (origin i, destination j, product p) triples (data/shipping.csv); L = {(i,j) : (i,j,p) ∈ E}: lanes\n- S: (node, product) pairs with local supply (data/supply.csv: origin, product)\n- B = {(n,p) : n is an origin or destination of some (·,·,p) ∈ E}: node–product balance pairs\n\nParameters\n- κ_p: shipping cost per unit per km of product p (products.csv: cost_per_km)\n- δ_ijp: lane distance (shipping.csv: distance_km); shipping cost c^x_ijp = κ_p · δ_ijp\n- u^s_np, c^s_np: supply capacity and unit supply cost (supply.csv: capacity, cost)\n- d_np: demand, 0 if not listed (demand.csv: demand)\n- U: capacity of each lane for all products together (parameters.csv: arc_capacity)\n\nVariables\n- x_ijp ≥ 0, continuous: units of product p shipped on lane (i,j), ∀ (i,j,p) ∈ E\n- 0 ≤ s_np ≤ u^s_np, continuous: units of product p sourced at node n, ∀ (n,p) ∈ S\n\nObjective\n- min Σ_{(i,j,p)∈E} κ_p · δ_ijp · x_ijp + Σ_{(n,p)∈S} c^s_np · s_np\n\nConstraints\n- Lane capacity: Σ_{p : (i,j,p)∈E} x_ijp ≤ U, ∀ (i,j) ∈ L\n- Mass balance: [s_np if (n,p) ∈ S] + Σ_{(j,n,p)∈E} x_jnp − Σ_{(n,j,p)∈E} x_njp = d_np, ∀ (n,p) ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 20,
+    "num_constraints": 19,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 143.228,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 143.228,
+    "original": 143.228,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 433,
+    "model": 518,
+    "code": 925,
+    "total": 1876
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demand.csv": "f0ceb0276f8bf4ffc4dc56eb893bf0cb6329797818b478e50cb14b75e7413858",
+   "data/parameters.csv": "b46dbbbaf3dffbde6142a456a47f870c1447e148d62eed027a9ee653999a78bb",
+   "data/products.csv": "1406f5b7c2d339ab0083c58f47a62c59c84b8bd55221e2e0d845f7cb3a9f2ab7",
+   "data/shipping.csv": "af63beb0e4eefd22bd25c888a5cc62210261b2c1babf77166b0c4414a1c38502",
+   "data/supply.csv": "a2060aefe2059def9554d7483118ec342cad81e41a55a622189dc8b11e1a7d48"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,10 @@
+An adversary wants to disrupt a directed transportation network in which an operator routes single-commodity flow at minimum total cost. Each node has a signed flow imbalance (negative at supply nodes, positive at demand nodes, and zero at transshipment nodes). Each directed arc has a unit shipping cost, a flow capacity (negative if uncapacitated), and an indicator specifying whether the arc can be attacked.
+
+The adversary may attack at most a given budget of arcs. After observing the attacks, the operator chooses nonnegative arc flows, nonnegative unsatisfied supply at supply nodes, and nonnegative unsatisfied demand at demand nodes to satisfy flow balance at every node (total inflow minus total outflow equals the node's signed imbalance plus unsatisfied supply at supply nodes minus unsatisfied demand at demand nodes) without exceeding any nonnegative arc capacity. Let M denote the total number of nodes multiplied by the maximum unit shipping cost across all arcs. Each unit of unsatisfied supply or unsatisfied demand incurs a penalty of M, and each unit of flow routed over an attacked attackable arc incurs an additional surcharge of 2M + 1 on top of its normal unit cost.
+
+Formulate the bilevel attacker–operator problem as a single maximization mixed-integer linear program by taking the linear programming dual of the operator's inner minimum-cost flow problem (free node potentials for flow-balance constraints and nonpositive dual prices for capacitated arcs) together with binary arc-interdiction decisions, maximizing the operator's resulting post-attack minimum total cost.
+
+Available input files (paths relative to working directory):
+- data/nodes.csv — one row per network node. Columns: node, supply_demand (negative for net supply, positive for net demand, 0 for transshipment).
+- data/arcs.csv — one row per directed arc. Columns: start_node, end_node, capacity (nonnegative upper bound, or negative if uncapacitated), cost (unit flow cost), attackable (1 if the arc can be interdicted, 0 otherwise).
+- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains attack_budget (maximum number of attacked arcs).

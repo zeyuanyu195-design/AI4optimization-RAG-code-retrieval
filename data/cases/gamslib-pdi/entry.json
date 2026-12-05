@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-pdi",
+ "source_dataset": "gamslib",
+ "source_id": "pdi (SEQ=10)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_pdi.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: ARCNET User Guide, Analysis, Research and Computation, Austin, Texas, 1982",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single solve of model 'pdi' (LP). Defining scalar accounting variables (revenue, transport, production, holding, profit) are substituted into the objective (preserving the +10 constant offset in apr), and the GAMS-evaluated monthly shift cost increments (0,1,2,3 and 0,1,2,4) are recorded in months.csv and added to facility base costs in build_model.",
+  "objective": 294070.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "P: three production facilities\nD: four regional distribution centers\nC: five customer zones\nM: four chronological months\nsparse allowed shipping arc sets PD in P x D and DC in D x C",
+  "parameters": "facility normal min/max production, overtime capacity, and base normal/overtime unit costs\nmonthly revenue multipliers and normal/overtime cost increments\ndistribution center handling caps and monthly holding costs\ncustomer zone min/max demand bounds and base unit revenues\nfirst- and second-echelon unit transport costs\nfinal-month minimum storage and fixed profit offset",
+  "variables": "x_pdm >= 0 first-echelon shipments\ny_dcm >= 0 second-echelon shipments\nbounded normal production pn_pm and overtime production po_pm\nbounded monthly center handling h_dm and ending storage s_dm (with final-month lower bound)\ntime-invariant customer zone delivery level dm_c",
+  "objective": "maximize total four-month profit equal to fixed offset plus revenue-factor-adjusted customer deliveries minus two-echelon shipping, normal/overtime production, and ending-inventory holding costs",
+  "constraints": "monthly facility output equals outbound shipments\ncenter handling equals prior ending storage plus inbound shipments within handling capacity\nending storage equals handling minus outbound customer shipments\nmonthly deliveries to each customer zone match its chosen constant demand level"
+ },
+ "tags": [
+  "production-distribution-inventory",
+  "two-echelon supply chain",
+  "multi-period planning",
+  "network flow",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "ARCNET (1982) textbook two-echelon production, distribution, and inventory LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    fac = read_csv(\"data/facilities.csv\")\n    dcs = read_csv(\"data/distribution_centers.csv\")\n    czs = read_csv(\"data/customer_zones.csv\")\n    mos = read_csv(\"data/months.csv\")\n    fe = read_csv(\"data/first_echelon_costs.csv\")\n    se = read_csv(\"data/second_echelon_costs.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    P = [r[\"facility\"] for r in fac]\n    D = [r[\"center\"] for r in dcs]\n    C = [r[\"zone\"] for r in czs]\n    M = [r[\"month\"] for r in mos]\n\n    min_p = {r[\"facility\"]: float(r[\"min_prod\"]) for r in fac}\n    max_p = {r[\"facility\"]: float(r[\"max_prod\"]) for r in fac}\n    ovr_p = {r[\"facility\"]: float(r[\"over_prod\"]) for r in fac}\n    pc0 = {r[\"facility\"]: float(r[\"prod_cost\"]) for r in fac}\n    po0 = {r[\"facility\"]: float(r[\"over_cost\"]) for r in fac}\n\n    max_inv = {r[\"center\"]: float(r[\"max_invent\"]) for r in dcs}\n    hcost = {r[\"center\"]: float(r[\"hold_cost\"]) for r in dcs}\n\n    min_d = {r[\"zone\"]: float(r[\"min_demand\"]) for r in czs}\n    max_d = {r[\"zone\"]: float(r[\"max_demand\"]) for r in czs}\n    rev = {r[\"zone\"]: float(r[\"revenue\"]) for r in czs}\n\n    rfac = {r[\"month\"]: float(r[\"revenue_factor\"]) for r in mos}\n    nadd = {r[\"month\"]: float(r[\"normal_cost_add\"]) for r in mos}\n    oadd = {r[\"month\"]: float(r[\"overtime_cost_add\"]) for r in mos}\n\n    fdec = {(r[\"facility\"], r[\"center\"]): float(r[\"unit_cost\"]) for r in fe}\n    sdec = {(r[\"center\"], r[\"zone\"]): float(r[\"unit_cost\"]) for r in se}\n    PD = list(fdec.keys())\n    DC = list(sdec.keys())\n\n    variables = []\n    obj = {}\n    for p, d in PD:\n        for m in M:\n            xn = f\"x[{p},{d},{m}]\"\n            variables.append({\"name\": xn, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[xn] = -fdec[(p, d)]\n    for d, c in DC:\n        for m in M:\n            yn = f\"y[{d},{c},{m}]\"\n            variables.append({\"name\": yn, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[yn] = rfac[m] * rev[c] - sdec[(d, c)]\n    for p in P:\n        for m in M:\n            pnn = f\"pn[{p},{m}]\"\n            pon = f\"po[{p},{m}]\"\n            variables.append({\"name\": pnn, \"type\": \"continuous\", \"lb\": min_p[p], \"ub\": max_p[p]})\n            variables.append({\"name\": pon, \"type\": \"continuous\", \"lb\": 0, \"ub\": ovr_p[p]})\n            obj[pnn] = -(pc0[p] + nadd[m])\n            obj[pon] = -(po0[p] + oadd[m])\n    for d in D:\n        for m in M:\n            hn = f\"h[{d},{m}]\"\n            sn = f\"s[{d},{m}]\"\n            slb = par[\"min_final_inventory\"] if m == M[-1] else 0\n            variables.append({\"name\": hn, \"type\": \"continuous\", \"lb\": 0, \"ub\": max_inv[d]})\n            variables.append({\"name\": sn, \"type\": \"continuous\", \"lb\": slb, \"ub\": None})\n            obj[sn] = -hcost[d]\n    for c in C:\n        variables.append({\"name\": f\"dm[{c}]\", \"type\": \"continuous\", \"lb\": min_d[c], \"ub\": max_d[c]})\n\n    constraints = []\n    for p in P:\n        for m in M:\n            coef = {f\"pn[{p},{m}]\": 1, f\"po[{p},{m}]\": 1}\n            for pp, d in PD:\n                if pp == p:\n                    coef[f\"x[{p},{d},{m}]\"] = -1\n            constraints.append({\"name\": f\"pb[{p},{m}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0})\n    for d in D:\n        for k, m in enumerate(M):\n            coef = {f\"h[{d},{m}]\": 1}\n            if k > 0:\n                coef[f\"s[{d},{M[k - 1]}]\"] = -1\n            for p, dd in PD:\n                if dd == d:\n                    coef[f\"x[{p},{d},{m}]\"] = -1\n            constraints.append({\"name\": f\"ib[{d},{m}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0})\n            coef_h = {f\"s[{d},{m}]\": 1, f\"h[{d},{m}]\": -1}\n            for dd, c in DC:\n                if dd == d:\n                    coef_h[f\"y[{d},{c},{m}]\"] = 1\n            constraints.append({\"name\": f\"hb[{d},{m}]\", \"coefficients\": coef_h, \"sense\": \"=\", \"rhs\": 0})\n    for c in C:\n        for m in M:\n            coef = {f\"dm[{c}]\": -1}\n            for d, cc in DC:\n                if cc == c:\n                    coef[f\"y[{d},{c},{m}]\"] = 1\n            constraints.append({\"name\": f\"db[{c},{m}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": par[\"fixed_profit_offset\"]},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A company coordinates production, two-echelon distribution, and inventory storage across an ordered sequence of months. Goods are manufactured at production facilities, shipped along allowed first-echelon links to regional distribution centers, and forwarded from distribution centers along allowed second-echelon links to customer zones. Quantities may be fractional.\n\nIn every month, each facility produces on a normal shift within its minimum and maximum normal output bounds, and may also produce on overtime up to its overtime capacity. All units produced at a facility in a month (normal plus overtime) must be shipped out to connected distribution centers in that same month. A facility's unit normal-shift production cost in a month equals its base normal cost plus that month's normal-cost increment, and its unit overtime cost equals its base overtime cost plus that month's overtime-cost increment.\n\nAt each distribution center, monthly handling equals the ending storage carried over from the preceding month (zero before the first month) plus inbound shipments arriving from facilities in that month. Monthly handling at a center cannot exceed the center's maximum handling/inventory capacity. Outbound shipments to connected customer zones are drawn from this handled stock, and the remaining units stay in ending storage at a per-unit monthly holding cost. In the final month of the horizon, ending storage at every distribution center must be at least a required minimum final inventory.\n\nFor each customer zone, the company selects a single constant monthly delivery level within that zone's minimum and maximum demand bounds, and total inbound shipments to the zone must equal that chosen demand level in every month. Each unit delivered to a zone in a month earns the zone's base unit revenue multiplied by that month's revenue factor. Total profit equals total sales revenue minus first- and second-echelon shipping costs, normal and overtime production costs, and end-of-month storage holding costs, plus a fixed profit offset. Maximize total profit.\n\nAvailable input files (paths relative to working directory):\n- data/facilities.csv — one row per production facility. Columns: facility, min_prod, max_prod, over_prod, prod_cost, over_cost.\n- data/distribution_centers.csv — one row per distribution center. Columns: center, max_invent, hold_cost.\n- data/customer_zones.csv — one row per customer zone. Columns: zone, min_demand, max_demand, revenue.\n- data/months.csv — months in chronological order. Columns: month, revenue_factor, normal_cost_add, overtime_cost_add.\n- data/first_echelon_costs.csv — allowed facility-to-center shipping links. Columns: facility, center, unit_cost.\n- data/second_echelon_costs.csv — allowed center-to-zone shipping links. Columns: center, zone, unit_cost.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains min_final_inventory, fixed_profit_offset.\n",
+ "mathematical_model": "Sets\n- P: production facilities (data/facilities.csv: facility)\n- D: distribution centers (data/distribution_centers.csv: center)\n- C: customer zones (data/customer_zones.csv: zone)\n- M: months in chronological order, m_last the final month, m−1 the preceding month (data/months.csv: month)\n- PD ⊆ P × D: allowed facility-to-center links (data/first_echelon_costs.csv: facility, center)\n- DC ⊆ D × C: allowed center-to-zone links (data/second_echelon_costs.csv: center, zone)\n\nParameters\n- L_p, U_p, O_p: minimum normal, maximum normal, and maximum overtime production at facility p (facilities.csv: min_prod, max_prod, over_prod)\n- c^0_p, o^0_p: base normal and base overtime unit production costs at facility p (facilities.csv: prod_cost, over_cost)\n- Δ^n_m, Δ^o_m: monthly normal and overtime unit cost increments (months.csv: normal_cost_add, overtime_cost_add)\n- pc_{pm} = c^0_p + Δ^n_m, pco_{pm} = o^0_p + Δ^o_m: monthly normal and overtime unit production costs\n- K_d, hc_d: maximum monthly handling capacity and unit holding cost at center d (distribution_centers.csv: max_invent, hold_cost)\n- d^min_c, d^max_c, r_c: minimum demand, maximum demand, and base unit revenue at zone c (customer_zones.csv: min_demand, max_demand, revenue)\n- φ_m: revenue multiplier in month m (months.csv: revenue_factor)\n- f_{pd}: first-echelon shipping cost per unit on (p,d) ∈ PD (first_echelon_costs.csv: unit_cost)\n- g_{dc}: second-echelon shipping cost per unit on (d,c) ∈ DC (second_echelon_costs.csv: unit_cost)\n- S_min, α_0: minimum final-month inventory and fixed profit offset (parameters.csv: min_final_inventory, fixed_profit_offset)\n\nVariables\n- x_{pdm} ≥ 0, continuous: units shipped from facility p to center d in month m, ∀ (p,d) ∈ PD, m ∈ M\n- y_{dcm} ≥ 0, continuous: units shipped from center d to zone c in month m, ∀ (d,c) ∈ DC, m ∈ M\n- pn_{pm} ∈ [L_p, U_p], continuous: normal-shift production at facility p in month m, ∀ p ∈ P, m ∈ M\n- po_{pm} ∈ [0, O_p], continuous: overtime production at facility p in month m, ∀ p ∈ P, m ∈ M\n- h_{dm} ∈ [0, K_d], continuous: total units handled at center d in month m, ∀ d ∈ D, m ∈ M\n- s_{dm} ≥ 0 (with s_{d,m_last} ≥ S_min), continuous: ending storage at center d in month m, ∀ d ∈ D, m ∈ M\n- dm_c ∈ [d^min_c, d^max_c], continuous: constant monthly delivery level to customer zone c, ∀ c ∈ C\n\nObjective\n- max α_0 + Σ_{m∈M} Σ_{(d,c)∈DC} (φ_m · r_c − g_{dc}) · y_{dcm} − Σ_{m∈M} Σ_{(p,d)∈PD} f_{pd} · x_{pdm} − Σ_{p∈P} Σ_{m∈M} (pc_{pm} · pn_{pm} + pco_{pm} · po_{pm}) − Σ_{d∈D} Σ_{m∈M} hc_d · s_{dm}\n\nConstraints\n- Production balance: pn_{pm} + po_{pm} − Σ_{d:(p,d)∈PD} x_{pdm} = 0, ∀ p ∈ P, m ∈ M\n- Inventory arrival / handling balance: h_{dm} − s_{d,m−1} − Σ_{p:(p,d)∈PD} x_{pdm} = 0, ∀ d ∈ D, m ∈ M (with s_{d,0} = 0 before the first month)\n- Storage / outbound balance: s_{dm} − h_{dm} + Σ_{c:(d,c)∈DC} y_{dcm} = 0, ∀ d ∈ D, m ∈ M\n- Customer demand balance: Σ_{d:(d,c)∈DC} y_{dcm} − dm_c = 0, ∀ c ∈ C, m ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 129,
+    "num_constraints": 64,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 294070.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 294070.0,
+    "original": 294070.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 734,
+    "model": 1283,
+    "code": 1911,
+    "total": 3928
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/customer_zones.csv": "7f94b71855d318fdbf0efd98e50309da65e1f5310511aa2c83e3c4ceb029a897",
+   "data/distribution_centers.csv": "7006feb9b5966a422823bc1fcf01cfed32d3a47bd0750bde1a66e2980c155a47",
+   "data/facilities.csv": "e56123d191d3332e216188bcd4f7fd2654c3a2ec715f25f5db92172c3864ea11",
+   "data/first_echelon_costs.csv": "18311ab33096737ba10380a1825542748aba0bd49a80ca5a00648e858f9afe1d",
+   "data/months.csv": "31d905695feb4f4c737a0c7b998f58831ea467f5399d83651d9b1b8b3acf9f7f",
+   "data/parameters.csv": "5c02ff2f733f204fc7f7d775b35b6b2ed96cf032bc8159062e3fdcd759012bc8",
+   "data/second_echelon_costs.csv": "ce2ad2312497ec9cf219960314f7c721ee832eb51ab15a3a580b6f1d410dd3f0"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

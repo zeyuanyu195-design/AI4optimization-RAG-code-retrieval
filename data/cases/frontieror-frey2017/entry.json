@@ -1,0 +1,88 @@
+{
+ "case_id": "frontieror-frey2017",
+ "source_dataset": "FrontierOR",
+ "source_id": "frey2017",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/frey2017",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 0.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "F: outgoing flights; T: discrete planning periods; C: baggage carousels partitioned into subsets C_r by type r in R\nK: ordered utilization excess threshold levels; M: disjoint peak monitoring intervals T_m\nW_{i,r}: feasible working station counts for flight i at carousel type r\nS_i: feasible start-time tuples tau = (s^h, s^d) of carousel handling start and central-storage depletion start for flight i",
+  "parameters": "Kcb_r, Kpp_r, Kws_r: conveyor belt bag capacity, container parking capacity, and working station capacity of carousel type r\nKs, dr, Delta, wr: central storage capacity, storage depletion rate, depletion completion offset, and per-station loading rate\nu^{ta}, u_k, p_k: target belt utilization, excess threshold levels, and steep convex threshold penalties\nP_i, S^{es}_i, S^{ls}_i, S^e_i, A_{i,t}: flight containers, handling start window, completion period, and bag arrival profile\nPhi^i_{t,tau}, Gamma^{i,w}_{t,tau}: simulated period central-storage occupancy and conveyor belt workload of flight i",
+  "variables": "x_{i,c,w,tau} in {0,1}: binary assignment of flight i to carousel c with w working stations and start tuple tau\ny_{c,k,m} in {0,1}: binary indicator that carousel c exceeds target utilization by up to threshold u_k in peak interval m\n0 <= z_{i,tau} <= 1: continuous aggregated start-tuple selection indicator for flight i",
+  "objective": "minimize total peak utilization excess penalty sum_{c in C, k in K, m in M} p_k y_{c,k,m}",
+  "constraints": "unique flight assignment and tuple aggregation: sum_{c,w,tau} x_{i,c,w,tau} = 1 and z_{i,tau} = sum_{c,w} x_{i,c,w,tau} for all i in F, tau in S_i\nworking station and container parking capacities: sum_{i,w,tau: s^h_tau <= t < S^e_i} w x_{i,c,w,tau} <= Kws_r and sum_{i,w,tau: s^h_tau <= t < S^e_i} P_i x_{i,c,w,tau} <= Kpp_r for all r, c in C_r, t in T\ncentral storage capacity: sum_{i,tau} Phi^i_{t,tau} z_{i,tau} <= Ks for all t in T\npeak utilization threshold linking and uniqueness: (1/Kcb_r) sum_{i,w,tau} Gamma^{i,w}_{t,tau} x_{i,c,w,tau} - sum_k u_k y_{c,k,m} <= u^{ta} for all r, c in C_r, m in M, t in T_m; sum_k y_{c,k,m} <= 1 for all c, m"
+ },
+ "tags": [
+  "airport operations",
+  "baggage handling",
+  "time-indexed formulation",
+  "carousel assignment",
+  "peak leveling",
+  "resource-constrained scheduling",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Frey, Kolisch & Artigues, 2017)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    inst = read_json(\"data/instance.json\")\n    T = inst[\"planning_horizon\"][\"num_periods\"]\n    ob, cs = inst[\"objective\"], inst[\"central_storage\"]\n    uta, uvs, pns = ob[\"target_utilization\"], ob[\"threshold_values\"], ob[\"penalties\"]\n    Ks, dr, dof, wr = cs[\"capacity_bags\"], cs[\"depletion_rate_bags_per_period\"], cs[\"depletion_offset_periods\"], inst[\"working_rate_bags_per_period\"]\n    cars, cts, pks, fls = inst[\"carousels\"], inst[\"carousel_types\"], inst[\"peak_intervals\"], inst[\"flights\"]\n    K, M, F, C = range(len(uvs)), range(len(pks)), range(len(fls)), range(len(cars))\n    Cr = {}\n    for c, car in enumerate(cars):\n        rt = str(car[\"type_r\"])\n        Cr[rt] = Cr.get(rt, []) + [c]\n    R = sorted(Cr.keys())\n    tus, TI, wrg, phi, gam, act = {}, {}, {}, {}, {}, {}\n    for i, f in enumerate(fls):\n        pr, es0, ls, se = f[\"arrival_profile\"], f[\"earliest_start_period\"], f[\"latest_start_period\"], f[\"end_period\"]\n        cm, es = 0, es0\n        for j, a in enumerate(pr):\n            cm += a\n            if cm > 0:\n                es = max(es0, min(es0 + j, ls))\n                break\n        for t in range(es, se):\n            act[t] = act.get(t, []) + [i]\n        tus[i] = [(sh, sd) for sh in range(es, ls + 1) for sd in range(sh, se - dof)]\n        TI[i] = range(len(tus[i]))\n        ws, wb = set(), f[\"working_station_bounds_by_carousel_type\"]\n        for rt in R:\n            if rt in wb:\n                wrg[i, rt] = range(wb[rt][\"Wmin\"], wb[rt][\"Wmax\"] + 1)\n                ws.update(wrg[i, rt])\n        for ti, (sh, sd) in enumerate(tus[i]):\n            sb, pd = 0, {}\n            for t in range(es, T):\n                ix = t - es\n                if 0 <= ix < len(pr) and t < sh:\n                    sb += pr[ix]\n                if t >= sd and sb > 0:\n                    sb -= min(sb, dr)\n                if sb > 0:\n                    pd[t] = sb\n                elif t > sd:\n                    break\n            phi[i, ti] = pd\n            sb0 = sum(pr[j] for j in range(len(pr)) if es + j < sh)\n            for w in ws:\n                sb, bb, gd = sb0, 0, {}\n                for t in range(sh, se):\n                    ix = t - es\n                    if 0 <= ix < len(pr):\n                        bb += pr[ix]\n                    if t >= sd and sb > 0:\n                        dp = min(sb, dr)\n                        bb += dp\n                        sb -= dp\n                    bb -= min(bb, w * wr)\n                    if bb > 0:\n                        gd[t] = bb\n                gam[i, w, ti] = gd\n    cw_i = {i: [(c, w) for c in C if (i, str(cars[c][\"type_r\"])) in wrg for w in wrg[i, str(cars[c][\"type_r\"])]] for i in F}\n    xk = [(\"x\", i, c, w, ti) for i in F for c, w in cw_i[i] for ti in TI[i]]\n    yk = [(\"y\", c, k, m) for c in C for k in K for m in M]\n    zk = [(\"z\", i, ti) for i in F for ti in TI[i]]\n    N = {k: str(k) for k in xk + yk + zk}\n    V = [{\"name\": N[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in xk + yk] + [{\"name\": N[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for k in zk]\n    obj = {N[\"y\", c, k, m]: pns[k] for c in C for k in K for m in M}\n    rows = []\n    for i in F:\n        rows.append(({N[\"x\", i, c, w, ti]: 1 for c, w in cw_i[i] for ti in TI[i]}, \"=\", 1))\n        for ti in TI[i]:\n            rows.append(({**{N[\"x\", i, c, w, ti]: 1 for c, w in cw_i[i]}, N[\"z\", i, ti]: -1}, \"=\", 0))\n    for rt in R:\n        kws, kpp, icb = cts[rt][\"Kws\"], cts[rt][\"Kpp\"], 1.0 / cts[rt][\"Kcb\"]\n        for t in range(T):\n            tm = [(i, w, ti) for i in act.get(t, []) if (i, rt) in wrg for w in wrg[i, rt] for ti, (sh, _) in enumerate(tus[i]) if sh <= t]\n            if tm:\n                for c in Cr[rt]:\n                    rows.append(({N[\"x\", i, c, w, ti]: w for i, w, ti in tm}, \"<=\", kws))\n                    rows.append(({N[\"x\", i, c, w, ti]: fls[i][\"num_containers\"] for i, w, ti in tm}, \"<=\", kpp))\n        for m, pk in enumerate(pks):\n            for t in range(pk[\"start_period\"], pk[\"end_period\"] + 1):\n                tm = [(i, w, ti, gam[i, w, ti][t] * icb) for i in act.get(t, []) if (i, rt) in wrg for w in wrg[i, rt] for ti in TI[i] if t in gam[i, w, ti]]\n                for c in Cr[rt]:\n                    rows.append(({**{N[\"x\", i, c, w, ti]: cf for i, w, ti, cf in tm}, **{N[\"y\", c, k, m]: -uvs[k] for k in K}}, \"<=\", uta))\n    for t in range(T):\n        co = {N[\"z\", i, ti]: phi[i, ti][t] for i in F for ti in TI[i] if t in phi[i, ti]}\n        if co:\n            rows.append((co, \"<=\", Ks))\n    for c in C:\n        for m in M:\n            rows.append(({N[\"y\", c, k, m]: 1 for k in K}, \"<=\", 1))\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for k, (c, s, r) in enumerate(rows)]}\n",
+ "description": "An airport assigns outgoing flights to baggage carousels, allocates working stations, and schedules handling and central-storage depletion over discrete periods 0..T-1 to minimize peak utilization penalties. Carousels are grouped by type r, each with conveyor belt capacity Kcb_r, parking capacity Kpp_r, and station capacity Kws_r. Each flight specifies required containers P_i, handling start window [S_es_i, S_ls_i], end period S_e_i, baggage arrival profile starting at its earliest start period (tightened forward to the first positive arrival period up to S_ls_i), and type-specific station bounds [Wmin_ir, Wmax_ir].\n\nA feasible start tuple tau = (s_h, s_d) pairs carousel handling start s_h in [S_es_i, S_ls_i] with central-storage depletion start s_d satisfying s_h <= s_d < S_e_i - Delta. Arrivals before s_h enter central storage (capacity Ks) and deplete from s_d onward at depletion_rate bags/period, giving period storage occupancy Phi_it_tau. During t in [s_h, S_e_i - 1], direct arrivals plus depleted bags enter the belt while w stations load up to w * working_rate bags/period, leaving end-of-period belt workload Gamma_iw_t_tau.\n\nEvery flight gets one (carousel, stations, tau) assignment, linked to aggregated tuple indicators z_i_tau for central storage. Active flights on t in [s_h, S_e_i - 1] must obey carousel station (Kws_r), parking (Kpp_r), and central-storage (Ks) capacities. Across disjoint peak intervals m, at most one excess threshold u_k (penalty p_k) is triggered per carousel-interval so belt utilization workload / Kcb_r minus triggered u_k is at most target u_ta. Minimize total threshold penalty.\n\nAvailable input files:\n- data/instance.json: planning_horizon (num_periods), objective (target_utilization, threshold_values, penalties), peak_intervals (start_period, end_period), central_storage (capacity_bags, depletion_rate_bags_per_period, depletion_offset_periods), working_rate_bags_per_period, carousel_types (Kpp, Kws, Kppws, Kcb), carousels (carousel_id, type_r), flights (flight_id, num_containers, earliest_start_period, latest_start_period, end_period, arrival_profile, working_station_bounds_by_carousel_type).\n",
+ "mathematical_model": "Sets\n- F = {0..nF−1} (flights), T = {0..nT−1} (periods), C = {0..nC−1} partitioned into C_r by type r ∈ R (carousels)\n- K = {0..nK−1} (thresholds), M = {0..nM−1} with peak periods T_m = {start_m..end_m} (peak_intervals)\n- W_ir = {Wmin_ir..Wmax_ir} (station bounds); S_i = {τ = (s_h, s_d) : S^{es}_i ≤ s_h ≤ S^{ls}_i, s_h ≤ s_d < S^e_i − Δ} after tightening S^{es}_i to the first positive arrival period (≤ S^{ls}_i)\n\nParameters\n- Kcb_r, Kpp_r, Kws_r (carousel_types); Ks, dr, Δ (central_storage); wr (working_rate_bags_per_period)\n- u^{ta}, u_k, p_k (objective); P_i, S^{es}_i, S^{ls}_i, S^e_i, A_{i,t} (flights, arrival_profile anchored at S^{es}_i)\n- Φ_{i,t,τ}: end-of-period stored bags of flight i under τ (adding A_{i,t} for t < s_h, depleting up to dr/period for t ≥ s_d)\n- Γ_{i,w,t,τ}: end-of-period belt bags of flight i on t ∈ [s_h, S^e_i−1] under w stations (loading up to w·wr/period) and τ\n\nVariables\n- x_{i,c,w,τ} ∈ {0,1} ∀ i ∈ F, r ∈ R, c ∈ C_r, w ∈ W_ir, τ ∈ S_i; y_{c,k,m} ∈ {0,1} ∀ c ∈ C, k ∈ K, m ∈ M; 0 ≤ z_{i,τ} ≤ 1 ∀ i ∈ F, τ ∈ S_i\n\nObjective\n- min Σ_{c∈C, k∈K, m∈M} p_k y_{c,k,m}\n\nConstraints\n- Assignment & z-link: Σ_{c,w,τ} x_{i,c,w,τ} = 1 ∀ i ∈ F; z_{i,τ} = Σ_{c,w} x_{i,c,w,τ} ∀ i ∈ F, τ ∈ S_i\n- Station & parking caps (active periods): Σ_{i: S^{es}_i≤t<S^e_i} Σ_{w∈W_ir} Σ_{τ∈S_i: s_h≤t} w x_{i,c,w,τ} ≤ Kws_r and Σ P_i x_{i,c,w,τ} ≤ Kpp_r, ∀ r ∈ R, c ∈ C_r, t ∈ T\n- Storage cap (active periods): Σ_{i∈F, τ∈S_i: Φ_{i,t,τ}>0} Φ_{i,t,τ} z_{i,τ} ≤ Ks, ∀ t ∈ T\n- Peak utilization & single threshold: (1/Kcb_r) Σ_{i,w,τ} Γ_{i,w,t,τ} x_{i,c,w,τ} − Σ_{k∈K} u_k y_{c,k,m} ≤ u^{ta} ∀ r ∈ R, c ∈ C_r, m ∈ M, t ∈ T_m; Σ_{k∈K} y_{c,k,m} ≤ 1 ∀ c ∈ C, m ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 7970,
+    "num_constraints": 5372,
+    "num_integer": 7480
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0,
+    "elapsed_seconds": 0.38,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0,
+    "original": 0.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 720,
+    "model": 998,
+    "code": 1990,
+    "total": 3708
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "dea5416a7762824739dbca987082fc698fe3a5c518cfbf1380534c8fcb3c0c1b"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

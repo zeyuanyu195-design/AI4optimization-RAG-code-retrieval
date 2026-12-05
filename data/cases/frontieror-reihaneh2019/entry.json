@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-reihaneh2019",
+ "source_dataset": "FrontierOR",
+ "source_id": "reihaneh2019",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/reihaneh2019",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 534.0064,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "S = {1..|S|}: candidate delivery sites; N = {0} U S: central depot 0 and delivery sites\nK = {1..|K|}: customers; V = {1..|V|}: available vehicle tours\nE = {(i,j) in N x N : i != j}: directed routing arcs",
+  "parameters": "Q: vehicle tour pallet capacity\nd_k: demand of customer k in K\nc_{i,j}: routing cost on arc (i,j) in E\nf_{i,k}: assignment cost of allocating customer k in K to delivery site i in S",
+  "variables": "s_{i,k} in {0,1}: binary assignment of customer k in K to delivery site i in S\ne^v_{i,j} in {0,1}: binary traversal indicator of routing arc (i,j) in E on vehicle tour v in V\ntheta^v_{i,k} >= 0: continuous joint indicator that site i in S is visited on tour v in V and serves customer k in K\nq^v_i >= 0: continuous cumulative deliveries upon serving site i in S on tour v in V",
+  "objective": "minimize sum_{v in V} sum_{(i,j) in E} c_{i,j} * e^v_{i,j} + sum_{i in S} sum_{k in K} f_{i,k} * s_{i,k}: combined vehicle routing and customer-to-site assignment cost",
+  "constraints": "sum_{v in V} sum_{i != j} e^v_{i,j} <= 1 for all j in S and sum_{j in S} e^v_{0,j} <= 1 for all v in V: at most one tour visit per site and one depot departure per tour\nsum_{i != j} e^v_{i,j} - sum_{i != j} e^v_{j,i} = 0 for all v in V, j in N: tour degree balance\nq^v_j >= q^v_i + sum_{k in K} d_k * s_{j,k} - 2Q*(1 - e^v_{i,j}) + Q * e^v_{j,i} for all v in V, i != j in S: lifted MTZ subtour elimination and cumulative load tracking\ns_{i,k} + sum_{j != i} e^v_{i,j} - 1 <= theta^v_{i,k}, theta^v_{i,k} <= sum_{j != i} e^v_{i,j}, and theta^v_{i,k} <= s_{i,k} for all v in V, i in S, k in K: McCormick linearization of tour-site-customer pairing\nsum_{k in K} d_k * theta^v_{i,k} <= q^v_i <= Q * sum_{j != i} e^v_{i,j} for all v in V, i in S, and sum_{v in V} sum_{i in S} theta^v_{i,k} = 1 for all k in K: tour capacity bounds and exact customer coverage"
+ },
+ "tags": [
+  "vehicle routing with demand allocation",
+  "location-routing",
+  "delivery site selection",
+  "lifted MTZ",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Reihaneh & Ghoniem 2019, European Journal of Operational Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    dat = read_json(\"data/instance.json\")\n    ns, nc, nv, Q = int(dat[\"num_delivery_sites\"]), int(dat[\"num_customers\"]), int(dat[\"num_vehicles\"]), float(dat[\"vehicle_capacity\"])\n    c, fc = dat[\"routing_cost_matrix\"], dat[\"assignment_cost_matrix\"]\n    S, K, V = list(range(1, ns + 1)), list(range(1, nc + 1)), list(range(1, nv + 1))\n    N = [0] + S\n    dem = {int(cu[\"id\"]): float(cu[\"demand\"]) for cu in dat[\"customers\"]}\n    s = {(i, k): f\"s_{i}_{k}\" for i in S for k in K}\n    e = {(v, i, j): f\"e_{v}_{i}_{j}\" for v in V for i in N for j in N if i != j}\n    th = {(v, i, k): f\"th_{v}_{i}_{k}\" for v in V for i in S for k in K}\n    q = {(v, i): f\"q_{v}_{i}\" for v in V for i in S}\n    vars_list = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*s.values(), *e.values())]\n    vars_list += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in (*th.values(), *q.values())]\n    obj = {**{e[v, i, j]: float(c[i][j]) for v, i, j in e if c[i][j]}, **{s[i, k]: float(fc[k - 1][i - 1]) for i, k in s if fc[k - 1][i - 1]}}\n    rows = []\n    for j in S:\n        rows.append(({e[v, i, j]: 1 for v in V for i in N if i != j}, \"<=\", 1))\n    for v in V:\n        rows.append(({e[v, 0, j]: 1 for j in S}, \"<=\", 1))\n        for j in N:\n            rows.append(({**{e[v, i, j]: 1 for i in N if i != j}, **{e[v, j, i]: -1 for i in N if i != j}}, \"=\", 0))\n        for i in S:\n            out_e = {e[v, i, j]: 1 for j in N if j != i}\n            for j in S:\n                if i != j:\n                    rows.append(({**{s[j, k]: dem[k] for k in K}, q[v, i]: 1, q[v, j]: -1, e[v, i, j]: 2 * Q, e[v, j, i]: Q}, \"<=\", 2 * Q))\n            for k in K:\n                rows.append(({**out_e, s[i, k]: 1, th[v, i, k]: -1}, \"<=\", 1))\n                rows.append(({**{nm: -1 for nm in out_e}, th[v, i, k]: 1}, \"<=\", 0))\n                rows.append(({th[v, i, k]: 1, s[i, k]: -1}, \"<=\", 0))\n            rows.append(({**{nm: -Q for nm in out_e}, q[v, i]: 1}, \"<=\", 0))\n            rows.append(({**{th[v, i, k]: dem[k] for k in K}, q[v, i]: -1}, \"<=\", 0))\n    for k in K:\n        rows.append(({th[v, i, k]: 1 for v in V for i in S}, \"=\", 1))\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{m}\", \"coefficients\": co, \"sense\": sn, \"rhs\": b} for m, (co, sn, b) in enumerate(rows)],\n    }\n",
+ "description": "A distribution company dispatches up to `num_vehicles` identical vehicles of capacity `vehicle_capacity` from a central depot (`0`) to serve `num_customers` customers (`1, ..., |K|`) via `num_delivery_sites` candidate delivery sites (`1, ..., |S|`). Instead of visiting customers directly, vehicles visit a subset of activated delivery sites where assigned customers travel to pick up their orders.\n\nEach customer `k` has pallet demand `demand` and incurs assignment cost `assignment_cost_matrix[k-1][i-1]` if assigned to delivery site `i`. Vehicles travel on directed routing arcs among the depot and candidate delivery sites with costs given by `routing_cost_matrix`. Every customer must be assigned to exactly one delivery site served by a single vehicle tour. Each delivery site may be visited by at most one vehicle tour, each vehicle tour leaves the depot at most once and satisfies degree balance at every node in `{0, 1, ..., |S|}`, and subtours disconnected from the depot are forbidden. On any tour, the total demand of all customers assigned to the delivery sites visited on that tour cannot exceed `vehicle_capacity`.\n\nDetermine the customer-to-site assignments and vehicle tours that minimize the sum of routing costs and customer assignment costs.\n\nAvailable input files:\n- data/instance.json: `num_delivery_sites`, `num_customers`, `vehicle_capacity`, `num_vehicles`, `depot` (`id`, `x`, `y`), `delivery_sites` (list of `{id, x, y}`), `customers` (list of `{id, x, y, demand}`), `(|S| + 1) x (|S| + 1)` `routing_cost_matrix` over `{0, 1, ..., |S|}`, and `|K| x |S|` 0-indexed `assignment_cost_matrix` (rows = customers `1..|K|`, columns = sites `1..|S|`).\n",
+ "mathematical_model": "Sets\n- S = {1, ..., |S|}: candidate delivery sites (instance.json: num_delivery_sites, delivery_sites[].id); N = {0} U S: central depot 0 and delivery sites\n- K = {1, ..., |K|}: customers (num_customers, customers[].id)\n- V = {1, ..., |V|}: available vehicle tours (num_vehicles)\n- E = {(i, j) in N x N : i != j}: directed routing arcs\n\nParameters (from data/instance.json)\n- Q: vehicle capacity (vehicle_capacity)\n- d_k: pallet demand of customer k in K (customers[].demand)\n- c_{ij}: routing cost on arc (i, j) in E (routing_cost_matrix[i][j])\n- f_{ik}: cost of assigning customer k in K to delivery site i in S (assignment_cost_matrix[k-1][i-1])\n\nVariables\n- s_{ik} in {0, 1}: 1 if customer k in K is assigned to delivery site i in S\n- e^v_{ij} in {0, 1}: 1 if arc (i, j) in E is traversed by vehicle tour v in V\n- theta^v_{ik} >= 0, continuous: service-pairing variable equal to 1 iff site i in S is visited on tour v in V and customer k in K is assigned to site i\n- q^v_i >= 0, continuous: cumulative quantity delivered upon serving site i in S on vehicle tour v in V\n\nObjective\n- Minimize total vehicle routing cost plus customer-to-site assignment cost:\n  min sum_{v in V} sum_{(i,j) in E} c_{ij} * e^v_{ij} + sum_{i in S} sum_{k in K} f_{ik} * s_{ik}\n\nConstraints\n- Single tour visit per site: sum_{v in V} sum_{i in N \\ {j}} e^v_{ij} <= 1, for all j in S\n- Single depot departure per tour: sum_{j in S} e^v_{0j} <= 1, for all v in V\n- Tour flow conservation: sum_{i in N \\ {j}} e^v_{ij} - sum_{i in N \\ {j}} e^v_{ji} = 0, for all v in V, j in N\n- Lifted MTZ cumulative delivery propagation: q^v_i - q^v_j + sum_{k in K} d_k * s_{jk} + 2Q * e^v_{ij} + Q * e^v_{ji} <= 2Q, for all v in V, i, j in S (i != j)\n- Linearization of theta^v_{ik}: s_{ik} - theta^v_{ik} + sum_{j in N \\ {i}} e^v_{ij} <= 1, theta^v_{ik} - sum_{j in N \\ {i}} e^v_{ij} <= 0, and theta^v_{ik} - s_{ik} <= 0, for all v in V, i in S, k in K\n- Cumulative delivery bounds: q^v_i - Q * sum_{j in N \\ {i}} e^v_{ij} <= 0 and sum_{k in K} d_k * theta^v_{ik} - q^v_i <= 0, for all v in V, i in S\n- Full customer coverage: sum_{v in V} sum_{i in S} theta^v_{ik} = 1, for all k in K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 305,
+    "num_constraints": 576,
+    "num_integer": 140
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 534.0064,
+    "elapsed_seconds": 0.91,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 534.0064,
+    "original": 534.0064,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 538,
+    "model": 926,
+    "code": 1173,
+    "total": 2637
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "227e62a44205d487f8c5bb37646b3369e3538f5ea6abb311156084d0df438715"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

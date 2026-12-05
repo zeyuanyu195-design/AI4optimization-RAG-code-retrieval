@@ -1,0 +1,12 @@
+A refinery operates productive units over a planning period to satisfy exact demands (in thousand tons) for final products at maximum operating profit (in thousand dollars), measuring material flows in thousand tons and unit capacities in thousand cubic meters.
+
+Crude oils can be purchased up to supply limits. Using barrels-per-cubic-meter factor m3tob and crude gravity (tons/m3), barrel price converts to plant-gate price per ton as price_per_bbl · m3tob / gravity, plus a per-ton transport cost. Imported components can be purchased at a per-ton import price, and commodities have fixed net inventory changes (positive for stock buildup). Refining processes consume feeds (negative yields) and produce intermediates (positive yields), while transfer options convert light streams into fuel equivalent by weight. Each process uses its assigned unit at volumetric rate 1 / Σ_{c: yield<0} (−yield_{c,p} · gravity_c) m3 per ton of feed; each unit's period capacity is capacity_kbbl_day · oper_days / m3tob (1000 m3) at operating cost oper_cost_per_bbl · m3tob ($/m3).
+
+Final products appearing in recipes.csv are blended in fixed weight shares via active recipes; all remaining final products are quality-blended from allowed components. Quality-blended products track weight (factor 1) and, where volume-measured specifications apply, volume (factor 1 / gravity_c m3/ton), and must satisfy lower or upper linear quality limits measured by weight or volume. Motor gasoline ("motor-gas") also incurs lead additive cost pbmg · ppb per m3 of motor-gas volume. Maximize sales revenue minus unit operating, lead additive, crude and import purchase, and crude transport costs.
+
+Available input files:
+- data/commodities.csv (commodity, is_crude, is_imported, import_price, inventory_change, gravity); data/crudes.csv (crude, supply, price_per_bbl, transport_per_ton, gravity).
+- data/final_products.csv (final_product, demand, price); data/units.csv (unit, capacity_kbbl_day, oper_cost_per_bbl, oper_days).
+- data/processes.csv (process, unit); data/process_yields.csv (commodity, process, yield); data/transfers.csv (commodity, transfer, coefficient).
+- data/recipes.csv (final_product, commodity, recipe, weight_share); data/quality_blends.csv (final_product, commodity).
+- data/properties.csv (commodity, spec, value); data/quality_specs.csv (final_product, limit_type, spec, measure, value); data/parameters.csv (parameter, value: m3tob, pbmg, ppb).

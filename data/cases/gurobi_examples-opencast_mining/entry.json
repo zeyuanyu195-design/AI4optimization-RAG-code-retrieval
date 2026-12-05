@@ -1,0 +1,91 @@
+{
+ "case_id": "gurobi_examples-opencast_mining",
+ "source_dataset": "gurobi_examples",
+ "source_id": "opencast_mining/opencast_mining.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/opencast_mining",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 14",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run unchanged (LP formulation exploiting total unimodularity; see original/run_log.txt, original/run_summary.json)",
+  "objective": 17500.0,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "B: candidate excavation blocks across pit depth levels\nA subset of B x B: directed precedence pairs (b, b') where block b' is directly above block b",
+  "parameters": "p_b: estimated net profit or loss in USD from excavating block b, for all b in B",
+  "variables": "0 <= extract_b <= 1 continuous: extraction fraction of block b (totally unimodular LP relaxation of binary selection), for all b in B",
+  "objective": "maximize total net extraction profit sum_{b in B} p_b * extract_b",
+  "constraints": "extract_b <= extract_{b'} for all (b, b') in A: a deeper block can be excavated only if all overlying blocks above it are excavated"
+ },
+ "tags": [
+  "opencast mining",
+  "open-pit mine design",
+  "maximum-weight closure",
+  "precedence graph",
+  "totally unimodular",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "opm2-z10-s4",
+   "opm2-z12-s8"
+  ],
+  "verdict": "clear",
+  "note": "Williams 30-block static ultimate-pit closure LP on an explicit precedence graph; MIPLIB-NL opm2* instances are large multi-period capacitated MineLib scheduling MIPs"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    block_rows = read_csv(\"data/blocks.csv\")\n    arc_rows = read_csv(\"data/arcs.csv\")\n\n    B = [r[\"block\"] for r in block_rows]\n    profit = {r[\"block\"]: float(r[\"profit\"]) for r in block_rows}\n    arcs = [(r[\"block\"], r[\"above_block\"]) for r in arc_rows]\n\n    variables = [{\"name\": f\"extract[{b}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for b in B]\n    objective = {\n        \"sense\": \"max\",\n        \"coefficients\": {f\"extract[{b}]\": profit[b] for b in B},\n        \"constant\": 0,\n    }\n    constraints = [\n        {\n            \"name\": f\"precedence[{b},{b2}]\",\n            \"coefficients\": {f\"extract[{b}]\": 1, f\"extract[{b2}]\": -1},\n            \"sense\": \"<=\",\n            \"rhs\": 0,\n        }\n        for b, b2 in arcs\n    ]\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A mining company plans an opencast pit excavation discretized into rectangular blocks arranged across depth levels in an upturned pyramid. Each block has a known estimated net profit (in USD, possibly zero or negative when extraction cost exceeds ore value) earned if the block is excavated.\n\nSoil slope stability requires that pit walls never exceed the maximum safe angle of slip: consequently, a deeper block cannot be excavated unless every block directly above it in the precedence graph is also excavated. Because the precedence constraint matrix is totally unimodular, block extraction decisions are modeled as continuous extraction fractions in the interval [0, 1], with each deeper block's extraction fraction bounded above by the extraction fraction of each overlying block.\n\nDetermine the extraction level of every block so as to maximize total net extraction profit (in USD).\n\nAvailable input files (paths relative to working directory):\n- data/blocks.csv — one row per candidate excavation block. Columns: block, profit (estimated net profit or loss in USD).\n- data/arcs.csv — one row per precedence pair (block, above_block) indicating that above_block lies directly above block and must be excavated at least to the same extent as block. Columns: block, above_block.\n",
+ "mathematical_model": "Sets\n- B: candidate excavation blocks (data/blocks.csv: block)\n- A ⊆ B × B: directed slope-precedence pairs (b, b') where b' lies directly above b (data/arcs.csv: block, above_block)\n\nParameters\n- p_b: net profit (or loss) in USD from extracting block b (blocks.csv: profit)\n\nVariables\n- 0 ≤ extract_b ≤ 1, continuous: extraction level of block b (totally unimodular relaxation of binary selection), ∀ b ∈ B\n\nObjective\n- max Σ_{b∈B} p_b · extract_b\n\nConstraints\n- Slope precedence: extract_b ≤ extract_{b'}, ∀ (b, b') ∈ A\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 30,
+    "num_constraints": 56,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 17500.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 17500.0,
+    "original": 17500.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 316,
+    "model": 193,
+    "code": 330,
+    "total": 839
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arcs.csv": "08044b2e5c5d0be7f65e8baa242f155528e9cf45739426837f4166a373dc2346",
+   "data/blocks.csv": "50a8d72f7cf86fbb139ed32cb7e268a39a884390671e859ec00790ed9720c31e"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

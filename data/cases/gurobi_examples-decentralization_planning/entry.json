@@ -1,0 +1,90 @@
+{
+ "case_id": "gurobi_examples-decentralization_planning",
+ "source_dataset": "gurobi_examples",
+ "source_id": "decentralization_planning/decentralization_planning.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/decentralization_planning",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 10",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run unchanged (solves the 15-variable binary QAP with NonConvex=2 -> 14.9; see original/gurobi_log.txt, original/run_summary.json). The DSL implements the exact equivalent 69-binary-variable linearized MILP formulation written out in the notebook's Model Formulation section (introducing y[d,c,d2,c2] = locate[d,c]*locate[d2,c2] with Fortet logical inequalities).",
+  "objective": 14.900000000000002,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2, gap 0)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "D: company departments\nC: candidate cities (including headquarters)\nQ: interacting department-city placement quadruples (d, c, d', c') with positive communication cost",
+  "parameters": "b_{d,c}: annual relocation benefit in thousand dollars of locating department d at city c\nw_{d,c,d',c'}: annual inter-department communication cost in thousand dollars when d is at c and d' is at c'\nM: maximum number of departments allowed in any city",
+  "variables": "x_{d,c} binary: 1 if department d is assigned to city c for all d in D, c in C\ny_{d,c,d',c'} binary: 1 if both department d is at city c and department d' is at city c' for all (d, c, d', c') in Q",
+  "objective": "maximize annual net gross margin sum_{d in D, c in C} b_{d,c} * x_{d,c} - sum_{(d,c,d',c') in Q} w_{d,c,d',c'} * y_{d,c,d',c'}",
+  "constraints": "single city per department: sum_{c in C} x_{d,c} = 1 for all d in D\ncity hosting cap: sum_{d in D} x_{d,c} <= M for all c in C\npairwise product upper bounds: y_{d,c,d',c'} <= x_{d,c} and y_{d,c,d',c'} <= x_{d',c'} for all (d, c, d', c') in Q\npairwise product lower bound: x_{d,c} + x_{d',c'} - y_{d,c,d',c'} <= 1 for all (d, c, d', c') in Q"
+ },
+ "tags": [
+  "decentralization planning",
+  "department relocation",
+  "quadratic assignment linearization",
+  "Fortet linearization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign1-5-8"
+  ],
+  "verdict": "clear",
+  "note": "5-department 3-city linearized quadratic assignment problem from H.P. Williams textbook (Example 10); unrelated in origin to MIPLIB-NL test families"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    ben_rows = read_csv_rows(\"data/relocation_benefits.csv\")[1:]\n    com_rows = read_csv_rows(\"data/communication_costs.csv\")[1:]\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    D, C, ben = [], [], {}\n    for d, c, v in ben_rows:\n        if d not in D:\n            D.append(d)\n        if c not in C:\n            C.append(c)\n        ben[d, c] = float(v)\n    Q = [(d1, c1, d2, c2) for d1, c1, d2, c2, _ in com_rows]\n    com = {(d1, c1, d2, c2): float(v) for d1, c1, d2, c2, v in com_rows}\n\n    x = {(d, c): f\"x[{d},{c}]\" for d in D for c in C}\n    y = {q: f\"y[{q[0]},{q[1]},{q[2]},{q[3]}]\" for q in Q}\n    V = [{\"name\": x[d, c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for d in D for c in C]\n    V += [{\"name\": y[q], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for q in Q]\n\n    obj = {x[d, c]: ben[d, c] for d in D for c in C}\n    obj.update({y[q]: -com[q] for q in Q})\n\n    rows = []\n    for d in D:\n        rows.append(({x[d, c]: 1 for c in C}, \"=\", 1))\n    for c in C:\n        rows.append(({x[d, c]: 1 for d in D}, \"<=\", par[\"max_departments_per_city\"]))\n    for q in Q:\n        d1, c1, d2, c2 = q\n        rows.append(({y[q]: 1, x[d1, c1]: -1}, \"<=\", 0))\n        rows.append(({y[q]: 1, x[d2, c2]: -1}, \"<=\", 0))\n        rows.append(({x[d1, c1]: 1, x[d2, c2]: 1, y[q]: -1}, \"<=\", 1))\n\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A company plans to decentralize operations by relocating some of its departments out of its headquarters city into regional cities, or keeping them at headquarters. Locating a department in a candidate city yields an annual relocation benefit (in thousands of dollars) from lower operating expenses, housing, recruitment, and regional incentives. At the same time, pairs of interacting departments incur annual inter-department communication costs (in thousands of dollars) that depend jointly on the city chosen for the first department and the city chosen for the second department.\n\nEach department must be assigned to exactly one candidate city, and no city (including the headquarters city) may host more than a specified maximum number of departments. Determine the city assignment for every department that maximizes net annual gross margin, defined as total annual relocation benefits minus total annual inter-department communication costs (in thousands of dollars).\n\nAvailable input files (paths relative to working directory):\n- data/relocation_benefits.csv — one row per (department, city) pair. Columns: department, city, benefit (thousand dollars/year).\n- data/communication_costs.csv — one row per interacting (dept1, city1, dept2, city2) placement quadruple with positive communication cost. Columns: dept1, city1, dept2, city2, communication_cost (thousand dollars/year).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_departments_per_city.\n",
+ "mathematical_model": "Sets\n- D: company departments (unique values of data/relocation_benefits.csv: department)\n- C: candidate cities (unique values of data/relocation_benefits.csv: city)\n- Q ⊆ D × C × D × C: interacting department-city placement quadruples (data/communication_costs.csv: dept1, city1, dept2, city2)\n\nParameters\n- b_dc: annual relocation benefit in thousand dollars of locating department d at city c (relocation_benefits.csv: benefit)\n- w_dcd'c': annual communication cost in thousand dollars when department d is at city c and department d' is at city c' (communication_costs.csv: communication_cost)\n- M: maximum departments permitted in any single city (parameters.csv: max_departments_per_city)\n\nVariables\n- x_dc ∈ {0, 1}: 1 if department d is located at city c, ∀ d ∈ D, c ∈ C\n- y_dcd'c' ∈ {0, 1}: 1 if department d is at city c and department d' is at city c', ∀ (d, c, d', c') ∈ Q\n\nObjective\n- max Σ_{d∈D} Σ_{c∈C} b_dc · x_dc − Σ_{(d,c,d',c')∈Q} w_dcd'c' · y_dcd'c'\n\nConstraints\n- Department assignment: Σ_{c∈C} x_dc = 1, ∀ d ∈ D\n- City capacity limit: Σ_{d∈D} x_dc ≤ M, ∀ c ∈ C\n- Pairwise co-location linearization:\n  y_dcd'c' ≤ x_dc, ∀ (d, c, d', c') ∈ Q\n  y_dcd'c' ≤ x_d'c', ∀ (d, c, d', c') ∈ Q\n  x_dc + x_d'c' − y_dcd'c' ≤ 1, ∀ (d, c, d', c') ∈ Q\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 69,
+    "num_constraints": 170,
+    "num_integer": 69
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 14.899999999999991,
+    "elapsed_seconds": 0.07,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 14.899999999999991,
+    "original": 14.900000000000002,
+    "abs_diff": 1.0658141036401503e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 365,
+    "model": 523,
+    "code": 758,
+    "total": 1646
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/communication_costs.csv": "f63fa63d3a85e6e403d46d6020d6a419373d33e0fd734a0559e87542030a60b0",
+   "data/parameters.csv": "c06c2f977a16eddef9cc58b1ce86eb205f0055bd7beca479bf54ab016453d65b",
+   "data/relocation_benefits.csv": "2aea33564972114dae3be010d09aa0462e929fd0bab6bbb1427ad33fdcccd7cd"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

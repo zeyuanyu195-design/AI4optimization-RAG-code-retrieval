@@ -1,0 +1,87 @@
+{
+ "case_id": "jump_tutorials-cannery",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/cannery.jl",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/cannery.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MPL-2.0 (JuMP.jl LICENSE.md)",
+ "original": {
+  "tool": "value asserted in the tutorial: Test.@test isapprox(objective_value(model), 1_680.0, atol = 1e-6), verified via pyomo + appsi_highs (original/run_original.py)",
+  "objective": 1680.0,
+  "sense": "min",
+  "model_status": "OPTIMAL (asserted)",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "P: canning production plants\nM: destination regional markets",
+  "parameters": "c_p: supply capacity of plant p in cases\nd_m: demand requirement of market m in cases\nt_pm: unit shipping cost per case from plant p to market m",
+  "variables": "x_pm >= 0 continuous: cases of canned goods shipped from plant p to market m, for all p in P, m in M",
+  "objective": "minimize total shipping cost sum_{p in P, m in M} t_pm * x_pm",
+  "constraints": "plant capacity: sum_{m in M} x_pm <= c_p for all p in P\nmarket demand: sum_{p in P} x_pm >= d_m for all m in M"
+ },
+ "tags": [
+  "transportation",
+  "network flow",
+  "supply-demand allocation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dantzig (1963) classic 2-plant 3-market cannery transportation LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    plants = read_csv(\"data/plants.csv\")\n    markets = read_csv(\"data/markets.csv\")\n    dist_rows = read_csv(\"data/distances.csv\")\n    P = [r[\"plant\"] for r in plants]\n    M = [r[\"market\"] for r in markets]\n    cap = {r[\"plant\"]: float(r[\"capacity\"]) for r in plants}\n    dem = {r[\"market\"]: float(r[\"demand\"]) for r in markets}\n    cost = {(r[\"plant\"], r[\"market\"]): float(r[\"shipping_cost\"]) for r in dist_rows}\n    x = {(p, m): f\"x[{p},{m}]\" for p in P for m in M}\n\n    variables = [{\"name\": x[p, m], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P for m in M]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[p, m]: cost[(p, m)] for p in P for m in M}, \"constant\": 0}\n    constraints = []\n    for p in P:\n        constraints.append({\"name\": f\"capacity[{p}]\", \"coefficients\": {x[p, m]: 1 for m in M}, \"sense\": \"<=\", \"rhs\": cap[p]})\n    for m in M:\n        constraints.append({\"name\": f\"demand[{m}]\", \"coefficients\": {x[p, m]: 1 for p in P}, \"sense\": \">=\", \"rhs\": dem[m]})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A cannery company ships cases of canned goods from its production plants to regional markets. Each production plant has a maximum supply capacity (in cases) that its total outgoing shipments cannot exceed, and each regional market has a required demand (in cases) that must be satisfied by incoming shipments. Every plant–market route has a given unit shipping cost per case (proportional to route distance), and shipment quantities may be fractional.\n\nDetermine the nonnegative shipment quantity from each production plant to each regional market so that no plant exceeds its supply capacity, every market receives at least its demand, and total shipping cost across all routes is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/plants.csv — one row per production plant. Columns: plant, capacity (cases).\n- data/markets.csv — one row per destination market. Columns: market, demand (cases).\n- data/distances.csv — one row per plant–market pair. Columns: plant, market, shipping_cost (cost per case shipped).\n",
+ "mathematical_model": "Sets\n- P: production plants (data/plants.csv: plant)\n- M: regional markets (data/markets.csv: market)\n\nParameters\n- c_p: supply capacity of plant p in cases (data/plants.csv: capacity)\n- d_m: demand of market m in cases (data/markets.csv: demand)\n- t_{p,m}: shipping cost per case from plant p to market m (data/distances.csv: shipping_cost)\n\nVariables\n- x_{p,m} ≥ 0, continuous: cases of cans shipped from plant p to market m, ∀ p ∈ P, m ∈ M\n\nObjective\n- min Σ_{p∈P} Σ_{m∈M} t_{p,m} · x_{p,m}\n\nConstraints\n- Plant capacity: Σ_{m∈M} x_{p,m} ≤ c_p, ∀ p ∈ P\n- Market demand: Σ_{p∈P} x_{p,m} ≥ d_m, ∀ m ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6,
+    "num_constraints": 5,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1680.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1680.0,
+    "original": 1680.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 252,
+    "model": 256,
+    "code": 489,
+    "total": 997
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/distances.csv": "1474c1106bece56941b213542d4884c85a46501a9a52401f8b0838941441144b",
+   "data/markets.csv": "29834a1833c1152cc10f9c38745981d7defb92370c588314a3b039132f37aa93",
+   "data/plants.csv": "7320d4439cbefc788326879218f023db654ab323f725de6629b563816fa5eedf"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

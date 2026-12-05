@@ -1,0 +1,89 @@
+{
+ "case_id": "pyomo_gallery-sp_interdict",
+ "source_dataset": "pyomo_gallery",
+ "source_id": "network_interdiction/shortest_path/sp_interdict.py (SPInterdiction.createInterdictionDual, attacks=1)",
+ "source_url": "https://github.com/Pyomo/PyomoGallery/tree/master/network_interdiction/shortest_path",
+ "source_revision": "git 0c00b58439b6465cb30b9bf806519b1ade228ecc",
+ "license": "BSD-3-Clause (PyomoGallery LICENSE.md, Copyright NTESS/Sandia)",
+ "original": {
+  "tool": "pyomo + appsi_highs, faithful re-run of createInterdictionDual and createPrimal (original/run_original.py; source script uses removed pandas .ix and gurobi); objectives 5 / 17 / 100 for attacks 0 / 1 / 2 match saved notebook outputs",
+  "objective": 17.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP",
+  "note": "source solves the shortest-path interdiction-dual MILP for attacks = 0, 1, 2 on sample data; the attacks=1 run (non-trivial optimum 17.0, interdicting B->End and rerouting along Start->C->D->End) is encoded here with attack_budget in parameters.csv and nCmax derived in build_model.py"
+ },
+ "five_elements": {
+  "sets": "N: directed network nodes with supply/origin subset N_S (b_n < 0) and demand/destination subset N_D (b_n > 0)\nA: uncapacitated directed arcs (i, j)",
+  "parameters": "b_n: signed flow imbalance at node n (-1 at Start, +1 at End, 0 elsewhere)\nc_ij: unit traversal cost on arc (i, j)\na_ij in {0, 1}: indicator whether arc (i, j) is attackable\nK: maximum number of attacked arcs\nM = |N| * max_{(i,j) in A} c_ij: unit penalty on unsatisfied supply/demand, with interdiction surcharge 2*M + 1",
+  "variables": "rho_n free continuous: dual node potential at node n, for all n in N\nx_ij in {0, 1} binary: 1 if arc (i, j) is interdicted, for all (i, j) in A",
+  "objective": "maximize post-attack shortest-path / minimum-cost routing objective sum_{n in N} b_n * rho_n via LP duality",
+  "constraints": "dual arc shortest-path condition: rho_j - rho_i - (2*M + 1) * a_ij * x_ij <= c_ij for all (i, j) in A\nunsatisfied supply dual bound: -rho_n <= M for all n in N_S\nunsatisfied demand dual bound: rho_n <= M for all n in N_D\nattack budget limit: sum_{(i,j) in A} x_ij <= K"
+ },
+ "tags": [
+  "network interdiction",
+  "shortest path",
+  "bilevel optimization",
+  "LP duality",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "5-node sample shortest-path interdiction MILP from PyomoGallery; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    node_rows = read_csv(\"data/nodes.csv\")\n    arc_rows = read_csv(\"data/arcs.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    budget = params[\"attack_budget\"]\n\n    N = [r[\"node\"] for r in node_rows]\n    b = {r[\"node\"]: float(r[\"supply_demand\"]) for r in node_rows}\n    A = [(r[\"start_node\"], r[\"end_node\"]) for r in arc_rows]\n    cost = {(r[\"start_node\"], r[\"end_node\"]): float(r[\"cost\"]) for r in arc_rows}\n    att = {(r[\"start_node\"], r[\"end_node\"]): int(r[\"attackable\"]) for r in arc_rows}\n\n    M = len(N) * max(cost.values())\n    surcharge = 2.0 * M + 1.0\n\n    rho = {n: f\"rho[{n}]\" for n in N}\n    x = {e: f\"x[{e[0]},{e[1]}]\" for e in A}\n\n    variables = [{\"name\": rho[n], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for n in N]\n    variables += [{\"name\": x[e], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for e in A]\n\n    objective = {\"sense\": \"max\", \"coefficients\": {rho[n]: b[n] for n in N if b[n] != 0}, \"constant\": 0}\n\n    constraints = []\n    for (i, j) in A:\n        coefs = {rho[j]: 1, rho[i]: -1}\n        if att[(i, j)] != 0:\n            coefs[x[(i, j)]] = -surcharge * att[(i, j)]\n        constraints.append({\"name\": f\"dual_arc[{i},{j}]\", \"coefficients\": coefs, \"sense\": \"<=\", \"rhs\": cost[(i, j)]})\n\n    for n in N:\n        if b[n] < 0:\n            constraints.append({\"name\": f\"unsat_supply[{n}]\", \"coefficients\": {rho[n]: -1}, \"sense\": \"<=\", \"rhs\": M})\n        elif b[n] > 0:\n            constraints.append({\"name\": f\"unsat_demand[{n}]\", \"coefficients\": {rho[n]: 1}, \"sense\": \"<=\", \"rhs\": M})\n\n    constraints.append({\"name\": \"attack_budget\", \"coefficients\": {x[e]: 1 for e in A}, \"sense\": \"<=\", \"rhs\": budget})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An adversary wants to disrupt an uncapacitated directed network in which an operator routes flow at minimum total traversal cost (for instance, sending one unit from an origin node to a destination node along a shortest path). Each node has a signed flow imbalance (negative at supply/origin nodes, positive at demand/destination nodes, and zero at intermediate transshipment nodes). Each directed arc has a unit traversal cost and an indicator specifying whether the arc may be attacked.\n\nThe adversary can attack at most a given budget of arcs. After the attack, the operator chooses nonnegative arc flows, nonnegative unsatisfied supply at supply nodes, and nonnegative unsatisfied demand at demand nodes so that total inflow minus total outflow at every node equals its signed imbalance plus unsatisfied supply (at supply nodes) minus unsatisfied demand (at demand nodes). Let M equal the number of network nodes multiplied by the maximum arc cost across all arcs. Each unit of unsatisfied supply or unsatisfied demand incurs a penalty of M, and traversing an attacked attackable arc incurs an extra surcharge of 2M + 1 per unit of flow in addition to its normal cost.\n\nFormulate the bilevel shortest-path interdiction problem as a single maximization mixed-integer linear program by replacing the operator's inner minimum-cost routing problem with its linear programming dual (free node potentials) combined with binary arc-attack decisions, maximizing the operator's post-attack minimum total cost.\n\nAvailable input files (paths relative to working directory):\n- data/nodes.csv — one row per node. Columns: node, supply_demand (negative for net supply/origin, positive for net demand/destination, 0 for intermediate nodes).\n- data/arcs.csv — one row per directed arc. Columns: start_node, end_node, cost (unit traversal cost), attackable (1 if the arc may be interdicted, 0 otherwise).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains attack_budget (maximum number of attacked arcs).\n",
+ "mathematical_model": "Sets\n- N: network nodes (data/nodes.csv: node), with supply subset N_S = {n ∈ N : b_n < 0} and demand subset N_D = {n ∈ N : b_n > 0}\n- A ⊆ N × N: directed arcs (data/arcs.csv: start_node, end_node)\n\nParameters\n- b_n: signed flow imbalance at node n (data/nodes.csv: supply_demand)\n- c_ij: unit traversal cost on arc (i,j) (data/arcs.csv: cost)\n- a_ij ∈ {0,1}: 1 if arc (i,j) is attackable (data/arcs.csv: attackable)\n- K: maximum number of arcs that may be attacked (data/parameters.csv: attack_budget)\n- M = |N| · max_{(i,j)∈A} c_ij: derived per-unit penalty on unsatisfied supply or demand; interdicting an attackable arc adds surcharge 2M + 1\n\nVariables\n- ρ_n ∈ ℝ, continuous (free): dual potential of flow balance at node n, ∀ n ∈ N\n- x_ij ∈ {0,1}, binary: 1 if arc (i,j) is interdicted, ∀ (i,j) ∈ A\n\nObjective\n- max Σ_{n∈N} b_n · ρ_n\n\nConstraints\n- Dual arc feasibility: ρ_j − ρ_i − (2M + 1) · a_ij · x_ij ≤ c_ij, ∀ (i,j) ∈ A\n- Unsatisfied supply dual bound: −ρ_n ≤ M, ∀ n ∈ N_S\n- Unsatisfied demand dual bound: ρ_n ≤ M, ∀ n ∈ N_D\n- Interdiction budget: Σ_{(i,j)∈A} x_ij ≤ K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 11,
+    "num_constraints": 9,
+    "num_integer": 6
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 17.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 17.0,
+    "original": 17.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 522,
+    "model": 475,
+    "code": 847,
+    "total": 1844
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arcs.csv": "479d128098d6f182bf1fd767a9c5468457a04532e3d4acc0518655556fbf11ca",
+   "data/nodes.csv": "1f682447c157c1a036f8e2930b9042b72b2c77c2b9268bf4e5766d9156b4d26c",
+   "data/parameters.csv": "577c2a8366e15163982ed2e05bb0061ea1f78299fadfd2af9b9e5fd513e24b13"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

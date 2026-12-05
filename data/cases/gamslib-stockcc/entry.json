@@ -1,0 +1,88 @@
+{
+ "case_id": "gamslib-stockcc",
+ "source_dataset": "gamslib",
+ "source_id": "stockcc (SEQ=225)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_stockcc.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Silver & Moon, JORS 50 (1999) 789-796",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); solve of model stockmip (the MIP reformulation; the MINLP model 'stock' is commented out in the source)",
+  "objective": 119948.6883,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "N: 48 stocked items\nM: menu of allowed ordering frequencies (orders per cycle)",
+  "parameters": "Dv_n: item demand rate times unit cost\nY_m: orders per cycle for option m\nN-bar max replenishments, kappa replenishment multiplier, phi cycle-stock factor\nC_nm = phi*Dv_n/Y_m average cycle-stock value of item n at frequency m",
+  "variables": "z_nm binary: item n uses frequency option m\nx_n continuous in [min Y, max Y]: resulting number of orders of item n",
+  "objective": "minimize total average cycle-stock value sum_nm C_nm z_nm",
+  "constraints": "replenishment workload: sum_n x_n <= kappa*N-bar\norder count linking x_n = sum_m Y_m z_nm\nexactly one frequency per item sum_m z_nm = 1"
+ },
+ "tags": [
+  "inventory",
+  "cycle stock",
+  "discrete choice",
+  "assignment",
+  "knapsack-like resource constraint",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "gap / multiple-choice knapsack style instances (e.g. f2gap)"
+  ],
+  "verdict": "clear",
+  "note": "multiple-choice knapsack over order frequencies; no MIPLIB-NL family derives from the GAMS stockcc model"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    items = read_csv(\"data/items.csv\")\n    opts = read_csv(\"data/order_frequencies.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    N = [r[\"item\"] for r in items]\n    M = [r[\"option\"] for r in opts]\n    dv = {r[\"item\"]: float(r[\"demand_value_rate\"]) for r in items}\n    Y = {r[\"option\"]: float(r[\"orders\"]) for r in opts}\n    ymin = min(Y.values())\n    ymax = max(Y.values())\n    k = params[\"cycle_stock_factor\"]\n    z = {(n, m): f\"z[{n},{m}]\" for n in N for m in M}\n    x = {n: f\"x[{n}]\" for n in N}\n\n    variables = [{\"name\": x[n], \"type\": \"continuous\", \"lb\": ymin, \"ub\": ymax} for n in N]\n    variables += [{\"name\": z[n, m], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for n in N for m in M]\n    objective = {\"sense\": \"min\", \"coefficients\": {z[n, m]: k * dv[n] / Y[m] for n in N for m in M}, \"constant\": 0}\n    constraints = [{\"name\": \"capacity\", \"coefficients\": {x[n]: 1 for n in N}, \"sense\": \"<=\",\n                    \"rhs\": params[\"replenishment_multiplier\"] * params[\"max_replenishments\"]}]\n    for n in N:\n        coefs = {z[n, m]: Y[m] for m in M}\n        coefs[x[n]] = -1\n        constraints.append({\"name\": f\"defx[{n}]\", \"coefficients\": coefs, \"sense\": \"=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"choose_one[{n}]\", \"coefficients\": {z[n, m]: 1 for m in M}, \"sense\": \"=\", \"rhs\": 1})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An inventory manager controls a large assortment of stocked items and must choose how often each item is replenished. For practical reasons every item's ordering frequency must be picked from a short menu of allowed frequencies (number of orders placed over the planning cycle), and each item gets exactly one frequency. Ordering an item more often lowers its average cycle stock: the average value tied up in cycle stock for an item equals a cycle-stock factor times the item's annual demand rate multiplied by its unit cost, divided by the chosen number of orders.\n\nThe purchasing department can only process a limited number of replenishment orders: the total number of orders over all items cannot exceed the replenishment multiplier times the maximum number of replenishments. Each item's resulting order count must lie between the smallest and largest allowed frequency.\n\nChoose a frequency for every item so that the replenishment workload limit is respected and the total average cycle-stock value over all items is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/items.csv — one row per stocked item. Columns: item, demand_value_rate (annual demand rate times unit cost).\n- data/order_frequencies.csv — one row per allowed ordering option. Columns: option, orders (number of orders per cycle for that option).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_replenishments, replenishment_multiplier, cycle_stock_factor.\n",
+ "mathematical_model": "Sets\n- N: stocked items (data/items.csv: item)\n- M: allowed ordering-frequency options (data/order_frequencies.csv: option)\n\nParameters\n- Dv_n: demand rate times unit cost of item n (items.csv: demand_value_rate)\n- Y_m: number of orders per cycle under option m (order_frequencies.csv: orders)\n- N̄: maximum number of replenishments (parameters.csv: max_replenishments)\n- κ: replenishment multiplier (parameters.csv: replenishment_multiplier)\n- φ: cycle-stock factor (parameters.csv: cycle_stock_factor)\n- C_nm = φ · Dv_n / Y_m: average cycle-stock value of item n under option m\n\nVariables\n- z_nm ∈ {0,1}: 1 if item n is ordered with option m, ∀ n ∈ N, m ∈ M\n- x_n ∈ [min_m Y_m, max_m Y_m], continuous: number of orders of item n, ∀ n ∈ N\n\nObjective\n- min Σ_{n∈N} Σ_{m∈M} C_nm · z_nm\n\nConstraints\n- Replenishment capacity: Σ_{n∈N} x_n ≤ κ · N̄\n- Order count definition: Σ_{m∈M} Y_m · z_nm = x_n, ∀ n ∈ N\n- One option per item: Σ_{m∈M} z_nm = 1, ∀ n ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 480,
+    "num_constraints": 97,
+    "num_integer": 432
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 119948.68833333332,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 119948.68833333332,
+    "original": 119948.6883,
+    "abs_diff": 3.33333300659433e-05
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 370,
+    "model": 391,
+    "code": 660,
+    "total": 1421
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/items.csv": "c812ba2798d43d86493bb29c8de9b205b706ae0dd1a2aa64da74955f4a370d6b",
+   "data/order_frequencies.csv": "d137f4b5f1495181da4bcdf1d93294045e61ad7ba0e1e99ed096d155a517aa12",
+   "data/parameters.csv": "065c713e10cfa6f2f012611d3ba9b16a839694bd8a28e557c67ee97ccdced5c7"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

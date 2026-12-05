@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-srflp",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/srflp/srflp.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/srflp/srflp.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS 54.7.0 (demo license); MIP model srflp using gamspy.formulations.absolute(delta[ij]), represented in build_model.py via the equivalent SOS-free tight big-M absolute-value linearization.",
+  "objective": 437.0,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: 6 ordered machines placed along a straight corridor\nIJ: upper-triangular unordered pairs (i, j) with ord(i) < ord(j)",
+  "parameters": "len_i: physical length of machine i, with corridor span L = sum_{k in I} len_k\nflow_{i,j}: daily material flow from machine i to machine j (0 if absent)\nM_{i,j} = 2*L - (len_i + len_j): tight big-M constant for exact absolute-distance selection",
+  "variables": "x_i in [len_i/2, L - len_i/2] continuous: center coordinate of machine i for all i in I\ndelta_{i,j} continuous: signed coordinate difference x_i - x_j for all (i, j) in IJ\ndist_{i,j} >= 0 continuous: exact center-to-center distance |x_i - x_j| for all (i, j) in IJ\nb_{i,j} in {0, 1} binary: pairwise left/right ordering selector for all (i, j) in IJ",
+  "objective": "minimize total weighted material-handling distance sum_{(i, j) in IJ} (flow_{i,j} + flow_{j,i}) * dist_{i,j}",
+  "constraints": "defdelta_{i,j}: delta_{i,j} - x_i + x_j = 0 defines center difference for all (i, j) in IJ\nabs_ge_pos/neg_{i,j}: dist_{i,j} >= delta_{i,j} and dist_{i,j} >= -delta_{i,j} for all (i, j) in IJ\nabs_le_pos/neg_{i,j}: dist_{i,j} - delta_{i,j} <= M_{i,j}*(1 - b_{i,j}) and dist_{i,j} + delta_{i,j} <= M_{i,j}*b_{i,j} enforce dist_{i,j} = |delta_{i,j}| for all (i, j) in IJ\nno_overlap_{i,j}: dist_{i,j} >= (len_i + len_j) / 2 prevents machine overlap for all (i, j) in IJ"
+ },
+ "tags": [
+  "facility layout",
+  "single-row facility layout",
+  "SRFLP",
+  "absolute value linearization",
+  "disjunctive non-overlap",
+  "big-M",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign"
+  ],
+  "verdict": "clear",
+  "note": "Simmons (1969) 6-machine single-row facility layout MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    mach_rows = read_csv(\"data/machines.csv\")\n    flow_rows = read_csv(\"data/flows.csv\")\n\n    I = [r[\"machine\"] for r in mach_rows]\n    ln = {r[\"machine\"]: float(r[\"length\"]) for r in mach_rows}\n    fl = {(r[\"machine_1\"], r[\"machine_2\"]): float(r[\"flow\"]) for r in flow_rows}\n\n    L = sum(ln[i] for i in I)\n    IJ = [(I[p], I[q]) for p in range(len(I)) for q in range(p + 1, len(I))]\n\n    x = {i: f\"x[{i}]\" for i in I}\n    delta = {(i, j): f\"delta[{i},{j}]\" for i, j in IJ}\n    dist = {(i, j): f\"dist[{i},{j}]\" for i, j in IJ}\n    b = {(i, j): f\"b[{i},{j}]\" for i, j in IJ}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0.5 * ln[i], \"ub\": L - 0.5 * ln[i]} for i in I]\n    variables.extend([{\"name\": delta[i, j], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for i, j in IJ])\n    variables.extend([{\"name\": dist[i, j], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for i, j in IJ])\n    variables.extend([{\"name\": b[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i, j in IJ])\n\n    obj = {}\n    for i, j in IJ:\n        w = fl.get((i, j), 0.0) + fl.get((j, i), 0.0)\n        if w != 0.0:\n            obj[dist[i, j]] = w\n\n    constraints = []\n    for i, j in IJ:\n        M = 2.0 * L - (ln[i] + ln[j])\n        constraints.extend([\n            {\"name\": f\"defdelta[{i},{j}]\", \"coefficients\": {delta[i, j]: 1.0, x[i]: -1.0, x[j]: 1.0}, \"sense\": \"=\", \"rhs\": 0.0},\n            {\"name\": f\"abs_ge_pos[{i},{j}]\", \"coefficients\": {dist[i, j]: 1.0, delta[i, j]: -1.0}, \"sense\": \">=\", \"rhs\": 0.0},\n            {\"name\": f\"abs_ge_neg[{i},{j}]\", \"coefficients\": {dist[i, j]: 1.0, delta[i, j]: 1.0}, \"sense\": \">=\", \"rhs\": 0.0},\n            {\"name\": f\"abs_le_pos[{i},{j}]\", \"coefficients\": {dist[i, j]: 1.0, delta[i, j]: -1.0, b[i, j]: M}, \"sense\": \"<=\", \"rhs\": M},\n            {\"name\": f\"abs_le_neg[{i},{j}]\", \"coefficients\": {dist[i, j]: 1.0, delta[i, j]: 1.0, b[i, j]: -M}, \"sense\": \"<=\", \"rhs\": 0.0},\n            {\"name\": f\"no_overlap[{i},{j}]\", \"coefficients\": {dist[i, j]: 1.0}, \"sense\": \">=\", \"rhs\": 0.5 * (ln[i] + ln[j])},\n        ])\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A manufacturing engineer places an ordered set of machines of given lengths side by side without overlap along a single straight corridor to minimize total daily material-handling cost.\n\nLet the corridor span from coordinate zero up to the total length equal to the sum of all machine lengths. Each machine's center position must lie at least half its own length from zero and at most total corridor length minus half its own length, ensuring every machine stays completely inside the corridor.\n\nFor every unordered pair of distinct machines (indexed by ordered pairs where the first machine precedes the second in the input machine list), the center-to-center distance equals the exact absolute value of the difference between their center coordinates, selected via a binary relative-order decision so one machine lies either completely to the left or completely to the right of the other. Non-overlap requires this center-to-center distance to be at least half the sum of the two machines' lengths.\n\nDaily material transports between machines incur cost equal to the combined directed daily transport flow in both directions between the two machines (treating unlisted directed pairs as zero) multiplied by their center-to-center distance. Determine the machine center positions that minimize total daily material-handling cost.\n\nAvailable input files:\n- data/machines.csv — ordered list of machines and their corridor lengths in meters. Columns: machine, length.\n- data/flows.csv — daily material transport quantities between ordered pairs of machines. Columns: machine_1, machine_2, flow.\n",
+ "mathematical_model": "Sets\n- I: ordered machines (data/machines.csv: machine), with 1-based ordinal ord(i) ∈ {1, …, |I|}\n- IJ = {(i, j) ∈ I × I : ord(i) < ord(j)}: ordered upper-triangular machine pairs\n\nParameters\n- len_i: corridor length of machine i (data/machines.csv: length)\n- L = Σ_{k∈I} len_k: total corridor length across all machines\n- flow_{i,j}: daily material transports from machine i to machine j, 0 if absent (data/flows.csv: flow)\n- M_{i,j} = 2L − (len_i + len_j): tight big-M bound on 2|x_i − x_j|, ∀ (i, j) ∈ IJ\n\nVariables\n- x_i ∈ [len_i / 2, L − len_i / 2], continuous: center coordinate of machine i, ∀ i ∈ I\n- delta_{i,j} ∈ ℝ, continuous: signed center difference x_i − x_j, ∀ (i, j) ∈ IJ\n- dist_{i,j} ≥ 0, continuous: exact absolute center-to-center distance |x_i − x_j|, ∀ (i, j) ∈ IJ\n- b_{i,j} ∈ {0, 1}, binary: 1 if x_i ≥ x_j (dist_{i,j} = delta_{i,j}), 0 if x_i ≤ x_j (dist_{i,j} = −delta_{i,j}), ∀ (i, j) ∈ IJ\n\nObjective\n- min Σ_{(i,j)∈IJ} (flow_{i,j} + flow_{j,i}) · dist_{i,j}\n\nConstraints\n- Center difference (defdelta): delta_{i,j} − x_i + x_j = 0, ∀ (i, j) ∈ IJ\n- Absolute-value lower bounds: dist_{i,j} − delta_{i,j} ≥ 0 and dist_{i,j} + delta_{i,j} ≥ 0, ∀ (i, j) ∈ IJ\n- Exact absolute-value upper bounds: dist_{i,j} − delta_{i,j} + M_{i,j} · b_{i,j} ≤ M_{i,j} and dist_{i,j} + delta_{i,j} − M_{i,j} · b_{i,j} ≤ 0, ∀ (i, j) ∈ IJ\n- Non-overlapping machines (no_overlap): dist_{i,j} ≥ (len_i + len_j) / 2, ∀ (i, j) ∈ IJ\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 51,
+    "num_constraints": 90,
+    "num_integer": 15
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 436.99999999999966,
+    "elapsed_seconds": 0.09,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 436.99999999999966,
+    "original": 437.0,
+    "abs_diff": 3.410605131648481e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 348,
+    "model": 710,
+    "code": 1085,
+    "total": 2143
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/flows.csv": "b90f642e9620914975af86f5bcee84f1396be011b4ad53683a645196a2a76721",
+   "data/machines.csv": "be2b35864c5b8c7a18c5fabe45240e3db856f71095f78c6c8998ced6bf27cd8b"
+  }
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-PutCall",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/PutCall/PutCall.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/PutCall/PutCall.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS 54.7.0 (demo license); final solve of balanced LP model PutCallModel at frontier point P_50 (Budget=100, Omega=1.1, tight liquidity bounds x in [-20, 20]), following preliminary unconstrained/dual/frontier sweeps.",
+  "objective": 1.86676869883117,
+  "sense": "max",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: 14 regional equity market indices\nL: 154 equally likely historical return scenarios",
+  "parameters": "r_{i,l}: periodic net asset return of asset i in scenario l, forming gross return factor P_{i,l} = 1 + r_{i,l}\nT_l: target benchmark gross return factor in scenario l\npr_l = 1/|L|: uniform scenario probability\nB: nominal monetary investment budget\nOmega: maximum allowed expected downside shortfall\nx_min, x_max: per-asset lower and upper monetary holding liquidity bounds",
+  "variables": "x_i in [x_min, x_max] continuous: monetary investment holding in asset i for all i in I\nyPos_l >= 0 continuous: positive upside excess over benchmark in scenario l for all l in L\nyNeg_l >= 0 continuous: negative downside shortfall below benchmark in scenario l for all l in L",
+  "objective": "maximize expected call-side upside excess sum_{l in L} pr_l * yPos_l",
+  "constraints": "BudgetCon: sum_{i in I} x_i = B enforces full nominal budget allocation\nPutCon: sum_{l in L} pr_l * yNeg_l <= Omega caps expected put-side downside shortfall\nTargetDevDef_l: sum_{i in I} (P_{i,l} - T_l) * x_i - yPos_l + yNeg_l = 0 decomposes benchmark tracking deviation for all l in L"
+ },
+ "tags": [
+  "portfolio optimization",
+  "put-call efficient frontier",
+  "benchmark tracking",
+  "downside risk",
+  "shortfall constraint",
+  "financial optimization",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) Section 5.7 put/call efficient frontier LP over 14 MSCI world indices and 154 scenarios; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    assets = [r[\"asset\"] for r in read_csv(\"data/assets.csv\")]\n    scen_rows = read_csv(\"data/scenarios.csv\")\n    scenarios = [r[\"scenario\"] for r in scen_rows]\n    target = {r[\"scenario\"]: float(r[\"target_index\"]) for r in scen_rows}\n    ret = {(r[\"asset\"], r[\"scenario\"]): float(r[\"asset_return\"]) for r in read_csv(\"data/asset_returns.csv\")}\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    budget = par[\"budget\"]\n    omega = par[\"omega\"]\n    lo, hi = par[\"min_holding\"], par[\"max_holding\"]\n    pr = 1.0 / len(scenarios)\n\n    x = {i: f\"x[{i}]\" for i in assets}\n    ypos = {l: f\"yPos[{l}]\" for l in scenarios}\n    yneg = {l: f\"yNeg[{l}]\" for l in scenarios}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": lo, \"ub\": hi} for i in assets]\n    variables.extend([{\"name\": ypos[l], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for l in scenarios])\n    variables.extend([{\"name\": yneg[l], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for l in scenarios])\n\n    obj = {ypos[l]: pr for l in scenarios}\n    constraints = [\n        {\"name\": \"BudgetCon\", \"coefficients\": {x[i]: 1.0 for i in assets}, \"sense\": \"=\", \"rhs\": budget},\n        {\"name\": \"PutCon\", \"coefficients\": {yneg[l]: pr for l in scenarios}, \"sense\": \"<=\", \"rhs\": omega},\n    ]\n    for l in scenarios:\n        tl = target[l]\n        co = {x[i]: (1.0 + ret[i, l]) - tl for i in assets}\n        co[ypos[l]] = -1.0\n        co[yneg[l]] = 1.0\n        constraints.append({\"name\": f\"TargetDevDef[{l}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A portfolio manager allocates a fixed monetary budget across a universe of regional equity market indices over a discrete set of equally likely historical return scenarios to maximize expected upside outperformance relative to a target market benchmark while bounding expected downside shortfall.\n\nEach asset has a known periodic rate of return in each scenario, so one monetary unit invested in that asset grows to a gross return factor of one plus its scenario return. Each scenario also specifies a target benchmark gross return factor, and every scenario carries an equal probability equal to the reciprocal of the total number of scenarios.\n\nHoldings are expressed in monetary units rather than weights. Each asset position may be long or short within uniform lower and upper liquidity bounds, and the sum of monetary holdings across all assets must equal the nominal investment budget. In every scenario, the net benchmark-relative portfolio payoff—defined as the sum over all assets of the asset's gross return factor minus the scenario's target benchmark factor, multiplied by that asset's monetary holding—is decomposed into a nonnegative upside deviation (\"call\" side) minus a nonnegative downside deviation (\"put\" side).\n\nThe probability-weighted expected downside deviation across all scenarios cannot exceed a prescribed shortfall allowance. Determine the monetary asset holdings and scenario upside and downside deviations that maximize the probability-weighted expected upside deviation.\n\nAvailable input files:\n- data/assets.csv — investable equity market indices. Columns: asset.\n- data/scenarios.csv — equally likely historical scenarios and target benchmark gross return factors. Columns: scenario, target_index.\n- data/asset_returns.csv — periodic net return of each asset in each scenario. Columns: asset, scenario, asset_return.\n- data/parameters.csv — scalar model parameters. Columns: parameter, value (budget, omega, min_holding, max_holding).\n",
+ "mathematical_model": "Sets\n- I: investable equity market indices (data/assets.csv: asset)\n- L: historical return scenarios (data/scenarios.csv: scenario)\n\nParameters\n- r_{i,l}: periodic net return of asset i in scenario l (data/asset_returns.csv: asset_return)\n- P_{i,l} = 1 + r_{i,l}: gross return factor of asset i in scenario l, ∀ i ∈ I, l ∈ L\n- T_l: target benchmark gross return factor in scenario l (data/scenarios.csv: target_index)\n- pr_l = 1 / |L|: equal probability of scenario l, ∀ l ∈ L\n- B: nominal investment budget (data/parameters.csv: budget)\n- Ω: upper bound on expected downside shortfall (data/parameters.csv: omega)\n- x_min, x_max: lower and upper liquidity bounds on each asset holding (data/parameters.csv: min_holding, max_holding)\n\nVariables\n- x_i ∈ [x_min, x_max], continuous: monetary holding in asset i, ∀ i ∈ I\n- yPos_l ≥ 0, continuous: upside portfolio excess above the target benchmark in scenario l, ∀ l ∈ L\n- yNeg_l ≥ 0, continuous: downside portfolio shortfall below the target benchmark in scenario l, ∀ l ∈ L\n\nObjective\n- max Σ_{l∈L} pr_l · yPos_l\n\nConstraints\n- Budget balance (BudgetCon): Σ_{i∈I} x_i = B\n- Expected downside bound (PutCon): Σ_{l∈L} pr_l · yNeg_l ≤ Ω\n- Scenario benchmark deviation (TargetDevDef): Σ_{i∈I} (P_{i,l} − T_l) · x_i − yPos_l + yNeg_l = 0, ∀ l ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 322,
+    "num_constraints": 156,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1.8667686988311696,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1.8667686988311696,
+    "original": 1.86676869883117,
+    "abs_diff": 4.440892098500626e-16
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 464,
+    "model": 493,
+    "code": 724,
+    "total": 1681
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/asset_returns.csv": "1f4af991fbb2d7e4811ef81a82d94e7fccfb48d9402b9a8598b0c76e130cd465",
+   "data/assets.csv": "513c0ac90a0b488c58e5c0f8c61280c361485a70d12de0c5bb5bbdddf67d37d1",
+   "data/parameters.csv": "e225374cfa64a6cea586b5793ca3b700ed56c946fd2a12e642a6d89580d6d6a8",
+   "data/scenarios.csv": "61d91328126fa958eb9f11356af26143d5d31d8ddf90c215cef0228ea45944cb"
+  }
+ }
+}

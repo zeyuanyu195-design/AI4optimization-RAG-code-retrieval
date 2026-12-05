@@ -1,0 +1,88 @@
+{
+ "case_id": "pulp_examples-sudoku_mip",
+ "source_dataset": "pulp_examples",
+ "source_id": "examples/Sudoku1.py",
+ "source_url": "https://github.com/coin-or/pulp/blob/master/examples/Sudoku1.py",
+ "source_revision": "15ceb811e9e013033c61240967fd408faae5c7f9",
+ "license": "MIT",
+ "original": {
+  "tool": "PuLP 4.3.1 + pulp.HiGHS(msg=False); pure feasibility binary IP (Sudoku1.py sets no objective on LpProblem, which defaults to min 0.0; PuLP's internal __dummy zero-cost variable accounts for the 730th variable in solve_summary.json)",
+  "objective": 0.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = {1..N}: candidate digit values, grid rows, and grid columns\nB: S x S sub-box block coordinates (p, q) partitioning the N x N grid\nC subseteq I^3: pre-filled starting clue triples (v, r, c)",
+  "parameters": "N: Sudoku grid dimension and maximum digit value\nS: side length of each square sub-box",
+  "variables": "x_{v,r,c} in {0, 1} binary: 1 if digit v is placed in row r and column c, 0 otherwise, for all v in I, r in I, c in I",
+  "objective": "pure feasibility problem (minimize 0) to complete a valid Sudoku grid",
+  "constraints": "single digit per cell: sum_{v in I} x_{v,r,c} = 1 for all r in I, c in I\nrow uniqueness: sum_{c in I} x_{v,r,c} = 1 for all v in I, r in I\ncolumn uniqueness: sum_{r in I} x_{v,r,c} = 1 for all v in I, c in I\nsub-box uniqueness: sum_{k=1..S, m=1..S} x_{v, S*p+k, S*q+m} = 1 for all v in I, (p, q) in B\nstarting clues: x_{v,r,c} = 1 for all (v, r, c) in C"
+ },
+ "tags": [
+  "combinatorial puzzle",
+  "sudoku",
+  "exact cover",
+  "set partitioning",
+  "feasibility",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic 9x9 Sudoku exact-cover binary feasibility MIP (29 starting clues); no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    cl = read_csv(\"data/clues.csv\")\n    par = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    N, S = par[\"grid_size\"], par[\"box_size\"]\n    I = list(range(1, N + 1))\n    nb = N // S\n    x = {(v, r, c): f\"x[{v},{r},{c}]\" for v in I for r in I for c in I}\n\n    variables = [{\"name\": x[v, r, c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for v in I for r in I for c in I]\n    constraints = []\n    for r in I:\n        for c in I:\n            constraints.append({\"name\": f\"cell[{r},{c}]\", \"coefficients\": {x[v, r, c]: 1 for v in I}, \"sense\": \"=\", \"rhs\": 1})\n    for v in I:\n        for r in I:\n            constraints.append({\"name\": f\"row[{v},{r}]\", \"coefficients\": {x[v, r, c]: 1 for c in I}, \"sense\": \"=\", \"rhs\": 1})\n        for c in I:\n            constraints.append({\"name\": f\"col[{v},{c}]\", \"coefficients\": {x[v, r, c]: 1 for r in I}, \"sense\": \"=\", \"rhs\": 1})\n        for p in range(nb):\n            for q in range(nb):\n                co = {x[v, S * p + k + 1, S * q + m + 1]: 1 for k in range(S) for m in range(S)}\n                constraints.append({\"name\": f\"box[{v},{p},{q}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 1})\n    for u in cl:\n        v, r, c = int(u[\"value\"]), int(u[\"row\"]), int(u[\"col\"])\n        constraints.append({\"name\": f\"clue[{v},{r},{c}]\", \"coefficients\": {x[v, r, c]: 1}, \"sense\": \"=\", \"rhs\": 1})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": {}, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "Complete a square Sudoku grid partitioned into non-overlapping square sub-boxes using binary assignment indicators. Rows, columns, and candidate digit values each range from 1 up to the grid dimension.\n\nEvery cell of the grid must be assigned exactly one digit, and each digit must appear exactly once in every row, once in every column, and once in every square sub-box. A list of pre-filled starting clues fixes specific digits in designated (row, col) cells.\n\nFind a feasible binary digit assignment satisfying all cell, row, column, box, and starting-clue equations (modeled as a pure feasibility problem with zero objective).\n\nAvailable input files:\n- data/clues.csv — pre-filled starting digits with columns: value, row, col (1-indexed).\n- data/parameters.csv — scalar parameters with columns: parameter, value (contains grid_size and box_size).\n",
+ "mathematical_model": "Sets\n- I = {1, …, N}: digit values, row indices, and column indices (N from data/parameters.csv: grid_size)\n- B = {0, …, N/S − 1} × {0, …, N/S − 1}: sub-box block coordinates (p, q), where box (p, q) covers rows {S·p + 1, …, S·(p + 1)} and columns {S·q + 1, …, S·(q + 1)} (S from data/parameters.csv: box_size)\n- C ⊆ I × I × I: pre-assigned clue triples (v, r, c) (data/clues.csv: value, row, col)\n\nParameters\n- N: grid dimension and number of distinct digits (data/parameters.csv: grid_size)\n- S: side length of each square sub-box (data/parameters.csv: box_size)\n\nVariables\n- x_{v,r,c} ∈ {0, 1}, binary: 1 if value v is placed in row r and column c, 0 otherwise, ∀ v ∈ I, r ∈ I, c ∈ I\n\nObjective\n- min 0 (pure feasibility problem)\n\nConstraints\n- One digit per cell: Σ_{v∈I} x_{v,r,c} = 1, ∀ r ∈ I, c ∈ I\n- Row uniqueness: Σ_{c∈I} x_{v,r,c} = 1, ∀ v ∈ I, r ∈ I\n- Column uniqueness: Σ_{r∈I} x_{v,r,c} = 1, ∀ v ∈ I, c ∈ I\n- Box uniqueness: Σ_{k=1}^{S} Σ_{m=1}^{S} x_{v, S·p+k, S·q+m} = 1, ∀ v ∈ I, (p, q) ∈ B\n- Starting clues: x_{v,r,c} = 1, ∀ (v, r, c) ∈ C\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 729,
+    "num_constraints": 353,
+    "num_integer": 729
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0,
+    "original": 0.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 242,
+    "model": 519,
+    "code": 701,
+    "total": 1462
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/clues.csv": "363f9eefea9e12b6cb7c6f91548d03f02e9de8db2545c61d577a79815b452716",
+   "data/parameters.csv": "5df28071e7d066a28289cc5306d0ad87e8534b4e8d3049b53a6a63ba7b285216"
+  }
+ }
+}

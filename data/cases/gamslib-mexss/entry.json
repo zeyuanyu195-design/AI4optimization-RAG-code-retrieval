@@ -1,0 +1,94 @@
+{
+ "case_id": "gamslib-mexss",
+ "source_dataset": "gamslib",
+ "source_id": "mexss (SEQ=15)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_mexss.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kendrick, Meeraus & Alatorre, The Planning of Investment Programs in the Steel Industry, Johns Hopkins University Press, 1984",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single solve of model 'mexss' (LP). Defining scalar accounting variables (phi, phipsi, philam, phipi, phieps) are substituted directly into the objective.",
+  "objective": 538.8112039829658,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: five Mexican steel plants\nJ: three regional steel markets\nC: eight commodities partitioned into raw materials CR, intermediates CI, and final product CF\nP: five iron and steelmaking processes\nM: five productive unit types",
+  "parameters": "process input-output matrix a_cp\nunit capacity utilization b_mp and installed plant capacities k_mi\nnational demand, raw-steel equivalence factor, and regional demand shares yielding d_cj\nplant-to-market, port-to-market, and plant-to-port rail distances with affine positive-distance rail tariff (zero when co-located)\ndomestic input, import, and export unit prices\naggregate export cap",
+  "variables": "z_pi >= 0 process activity levels\nx_cij >= 0 domestic final-product shipments\nu_ci >= 0 domestic raw-material purchases\nv_cj >= 0 final-product imports\ne_ci >= 0 final-product exports",
+  "objective": "minimize net annual sector cost equal to domestic raw-material purchases plus domestic/import/export rail transport plus import purchases minus export revenue",
+  "constraints": "plant commodity material balances for raw materials, intermediates, and final steel\nproductive unit capacity bounds at every plant\nregional market demand satisfaction via domestic shipments and imports\nnational export ceiling"
+ },
+ "tags": [
+  "steel industry",
+  "process industry",
+  "production-distribution",
+  "input-output",
+  "international trade",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank Mexican steel sector static LP (Kendrick, Meeraus & Alatorre 1984); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pl = read_csv(\"data/plants.csv\")\n    mk = read_csv(\"data/markets.csv\")\n    cm = read_csv(\"data/commodities.csv\")\n    io = read_csv(\"data/io_coefficients.csv\")\n    cu = read_csv(\"data/capacity_utilization.csv\")\n    uc = read_csv(\"data/unit_capacities.csv\")\n    rd = read_csv(\"data/rail_distances.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    fc, rk = par[\"rail_fixed_cost\"], par[\"rail_rate_per_km\"]\n    dt, rse, eb = par[\"total_final_demand\"], par[\"raw_steel_equivalence_pct\"], par[\"export_bound\"]\n\n    I = [r[\"plant\"] for r in pl]\n    J = [r[\"market\"] for r in mk]\n    CR = [r[\"commodity\"] for r in cm if r[\"role\"] == \"raw\"]\n    CI = [r[\"commodity\"] for r in cm if r[\"role\"] == \"intermediate\"]\n    CF = [r[\"commodity\"] for r in cm if r[\"role\"] == \"final\"]\n    P = list({r[\"process\"]: 1 for r in cu})\n    M = list({r[\"unit\"]: 1 for r in cu})\n\n    pd = {r[\"commodity\"]: float(r[\"domestic_price\"]) for r in cm}\n    pv = {r[\"commodity\"]: float(r[\"import_price\"]) for r in cm}\n    pe = {r[\"commodity\"]: float(r[\"export_price\"]) for r in cm}\n\n    a = {(r[\"commodity\"], r[\"process\"]): float(r[\"coefficient\"]) for r in io}\n    b = {(r[\"unit\"], r[\"process\"]): float(r[\"utilization\"]) for r in cu}\n    k0 = {(r[\"unit\"], r[\"plant\"]): float(r[\"capacity\"]) for r in uc}\n\n    dem = {(c, r[\"market\"]): dt * (1.0 + rse / 100.0) * float(r[\"demand_share_pct\"]) / 100.0 for c in CF for r in mk}\n    muf = {(r[\"plant\"], r[\"market\"]): (fc + rk * float(r[\"distance_km\"]) if float(r[\"distance_km\"]) > 0 else 0.0) for r in rd}\n    muv = {r[\"market\"]: (fc + rk * float(r[\"import_distance_km\"]) if float(r[\"import_distance_km\"]) > 0 else 0.0) for r in mk}\n    mue = {r[\"plant\"]: (fc + rk * float(r[\"export_distance_km\"]) if float(r[\"export_distance_km\"]) > 0 else 0.0) for r in pl}\n\n    V, obj, cons = [], {}, []\n    for p in P:\n        for i in I:\n            V.append({\"name\": f\"z[{p},{i}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    for c in CF:\n        for i in I:\n            for j in J:\n                xn = f\"x[{c},{i},{j}]\"\n                V.append({\"name\": xn, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n                obj[xn] = muf[(i, j)]\n            en = f\"e[{c},{i}]\"\n            V.append({\"name\": en, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[en] = mue[i] - pe[c]\n        for j in J:\n            vn = f\"v[{c},{j}]\"\n            V.append({\"name\": vn, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[vn] = pv[c] + muv[j]\n    for c in CR:\n        for i in I:\n            un = f\"u[{c},{i}]\"\n            V.append({\"name\": un, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[un] = pd[c]\n\n    for c in CF:\n        for i in I:\n            co = {f\"z[{p},{i}]\": a[(c, p)] for p in P if (c, p) in a}\n            for j in J:\n                co[f\"x[{c},{i},{j}]\"] = -1.0\n            co[f\"e[{c},{i}]\"] = -1.0\n            cons.append({\"name\": f\"mbf[{c},{i}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": 0.0})\n        for j in J:\n            co = {f\"x[{c},{i},{j}]\": 1.0 for i in I}\n            co[f\"v[{c},{j}]\"] = 1.0\n            cons.append({\"name\": f\"mr[{c},{j}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": dem[(c, j)]})\n        cons.append({\"name\": f\"me[{c}]\", \"coefficients\": {f\"e[{c},{i}]\": 1.0 for i in I}, \"sense\": \"<=\", \"rhs\": eb})\n\n    for c in CI:\n        for i in I:\n            cons.append({\"name\": f\"mbi[{c},{i}]\", \"coefficients\": {f\"z[{p},{i}]\": a[(c, p)] for p in P if (c, p) in a}, \"sense\": \">=\", \"rhs\": 0.0})\n\n    for c in CR:\n        for i in I:\n            co = {f\"z[{p},{i}]\": a[(c, p)] for p in P if (c, p) in a}\n            co[f\"u[{c},{i}]\"] = 1.0\n            cons.append({\"name\": f\"mbr[{c},{i}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": 0.0})\n\n    for m in M:\n        for i in I:\n            cons.append({\"name\": f\"cc[{m},{i}]\", \"coefficients\": {f\"z[{p},{i}]\": b[(m, p)] for p in P if (m, p) in b}, \"sense\": \"<=\", \"rhs\": k0.get((m, i), 0.0)})\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": cons}\n",
+ "description": "A national steel sector coordinates annual production, domestic input purchases, inter-regional rail shipments, imports, and exports across steel plants and domestic markets. Commodities are partitioned by role into raw materials, intermediate products, and final products.\n\nAt each plant, industrial processes transform raw materials and intermediate products into intermediates and final products according to signed input-output coefficients (negative for inputs consumed, positive for outputs produced). For every plant:\n- net process output plus domestic purchases of each raw material must be at least zero;\n- net process output of each intermediate product must be at least zero (intermediates cannot be traded across plants or markets);\n- net process output of each final product must cover total domestic shipments from that plant to all markets plus exports from that plant.\nEach plant also houses productive units with known annual capacities (zero if a unit is absent at that plant), and total capacity utilization across processes at every unit and plant cannot exceed available capacity.\n\nTotal national final-goods demand is inflated by raw_steel_equivalence_pct percent and split across domestic markets according to each market's demand_share_pct percentage: market j's requirement of each final product equals total_final_demand * (1 + raw_steel_equivalence_pct / 100) * (demand_share_pct_j / 100). Each market's requirement is met by domestic shipments from plants plus imports into that market. Total exports of each final product across all plants cannot exceed export_bound.\n\nWhenever a rail distance (plant-to-market, import-to-market, or plant-to-export) is strictly positive, the unit rail transport rate equals rail_fixed_cost + rail_rate_per_km * distance; when distance is zero (co-located plant and market or port-side plant), the unit rail transport rate is zero. Minimize total net annual sector cost: domestic raw-material purchase costs plus domestic, import, and export rail transport costs plus import purchase costs, minus export sales revenue.\n\nAvailable input files (paths relative to working directory):\n- data/plants.csv — steel plants and rail distance to export port. Columns: plant, export_distance_km.\n- data/markets.csv — domestic markets, demand share, and rail distance from import port. Columns: market, demand_share_pct, import_distance_km.\n- data/commodities.csv — commodities by role (raw, intermediate, final) and unit prices. Columns: commodity, role, domestic_price, import_price, export_price.\n- data/io_coefficients.csv — signed process input-output coefficients. Columns: commodity, process, coefficient.\n- data/capacity_utilization.csv — productive unit usage per unit of process activity. Columns: unit, process, utilization.\n- data/unit_capacities.csv — installed productive unit capacities by plant (missing pairs are zero). Columns: unit, plant, capacity.\n- data/rail_distances.csv — plant-to-market rail distances (zero when co-located). Columns: plant, market, distance_km.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains total_final_demand, raw_steel_equivalence_pct, export_bound, rail_fixed_cost, rail_rate_per_km.\n",
+ "mathematical_model": "Sets\n- I: steel plants (data/plants.csv: plant)\n- J: domestic markets (data/markets.csv: market)\n- C: commodities (data/commodities.csv: commodity), partitioned into CR (role = raw), CI (role = intermediate), CF (role = final)\n- P: production processes (data/capacity_utilization.csv: process)\n- M: productive units (data/capacity_utilization.csv: unit)\n\nParameters\n- a_{cp}: input-output coefficient of commodity c in process p (io_coefficients.csv: coefficient; 0 if absent)\n- b_{mp}: capacity utilization of unit m by process p (capacity_utilization.csv: utilization; 0 if absent)\n- k_{mi}: capacity of unit m at plant i (unit_capacities.csv: capacity; 0 if absent)\n- D_0, rse, eb, α_0, α_1 (parameters.csv: total_final_demand, raw_steel_equivalence_pct, export_bound, rail_fixed_cost, rail_rate_per_km)\n- dd_j: demand share percentage of market j (markets.csv: demand_share_pct)\n- d_{cj} = D_0 · (1 + rse/100) · (dd_j/100): final-product demand at market j, ∀ c ∈ CF, j ∈ J\n- rd_{ij}, rd^v_j, rd^e_i: rail distances (rail_distances.csv: distance_km; markets.csv: import_distance_km; plants.csv: export_distance_km)\n- μ^f_{ij} = (α_0 + α_1 rd_{ij}) if rd_{ij} > 0 else 0; μ^v_j = (α_0 + α_1 rd^v_j) if rd^v_j > 0 else 0; μ^e_i = (α_0 + α_1 rd^e_i) if rd^e_i > 0 else 0\n- pd_c, pv_c, pe_c: domestic, import, and export unit prices (commodities.csv: domestic_price, import_price, export_price)\n\nVariables (≥ 0, continuous)\n- z_{pi}: activity level of process p at plant i, ∀ p ∈ P, i ∈ I\n- x_{cij}: shipment of final product c from plant i to market j, ∀ c ∈ CF, i ∈ I, j ∈ J\n- u_{ci}: domestic purchase of raw material c at plant i, ∀ c ∈ CR, i ∈ I\n- v_{cj}: import of final product c to market j, ∀ c ∈ CF, j ∈ J\n- e_{ci}: export of final product c from plant i, ∀ c ∈ CF, i ∈ I\n\nObjective\n- min Σ_{c∈CR} Σ_{i∈I} pd_c · u_{ci} + Σ_{c∈CF} Σ_{i∈I} Σ_{j∈J} μ^f_{ij} · x_{cij} + Σ_{c∈CF} Σ_{j∈J} (pv_c + μ^v_j) · v_{cj} + Σ_{c∈CF} Σ_{i∈I} (μ^e_i − pe_c) · e_{ci}\n\nConstraints\n- Final-product balance: Σ_{p∈P} a_{cp} · z_{pi} − Σ_{j∈J} x_{cij} − e_{ci} ≥ 0, ∀ c ∈ CF, i ∈ I\n- Intermediate balance: Σ_{p∈P} a_{cp} · z_{pi} ≥ 0, ∀ c ∈ CI, i ∈ I\n- Raw-material balance: Σ_{p∈P} a_{cp} · z_{pi} + u_{ci} ≥ 0, ∀ c ∈ CR, i ∈ I\n- Productive unit capacity: Σ_{p∈P} b_{mp} · z_{pi} ≤ k_{mi}, ∀ m ∈ M, i ∈ I\n- Market demand requirement: Σ_{i∈I} x_{cij} + v_{cj} ≥ d_{cj}, ∀ c ∈ CF, j ∈ J\n- Export bound: Σ_{i∈I} e_{ci} ≤ eb, ∀ c ∈ CF\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 73,
+    "num_constraints": 69,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 538.8112039829656,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 538.8112039829656,
+    "original": 538.8112039829658,
+    "abs_diff": 2.2737367544323206e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 831,
+    "model": 1124,
+    "code": 1903,
+    "total": 3858
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/capacity_utilization.csv": "889b183a55caa4a21878519a74505853aedfa102267d243ca59594f3e36a29cc",
+   "data/commodities.csv": "40b42fcdd8bf23eca196c62e6c451ff27db6edaa27ed9a775d43908fc26a9fc2",
+   "data/io_coefficients.csv": "bd13d3dac6c6ec500a1d1aad608692e87450811979e28b9c36083d72a1f15c03",
+   "data/markets.csv": "4750c9c22d9bfa922016d87d0f6627043c69fc22c607f8d6c93b4062d8413cf6",
+   "data/parameters.csv": "9906aed0e895cebb9c0ba32d735f4a7d61ea1d8294211e72d0becc39f4b95880",
+   "data/plants.csv": "0dc5ee0c13b79369095a59fcbc4f108735bc7ae217e7ac4bf02e23e765dc777a",
+   "data/rail_distances.csv": "703696fc839c8c4bbbe5f1535c985aa9e231e372b3d16b514f6fedf3cef59b24",
+   "data/unit_capacities.csv": "c831ed80acba750e39f3a1046e26905c06949ee6b669f17f92032b0974f05ead"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

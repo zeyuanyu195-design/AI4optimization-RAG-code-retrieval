@@ -1,0 +1,8 @@
+A distribution company dispatches up to `num_vehicles` identical vehicles of capacity `vehicle_capacity` from a central depot (`0`) to serve `num_customers` customers (`1, ..., |K|`) via `num_delivery_sites` candidate delivery sites (`1, ..., |S|`). Instead of visiting customers directly, vehicles visit a subset of activated delivery sites where assigned customers travel to pick up their orders.
+
+Each customer `k` has pallet demand `demand` and incurs assignment cost `assignment_cost_matrix[k-1][i-1]` if assigned to delivery site `i`. Vehicles travel on directed routing arcs among the depot and candidate delivery sites with costs given by `routing_cost_matrix`. Every customer must be assigned to exactly one delivery site served by a single vehicle tour. Each delivery site may be visited by at most one vehicle tour, each vehicle tour leaves the depot at most once and satisfies degree balance at every node in `{0, 1, ..., |S|}`, and subtours disconnected from the depot are forbidden. On any tour, the total demand of all customers assigned to the delivery sites visited on that tour cannot exceed `vehicle_capacity`.
+
+Determine the customer-to-site assignments and vehicle tours that minimize the sum of routing costs and customer assignment costs.
+
+Available input files:
+- data/instance.json: `num_delivery_sites`, `num_customers`, `vehicle_capacity`, `num_vehicles`, `depot` (`id`, `x`, `y`), `delivery_sites` (list of `{id, x, y}`), `customers` (list of `{id, x, y, demand}`), `(|S| + 1) x (|S| + 1)` `routing_cost_matrix` over `{0, 1, ..., |S|}`, and `|K| x |S|` 0-indexed `assignment_cost_matrix` (rows = customers `1..|K|`, columns = sites `1..|S|`).

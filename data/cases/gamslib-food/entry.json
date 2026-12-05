@@ -1,0 +1,91 @@
+{
+ "case_id": "gamslib-food",
+ "source_dataset": "gamslib",
+ "source_id": "food (SEQ=352)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_food.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Williams, Model Building in Mathematical Programming, 1978; ILOG CPLEX 12 User's Manual, 2009",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; single solve of model 'food' (MIP). Defining variable profit is substituted directly into the objective.",
+  "objective": 100278.70370370371,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "M: six chronological planning months\nP: five raw oils partitioned into vegetable oils PV and non-vegetable oils PNV, with subset P_req of oils required whenever any vegetable oil is blended",
+  "parameters": "monthly raw oil purchase prices c_mp\nraw oil hardness h_p and initial/terminal stock S^0_p\nvegetable and non-vegetable refining line capacities\nstorage cap and unit storage cost\nblended product unit sales price\nmin/max blend hardness bounds\nminimum usage threshold per active oil and maximum number of oils per monthly blend",
+  "variables": "produce_m >= 0 monthly blended output\nuse_mp >= 0 raw oil refined\nbuy_mp >= 0 raw oil purchased\nstore_mp bounded monthly ending raw oil stock (fixed to S^0_p at final month)\ninduse_mp binary oil usage indicator",
+  "objective": "maximize total six-month profit from blended oil sales minus raw oil purchases and monthly raw oil storage costs",
+  "constraints": "separate monthly refining capacities for vegetable and non-vegetable oils\nblended output mass conservation\nlinear min/max blend hardness bounds\nmulti-period raw oil inventory balances with fixed initial and terminal stocks\nsemi-continuous min/max usage linking to binary indicators\nmonthly blend cardinality cap\nlogical implication requiring o3 whenever v1 or v2 is used"
+ },
+ "tags": [
+  "blending",
+  "food manufacturing",
+  "multi-period inventory",
+  "semi-continuous variables",
+  "cardinality constraint",
+  "logical constraints",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Williams (1978) textbook Food Manufacture II multi-period oil blending MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    M = [r[\"month\"] for r in read_csv(\"data/months.csv\")]\n    oils = read_csv(\"data/oils.csv\")\n    P = [r[\"oil\"] for r in oils]\n    PV = [r[\"oil\"] for r in oils if r[\"category\"] == \"vegetable\"]\n    PNV = [r[\"oil\"] for r in oils if r[\"category\"] == \"non_vegetable\"]\n    P_req = [r[\"oil\"] for r in oils if r[\"required_with_vegetable\"] == \"1\"]\n    h = {r[\"oil\"]: float(r[\"hardness\"]) for r in oils}\n    stock = {r[\"oil\"]: float(r[\"initial_final_stock\"]) for r in oils}\n    cost = {(r[\"month\"], r[\"oil\"]): float(r[\"cost\"]) for r in read_csv(\"data/oil_costs.csv\")}\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    k_store = par[\"max_storage\"]\n    u_pv = par[\"max_use_vegetable\"]\n    u_pnv = par[\"max_use_non_vegetable\"]\n    l_use = par[\"min_use_per_oil\"]\n    n_max = par[\"max_oils_in_blend\"]\n    sp = par[\"sales_price\"]\n    sc = par[\"storage_cost\"]\n    hmin = par[\"min_hardness\"]\n    hmax = par[\"max_hardness\"]\n\n    variables = []\n    obj = {}\n    for m in M:\n        pn = f\"produce[{m}]\"\n        variables.append({\"name\": pn, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        obj[pn] = sp\n        for p in P:\n            un = f\"use[{m},{p}]\"\n            bn = f\"buy[{m},{p}]\"\n            sn = f\"store[{m},{p}]\"\n            in_ = f\"induse[{m},{p}]\"\n            variables.append({\"name\": un, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": bn, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            slb = stock[p] if m == M[-1] else 0\n            sub = stock[p] if m == M[-1] else k_store\n            variables.append({\"name\": sn, \"type\": \"continuous\", \"lb\": slb, \"ub\": sub})\n            variables.append({\"name\": in_, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            obj[bn] = -cost[(m, p)]\n            obj[sn] = -sc\n\n    constraints = []\n    for k, m in enumerate(M):\n        constraints.append({\"name\": f\"defusepv[{m}]\", \"coefficients\": {f\"use[{m},{p}]\": 1 for p in PV}, \"sense\": \"<=\", \"rhs\": u_pv})\n        constraints.append({\"name\": f\"defusepnv[{m}]\", \"coefficients\": {f\"use[{m},{p}]\": 1 for p in PNV}, \"sense\": \"<=\", \"rhs\": u_pnv})\n        c_prod = {f\"produce[{m}]\": 1}\n        c_hmin = {f\"produce[{m}]\": -hmin}\n        c_hmax = {f\"produce[{m}]\": -hmax}\n        for p in P:\n            c_prod[f\"use[{m},{p}]\"] = -1\n            c_hmin[f\"use[{m},{p}]\"] = h[p]\n            c_hmax[f\"use[{m},{p}]\"] = h[p]\n        constraints.append({\"name\": f\"defproduce[{m}]\", \"coefficients\": c_prod, \"sense\": \"=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"defhmin[{m}]\", \"coefficients\": c_hmin, \"sense\": \">=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"defhmax[{m}]\", \"coefficients\": c_hmax, \"sense\": \"<=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"maxnuse[{m}]\", \"coefficients\": {f\"induse[{m},{p}]\": 1 for p in P}, \"sense\": \"<=\", \"rhs\": n_max})\n        for r_oil in P_req:\n            c_log = {f\"induse[{m},{p}]\": 1 for p in PV}\n            c_log[f\"induse[{m},{r_oil}]\"] = c_log.get(f\"induse[{m},{r_oil}]\", 0) - len(PV)\n            constraints.append({\"name\": f\"deflogic[{m},{r_oil}]\", \"coefficients\": c_log, \"sense\": \"<=\", \"rhs\": 0})\n        for p in P:\n            c_bal = {f\"buy[{m},{p}]\": 1, f\"use[{m},{p}]\": -1, f\"store[{m},{p}]\": -1}\n            if k > 0:\n                c_bal[f\"store[{M[k - 1]},{p}]\"] = 1\n                rhs_bal = 0.0\n            else:\n                rhs_bal = -stock[p]\n            constraints.append({\"name\": f\"stockbal[{m},{p}]\", \"coefficients\": c_bal, \"sense\": \"=\", \"rhs\": rhs_bal})\n            constraints.append({\"name\": f\"minuse[{m},{p}]\", \"coefficients\": {f\"use[{m},{p}]\": 1, f\"induse[{m},{p}]\": -l_use}, \"sense\": \">=\", \"rhs\": 0})\n            up_p = u_pv if p in PV else u_pnv\n            constraints.append({\"name\": f\"maxuse[{m},{p}]\", \"coefficients\": {f\"use[{m},{p}]\": 1, f\"induse[{m},{p}]\": -up_p}, \"sense\": \"<=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A food manufacturer plans the monthly purchasing, storage, refining, and blending of raw oils over an ordered sequence of planning months. Raw oils belong to two categories—vegetable oils and non-vegetable oils—which are refined on separate production lines. Refined oils and the final blended product cannot be stored; all refined oil in a month is blended without weight loss and sold immediately at a fixed unit sales price.\n\nEach raw oil begins the first month with a given initial stock in storage, and its ending stock at the close of the final month must equal that same stock level. Raw oil can be purchased in any month at month-specific unit purchase prices, and unrefined stock of each raw oil can be carried from the end of one month to the next up to a per-oil storage capacity, incurring a fixed per-ton storage cost at the end of every month (including the final month).\n\nIn every month:\n- total vegetable oil refined and blended cannot exceed the vegetable refining line limit, and total non-vegetable oil refined and blended cannot exceed the non-vegetable refining line limit;\n- the mass-weighted average hardness of the blended product (weighted by raw oil hardness values) must lie between the minimum and maximum hardness bounds;\n- at most a given maximum number of distinct raw oils may be used in the monthly blend;\n- if a raw oil is used in a month, at least a minimum batch tonnage of that oil must be blended (and zero may be used when its binary usage indicator is off);\n- if any vegetable oil is used in a month's blend, every oil flagged with required_with_vegetable = 1 must also be used in that month's blend.\n\nDetermine monthly purchases, ending inventories, refining quantities, binary oil-usage decisions, and blended output to maximize total profit (blended product sales revenue minus raw oil purchase costs and monthly raw oil storage costs).\n\nAvailable input files (paths relative to working directory):\n- data/months.csv — planning months in chronological order. Columns: month.\n- data/oils.csv — one row per raw oil. Columns: oil, category (vegetable or non_vegetable), hardness, initial_final_stock, required_with_vegetable (1 if required whenever any vegetable oil is blended, 0 otherwise).\n- data/oil_costs.csv — raw oil unit purchase cost by month. Columns: month, oil, cost.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_storage, max_use_vegetable, max_use_non_vegetable, min_use_per_oil, max_oils_in_blend, sales_price, storage_cost, min_hardness, max_hardness.\n",
+ "mathematical_model": "Sets\n- M: planning months in chronological order, m_1 first, m_last final, m−1 preceding month (data/months.csv: month)\n- P: raw oils (data/oils.csv: oil), partitioned into PV = {p ∈ P : category = vegetable} and PNV = {p ∈ P : category = non_vegetable}, with subset P_req = {p ∈ P : required_with_vegetable = 1}\n\nParameters\n- h_p: hardness of raw oil p (oils.csv: hardness)\n- S^0_p: initial stock entering m_1 and required ending stock at m_last for oil p (oils.csv: initial_final_stock)\n- c_{mp}: purchase price of raw oil p in month m (oil_costs.csv: cost)\n- K_store, U_pv, U_pnv, L_use, N_max, sp, sc, h_min, h_max (parameters.csv: max_storage, max_use_vegetable, max_use_non_vegetable, min_use_per_oil, max_oils_in_blend, sales_price, storage_cost, min_hardness, max_hardness)\n- U_p = U_pv if p ∈ PV else U_pnv: per-oil monthly usage upper bound when selected\n\nVariables\n- produce_m ≥ 0, continuous: tons of blended product produced and sold in month m, ∀ m ∈ M\n- use_{mp} ≥ 0, continuous: tons of raw oil p refined and blended in month m, ∀ m ∈ M, p ∈ P\n- buy_{mp} ≥ 0, continuous: tons of raw oil p purchased in month m, ∀ m ∈ M, p ∈ P\n- store_{mp} ∈ [0, K_store] for m ≠ m_last and store_{m_last,p} = S^0_p, continuous: tons of raw oil p in storage at the end of month m, ∀ m ∈ M, p ∈ P\n- induse_{mp} ∈ {0,1}: 1 if raw oil p is used in month m, ∀ m ∈ M, p ∈ P\n\nObjective\n- max Σ_{m∈M} sp · produce_m − Σ_{m∈M} Σ_{p∈P} (c_{mp} · buy_{mp} + sc · store_{mp})\n\nConstraints\n- Vegetable refining limit: Σ_{p∈PV} use_{mp} ≤ U_pv, ∀ m ∈ M\n- Non-vegetable refining limit: Σ_{p∈PNV} use_{mp} ≤ U_pnv, ∀ m ∈ M\n- Blended mass balance: produce_m − Σ_{p∈P} use_{mp} = 0, ∀ m ∈ M\n- Minimum hardness: Σ_{p∈P} h_p · use_{mp} − h_min · produce_m ≥ 0, ∀ m ∈ M\n- Maximum hardness: Σ_{p∈P} h_p · use_{mp} − h_max · produce_m ≤ 0, ∀ m ∈ M\n- Raw oil inventory balance: store_{m−1,p} + buy_{mp} − use_{mp} − store_{mp} = 0, ∀ m ∈ M, p ∈ P (with store_{0,p} = S^0_p)\n- Minimum batch usage: use_{mp} − L_use · induse_{mp} ≥ 0, ∀ m ∈ M, p ∈ P\n- Usage indicator upper link: use_{mp} − U_p · induse_{mp} ≤ 0, ∀ m ∈ M, p ∈ P\n- Cardinality of blend: Σ_{p∈P} induse_{mp} ≤ N_max, ∀ m ∈ M\n- Logical vegetable-oil dependency: Σ_{p∈PV} induse_{mp} − |PV| · induse_{mr} ≤ 0, ∀ m ∈ M, r ∈ P_req\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 126,
+    "num_constraints": 132,
+    "num_integer": 30
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 100278.70370370371,
+    "elapsed_seconds": 0.86,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 100278.70370370371,
+    "original": 100278.70370370371,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 666,
+    "model": 1007,
+    "code": 1886,
+    "total": 3559
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/months.csv": "677bcf8dcb651eed4fcd7f6089de3791e6c057c09f4da8a463c25551489c190b",
+   "data/oil_costs.csv": "ea84875734bd493306a6d3ac64c6b4b6357223c3013de36e61140a5dda23d20a",
+   "data/oils.csv": "2c2b79f859b2599788f25c12d58830a4181bdb2f0559df1acc5497a4d82526dc",
+   "data/parameters.csv": "a24bf9141bb671f4f2488c094372362f2a0a873eaaeb4bcb9e3feb302cf08ed6"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

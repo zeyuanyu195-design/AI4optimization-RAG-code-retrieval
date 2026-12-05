@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-rap_002",
+ "source_dataset": "gurobi_examples",
+ "source_id": "milp_tutorial/milp_tutorial_RAP_problem_002.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/milp_tutorial",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license) with MIPGap=0 -> 52.0 (original/gurobi_log.txt, original/run_summary.json); verified identically via highspy on exported MPS -> 52.0 (original/RAP3.mps)",
+  "objective": 52.0,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "R: candidate personnel resources\nJ: open job positions to staff\nA subseteq R x J: allowed resource-to-job assignment pairs",
+  "parameters": "ms_{r,j}: matching score when resource r fills job j\nC_{r,j}: hiring cost of assigning resource r to job j\nB: total budget available for staffing assignments\nM: objective penalty per unit of unfilled job gap",
+  "variables": "x_{r,j} in {0, 1} binary: 1 if resource r is assigned to job j, for all (r, j) in A\ng_j >= 0 continuous: unfilled position slack for job j, for all j in J",
+  "objective": "maximize net staffing score sum_{(r,j) in A} ms_{r,j} * x_{r,j} - M * sum_{j in J} g_j",
+  "constraints": "job coverage with slack: sum_{r:(r,j) in A} x_{r,j} + g_j = 1 for all j in J\nresource capacity: sum_{j:(r,j) in A} x_{r,j} <= 1 for all r in R\nbudget limit: sum_{(r,j) in A} C_{r,j} * x_{r,j} <= B"
+ },
+ "tags": [
+  "resource assignment",
+  "generalized assignment",
+  "budget constraint",
+  "unfilled demand penalty",
+  "personnel staffing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign1-5-8",
+   "f2gap201600"
+  ],
+  "verdict": "clear",
+  "note": "Small 3-resource, 3-job tutorial resource assignment MILP with budget cap and gap variables; classic assignment mechanism only, unrelated to MIPLIB-NL test instances"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    R = [r[\"resource\"] for r in read_csv(\"data/resources.csv\")]\n    J = [r[\"job\"] for r in read_csv(\"data/jobs.csv\")]\n    comb = read_csv(\"data/combinations.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    B = par[\"budget\"]\n    M = par[\"unfilled_job_penalty\"]\n\n    pairs = []\n    ms = {}\n    cost = {}\n    for r in comb:\n        k = (r[\"resource\"], r[\"job\"])\n        pairs.append(k)\n        ms[k] = float(r[\"matching_score\"])\n        cost[k] = float(r[\"cost\"])\n\n    x = {k: f\"assign[{k[0]},{k[1]}]\" for k in pairs}\n    g = {j: f\"gap[{j}]\" for j in J}\n\n    V = [{\"name\": x[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in pairs]\n    V += [{\"name\": g[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j in J]\n\n    obj = {x[k]: ms[k] for k in pairs}\n    for j in J:\n        obj[g[j]] = -M\n\n    cons = []\n    for j in J:\n        co = {x[r, j]: 1.0 for r in R if (r, j) in x}\n        co[g[j]] = 1.0\n        cons.append({\"name\": f\"job[{j}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 1.0})\n    for r in R:\n        co = {x[r, j]: 1.0 for j in J if (r, j) in x}\n        cons.append({\"name\": f\"resource[{r}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 1.0})\n    cons.append({\n        \"name\": \"budget\",\n        \"coefficients\": {x[k]: cost[k] for k in pairs},\n        \"sense\": \"<=\",\n        \"rhs\": B,\n    })\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": cons}\n",
+ "description": "A staffing manager must assign candidate personnel resources to open job positions under a limited hiring budget. Each candidate resource has an evaluated matching score and an assignment cost for each compatible job position.\n\nEvery resource may be assigned to at most one job position. Each job position should be filled by assigning one resource, or else left unfilled via a non-negative gap variable so that the problem remains feasible when the total budget cannot cover filling every position. Total assignment costs across all selected resource-job pairs must not exceed the available budget.\n\nDetermine the binary resource-to-job assignments and any unfilled-job gap quantities to maximize the total matching score of selected assignments minus a per-position penalty (`unfilled_job_penalty`) times the sum of unfilled job gaps.\n\nAvailable input files (paths relative to working directory):\n- data/resources.csv — candidate personnel resources. Columns: resource.\n- data/jobs.csv — open job positions. Columns: job.\n- data/combinations.csv — compatible resource-job pairs with matching scores and assignment costs. Columns: resource, job, matching_score, cost.\n- data/parameters.csv — scalar parameters (parameter, value): budget, unfilled_job_penalty.\n",
+ "mathematical_model": "Sets\n- R: candidate personnel resources (data/resources.csv: resource)\n- J: open job positions (data/jobs.csv: job)\n- A ⊆ R × J: compatible resource-job pairs (data/combinations.csv: resource, job)\n\nParameters\n- ms_{r,j}: matching score of assigning resource r to job j, ∀ (r, j) ∈ A (data/combinations.csv: matching_score)\n- C_{r,j}: cost of assigning resource r to job j, ∀ (r, j) ∈ A (data/combinations.csv: cost)\n- B: total available assignment budget (data/parameters.csv: budget)\n- M: penalty per unfilled job position (data/parameters.csv: unfilled_job_penalty)\n\nVariables\n- x_{r,j} ∈ {0, 1}, binary: 1 if resource r is assigned to job j, ∀ (r, j) ∈ A\n- g_j ≥ 0, continuous: unfilled-demand gap for job j, ∀ j ∈ J\n\nObjective\n- max Σ_{(r,j)∈A} ms_{r,j} · x_{r,j} − M · Σ_{j∈J} g_j\n\nConstraints\n- Job fulfillment with slack: Σ_{r:(r,j)∈A} x_{r,j} + g_j = 1, ∀ j ∈ J\n- Resource single-assignment limit: Σ_{j:(r,j)∈A} x_{r,j} ≤ 1, ∀ r ∈ R\n- Budget cap: Σ_{(r,j)∈A} C_{r,j} · x_{r,j} ≤ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 12,
+    "num_constraints": 7,
+    "num_integer": 9
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 52.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 52.0,
+    "original": 52.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 312,
+    "model": 439,
+    "code": 658,
+    "total": 1409
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/combinations.csv": "c3d7bf4be4f505cbd7fa9b833de03cf59510db567907f1b30eafb00435f5ca42",
+   "data/jobs.csv": "72cb687ca48ddcb06ad99a0a463da8e89ae829bd1c72246eb9388d58a7db0e40",
+   "data/parameters.csv": "88a5c8ff07c4ac8e6b59651c45d747b47f2a35e0142c500899bcbdb72e023662",
+   "data/resources.csv": "67856ad5f9bae06d622db2e57e487ce0069cce0c67e6eea86155bbf67ee00abd"
+  }
+ }
+}

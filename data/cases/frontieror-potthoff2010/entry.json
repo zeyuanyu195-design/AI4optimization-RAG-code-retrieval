@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-potthoff2010",
+ "source_dataset": "FrontierOR",
+ "source_id": "potthoff2010",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/potthoff2010",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 626900.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "S: railway stations\nN: reschedulable tasks indexed by i (departing at or after rescheduling time t_res and not pre-canceled by the disruption)\nDelta = Delta_A U Delta_R: unfinished active and reserve driver duties indexed by delta\nK^delta: finite library of feasible duty completions indexed by k for duty delta",
+  "parameters": "t_res: disruption rescheduling time; H_delta = end_time_delta + max_overtime: duty horizon limit\n(s^0_delta, tau^0_delta): driver initial station and available time at rescheduling; b_delta: crew base of duty delta\na^delta_{i,k} in {0,1}: binary task-coverage incidence indicating completion k of duty delta operates task i\nc^delta_k: cost of completion k for duty delta (0 if unchanged without taxi or emergency relief-point release, else fixed duty-change penalty + reassigned-task penalties + new-transfer penalties + taxi cost)\nf_i: penalty for canceling task i (cost_cancel_A_to_A or cost_cancel_A_to_B)",
+  "variables": "x^delta_k in {0,1}: binary selection of feasible completion k in K^delta for duty delta in Delta\ny_i in {0,1}: binary decision to cancel task i in N",
+  "objective": "minimize total rescheduling completion cost plus task cancellation cost sum_{delta in Delta} sum_{k in K^delta} c^delta_k * x^delta_k + sum_{i in N} f_i * y_i",
+  "constraints": "sum_{k in K^delta} x^delta_k = 1 for all delta in Delta: each unfinished active or reserve duty selects one feasible completion\nsum_{delta in Delta} sum_{k in K^delta} a^delta_{i,k} * x^delta_k + y_i >= 1 for all i in N: every reschedulable task is covered by at least one selected completion or canceled"
+ },
+ "tags": [
+  "railway crew rescheduling",
+  "disruption management",
+  "set covering",
+  "duty completion selection",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Potthoff, Huisman & Desaulniers 2010, Transportation Science)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    par, dis = d[\"parameters\"], d[\"disruption\"]\n    t_res, c_dis = int(dis[\"rescheduling_time_minutes\"]), set(dis.get(\"canceled_tasks\", []))\n    tasks = {t[\"task_id\"]: t for t in d[\"tasks\"] if int(t[\"departure_time_minutes\"]) >= t_res and t[\"task_id\"] not in c_dis}\n    duties = {u[\"duty_id\"]: u for u in d.get(\"active_duties\", []) + d.get(\"reserve_duties\", [])}\n    stns = {s[\"id\"] for s in d[\"network\"][\"stations\"]}\n    taxis = {}\n    for tc in d[\"network\"].get(\"taxi_connections\", []):\n        u, v, tt = tc[\"from_station\"], tc[\"to_station\"], int(tc[\"travel_time_minutes\"])\n        taxis[u, v] = tt\n        if tc.get(\"bidirectional\", False):\n            taxis[v, u] = tt\n    V, obj, rows, cov = [], {}, [], {tid: {} for tid in tasks}\n    for did in sorted(duties):\n        du = duties[did]\n        if du[\"duty_type\"] == \"reserve\":\n            st0, clk0 = du.get(\"standby_station\", du[\"crew_base\"]), max(t_res, int(du[\"start_time_minutes\"]))\n        else:\n            st0, clk0 = du[\"crew_base\"], int(du[\"start_time_minutes\"])\n            for td in du.get(\"task_details\", []):\n                dh, dm = td[\"departure_time\"].split(\":\")\n                if int(dh) * 60 + int(dm) >= t_res:\n                    break\n                ah, am = td[\"arrival_time\"].split(\":\")\n                st0, clk0 = td[\"arrival_station\"], max(clk0, int(ah) * 60 + int(am))\n        orig = [tid for tid in du.get(\"tasks\", []) if tid in tasks]\n        orig_set, orig_pairs = set(orig), set(zip(orig, orig[1:]))\n        rk, lic = set(du.get(\"route_knowledge\", [])), set(du.get(\"rolling_stock_licenses\", []))\n        max_end, min_c, base = int(du[\"end_time_minutes\"]) + int(par[\"max_overtime_minutes\"]), int(par[\"min_connection_time_minutes\"]), du[\"crew_base\"]\n        cands = [[]] + ([orig] if orig else []) + [[tid] for tid in sorted(tasks)]\n        opts, seen = [], {}\n        for rt in cands:\n            if len(rt) != len(set(rt)):\n                continue\n            st, clk, tx, rel, ok = st0, clk0, False, False, True\n            for pos, tid in enumerate(rt):\n                t = tasks.get(tid)\n                rs = t.get(\"rolling_stock_type\", \"\") if t else \"\"\n                if t is None or t[\"departure_station\"] not in rk or t[\"arrival_station\"] not in rk or (rs and rs not in lic):\n                    ok = False\n                    break\n                if t[\"departure_station\"] == st:\n                    if int(t[\"departure_time_minutes\"]) < clk + (0 if pos == 0 else min_c):\n                        ok = False\n                        break\n                else:\n                    tr = taxis.get((st, t[\"departure_station\"]))\n                    if tr is None or clk + tr > int(t[\"departure_time_minutes\"]):\n                        ok = False\n                        break\n                    tx = True\n                if int(t[\"arrival_time_minutes\"]) > max_end:\n                    ok = False\n                    break\n                st, clk = t[\"arrival_station\"], int(t[\"arrival_time_minutes\"])\n            if not ok:\n                continue\n            if st != base:\n                tr = taxis.get((st, base))\n                if tr is not None and clk + tr <= max_end:\n                    tx = True\n                elif st in stns:\n                    rel = True\n                else:\n                    continue\n            key = (tuple(rt), tx, rel)\n            if key in seen:\n                continue\n            seen[key] = 1\n            if rt == orig and (not tx) and (not rel):\n                cost = 0.0\n            else:\n                cost = float(\n                    int(par[\"cost_duty_changed\"])\n                    + int(par[\"cost_task_reassigned\"]) * sum(1 for t in rt if t not in orig_set)\n                    + int(par[\"cost_new_transfer\"]) * sum(1 for p in zip(rt, rt[1:]) if p not in orig_pairs)\n                    + (int(par[\"cost_taxi\"]) if tx else 0)\n                )\n            opts.append((rt, cost))\n        d_co = {}\n        for k, (rt, cost) in enumerate(opts):\n            nm = f\"x_{did}_{k}\"\n            V.append({\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            if cost:\n                obj[nm] = cost\n            d_co[nm] = 1\n            for tid in rt:\n                cov[tid][nm] = 1\n        rows.append((d_co, \"=\", 1))\n    for tid, t in tasks.items():\n        nm = f\"y_{tid}\"\n        V.append({\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n        obj[nm] = float(par[\"cost_cancel_A_to_A\"] if t[\"task_type\"] == \"A_to_A\" else par[\"cost_cancel_A_to_B\"])\n        rows.append(({**cov[tid], nm: 1}, \">=\", 1))\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for i, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A passenger railway operator reschedules train drivers after an operational disruption occurring at `rescheduling_time_minutes`. Tasks departing before the rescheduling time or already listed in `disruption.canceled_tasks` are excluded from the reschedulable task set `N`. Each remaining task in `N` has a departure and arrival station, departure and arrival times (in minutes), rolling-stock type, and task type (`\"A_to_B\"` or `\"A_to_A\"`).\n\nUnfinished original duties comprise active duties and reserve duties. For a reserve duty, the driver becomes available at `standby_station` (defaulting to `crew_base`) at `max(rescheduling_time_minutes, start_time_minutes)`. For an active duty, the driver's initial station and available clock at rescheduling follow sequentially from `crew_base` and `start_time_minutes` through any pre-disruption entries in `task_details` departing strictly before `rescheduling_time_minutes` (`arrival_station` and `max(clock, arrival_time)`).\n\nUnder the finite completion library (`relief_point_completion_v1`), candidate ordered task sequences tested for each duty are: the empty sequence `[]`, the duty's remaining original tasks in `N` (if non-empty), and each single-task sequence `[i]` for `i in N` (sorted by task ID). A candidate sequence is feasible if it contains distinct tasks in `N` for which the driver holds route knowledge of both endpoints and the required rolling-stock license, every task finishes by `end_time_minutes + max_overtime_minutes`, same-station connections respect `0` gap before the first task and `min_connection_time_minutes` between consecutive tasks, different-station connections use an available taxi link arriving by task departure, and after the final task (if not already at `crew_base`) the driver either returns to `crew_base` via taxi within `max_end` or—when no timely taxi return exists—is released at the current relief-point station (`release_at_relief_point = true`). Duplicate `(covered_tasks, uses_taxi, release_at_relief_point)` completions are removed.\n\nAn unchanged completion (`covered_tasks` equal to the duty's remaining original tasks in `N`, with neither taxi use nor relief-point release) costs `0`; any other completion incurs `cost_duty_changed`, plus `cost_task_reassigned` per task not in the duty's remaining original tasks, plus `cost_new_transfer` per consecutive task pair absent from the remaining original sequence, plus `cost_taxi` if any taxi leg is used.\n\nSelect one feasible completion per duty and decide which tasks in `N` to cancel (at cost `cost_cancel_A_to_A` for `\"A_to_A\"` tasks and `cost_cancel_A_to_B` otherwise) so every task in `N` is covered by at least one selected completion or canceled, minimizing total completion and cancellation cost.\n\nAvailable input files:\n- data/instance.json: `network` (`stations`, `taxi_connections`), `tasks`, `active_duties`, `reserve_duties`, `disruption` (`rescheduling_time_minutes`, `canceled_tasks`), `parameters`, and `released_problem_variant`.\n",
+ "mathematical_model": "Sets\n- S: network stations (network.stations[].id)\n- N: reschedulable tasks i with dt_i ≥ t_res and i ∉ C_disr (tasks, disruption)\n- Δ = Δ_A ∪ Δ_R: unfinished active and reserve duties δ (active_duties, reserve_duties)\n- K^δ: deduplicated feasible completions k for duty δ generated from candidate routes {∅, O_δ} ∪ {[i] : i ∈ N}, where O_δ = [i ∈ tasks_δ : i ∈ N]\n\nParameters (from data/instance.json)\n- t_res: rescheduling time in minutes (disruption.rescheduling_time_minutes)\n- ds_i, as_i, dt_i, at_i, rs_i, type_i: endpoints, times, rolling stock, and type of task i ∈ N\n- b_δ, e_δ, R_δ, L_δ: crew base, planned end time, route-knowledge stations, and rolling-stock licenses of duty δ\n- (s^0_δ, τ^0_δ): duty δ initial station and available time at t_res; H_δ = e_δ + max_overtime_minutes\n- τ_taxi(u, v): taxi travel time between stations u and v (network.taxi_connections, symmetric if bidirectional); Δt_min = min_connection_time_minutes\n- a^δ_{ik} ∈ {0,1}: 1 if task i ∈ N appears in completion k ∈ K^δ\n- c^δ_k: completion cost, equal to 0 if route_k = O_δ and ¬taxi_k and ¬rel_k, else cost_duty_changed + cost_task_reassigned · |{i ∈ route_k : i ∉ O_δ}| + cost_new_transfer · |{(u,v) ∈ pairs(route_k) : (u,v) ∉ pairs(O_δ)}| + cost_taxi · I(taxi_k)\n- f_i: cancellation cost of task i ∈ N (cost_cancel_A_to_A if type_i = \"A_to_A\", else cost_cancel_A_to_B)\n\nVariables\n- x^δ_k ∈ {0,1}: 1 if completion k ∈ K^δ is chosen for duty δ ∈ Δ\n- y_i ∈ {0,1}: 1 if task i ∈ N is canceled\n\nObjective\n- Minimize total duty-completion and task-cancellation cost:\n  min Σ_{δ∈Δ} Σ_{k∈K^δ} c^δ_k · x^δ_k + Σ_{i∈N} f_i · y_i\n\nConstraints\n- Duty completion selection: Σ_{k∈K^δ} x^δ_k = 1, ∀ δ ∈ Δ\n- Task set covering: Σ_{δ∈Δ} Σ_{k∈K^δ} a^δ_{ik} · x^δ_k + y_i ≥ 1, ∀ i ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 122,
+    "num_constraints": 42,
+    "num_integer": 122
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 626900.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 626900.0,
+    "original": 626900.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 936,
+    "model": 786,
+    "code": 1736,
+    "total": 3458
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "837f942bc7354e0b6d02b75c93eab42b7d49a899dd295419f2235620b2071bfc"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,86 @@
+{
+ "case_id": "gamslib-coex",
+ "source_dataset": "gamslib",
+ "source_id": "coex (SEQ=219)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_coex.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Bosch, Mind Sharpener, OPTIMA MPS Newsletter (2000)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single MIP solve 'armies' maximizing common army size tot",
+  "objective": 9.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: ordered chessboard row and column indices\nM: conflicting square pairs (i, j, i', j') in I^4 sharing the same row, column, or diagonal",
+  "parameters": "derived attack relation M = {(i, j, i', j') in I^4 : ord(i) = ord(i') or ord(j) = ord(j') or |ord(i) - ord(i')| = |ord(j) - ord(j')|}",
+  "variables": "b_{i,j} binary: 1 if square (i, j) holds a black queen, for all i, j in I\nw_{i,j} binary: 1 if square (i, j) holds a white queen, for all i, j in I\ntot continuous (free): equal number of queens in each army",
+  "objective": "maximize common army size tot of non-attacking black and white queen armies",
+  "constraints": "non-attacking armies: b_{i,j} + w_{i',j'} <= 1 for all (i, j, i', j') in M\nblack army count: tot = sum_{i in I, j in I} b_{i,j}\nwhite army count: tot = sum_{i in I, j in I} w_{i,j}"
+ },
+ "tags": [
+  "combinatorial optimization",
+  "chessboard placement",
+  "peaceably coexisting queens",
+  "conflict graph",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Bosch (2000) peacefully coexisting armies of queens MIP on an 8x8 chessboard; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    I = [r[\"index\"] for r in read_csv(\"data/board_indices.csv\")]\n    pos = {u: k for k, u in enumerate(I)}\n\n    b = {(i, j): f\"b[{i},{j}]\" for i in I for j in I}\n    w = {(i, j): f\"w[{i},{j}]\" for i in I for j in I}\n\n    variables = [{\"name\": b[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n    variables += [{\"name\": w[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n    variables.append({\"name\": \"tot\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n\n    constraints = []\n    for i in I:\n        ri = pos[i]\n        for j in I:\n            cj = pos[j]\n            bij = b[i, j]\n            for ii in I:\n                rii = pos[ii]\n                dr = abs(ri - rii)\n                for jj in I:\n                    cjj = pos[jj]\n                    if ri == rii or cj == cjj or dr == abs(cj - cjj):\n                        constraints.append({\n                            \"name\": f\"eq1[{i},{j},{ii},{jj}]\",\n                            \"coefficients\": {bij: 1.0, w[ii, jj]: 1.0},\n                            \"sense\": \"<=\",\n                            \"rhs\": 1.0,\n                        })\n\n    b_coef = {b[i, j]: -1.0 for i in I for j in I}\n    b_coef[\"tot\"] = 1.0\n    constraints.append({\"name\": \"eq2\", \"coefficients\": b_coef, \"sense\": \"=\", \"rhs\": 0.0})\n\n    w_coef = {w[i, j]: -1.0 for i in I for j in I}\n    w_coef[\"tot\"] = 1.0\n    constraints.append({\"name\": \"eq3\", \"coefficients\": w_coef, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": {\"tot\": 1.0}, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "Two armies of chess queens — one black and one white — are to be placed on a square chessboard whose rows and columns are indexed by an ordered set of board coordinates. The two armies peacefully coexist when no black queen and white queen can attack (or share a square with) each other. Specifically, a black queen at coordinates (i, j) and a white queen at coordinates (i', j') conflict whenever they occupy the same row (ord(i) = ord(i')), the same column (ord(j) = ord(j')), or the same diagonal (|ord(i) − ord(i')| = |ord(j) − ord(j')|), where ord(·) denotes the 1-based position in the ordered coordinate list. Queens belonging to the same army do not conflict with one another.\n\nBoth armies are required to contain the exact same total number of queens. Determine which squares are occupied by black queens and which squares are occupied by white queens so that no opposing pair of queens conflicts and the common size of the two armies is maximized.\n\nAvailable input files (paths relative to working directory):\n- data/board_indices.csv — ordered row and column coordinate labels of the square chessboard. Columns: index.\n",
+ "mathematical_model": "Sets\n- I: ordered board row and column indices, with 1-based ordinal ord(i) ∈ {1, …, |I|} (data/board_indices.csv: index)\n- M = {(i, j, i', j') ∈ I^4 : ord(i) = ord(i') ∨ ord(j) = ord(j') ∨ |ord(i) − ord(i')| = |ord(j) − ord(j')|}: pairs of squares (i, j) and (i', j') sharing a row, column, or diagonal (derived from I)\n\nParameters\n- None beyond the derived conflict relation M on ordered set I\n\nVariables\n- b_{i,j} ∈ {0, 1}, binary: 1 if square (i, j) is occupied by a black queen, ∀ i ∈ I, j ∈ I\n- w_{i,j} ∈ {0, 1}, binary: 1 if square (i, j) is occupied by a white queen, ∀ i ∈ I, j ∈ I\n- tot ∈ ℝ, continuous: common number of queens in each army\n\nObjective\n- max tot\n\nConstraints\n- Peaceful coexistence: b_{i,j} + w_{i',j'} ≤ 1, ∀ (i, j, i', j') ∈ M\n- Black army total: tot − Σ_{i∈I} Σ_{j∈I} b_{i,j} = 0\n- White army total: tot − Σ_{i∈I} Σ_{j∈I} w_{i,j} = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 129,
+    "num_constraints": 1522,
+    "num_integer": 128
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 9.000000000000014,
+    "elapsed_seconds": 39.15,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 9.000000000000014,
+    "original": 9.0,
+    "abs_diff": 1.4210854715202004e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 335,
+    "model": 413,
+    "code": 638,
+    "total": 1386
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/board_indices.csv": "bcc92a34f76a32596fc655af7bda4b6bdfc906a85976be5d1613f8851c4e4136"
+  }
+ }
+}

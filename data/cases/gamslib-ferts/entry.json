@@ -1,0 +1,96 @@
+{
+ "case_id": "gamslib-ferts",
+ "source_dataset": "gamslib",
+ "source_id": "ferts (SEQ=13)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_ferts.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Choksi, Meeraus & Stoutjesdijk, The Planning of Investment Programs in the Fertilizer Industry, Johns Hopkins University Press, 1980",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); model 'stat2' (LP, exact GDX objective 58793.82270063063, scenario 1 with 85% capacity utilization and interplant shipments fixed to zero xi.fx=0). Fixed-zero xi variables, vacuous 0>=0 material-balance rows, and cost-accounting scalars (psip, psil, psii, psi) are omitted/substituted directly.",
+  "objective": 58793.82270063063,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "C: twenty-three commodities including nine final fertilizers (CF), three chemical intermediates, and twelve raw/utility inputs (CR)\nI: five Egyptian fertilizer plant sites\nJ: twenty governorate demand regions\nM: eight productive unit types\nP: nine chemical manufacturing processes\nderived site-feasibility sets MP, PP, CP+, CP-, CD, CR_i",
+  "parameters": "regional 1974-75 fertilizer consumption demands\nplant-to-region and import-port road distances plus plant barge/road import distances and affine freight tariffs\nprocess input-output coefficients and productive-unit capacity utilization coefficients\nplant daily design capacities scaled by operating days and 85% utilization\nCIF USD import prices, exchange rate, plant-specific domestic raw-material prices, and uniform utility/bag costs",
+  "variables": "z_{p,i} >= 0 annual process operating levels at feasible plant-process pairs\nxf_{c,i,j} >= 0 domestic final-fertilizer shipments from producing plants to demand regions\nvf_{c,j} >= 0 imported final fertilizers\nvr_{c,i} >= 0 imported raw materials\nu_{c,i} >= 0 domestic raw-material and utility purchases",
+  "objective": "minimize total annual domestic supply cost (in thousand Egyptian pounds) summing domestic raw-material and utility purchases, domestic and import inland transport costs, and exchange-rate-converted CIF import bills for final fertilizers and raw materials",
+  "constraints": "regional final-fertilizer demand satisfaction from domestic plant shipments plus imports\nplant-commodity material balances equating process outputs, intermediate consumption, raw-material inflows, and outbound final shipments\nproductive-unit annual capacity limits at each plant"
+ },
+ "tags": [
+  "production-distribution planning",
+  "process industry",
+  "fertilizer sector",
+  "multi-commodity material balance",
+  "import vs domestic sourcing",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank 1975 Egyptian static fertilizer production-distribution LP (Choksi, Meeraus & Stoutjesdijk 1980); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cm = read_csv(\"data/commodities.csv\")\n    pl = read_csv(\"data/plants.csv\")\n    dm = read_csv(\"data/demand.csv\")\n    rd = read_csv(\"data/road_distances.csv\")\n    io = read_csv(\"data/io_coefficients.csv\")\n    cu = read_csv(\"data/capacity_utilization.csv\")\n    dc = read_csv(\"data/design_capacity.csv\")\n    ex = read_csv(\"data/process_exclusions.csv\")\n    dp = read_csv(\"data/domestic_prices.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    df, er, ut = par[\"days_factor\"], par[\"exchange_rate\"], par[\"utilization\"]\n    rf, rk, bf, bk = par[\"road_fixed_le\"], par[\"road_per_km_le\"], par[\"barge_fixed_le\"], par[\"barge_per_km_le\"]\n\n    C = [r[\"commodity\"] for r in cm]\n    CF = [r[\"commodity\"] for r in cm if r[\"is_final\"] == \"1\"]\n    CR = [r[\"commodity\"] for r in cm if r[\"is_raw\"] == \"1\"]\n    pv = {r[\"commodity\"]: float(r[\"import_price_usd\"]) for r in cm if float(r[\"import_price_usd\"]) > 0}\n    pmisc = {r[\"commodity\"]: float(r[\"misc_cost_le\"]) for r in cm if float(r[\"misc_cost_le\"]) > 0}\n\n    I = [r[\"plant\"] for r in pl]\n    mur = {}\n    for r in pl:\n        i, bg, rdk = r[\"plant\"], float(r[\"barge_km\"]), float(r[\"road_km\"])\n        mur[i] = (bf + bk * bg if bg else 0.0) + (rf + rk * rdk if rdk else 0.0)\n\n    J = list({r[\"region\"]: 1 for r in dm})\n    cf75 = {(r[\"region\"], r[\"commodity\"]): float(r[\"demand_ktpy\"]) for r in dm}\n    road = {(r[\"region\"], r[\"origin\"]): float(r[\"distance_km\"]) for r in rd}\n    muf = {(i, j): (rf + rk * road[j, i] if (j, i) in road else 0.0) for i in I for j in J}\n    mufv = {j: (rf + rk * road[j, \"abu-kir\"] if (j, \"abu-kir\") in road else 0.0) for j in J}\n\n    P = list({r[\"process\"]: 1 for r in cu})\n    M = list({r[\"unit\"]: 1 for r in cu})\n    a = {(r[\"commodity\"], r[\"process\"]): float(r[\"coeff\"]) for r in io}\n    b = {(r[\"unit\"], r[\"process\"]): float(r[\"coeff\"]) for r in cu}\n    k = {(r[\"unit\"], r[\"plant\"]): df * float(r[\"capacity_tpd\"]) for r in dc}\n    excl = {(r[\"process\"], r[\"plant\"]) for r in ex}\n\n    pd = {(r[\"plant\"], r[\"commodity\"]): float(r[\"price_le\"]) for r in dp}\n    for i in I:\n        for c in CR:\n            if c in pmisc:\n                pd[i, c] = pmisc[c]\n\n    mpos = set(k)\n    ppos = {(p, i) for p in P for i in I if (p, i) not in excl and all((m, i) in mpos for m in M if b.get((m, p), 0) != 0)}\n    cposp = {(c, i) for c in C for i in I if any(a.get((c, p), 0) > 0 for p in P if (p, i) in ppos)}\n    cposn = {(c, i) for c in C for i in I if any(a.get((c, p), 0) < 0 for p in P if (p, i) in ppos)}\n    cposd = {(c, i) for c in CR for i in I if (c, i) in cposn and pd.get((i, c), 0) != 0}\n    cposr = {(c, i) for c in CR for i in I if (c, i) in cposn and c in pv}\n\n    vs = [(f\"z,{p},{i}\", 0, 0.0) for p in P for i in I if (p, i) in ppos]\n    vs += [(f\"xf,{c},{i},{j}\", 0, muf[i, j]) for c in CF for i in I if (c, i) in cposp for j in J]\n    vs += [(f\"vf,{c},{j}\", 0, mufv[j] + er * pv.get(c, 0.0)) for c in CF for j in J]\n    vs += [(f\"vr,{c},{i}\", 0, mur[i] + er * pv[c]) for c in CR for i in I if (c, i) in cposr]\n    vs += [(f\"u,{c},{i}\", 0, pd[i, c]) for c in CR for i in I if (c, i) in cposd]\n\n    rows = []\n    for c in CF:\n        for j in J:\n            if (j, c) in cf75:\n                co = {f\"xf,{c},{i},{j}\": 1.0 for i in I if (c, i) in cposp}\n                if c in pv:\n                    co[f\"vf,{c},{j}\"] = 1.0\n                rows.append((co, \">=\", cf75[j, c]))\n    for c in C:\n        for i in I:\n            co = {f\"z,{p},{i}\": a[c, p] for p in P if (p, i) in ppos and (c, p) in a}\n            if (c, i) in cposr:\n                co[f\"vr,{c},{i}\"] = 1.0\n            if (c, i) in cposd:\n                co[f\"u,{c},{i}\"] = 1.0\n            if c in CF and (c, i) in cposp:\n                for j in J:\n                    co[f\"xf,{c},{i},{j}\"] = -1.0\n            if co:\n                rows.append((co, \">=\", 0.0))\n    for m in M:\n        for i in I:\n            if (m, i) in mpos:\n                rows.append(({f\"z,{p},{i}\": b[m, p] for p in P if (p, i) in ppos and (m, p) in b}, \"<=\", ut * k[m, i]))\n\n    return {\n        \"variables\": [{\"name\": n, \"type\": \"continuous\", \"lb\": lb, \"ub\": None} for n, lb, _ in vs],\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {n: c for n, _, c in vs if c}, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{r}\", \"coefficients\": co, \"sense\": s, \"rhs\": b0} for r, (co, s, b0) in enumerate(rows)],\n    }\n",
+ "description": "A national fertilizer sector plans annual chemical process levels, domestic raw-material purchases, imported raw-material and final-fertilizer supplies, and plant-to-region shipments to meet regional fertilizer demands at minimum total annual cost.\n\nFive plants operate productive units whose daily design capacities are scaled by `days_factor` and capped at `utilization`. A process can run at a plant if it is not excluded there and every productive unit it uses has positive capacity at that plant. Process net outputs (positive input-output coefficients for outputs, negative for inputs) plus imported and domestic raw-material inflows at each plant must cover outbound final-product shipments.\n\nDomestic raw materials are priced by plant-specific tariffs or uniform `misc_cost_le` rates (which override across all plants when positive) and may be purchased where an operable process consumes them and a positive domestic price exists. Imported raw materials (where consumed by an operable process and priced on the world market) and imported final fertilizers incur CIF USD prices converted at `exchange_rate` plus inland freight. Road freight from plants or the `abu-kir` port to regions costs `road_fixed_le + road_per_km_le * distance_km` when distance is positive (zero otherwise), and raw-material import haulage to a plant adds `barge_fixed_le + barge_per_km_le * barge_km` (if `barge_km > 0`) plus `road_fixed_le + road_per_km_le * road_km` (if `road_km > 0`). Positive regional final-fertilizer demands are met by producing plants plus imports.\n\nAvailable input files (under `data/`):\n- `commodities.csv` (`commodity, is_final, is_raw, import_price_usd, misc_cost_le`); `plants.csv` (`plant, barge_km, road_km`)\n- `demand.csv` (`region, commodity, demand_ktpy`); `road_distances.csv` (`region, origin, distance_km`)\n- `io_coefficients.csv` (`commodity, process, coeff`); `capacity_utilization.csv` (`unit, process, coeff`)\n- `design_capacity.csv` (`plant, unit, capacity_tpd`); `process_exclusions.csv` (`process, plant`)\n- `domestic_prices.csv` (`plant, commodity, price_le`); `parameters.csv` (`parameter, value`)\n",
+ "mathematical_model": "Sets\n- C (`commodities.csv`): final products CF (`is_final=1`), raw inputs CR (`is_raw=1`); I (`plants.csv`); J (`demand.csv`); M, P (`capacity_utilization.csv: unit, process`)\n- MP = {(m,i) : k_mi > 0}, EX (`process_exclusions.csv`), PP = {(p,i) ∉ EX : ∀m, b_mp ≠ 0 ⇒ (m,i) ∈ MP}\n- CP⁺ = {(c,i) : ∃(p,i) ∈ PP, a_cp > 0}, CP⁻ = {(c,i) : ∃(p,i) ∈ PP, a_cp < 0}\n- CD = {(c,i) ∈ (CR×I)∩CP⁻ : pd_ic > 0}, CRᵢ = {(c,i) ∈ (CR×I)∩CP⁻ : pv_c > 0}, DJ = {(c,j) ∈ CF×J : d_jc > 0}\n\nParameters\n- df, er, ut, rf, rk, bf, bk (`parameters.csv`); pv_c, pm_c (`commodities.csv: import_price_usd, misc_cost_le`); d_jc (`demand.csv: demand_ktpy`)\n- rd_jo (`road_distances.csv: distance_km`); bg_i, rdk_i (`plants.csv: barge_km, road_km`); a_cp (`io_coefficients.csv: coeff`); b_mp (`capacity_utilization.csv: coeff`)\n- k_mi = df · dc_im (`design_capacity.csv: capacity_tpd`); pd_ic (`domestic_prices.csv: price_le`, set to pm_c on c ∈ CR with pm_c > 0)\n- μf_ij = [rd_ji > 0](rf + rk · rd_ji), μv_j = [rd_{j,abu-kir} > 0](rf + rk · rd_{j,abu-kir}), μr_i = [bg_i > 0](bf + bk · bg_i) + [rdk_i > 0](rf + rk · rdk_i)\n\nVariables (≥ 0 continuous)\n- z_pi ∀(p,i) ∈ PP; xf_cij ∀(c,i) ∈ CP⁺ (c ∈ CF), j ∈ J; vf_cj ∀c ∈ CF, j ∈ J; vr_ci ∀(c,i) ∈ CRᵢ; u_ci ∀(c,i) ∈ CD\n\nObjective\n- min Σ_CD pd_ic u_ci + Σ_{CF×J} (Σ_{i:(c,i)∈CP⁺} μf_ij xf_cij + (μv_j + er · pv_c) vf_cj) + Σ_{CRᵢ} (μr_i + er · pv_c) vr_ci\n\nConstraints\n- Σ_{i:(c,i)∈CP⁺} xf_cij + [pv_c > 0] vf_cj ≥ d_jc, ∀(c,j) ∈ DJ\n- Σ_{p:(p,i)∈PP} a_cp z_pi + [(c,i)∈CRᵢ] vr_ci + [(c,i)∈CD] u_ci - [c∈CF ∧ (c,i)∈CP⁺] Σ_J xf_cij ≥ 0, ∀active (c,i) ∈ C×I\n- Σ_{p:(p,i)∈PP} b_mp z_pi ≤ ut · k_mi, ∀(m,i) ∈ MP\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 346,
+    "num_constraints": 170,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 58793.82270063065,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 58793.82270063065,
+    "original": 58793.82270063063,
+    "abs_diff": 1.4551915228366852e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 651,
+    "model": 970,
+    "code": 2029,
+    "total": 3650
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/capacity_utilization.csv": "794a62216b4053d41d23839fcf70172b44b0078633897b40a8e963b773ad1a9a",
+   "data/commodities.csv": "19cb96654a1fd1f1e7614da5a8199818f89e57a7a16be3ff332a3d026cb683c4",
+   "data/demand.csv": "d2d1391a92eeadf8b3632ce2a2c4931212178fbbc201ef136a2c640bdb4559c6",
+   "data/design_capacity.csv": "22a0e63c8e395459ef5a67e8a6a10f19cb85d1d62b175015c97d46939798df1c",
+   "data/domestic_prices.csv": "522f07250c1a6682fb9cf3915fe8cf1d87baa03ee016c35900eb6a7ab1f9b07e",
+   "data/io_coefficients.csv": "244b8d52b55e3eb7ab9dd2b602f1945b9329ec0587b5af0af2bf22e652bb979e",
+   "data/parameters.csv": "ee3d5decb391584a136de8b54be23c5d7e138a761dd4f3609d5fd2adfbd1925c",
+   "data/plants.csv": "dca213c6f777563da2fc17e37894d395cfdafef1658c8575c0ed65e3a2c0f6ed",
+   "data/process_exclusions.csv": "87c3c2d25e47bad270d16b802a278e77a77042985ed11574eb4b168fbd2c8f1d",
+   "data/road_distances.csv": "76362c0df15be231398019eaaa02227c698ab8119fdeb42d23b167a5bcedc2d2"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

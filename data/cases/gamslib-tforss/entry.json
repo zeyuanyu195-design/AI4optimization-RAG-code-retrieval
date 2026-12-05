@@ -1,0 +1,96 @@
+{
+ "case_id": "gamslib-tforss",
+ "source_dataset": "gamslib",
+ "source_id": "tforss (SEQ=61)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_tforss.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Bergendorff, Glenshaw & Meeraus, The Planning of Investment Programs in the Paper Industry, World Bank (1980)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); fourth (final) discount-rate solve of steady-state LP model 'forest' at rho=0.10 (rho-10), matching out.gdx. Earlier loop solves vary rho over 0.03 (33008.7968), 0.05 (20946.6463), and 0.07 (9818.2164). Defining objective scalar phi is substituted directly.",
+  "objective": 2177.7960384131848,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "C: wood commodities partitioned into log types CL, intermediate residuals, and final products CF\nS: tree species (nigra, brutia)\nK: site quality classes\nAT: ordered tree rotation age classes\nP: industrial wood-processing activities\nM: pulp and saw mills",
+  "parameters": "available forest land per species, site-class shares, rotation ages age_a = 10*ord(a), managed-forest log yields ymf_aksc, process input-output coefficients and operating costs, mill capacity usage and investment costs, final-product sales prices, planting and cutting unit costs, plant lifetime, discount rate rho, and capital recovery factor",
+  "variables": "v_ska >= 0 continuous steady-state annual plantation area managed\nr_c continuous annual log supply\nz_p >= 0 continuous process input throughput\nh_m continuous required mill capacity\nx_c >= 0 continuous final-product shipments\naccounting cost/revenue totals phik, phir, phix, phil, phip",
+  "objective": "maximize steady-state annual net benefit: final-product sales revenue phix minus annualized mill investment cost phik, process operating cost phir, log cutting cost phil, and rotation-compounded planting cost phip",
+  "constraints": "steady-state log harvest balances\nwood-processing commodity material balances\nmill capacity definitions\nstanding forest land limits sum_a age_a * v_ska <= land_s * scd_k per species and site class\ndefining equations for investment, process, sales, cutting, and compounded planting costs"
+ },
+ "tags": [
+  "forestry management",
+  "steady-state rotation",
+  "wood processing",
+  "capacity planning",
+  "input-output",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank Antalya steady-state forestry and wood-processing LP (Bergendorff et al. 1980); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cm, sp, sc, ag, ym, pr, io, mi, mu, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"commodities\", \"species\", \"site_classes\", \"age_classes\", \"managed_forest_yield\", \"processes\", \"process_io\", \"mills\", \"mill_usage\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    C, CL, CF = [c for c, _, _ in cm], [c for c, r, _ in cm if r == \"log\"], [c for c, r, _ in cm if r == \"final\"]\n    pd = {c: float(p) for c, r, p in cm if r == \"final\"}\n    land, scd = {s: float(v) for s, v in sp}, {k: float(v) for k, v in sc}\n    S, K, AT = list(land), list(scd), [a for (a,) in ag]\n    age = {a: par[\"age_step_years\"] * (i + 1) for i, a in enumerate(AT)}\n    pc, nu = {p: float(v) for p, v in pr}, {m: float(v) for m, v in mi}\n    ymf = {(a, k, s, c): float(v) for a, k, s, c, v in ym}\n    aio, bu = {(c, p): float(v) for c, p, v in io}, {(m, p): float(v) for m, p, v in mu}\n    rho = par[\"discount_rate\"]\n    crf = rho / (1 - (1 + rho) ** (-par[\"plant_life_years\"]))\n\n    v = {(s, k, a): f\"v[{s},{k},{a}]\" for s in S for k in K for a in AT}\n    rv, z, h, x = {c: f\"r[{c}]\" for c in CL}, {p: f\"z[{p}]\" for p in pc}, {m: f\"h[{m}]\" for m in nu}, {c: f\"x[{c}]\" for c in CF}\n    vs = [(v[s, k, a], 0) for s in S for k in K for a in AT] + [(rv[c], None) for c in CL] + [(z[p], 0) for p in pc] + [(h[m], None) for m in nu] + [(x[c], 0) for c in CF] + [(nm, None) for nm in (\"phik\", \"phir\", \"phix\", \"phil\", \"phip\")]\n    V = [{\"name\": n, \"type\": \"continuous\", \"lb\": lb, \"ub\": None} for n, lb in vs]\n\n    rows = [({**{v[s, k, a]: -ymf[a, k, s, c] for s in S for k in K for a in AT if (a, k, s, c) in ymf}, rv[c]: 1}, \"=\", 0) for c in CL]\n    for c in C:\n        co = {z[p]: aio[c, p] for p in pc if (c, p) in aio}\n        if c in CL:\n            co[rv[c]] = 1\n        if c in CF:\n            co[x[c]] = -1\n        rows.append((co, \">=\", 0))\n    rows += [({**{z[p]: bu[m, p] for p in pc if (m, p) in bu}, h[m]: -1}, \"=\", 0) for m in nu]\n    rows += [({v[s, k, a]: age[a] for a in AT}, \"<=\", land[s] * scd[k]) for s in S for k in K]\n    rows += [({**{h[m]: -crf * nu[m] for m in nu}, \"phik\": 1}, \"=\", 0), ({**{z[p]: -pc[p] for p in pc}, \"phir\": 1}, \"=\", 0), ({**{x[c]: -pd[c] for c in CF}, \"phix\": 1}, \"=\", 0), ({**{rv[c]: -par[\"cutting_cost_per_m3\"] for c in CL}, \"phil\": 1}, \"=\", 0), ({**{v[s, k, a]: -par[\"planting_cost_per_ha\"] * (1 + rho) ** age[a] for s in S for k in K for a in AT}, \"phip\": 1}, \"=\", 0)]\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": {\"phix\": 1, \"phik\": -1, \"phir\": -1, \"phil\": -1, \"phip\": -1}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A forestry authority seeks an optimal steady-state plantation and wood-processing plan. Each tree species has a known total forest land endowment (thousand ha), split across site quality classes by fixed shares. Rotation age classes are ordered, where the k-th class (1-indexed) has rotation age k times age_step_years.\n\nIn steady state, managing an annual harvest-and-replant area (thousand ha/year) of a species, site class, and age class occupies standing forest land equal to rotation age times annual area; for every species and site class, total standing area across age classes cannot exceed species land times site share. Harvesting one hectare yields given log volumes (m3/ha) by log type (role = log), defining annual log supplies (thousand m3/year).\n\nIndustrial processes operate at nonnegative input throughputs (thousand m3/year), consuming logs or intermediate residuals (negative coefficients) and yielding residuals or final products (positive coefficients). For each commodity, net process output plus log supply (for log types) must cover final shipments (thousand units/year, for role = final). Each mill's required annual capacity equals its usage-weighted sum of process throughputs.\n\nMaximize net annual steady-state benefit (thousand US$/year): final-product sales revenue minus annualized mill capital cost (capital recovery factor rho / (1 − (1 + rho)^(−plant_life_years)) times mill unit investment cost, at discount_rate rho), process operating cost, log cutting cost (cutting_cost_per_m3 times total log supply), and compounded planting cost (planting_cost_per_ha times (1 + rho)^(rotation age), reflecting outlays one rotation before harvest).\n\nAvailable input files:\n- data/commodities.csv (commodity, role, sales_price); data/species.csv (species, land_1000ha); data/site_classes.csv (site_class, share); data/age_classes.csv (age_class).\n- data/managed_forest_yield.csv (age_class, site_class, species, log_type, yield_m3_per_ha).\n- data/processes.csv (process, cost_per_m3_input); data/process_io.csv (commodity, process, coefficient).\n- data/mills.csv (mill, investment_cost_per_m3); data/mill_usage.csv (mill, process, usage).\n- data/parameters.csv (parameter, value: planting_cost_per_ha, cutting_cost_per_m3, plant_life_years, age_step_years, discount_rate).\n",
+ "mathematical_model": "Sets\n- C: commodities (commodities.csv: commodity), subsets CL (role = log) and CF (role = final)\n- S, K, P, M: species, site classes, processes, mills (species.csv, site_classes.csv, processes.csv, mills.csv)\n- AT: ordered age classes, ord(a) = 1..|AT| (age_classes.csv: age_class)\n\nParameters\n- land_s (land_1000ha); scd_k (share); pc_p (cost_per_m3_input); pd_c (sales_price); ν_m (investment_cost_per_m3)\n- μ_p, μ_c, L, Δa, ρ (parameters.csv: planting_cost_per_ha, cutting_cost_per_m3, plant_life_years, age_step_years, discount_rate)\n- age_a = Δa · ord(a); σ = ρ / (1 − (1 + ρ)^{−L}); ymf_aksc (managed_forest_yield.csv); a_cp (process_io.csv); b_mp (mill_usage.csv)\n\nVariables (continuous)\n- v_ska ≥ 0 ∀ s ∈ S, k ∈ K, a ∈ AT; r_c free ∀ c ∈ CL; z_p ≥ 0 ∀ p ∈ P; h_m free ∀ m ∈ M; x_c ≥ 0 ∀ c ∈ CF\n- phik, phir, phix, phil, phip free: annual investment, process, sales, cutting, and planting totals (1000 US$/year)\n\nObjective\n- max phix − phik − phir − phil − phip\n\nConstraints\n- Log balance: r_c − Σ_{s∈S,k∈K,a∈AT} ymf_aksc · v_ska = 0, ∀ c ∈ CL\n- Material balance: Σ_{p∈P} a_cp · z_p + r_c(c ∈ CL) − x_c(c ∈ CF) ≥ 0, ∀ c ∈ C\n- Mill capacity: Σ_{p∈P} b_mp · z_p − h_m = 0, ∀ m ∈ M\n- Land limit: Σ_{a∈AT} age_a · v_ska ≤ land_s · scd_k, ∀ s ∈ S, k ∈ K\n- Cost/revenue definitions: phik = σ Σ_{m∈M} ν_m h_m; phir = Σ_{p∈P} pc_p z_p; phix = Σ_{c∈CF} pd_c x_c; phil = μ_c Σ_{c∈CL} r_c; phip = μ_p Σ_{s∈S,k∈K,a∈AT} (1 + ρ)^{age_a} v_ska\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 63,
+    "num_constraints": 20,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2177.79603841318,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2177.79603841318,
+    "original": 2177.7960384131848,
+    "abs_diff": 4.547473508864641e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 681,
+    "model": 712,
+    "code": 1349,
+    "total": 2742
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/age_classes.csv": "365471775318bc44b277cc062301496b9d80cb37795157df1f42c47a676599fd",
+   "data/commodities.csv": "50c22bad2b52181337eab733d1aac20b34645253291cfe9ea4e90495f3e09210",
+   "data/managed_forest_yield.csv": "d7154482964eced28fa8f6fa2d3a4eb386d7d6660a4f657d6e0f440a3e4200e2",
+   "data/mill_usage.csv": "20313081816489b9d55dfc0a6b63132e16193dcdc61e1422950aaa01ce473725",
+   "data/mills.csv": "50d7a776a4f96f017b1616e4e2d117dbca5142d8208f91398548d379d9a12e7b",
+   "data/parameters.csv": "8a9a4530615f6a00eb741a3afefe02278500d6557f9b1c4cb1536bcf47fe3650",
+   "data/process_io.csv": "610be22f4a5e0a459b7978db34175b9d39a2fbefcb26a347114c80d6e3832884",
+   "data/processes.csv": "bc40cf13c81b567e6a9c2c3e11e65bd3521e1d6e3c80386972701ef6790589d0",
+   "data/site_classes.csv": "26fc2ea4bb8a9c8fa3e7862fbdf142666423795c9647f5dec62ae447aee84192",
+   "data/species.csv": "c34e30ef31ef82d7d7a92bb814019d009182cdb043dd81575edf8c9af28e5679"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

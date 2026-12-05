@@ -1,0 +1,94 @@
+{
+ "case_id": "gamslib-mexls",
+ "source_dataset": "gamslib",
+ "source_id": "mexls (SEQ=17)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_mexls.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kendrick, Meeraus & Alatorre, The Planning of Investment Programs in the Steel Industry (1984)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model one (minimize cost). Accounting defining variables recurrent, transport, import, export, and cost are substituted directly into the objective.",
+  "objective": 27569.598897149575,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "IM: 8 iron-ore and coal mines\nIR: 4 raw-material pellet/coke plants\nIS: 6 integrated and semi-integrated steel mills grouped into 5 ownership groups O\nJ: 8 domestic steel markets\nCS: 47 commodities across mine CM, raw-plant CR, domestic input CRAW, importable intermediate CRV, inter-tier shipment CMR/CMS/CRS/CSS, and finished steel CF subsets\nsite-reduced feasible units, processes, and shipment links",
+  "parameters": "Leontief input-output matrices at mines, raw plants, and steel mills\nunit capacity utilization matrices and utilization-scaled capacities\nregional finished-product steel demands with reinforcing-bar diameter disaggregation\nmining costs, domestic input prices, international import/export prices, and shadow exchange rate\nfixed-plus-distance rail freight rates across inter-facility, market, and nearest-port links\ninter-mill coke shipment loss\nexport caps and pellet ownership/allocation shares",
+  "variables": "z_ps >= 0 process operating levels across mines, raw plants, and steel mills\nxm_cmd, xr_crs, xs_{c,s1,s2}, xf_csj >= 0 inter-tier, inter-mill, and mill-to-market shipments\nur_cr, us_cs >= 0 domestic input purchases (zero scrap cap at mills)\nvs_cs, vf_cj >= 0 intermediate and finished steel imports (zero coke cap at mills)\ne_cs >= 0 finished steel exports",
+  "objective": "minimize total steel-sector cost: mining and domestic input recurrent cost plus rail transport cost plus shadow-exchange-rate-weighted import cost minus export revenue",
+  "constraints": "multi-stage Leontief commodity balances at mines, raw-material plants, and steel mills with inter-plant coke loss\nproductive unit capacity bounds across all three facility tiers\nregional market finished-product demand satisfaction\nper-product and aggregate export ceilings\nPena Colorada ownership pellet quotas and Alzada pellet exclusion restrictions"
+ },
+ "tags": [
+  "steel industry",
+  "multi-echelon production-distribution",
+  "input-output",
+  "spatial equilibrium",
+  "international trade",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Kendrick, Meeraus & Alatorre (1984) large static Mexican steel sector LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n st, cm0, io0, uu0, cp0, ds0, rd0, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"sites\", \"commodities\", \"io_coeffs\", \"unit_use\", \"capacities\", \"distances\", \"regional_demand\", \"parameters\")]\n p = {k: float(v) for k, v in pa}\n sh, rf, rk, ff, fk = p[\"sh\"], p[\"rf\"], p[\"rk\"], p[\"ff\"], p[\"fk\"]\n tr, mult, own, osh, fl, res, sd = {}, {}, {}, {}, {}, {}, {}\n for s, t, ut, rm, o, sh0, fg, rc, gk, pk in st:\n  tr[s], mult[s], own[s], fl[s], res[s], sd[s] = t, float(ut) * float(rm), o, fg.split(), rc, min(float(gk), float(pk))\n  if o: osh[o] = float(sh0)\n IM, IR, IS, J = [[s for s in tr if tr[s] == k] for k in (\"mine\", \"raw\", \"mill\", \"market\")]\n F, RS = IM + IR + IS, IR + IS\n CS, gp, ls, dp, ip, rsh, ad = [], {}, {}, {}, {}, {}, {}\n for c, g, *v in cm0:\n  CS.append(c); gp[c] = g.split(); ls[c], dp[c], ip[c], rsh[c], dm, sm = [float(x) for x in v]; ad[c] = dm - sm\n CT = {\"mine\": [c for c in CS if \"cm\" in gp[c]], \"raw\": [c for c in CS if \"cr\" in gp[c]], \"mill\": CS}\n CF = [c for c in CS if \"cf\" in gp[c]]\n io, bu, mc = {(w, c, q): float(v) for w, c, q, v in io0}, {(u, q): float(v) for u, q, v, _ in uu0}, {q: float(k) for _, q, _, k in uu0 if float(k)}\n cap = {(u, s): float(v) * mult[s] for u, s, v in cp0}\n ppos, posp, posn = {}, {}, {}\n for s in F:\n  t = tr[s]; w = s if t == \"mill\" else t\n  for q in {q2: 1 for w2, _, q2 in io if w2 == w}:\n   ok = io.get((w, res[s], q), 0) != 0 if t == \"mine\" else any(io.get((w, c, q), 0) for c in CT[t])\n   if ok and all((u, s) in cap for (u, q2), b in bu.items() if q2 == q and b):\n    ppos[q, s] = 1\n    for c in CT[t]:\n     av = io.get((w, c, q), 0)\n     if av: (posp if av > 0 else posn)[c, s] = 1\n xmp = {(c, m, d): 1 for m in IM if \"imres\" not in fl[m] for c in CT[\"mine\"] for d in IS}\n rd = {}\n for a, b, k, lc in ds0:\n  rd[a, b] = float(k)\n  if a in IS and b in IS: rd[b, a] = float(k)\n  if lc:\n   for c2 in (CT[\"mine\"] if lc == \"*\" else [lc]): xmp[c2, a, b] = 1\n tc = {(u, v): (ff + fk * k) if v in J else (rf + rk * k) for (u, v), k in rd.items() if k}\n pf, rg = {s: ff + fk * d for s, d in sd.items() if d}, {(c, j): float(v) for c, j, v in rd0}\n EX = [(c, s) for c, s in posp if s in IS and c in CF]\n X = [(c, m, d) for c, m, d in xmp if (c, m) in posp and (c, d) in posn and (\"cmr\" if d in IR else \"cms\") in gp[c]]\n X += [(c, u, v) for c, u in posp if u in RS and (\"crs\" if u in IR else \"css\") in gp[c] for v in IS if (c, v) in posn] + [(c, s, j) for c, s in EX for j in J]\n VI = [(c, s) for c, s in posn if s in IS and \"crv\" in gp[c]] + [(c, j) for c in CF for j in J]\n sp = [((0, q, s), None, mc.get(q, 0) if s in IM else 0) for q, s in ppos] + [((1, c, u, v), None, tc.get((u, v), 0)) for c, u, v in X]\n sp += [((2, c, s), 0 if \"u0\" in gp[c] else None, dp[c]) for c, s in posn if s in RS and \"craw\" in gp[c]]\n sp += [((3, c, d), 0 if \"v0\" in gp[c] else None, (rf + rk * sd[d] if d in IS and sd[d] else pf.get(d, 0)) + sh * ip[c]) for c, d in VI]\n sp += [((4, c, s), None, pf.get(s, 0) - sh * p[\"efac\"] * ip[c]) for c, s in EX]\n N = {k: str(k) for k, _, _ in sp}\n rows = [({N[0, q, s]: b for (u2, q), b in bu.items() if u2 == u and (q, s) in ppos}, \"<=\", kv) for (u, s), kv in cap.items()]\n for s in F:\n  w0 = s if s in IS else tr[s]\n  for c in CT[tr[s]]:\n   mb = {N[0, q, s]: io[w0, c, q] for q, s2 in ppos if s2 == s and io.get((w0, c, q))}\n   for c2, u, v in X:\n    if c2 == c and (u == s or v == s):\n     w = (ls[c] if v == s else 0) - (u == s)\n     if w: mb[N[1, c, u, v]] = w\n   for k, v in ((2, 1), (3, 1), (4, -1)):\n    if (k, c, s) in N: mb[N[k, c, s]] = v\n   if mb: rows.append((mb, \">=\", 0))\n for c in CF:\n  rc, a0 = (\"rebars\", rsh[c] * ad[\"rebars\"]) if rsh[c] else (c, ad[c])\n  rows += [({**{N[1, c, s, j]: 1 for c2, s in EX if c2 == c}, N[3, c, j]: 1}, \">=\", a0 * rg.get((rc, j), 0) / p[\"pscale\"]) for j in J] + [({N[4, c2, s]: 1 for c2, s in EX if c2 == c}, \"<=\", p[\"emax\"])]\n ps_p, PK = [s for s in IS if (\"pellets\", s) in posn], \"pellets\"\n rows += [({N[4, c, s]: 1 for c, s in EX}, \"<=\", p[\"etot\"])] + [({N[1, PK, \"penacol\", s]: 1 for s in ps_p if own[s] == o}, \"<=\", sh0 * cap[\"pellet\", \"penacol\"]) for o, sh0 in osh.items()] + [({N[1, PK, \"alzada\", s]: 1 for s in ps_p if \"isex\" in fl[s]}, \"=\", 0)]\n return {\"variables\": [{\"name\": N[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": hi} for k, hi, _ in sp], \"objective\": {\"sense\": \"min\", \"coefficients\": {N[k]: v / p[\"scale\"] for k, _, v in sp if v}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "Schedule production, domestic purchases, shipments, imports, and exports across mines, raw-material plants, steel mills, and markets to meet finished steel demand at minimum cost.\n\nUnit capacity is cap times util and rmult. Each facility tier (mine, raw, mill) handles tier commodities (cm, cr, all) using processes whose scope matches tier (or site at mills). A process is active if every required unit has capacity at the site and I/O val is nonzero on res at mines or some tier commodity elsewhere; active processes with positive or negative val define what the site produces or consumes. Shipments link origins producing a commodity to markets (from mills on cf) or consuming facilities: mine to raw (cmr) or mill (cms) via link_com (* for all cm, plus non-imres mines to mills), raw to mill (crs), and mill to mill (css), with facility arrivals scaled by loss. Freight at positive distance d (symmetric mill-to-mill km, min of gulf and pac for trade; zero at zero distance) is rf + rk·d to facilities and mill imports, and ff + fk·d to markets, market imports, and exports.\n\nFinished (cf) market demand—met by shipments plus imports—equals net demand (dem minus semi, or rsh of rebars net demand when rsh is positive) times regional pct (rebars pct when rsh is positive) over pscale. Consuming raw plants and mills buy domestic craw (zero upper bound under u0), consuming mills import crv (zero under v0), and producing mills export cf within per-product emax and total etot limits. Penacol pellets to each owner's mills cannot exceed oshare of penacol pellet capacity, and alzada pellets to isex mills equal zero. Total cost over scale sums mine process cost, craw purchases at pd, freight, and sh times imports at pv minus exports at efac·pv.\n\nAvailable input files:\n- data/sites.csv (site, tier, util, rmult, owner, oshare, flags, res, gulf, pac); data/parameters.csv (parameter, value).\n- data/commodities.csv (com, groups, loss, pd, pv, rsh, dem, semi); data/regional_demand.csv (com, market, pct).\n- data/io_coeffs.csv (scope, com, proc, val); data/unit_use.csv (unit, proc, val, cost); data/capacities.csv (unit, site, cap); data/distances.csv (origin, dest, km, link_com).\n",
+ "mathematical_model": "Sets\n- F = IM ∪ IR ∪ IS: mine, raw, mill sites, J: markets, owners O on IS (sites.csv)\n- C: commodities, subsets CM, CR, CRAW, CRV, CMR, CMS, CRS, CSS, CF, U0, V0 (commodities.csv); tier sets C_m=CM, C_r=CR, C_s=C\n- K: (u,s) with k_us > 0 (capacities); P_s: processes p at s ∈ F with units ∈ K and active I/O (a_{res(s),p,s} ≠ 0 on IM)\n- P^+_s, P^-_s ⊆ C_{t(s)}: a_cps > 0 or < 0; X: (c,u,v) on IM→IR (CMR, link_com), IM→IS (CMS, link_com∪non-imres), IR→IS (CRS), IS→IS (CSS), IS→J (CF)\n- UD: (c,s) ∈ CRAW×(IR∪IS), c ∈ P^-_s; VI: (c,s) ∈ CRV×IS (c ∈ P^-_s) ∪ CF×J; EX: (c,s) ∈ CF×IS, c ∈ P^+_s\n\nParameters\n- k_us = cap·util·rmult, pct_o = oshare (capacities, sites); a_cps (io_coeffs); b_up, mc_p (unit_use); rg_cj (regional_demand)\n- ls_c, pd_c, pv_c, pe_c = efac·pv_c, rsh_c, n_c = dem_c − semi_c (commodities); emax, etot, sh, U = scale (parameters)\n- d_cj = (rsh_c n_rebars rg_{rebars,j} if rsh_c > 0 else n_c rg_cj) / pscale\n- τ_uv = [km_uv>0](f+g·km_uv), τ^p_d = [sd_d>0](f+g·sd_d) at sd_d = min(gulf, pac): (ff,fk) on J and τ^e_s, (rf,rk) otherwise\n\nVariables\n- z_ps ≥ 0 (P_s); x_cuv ≥ 0 (X); u_cs ≥ 0 (≤0 on U0, UD); v_cd ≥ 0 (≤0 on V0, VI); e_cs ≥ 0 (EX)\n\nObjective\n- min (1/U)[Σ_{IM,P_m} mc_p z_pm + Σ_UD pd_c u_cs + Σ_X τ_uv x_cuv + Σ_VI(τ^p_d+sh·pv_c)v_cd + Σ_EX(τ^e_s−sh·pe_c)e_cs]\n\nConstraints\n- Σ_{P_s} a_cps z_ps + Σ_u ls_c x_cus − Σ_v x_csv + u_cs(UD) + v_cs(VI) − e_cs(EX) ≥ 0 ∀ s ∈ F, c ∈ C_{t(s)}\n- Σ_{P_s} b_up z_ps ≤ k_us ∀ (u,s) ∈ K; Σ_s x_csj + v_cj ≥ d_cj ∀ c ∈ CF, j ∈ J\n- Σ_s e_cs ≤ emax ∀ c ∈ CF; Σ_EX e_cs ≤ etot; Σ_{own=o} x_{pellets,penacol,s} ≤ pct_o k_{pellet,penacol} ∀ o ∈ O; Σ_{isex} x_{pellets,alzada,s} = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 578,
+    "num_constraints": 349,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 27569.59889714957,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 27569.59889714957,
+    "original": 27569.598897149575,
+    "abs_diff": 3.637978807091713e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 652,
+    "model": 958,
+    "code": 2376,
+    "total": 3986
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/capacities.csv": "c2376b0f2f5e1cfc631b3d17b233ed71726c473fa2582846ea4a3768ca453047",
+   "data/commodities.csv": "878e682844b40bf35ceecd0d6e444d760a43dcad176dbaa9f43d1a9dc6831a6f",
+   "data/distances.csv": "a8fba37c45e571ae77585d0369e25e866294caa9b94d57ec82f32f30e919a401",
+   "data/io_coeffs.csv": "7d4e9b8f9c3b638e36e615098b0787b72c87fb0151a1d0bb7f66b8246c8a0e95",
+   "data/parameters.csv": "19474a26c6f7e24e7adfbf46f95b28ac17786d07501a2a5c3e5695c9faba92d0",
+   "data/regional_demand.csv": "7cfb5430aa168c50cbd0b2aab1c1029432cf3dba17392a400a131c117d4d2245",
+   "data/sites.csv": "609cdac22846fa954813736d86069269e392e848113e7080e273c8732fefe1ad",
+   "data/unit_use.csv": "a07fb3c4b0021ebc90ec840b4e02a90ecb0c45c3d6097f5ad6c2ba05689b4d08"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

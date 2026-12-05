@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-aircraft",
+ "source_dataset": "gamslib",
+ "source_id": "aircraft (SEQ=8)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_aircraft.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig, Linear Programming and Extensions, Ch. 28 (1963)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); second solve 'alloc2' (explicit scenario-recourse LP, equivalent to first solve 'alloc1' incremental-demand LP with identical optimal objective 1566.0421891327064). Incompatible zero-capacity aircraft-route entries, zero-probability demand states, and accounting variables oc/bc/phi are omitted/substituted.",
+  "objective": 1566.0421891327064,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: aircraft types\nJ: passenger routes\nA: compatible (aircraft_type, route) pairs\nS: discrete (route, state) demand scenarios",
+  "parameters": "aa_i fleet availability of aircraft type i\nk_j revenue-loss penalty per hundred bumped passengers on route j\nc_ij operating cost and p_ij passenger capacity (hundreds) per aircraft of type i on route j\ndd_jh route demand (hundreds) and lambda_jh scenario probability",
+  "variables": "x_ij >= 0 continuous aircraft of type i assigned to route j\ny_jh >= 0 continuous passenger units boarded and b_jh >= 0 continuous passenger units bumped on route j in demand state h",
+  "objective": "minimize fleet operating cost sum_A c_ij x_ij plus expected passenger-bumping penalty sum_S k_j lambda_jh b_jh",
+  "constraints": "assigned aircraft per type within fleet availability aa_i\nboarded passengers y_jh bounded by route capacity sum_i p_ij x_ij in every scenario\nboarded plus bumped passengers equal scenario demand dd_jh"
+ },
+ "tags": [
+  "aircraft fleet allocation",
+  "two-stage stochastic LP",
+  "uncertain demand",
+  "recourse",
+  "transportation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "air (air03, air04, air05)"
+  ],
+  "verdict": "clear",
+  "note": "Dantzig (1963) 4-type 5-route stochastic fleet allocation LP; MIPLIB air03-05 are binary crew-pairing set-partitioning problems and do not derive from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    aircraft = read_csv(\"data/aircraft.csv\")\n    routes = read_csv(\"data/routes.csv\")\n    ar_rows = read_csv(\"data/aircraft_routes.csv\")\n    sc_rows = read_csv(\"data/demand_scenarios.csv\")\n\n    I = [r[\"aircraft_type\"] for r in aircraft]\n    aa = {r[\"aircraft_type\"]: float(r[\"available\"]) for r in aircraft}\n    k = {r[\"route\"]: float(r[\"bumping_cost_per_unit\"]) for r in routes}\n    A = [(r[\"aircraft_type\"], r[\"route\"]) for r in ar_rows]\n    cost = {(r[\"aircraft_type\"], r[\"route\"]): float(r[\"cost_per_aircraft\"]) for r in ar_rows}\n    cap = {(r[\"aircraft_type\"], r[\"route\"]): float(r[\"passenger_capacity\"]) for r in ar_rows}\n    S = [(r[\"route\"], r[\"state\"]) for r in sc_rows]\n    dd = {(r[\"route\"], r[\"state\"]): float(r[\"demand\"]) for r in sc_rows}\n    lam = {(r[\"route\"], r[\"state\"]): float(r[\"probability\"]) for r in sc_rows}\n\n    x = {(i, j): f\"x[{i},{j}]\" for i, j in A}\n    y = {(j, h): f\"y[{j},{h}]\" for j, h in S}\n    b = {(j, h): f\"b[{j},{h}]\" for j, h in S}\n\n    variables = [{\"name\": x[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i, j in A]\n    variables += [{\"name\": y[j, h], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j, h in S]\n    variables += [{\"name\": b[j, h], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j, h in S]\n\n    obj = {x[i, j]: cost[i, j] for i, j in A}\n    obj.update({b[j, h]: k[j] * lam[j, h] for j, h in S})\n\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"ab[{i}]\", \"coefficients\": {x[ii, j]: 1 for ii, j in A if ii == i}, \"sense\": \"<=\", \"rhs\": aa[i]})\n    for j, h in S:\n        coef = {x[i, jj]: -cap[i, jj] for i, jj in A if jj == j}\n        coef[y[j, h]] = 1\n        constraints.append({\"name\": f\"yd[{j},{h}]\", \"coefficients\": coef, \"sense\": \"<=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"bd[{j},{h}]\", \"coefficients\": {y[j, h]: 1, b[j, h]: 1}, \"sense\": \"=\", \"rhs\": dd[j, h]})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "An airline allocates its fleet across passenger routes before realizing uncertain route demands. Each aircraft type has a limited number of aircraft available and can operate only a compatible subset of routes. Assigning one aircraft of a given type to a compatible route incurs a fixed operating cost (in thousands of dollars) and provides a fixed passenger capacity (measured in hundreds of passengers) over the planning period. Aircraft assignments may be fractional.\n\nOn each route, passenger demand is modeled by a discrete probability distribution over route-specific demand states, with demand also measured in hundreds of passengers. Once the fleet is assigned and a demand state occurs on a route, the number of boarded passenger units cannot exceed the total capacity provided by the aircraft assigned to that route, and the boarded passenger units plus bumped (unserved) passenger units must equal the route's demand in that state. Every unit (hundred passengers) bumped on a route incurs a route-specific lost-revenue penalty (in thousands of dollars per hundred passengers bumped), weighted by the probability of that demand state.\n\nDecide the continuous aircraft assignments to compatible routes, together with the boarded and bumped passenger quantities in each route demand state, to minimize total expected cost (operating cost plus expected bumping penalty, in thousands of dollars).\n\nAvailable input files (paths relative to working directory):\n- data/aircraft.csv — one row per aircraft type. Columns: aircraft_type, available.\n- data/routes.csv — one row per route. Columns: route, bumping_cost_per_unit (thousand dollars per hundred passengers bumped).\n- data/aircraft_routes.csv — one row per compatible (aircraft_type, route) pair. Columns: aircraft_type, route, cost_per_aircraft (thousand dollars), passenger_capacity (hundreds of passengers).\n- data/demand_scenarios.csv — one row per route demand state. Columns: route, state, demand (hundreds of passengers), probability.\n",
+ "mathematical_model": "Sets\n- I: aircraft types (data/aircraft.csv: aircraft_type)\n- J: routes (data/routes.csv: route)\n- A ⊆ I × J: compatible (aircraft_type, route) pairs (data/aircraft_routes.csv: aircraft_type, route)\n- S: route demand scenarios (j, h) (data/demand_scenarios.csv: route, state)\n\nParameters\n- aa_i: available aircraft of type i (aircraft.csv: available)\n- k_j: lost-revenue cost per unit bumped on route j, in $1000 per 100 passengers (routes.csv: bumping_cost_per_unit)\n- c_ij: operating cost per aircraft of type i on route j, in $1000 (aircraft_routes.csv: cost_per_aircraft), ∀ (i, j) ∈ A\n- p_ij: passenger capacity per aircraft of type i on route j, in 100 passengers (aircraft_routes.csv: passenger_capacity), ∀ (i, j) ∈ A\n- dd_jh: passenger demand on route j in state h, in 100 passengers (demand_scenarios.csv: demand), ∀ (j, h) ∈ S\n- λ_jh: probability of demand state h on route j (demand_scenarios.csv: probability), ∀ (j, h) ∈ S\n\nVariables\n- x_ij ≥ 0, continuous: number of aircraft of type i assigned to route j, ∀ (i, j) ∈ A\n- y_jh ≥ 0, continuous: passenger units (100s) boarded on route j in state h, ∀ (j, h) ∈ S\n- b_jh ≥ 0, continuous: passenger units (100s) bumped on route j in state h, ∀ (j, h) ∈ S\n\nObjective\n- min Σ_{(i,j)∈A} c_ij · x_ij + Σ_{(j,h)∈S} k_j · λ_jh · b_jh\n\nConstraints\n- Fleet availability: Σ_{j:(i,j)∈A} x_ij ≤ aa_i, ∀ i ∈ I\n- Route capacity in state: y_jh − Σ_{i:(i,j)∈A} p_ij · x_ij ≤ 0, ∀ (j, h) ∈ S\n- Demand balance in state: y_jh + b_jh = dd_jh, ∀ (j, h) ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 57,
+    "num_constraints": 44,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1566.0421891327064,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1566.0421891327064,
+    "original": 1566.0421891327064,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 504,
+    "model": 616,
+    "code": 984,
+    "total": 2104
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/aircraft.csv": "f340bbd60945095fd43f280e7fde42fe033586a7316ed03919f9ee9096f71057",
+   "data/aircraft_routes.csv": "9a9914eefe7a1c3f9fca16eb90417510b10693ab7c1614c898bdec8ec5276268",
+   "data/demand_scenarios.csv": "fc7416de9d2dac97f5603783cebe2b9e5c9da07b45b504cdbaee62c1730f40ce",
+   "data/routes.csv": "9eb72a5094fd4c6e34a7e1af2735e7c1e55afa25d893a544b1cf8e9bffd9e2fa"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

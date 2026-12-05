@@ -1,0 +1,87 @@
+{
+ "case_id": "gamslib-whouse",
+ "source_dataset": "gamslib",
+ "source_id": "whouse (SEQ=4)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_whouse.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig, Linear Programming and Extensions, Ch. 3.6 (1963)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model 'swp' minimizing total net cost. Accounting variable cost is substituted directly into the objective.",
+  "objective": -600.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: ordered quarterly trading periods",
+  "parameters": "p_t: quarterly commodity purchase and selling price per unit\ni_t: exogenous initial stock inflow entering at quarter t\nc_s: per-unit quarterly warehouse storage cost\nK: maximum warehouse stocking capacity",
+  "variables": "0 <= stock_t <= K continuous ending commodity stock held in quarter t for all t in T\nsell_t >= 0 continuous commodity units sold in quarter t for all t in T\nbuy_t >= 0 continuous commodity units purchased in quarter t for all t in T",
+  "objective": "minimize total net trading and storage cost sum_{t in T} (p_t (buy_t - sell_t) + c_s stock_t)",
+  "constraints": "quarterly inventory conservation balance: stock_t = stock_{t-1} + buy_t - sell_t + i_t for all t in T (with stock_0 = 0)"
+ },
+ "tags": [
+  "warehouse trading",
+  "inventory management",
+  "commodity arbitrage",
+  "multi-period",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dantzig (1963) 4-quarter textbook warehouse problem LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    quarters = read_csv(\"data/quarters.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    T = [r[\"quarter\"] for r in quarters]\n    price = {r[\"quarter\"]: float(r[\"price\"]) for r in quarters}\n    istock = {r[\"quarter\"]: float(r[\"initial_stock\"]) for r in quarters}\n    storecost = params[\"storage_cost\"]\n    storecap = params[\"storage_capacity\"]\n\n    stock = {t: f\"stock[{t}]\" for t in T}\n    sell = {t: f\"sell[{t}]\" for t in T}\n    buy = {t: f\"buy[{t}]\" for t in T}\n\n    variables = [{\"name\": stock[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": storecap} for t in T]\n    variables += [{\"name\": sell[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables += [{\"name\": buy[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n\n    obj = {}\n    for t in T:\n        obj[stock[t]] = storecost\n        obj[buy[t]] = price[t]\n        obj[sell[t]] = -price[t]\n\n    constraints = []\n    for h, t in enumerate(T):\n        coef = {stock[t]: 1.0, buy[t]: -1.0, sell[t]: 1.0}\n        if h > 0:\n            coef[stock[T[h - 1]]] = -1.0\n        constraints.append({\"name\": f\"sb[{t}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": istock[t]})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A warehouse manager trades and stores a single commodity over a sequence of ordered quarters. Each quarter has a known market price per unit (used both for purchasing and for selling the commodity in that quarter) and a specified exogenous initial stock inflow entering the warehouse in that quarter (nonzero in the first quarter).\n\nIn every quarter, the ending stock stored in the warehouse equals the prior quarter's ending stock (zero before the first quarter) plus units bought minus units sold plus that quarter's initial stock inflow. Ending stock stored in any quarter cannot exceed the warehouse's stocking capacity and incurs a uniform per-unit quarterly storage cost. Buying, selling, and stored stock quantities are nonnegative and continuous.\n\nDecide how many units to buy, sell, and hold in storage in each quarter to minimize total net cost (purchase expenditure minus sales revenue plus quarterly storage cost).\n\nAvailable input files (paths relative to working directory):\n- data/quarters.csv — ordered quarterly price and initial stock inflow. Columns: quarter, price, initial_stock.\n- data/parameters.csv — scalar warehouse parameters. Columns: parameter, value. Contains storage_cost and storage_capacity.\n",
+ "mathematical_model": "Sets\n- T: ordered time quarters (data/quarters.csv: quarter), indexed h = 0, …, |T|−1\n\nParameters\n- p_t: commodity unit buying and selling price in quarter t ($/unit, data/quarters.csv: price)\n- i_t: initial stock inflow in quarter t (units, data/quarters.csv: initial_stock)\n- c_s: quarterly storage cost per unit stored ($/unit, data/parameters.csv: storage_cost)\n- K: warehouse stocking capacity (units, data/parameters.csv: storage_capacity)\n\nVariables\n- 0 ≤ stock_t ≤ K, continuous: ending stock stored in quarter t, ∀ t ∈ T\n- sell_t ≥ 0, continuous: units sold in quarter t, ∀ t ∈ T\n- buy_t ≥ 0, continuous: units bought in quarter t, ∀ t ∈ T\n\nObjective\n- min Σ_{t∈T} [p_t · (buy_t − sell_t) + c_s · stock_t]\n\nConstraints\n- Quarterly stock balance: stock_{T[h]} − (stock_{T[h−1]} if h > 0 else 0) − buy_{T[h]} + sell_{T[h]} = i_{T[h]}, ∀ h ∈ {0, …, |T|−1}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 12,
+    "num_constraints": 4,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": -600.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": -600.0,
+    "original": -600.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 295,
+    "model": 351,
+    "code": 567,
+    "total": 1213
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "640b492d43c53c5d618b70d0f88da8c161b289274cdbaed6cb8a91a2e6e07819",
+   "data/quarters.csv": "bd707512e84d9702a35ddbddc31a6183ac483260482679c72c14be8026cb2909"
+  }
+ }
+}

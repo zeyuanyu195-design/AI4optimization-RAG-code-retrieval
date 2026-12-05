@@ -1,0 +1,88 @@
+{
+ "case_id": "miplib_nl-exp-1-500-5-5",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "exp-1-500-5-5",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/exp-1-500-5-5",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 65887.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "P = {1,...,num_products}: distinct products competing for a single shared production resource.\nT = {1,...,num_periods}: consecutive discrete planning periods with terminal period T_end = num_periods.",
+  "parameters": "C_i: per-period production throughput capacity for product i.\nd_{i,t}: customer demand for product i in period t.\nc^{prod}_{i,t}, c^{setup}_{i,t}, c^{hold}_{i,t}, c^{back}_{i,t}: unit production cost, fixed setup cost, unit inventory holding cost, and unit backlog penalty cost for product i in period t.",
+  "variables": "x_{i,t} >= 0 continuous: production quantity of product i in period t.\ny_{i,t} in {0,1}: binary setup indicator for producing product i in period t.\nI_{i,t} >= 0 continuous: ending on-hand inventory of product i in period t.\nB_{i,t} >= 0 continuous: ending unfulfilled backlog of product i in period t.",
+  "objective": "Minimize total production, setup, inventory holding, and backlog penalty cost: sum_{i in P, t in T} (c^{prod}_{i,t} * x_{i,t} + c^{setup}_{i,t} * y_{i,t} + c^{hold}_{i,t} * I_{i,t} + c^{back}_{i,t} * B_{i,t}).",
+  "constraints": "Inventory-backlog flow conservation: (I_{i,t-1} - B_{i,t-1}) + x_{i,t} - d_{i,t} = I_{i,t} - B_{i,t} for all i in P, t in T (with I_{i,0} = B_{i,0} = 0).\nSetup-linked production capacity: x_{i,t} <= C_i * y_{i,t} for all i in P, t in T.\nSingle-item machine exclusivity per period: sum_{i in P} y_{i,t} <= 1 for all t in T.\nZero terminal inventory and zero terminal backlog: I_{i,T_end} = 0 and B_{i,T_end} = 0 for all i in P."
+ },
+ "tags": [
+  "capacitated lot sizing",
+  "single-item per period",
+  "backlogging",
+  "production scheduling",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    par = read_json(\"data/instance.json\")[\"parameters\"]\n    np, nt = int(par[\"num_products\"]), int(par[\"num_periods\"])\n    P, T = list(range(1, np + 1)), list(range(1, nt + 1))\n    cap = {i: float(par[\"capacities\"][i - 1]) for i in P}\n\n    dem = {(int(r[\"product_id\"]), int(r[\"period\"])): float(r[\"demand\"]) for r in read_csv(\"data/demand.csv\")}\n    pc, sc, hc, bc = {}, {}, {}, {}\n    for r in read_csv(\"data/costs.csv\"):\n        k = (int(r[\"product_id\"]), int(r[\"period\"]))\n        pc[k], sc[k], hc[k], bc[k] = float(r[\"production_cost\"]), float(r[\"setup_cost\"]), float(r[\"holding_cost\"]), float(r[\"backlog_cost\"])\n\n    x = {(i, t): f\"x[{i},{t}]\" for i in P for t in T}\n    y = {(i, t): f\"y[{i},{t}]\" for i in P for t in T}\n    inv = {(i, t): f\"inv[{i},{t}]\" for i in P for t in T}\n    back = {(i, t): f\"back[{i},{t}]\" for i in P for t in T}\n\n    variables = (\n        [{\"name\": x[i, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in P for t in T]\n        + [{\"name\": y[i, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in P for t in T]\n        + [{\"name\": inv[i, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in P for t in T]\n        + [{\"name\": back[i, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in P for t in T]\n    )\n\n    obj = {}\n    for i in P:\n        for t in T:\n            obj[x[i, t]] = pc[i, t]\n            obj[y[i, t]] = sc[i, t]\n            obj[inv[i, t]] = hc[i, t]\n            obj[back[i, t]] = bc[i, t]\n\n    constraints = []\n    for i in P:\n        for t in T:\n            co = {x[i, t]: 1.0, inv[i, t]: -1.0, back[i, t]: 1.0}\n            if t > 1:\n                co[inv[i, t - 1]] = 1.0\n                co[back[i, t - 1]] = -1.0\n            constraints.append({\"name\": f\"balance_{i}_{t}\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": dem[i, t]})\n            constraints.append({\"name\": f\"cap_{i}_{t}\", \"coefficients\": {x[i, t]: 1.0, y[i, t]: -cap[i]}, \"sense\": \"<=\", \"rhs\": 0.0})\n    for t in T:\n        constraints.append({\"name\": f\"single_machine_{t}\", \"coefficients\": {y[i, t]: 1.0 for i in P}, \"sense\": \"<=\", \"rhs\": 1.0})\n    for i in P:\n        constraints.append({\"name\": f\"final_inv_{i}\", \"coefficients\": {inv[i, nt]: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"final_back_{i}\", \"coefficients\": {back[i, nt]: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A specialty metallurgy plant schedules production of multiple alloy products on a single furnace across discrete planning periods to minimize total operational expenditure.\n\nBecause of strict purity rules, at most one product may be set up and cast on the furnace in any single period. Setting up product `i` in period `t` incurs a period- and product-specific fixed setup cost and allows continuous production up to product `i`'s per-period throughput capacity (`capacities[i - 1]`), at a unit production cost.\n\nEach product begins prior to period 1 with zero inventory and zero backlog. In every period `t`, net starting position (prior inventory minus prior backlog) plus current production minus period demand equals ending inventory minus ending backlog, where excess units held at the end of period `t` incur a per-unit holding cost and unfulfilled units incur a per-unit backlog penalty cost. By the end of the final planning period, both ending inventory and ending backlog must equal zero for every product. Minimize the sum of production, setup, inventory holding, and backlog penalty costs across all products and periods.\n\nAvailable input files:\n- data/instance.json: `parameters` (`num_products`, `num_periods`, `capacities` list ordered by `product_id` 1..`num_products`) and `files`.\n- data/demand.csv: product_id, period, demand.\n- data/costs.csv: product_id, period, production_cost, setup_cost, holding_cost, backlog_cost.\n",
+ "mathematical_model": "Sets\n- P = {1, ..., num_products}: alloy products (data/instance.json: parameters.num_products)\n- T = {1, ..., num_periods}: planning periods, with final period T_end = num_periods (data/instance.json: parameters.num_periods)\n\nParameters\n- C_i: per-period production capacity of product i (data/instance.json: parameters.capacities[i-1])\n- d_{i,t}: demand of product i in period t (data/demand.csv: demand)\n- c^{prod}_{i,t}, c^{setup}_{i,t}, c^{hold}_{i,t}, c^{back}_{i,t}: unit production, fixed setup, unit inventory holding, and unit backlog costs for product i in period t (data/costs.csv: production_cost, setup_cost, holding_cost, backlog_cost)\n\nVariables\n- x_{i,t} >= 0, continuous: quantity of product i produced in period t, for all i in P, t in T\n- y_{i,t} in {0, 1}, binary: 1 if product i is set up in period t, for all i in P, t in T\n- I_{i,t} >= 0, continuous: ending inventory of product i in period t, for all i in P, t in T\n- B_{i,t} >= 0, continuous: ending backlog of product i in period t, for all i in P, t in T\n\nObjective\n- min sum_{i in P} sum_{t in T} (c^{prod}_{i,t} * x_{i,t} + c^{setup}_{i,t} * y_{i,t} + c^{hold}_{i,t} * I_{i,t} + c^{back}_{i,t} * B_{i,t})\n\nConstraints\n- Period-1 balance: x_{i,1} - I_{i,1} + B_{i,1} = d_{i,1}, for all i in P\n- Multi-period balance: I_{i,t-1} - B_{i,t-1} + x_{i,t} - I_{i,t} + B_{i,t} = d_{i,t}, for all i in P, t in T \\ {1}\n- Setup capacity: x_{i,t} - C_i * y_{i,t} <= 0, for all i in P, t in T\n- Single-item furnace: sum_{i in P} y_{i,t} <= 1, for all t in T\n- Terminal clearance: I_{i,T_end} = 0 and B_{i,T_end} = 0, for all i in P\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1000,
+    "num_constraints": 560,
+    "num_integer": 250
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 65887.0,
+    "elapsed_seconds": 2.46,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 65887.0,
+    "original": 65887.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 380,
+    "model": 708,
+    "code": 1142,
+    "total": 2230
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/costs.csv": "701b4c1f905a630740eaa03ae203617cd3a5ed04b5969a7642ff7722a111bbdd",
+   "data/demand.csv": "481f64164cdb23750b4c19825983f0d24ed1e033a8c6c5e8861896b5a8aa2010",
+   "data/instance.json": "db4fae3d4ec6aabca3bf0b2c5174fb3756eafe528e0e93d749a1c0291324e7ab"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

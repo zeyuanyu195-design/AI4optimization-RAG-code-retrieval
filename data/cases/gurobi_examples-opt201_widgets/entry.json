@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-opt201_widgets",
+ "source_dataset": "gurobi_examples",
+ "source_id": "optimization201/Modeling_Session_1/completed_modeling1.ipynb (Part 1 minimum-shipment MILP m, C=30)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/optimization201/Modeling_Session_1",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license) with MIPGap=0 -> 1748.42 on Part 1's main minimum-shipment-threshold MILP m (solved identically in cells 8, 11, and 13 via Big-M, indicator constraints, and semi-continuous variables; baseline LP = 1704.89; Part 2 demonstrates smaller facility-opening tutorial variants m2); verified identically via highspy on exported MPS -> 1748.42 (original/gurobi_log.txt, original/run_summary.json, original/widgets_min_ship.mps)",
+  "objective": 1748.42,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "P: widget production facilities\nD: regional distribution hubs",
+  "parameters": "m_p: maximum production capacity at facility p in P\nn_d: widget demand forecast at hub d in D\nc_{p,d}: unit shipping cost from facility p to hub d\nalpha: minimum required fraction of m_p that each facility must produce\nC: minimum positive shipment quantity required on any used (p, d) lane",
+  "variables": "x_{p,d} >= 0 continuous: widgets produced at facility p and shipped to hub d, for all p in P, d in D\nz_{p,d} in {0, 1} binary: 1 if lane (p, d) is inactive (x_{p,d} = 0) and 0 if active (x_{p,d} >= C), for all p in P, d in D",
+  "objective": "minimize total widget shipping cost sum_{p in P} sum_{d in D} c_{p,d} * x_{p,d}",
+  "constraints": "facility output upper and lower bounds: alpha * m_p <= sum_{d in D} x_{p,d} <= m_p for all p in P\ndistribution hub demand: sum_{p in P} x_{p,d} >= n_d for all d in D\nsemi-continuous shipment threshold via big-M: x_{p,d} <= m_p * (1 - z_{p,d}) and x_{p,d} + C * z_{p,d} >= C for all p in P, d in D"
+ },
+ "tags": [
+  "transportation",
+  "production-distribution",
+  "minimum shipment quantity",
+  "semi-continuous variables",
+  "disjunctive big-M",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "ran12x21",
+   "ran13x13"
+  ],
+  "verdict": "clear",
+  "note": "5-facility, 6-hub widget distribution MILP with semi-continuous minimum shipment threshold from Gurobi Optimization 201 Session 1; standard network/lot-threshold mechanism only, unrelated to MIPLIB-NL test instances"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    fac_rows = read_csv(\"data/facilities.csv\")\n    hub_rows = read_csv(\"data/hubs.csv\")\n    cost_rows = read_csv(\"data/cost.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    frac = par[\"min_prod_fraction\"]\n    c_min = par[\"min_shipment\"]\n\n    P = [r[\"production\"] for r in fac_rows]\n    m_p = {r[\"production\"]: float(r[\"max_production\"]) for r in fac_rows}\n    D = [r[\"distribution\"] for r in hub_rows]\n    n_d = {r[\"distribution\"]: float(r[\"demand\"]) for r in hub_rows}\n    tc = {(r[\"production\"], r[\"distribution\"]): float(r[\"cost\"]) for r in cost_rows}\n\n    x = {(p, d): f\"prod_ship[{p},{d}]\" for p in P for d in D}\n    z = {(p, d): f\"min_distribution[{p},{d}]\" for p in P for d in D}\n\n    V = [{\"name\": x[p, d], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for p in P for d in D]\n    V += [{\"name\": z[p, d], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for p in P for d in D]\n\n    obj = {x[p, d]: tc[p, d] for p in P for d in D}\n\n    cons = []\n    for p in P:\n        row = {x[p, d]: 1.0 for d in D}\n        cons.append({\"name\": f\"can_produce[{p}]\", \"coefficients\": row, \"sense\": \"<=\", \"rhs\": m_p[p]})\n        cons.append({\"name\": f\"must_produce[{p}]\", \"coefficients\": row.copy(), \"sense\": \">=\", \"rhs\": frac * m_p[p]})\n    for d in D:\n        cons.append({\"name\": f\"meet_demand[{d}]\", \"coefficients\": {x[p, d]: 1.0 for p in P}, \"sense\": \">=\", \"rhs\": n_d[d]})\n    for p in P:\n        for d in D:\n            cons.append({\"name\": f\"min_ship1[{p},{d}]\", \"coefficients\": {x[p, d]: 1.0, z[p, d]: m_p[p]}, \"sense\": \"<=\", \"rhs\": m_p[p]})\n            cons.append({\"name\": f\"min_ship2[{p},{d}]\", \"coefficients\": {x[p, d]: 1.0, z[p, d]: c_min}, \"sense\": \">=\", \"rhs\": c_min})\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": cons}\n",
+ "description": "A manufacturing company produces widgets across several production facilities and ships them directly to regional distribution hubs to satisfy local demand forecasts at minimum transportation cost. Each facility `p` has a maximum production capacity `max_production` and must also produce at least a fixed fraction `min_prod_fraction` of its maximum capacity over the planning period. Each distribution hub `d` requires total incoming shipments of at least its forecast `demand`. Shipping one widget from facility `p` to hub `d` incurs unit transportation cost `cost`.\n\nTo avoid impractical tiny deliveries, every facility-to-hub lane is subject to a minimum positive shipment lot size `min_shipment`: if any widgets are shipped from facility `p` to hub `d`, the shipment quantity must be at least `min_shipment` units, whereas otherwise the shipment on that lane must be zero. Using a binary lane-skipping indicator `z[p,d]` for each pair `(p, d)`, this semi-continuous condition is enforced via `x[p,d] <= max_production[p] * (1 - z[p,d])` and `x[p,d] + min_shipment * z[p,d] >= min_shipment`.\n\nDetermine the non-negative shipment quantities and binary lane indicators across all facility-hub pairs to minimize total transportation cost.\n\nAvailable input files (paths relative to working directory):\n- data/facilities.csv — production facilities and upper output limits. Columns: production, max_production.\n- data/hubs.csv — distribution hubs and demand requirements. Columns: distribution, demand.\n- data/cost.csv — unit shipping cost for every facility-hub lane. Columns: production, distribution, cost.\n- data/parameters.csv — scalar parameters (parameter, value): min_prod_fraction, min_shipment.\n",
+ "mathematical_model": "Sets\n- P: widget production facilities (data/facilities.csv: production)\n- D: regional distribution hubs (data/hubs.csv: distribution)\n\nParameters\n- m_p: maximum widget output of facility p ∈ P (data/facilities.csv: max_production)\n- n_d: widget demand at distribution hub d ∈ D (data/hubs.csv: demand)\n- c_{p,d}: unit shipping cost from facility p ∈ P to hub d ∈ D (data/cost.csv: cost)\n- α: minimum required production utilization fraction (data/parameters.csv: min_prod_fraction)\n- C: minimum positive shipment threshold per active lane (data/parameters.csv: min_shipment)\n\nVariables\n- x_{p,d} ≥ 0, continuous: widgets produced at facility p and shipped to hub d, ∀ p ∈ P, d ∈ D\n- z_{p,d} ∈ {0, 1}, binary: 1 if lane (p, d) ships zero widgets and 0 if lane (p, d) ships at least C widgets, ∀ p ∈ P, d ∈ D\n\nObjective\n- min Σ_{p∈P} Σ_{d∈D} c_{p,d} · x_{p,d}\n\nConstraints\n- Maximum facility output: Σ_{d∈D} x_{p,d} ≤ m_p, ∀ p ∈ P\n- Minimum facility output: Σ_{d∈D} x_{p,d} ≥ α · m_p, ∀ p ∈ P\n- Hub demand satisfaction: Σ_{p∈P} x_{p,d} ≥ n_d, ∀ d ∈ D\n- Disjunctive lane upper bound: x_{p,d} + m_p · z_{p,d} ≤ m_p, ∀ p ∈ P, d ∈ D\n- Disjunctive minimum shipment lot size: x_{p,d} + C · z_{p,d} ≥ C, ∀ p ∈ P, d ∈ D\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 60,
+    "num_constraints": 76,
+    "num_integer": 30
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1748.42,
+    "elapsed_seconds": 0.02,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1748.42,
+    "original": 1748.42,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 463,
+    "model": 511,
+    "code": 888,
+    "total": 1862
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cost.csv": "a1c13c0b09fb9ab6bd0c247ac153444758fe8104f58e05dffb6fc9f550a3750f",
+   "data/facilities.csv": "f73f395d49f9f6c08ab7c05c9ee7de9928592c27471c6d8e8b352d17dcd63cdc",
+   "data/hubs.csv": "10350406b1db4c022cd2330eedfe61575828171eb782b26352419575ce6eafb2",
+   "data/parameters.csv": "eaedfc38e8bbb75379ae8d67bdd0651cee07612b0009e079d82df324f80f3aac"
+  }
+ }
+}

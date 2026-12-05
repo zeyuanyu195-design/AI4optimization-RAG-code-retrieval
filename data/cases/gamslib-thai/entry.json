@@ -1,0 +1,89 @@
+{
+ "case_id": "gamslib-thai",
+ "source_dataset": "gamslib",
+ "source_id": "thai (SEQ=98)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_thai.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Choypeng, Puakpong & Rosenthal, Interfaces 16(4), 1986",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optcr=0; single solve 'thainavy' (MIP)",
+  "objective": 211.111,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: recruitment ports\nJ: candidate multi-stop voyages\nK: ship classes\nP_j ports on voyage j\nSC port/class access\nVC feasible voyage/class pairs where the class can enter every port of the voyage",
+  "parameters": "d_i recruits waiting at port i\nq_k ship capacity in men\nn_k ships of class k\nL_j voyage distance\nw1, w2, w3 weights for number of sailings, ship distance and personnel distance",
+  "variables": "z_jk integer number of sailings of voyage j by class k (0..n_k)\ny_jki >= 0 men picked up at port i on voyage j by class k",
+  "objective": "minimize weighted sum of sailings, ship-miles (L_j z_jk) and man-miles (L_j y_jki)",
+  "constraints": "all recruits at each port picked up\nmen loaded on a voyage/class <= q_k z_jk\ntotal sailings per class <= fleet size n_k"
+ },
+ "tags": [
+  "ship routing",
+  "personnel transport",
+  "voyage selection",
+  "fleet assignment",
+  "general integer",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "small Thai navy recruitment routing model (Interfaces 1986); route-selection with capacity resembles generic covering/fleet assignment, no MIPLIB-NL family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    ports = read_csv(\"data/ports.csv\")\n    classes = read_csv(\"data/ship_classes.csv\")\n    voyages = read_csv(\"data/voyages.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    w1 = params[\"weight_ship_voyages\"]\n    w2 = params[\"weight_ship_distance\"]\n    w3 = params[\"weight_personnel_distance\"]\n    I = [r[\"port\"] for r in ports]\n    K = [r[\"ship_class\"] for r in classes]\n    J = [r[\"voyage\"] for r in voyages]\n    dem = {r[\"port\"]: float(r[\"men_to_transport\"]) for r in ports}\n    cap = {r[\"ship_class\"]: float(r[\"capacity_men\"]) for r in classes}\n    avail = {r[\"ship_class\"]: float(r[\"ships_available\"]) for r in classes}\n    dist = {r[\"voyage\"]: float(r[\"distance\"]) for r in voyages}\n    visits = {j: [] for j in J}\n    for r in read_csv(\"data/voyage_ports.csv\"):\n        visits[r[\"voyage\"]].append(r[\"port\"])\n    sc = set((r[\"port\"], r[\"ship_class\"]) for r in read_csv(\"data/port_ship_capability.csv\"))\n    VC = [(j, k) for j in J for k in K if all((i, k) in sc for i in visits[j])]\n\n    variables = []\n    obj = {}\n    for (j, k) in VC:\n        z = f\"z[{j},{k}]\"\n        variables.append({\"name\": z, \"type\": \"integer\", \"lb\": 0, \"ub\": avail[k]})\n        obj[z] = w1 + w2 * dist[j]\n        for i in visits[j]:\n            y = f\"y[{j},{k},{i}]\"\n            variables.append({\"name\": y, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[y] = w3 * dist[j]\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"demand[{i}]\", \"coefficients\": {f\"y[{j},{k},{i}]\": 1 for (j, k) in VC if i in visits[j]}, \"sense\": \">=\", \"rhs\": dem[i]})\n    for (j, k) in VC:\n        coef = {f\"y[{j},{k},{i}]\": 1 for i in visits[j]}\n        coef[f\"z[{j},{k}]\"] = -cap[k]\n        constraints.append({\"name\": f\"voycap[{j},{k}]\", \"coefficients\": coef, \"sense\": \"<=\", \"rhs\": 0})\n    for k in K:\n        constraints.append({\"name\": f\"shiplim[{k}]\", \"coefficients\": {f\"z[{j},{kk}]\": 1 for (j, kk) in VC if kk == k}, \"sense\": \"<=\", \"rhs\": avail[k]})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "The navy must bring newly recruited personnel from several coastal ports to its training center. Each port has a known number of recruits waiting to be picked up. Transport is done by ships of several classes; each class has a passenger capacity (in men) and a limited number of ships available.\n\nA fixed catalogue of candidate voyages is given. Each voyage leaves the training center, visits a specific set of one or more ports, and returns; its round-trip distance is known. Not every ship class can enter every port: a ship class may perform a voyage only if it is able to call at every port on that voyage.\n\nDecide how many times each feasible (voyage, ship class) combination is sailed (a whole number) and how many recruits are picked up at each port on each sailed voyage, such that:\n- all recruits waiting at every port are picked up;\n- on each voyage/ship-class combination, the total number of men picked up over all ports of the voyage does not exceed the ship capacity times the number of times that combination is sailed;\n- for each ship class, the total number of voyages assigned to that class does not exceed the number of ships of that class available.\n\nThe objective is a weighted sum of three terms, to be minimized: the total number of voyages sailed (first weight), the total distance sailed by the ships (second weight times voyage distance per sailing), and the total personnel-distance, i.e. men picked up on a voyage times the voyage distance (third weight).\n\nAvailable input files (paths relative to working directory):\n- data/ports.csv — one row per port. Columns: port, men_to_transport.\n- data/ship_classes.csv — one row per ship class. Columns: ship_class, capacity_men, ships_available.\n- data/port_ship_capability.csv — one row per (port, ship class) pair where the class can call at the port. Columns: port, ship_class.\n- data/voyages.csv — one row per candidate voyage. Columns: voyage, distance.\n- data/voyage_ports.csv — one row per port visited by a voyage. Columns: voyage, port.\n- data/parameters.csv — scalar weights. Columns: parameter, value. Contains weight_ship_voyages, weight_ship_distance, weight_personnel_distance.\n",
+ "mathematical_model": "Sets\n- I: ports (ports.csv: port)\n- J: candidate voyages (voyages.csv: voyage)\n- K: ship classes (ship_classes.csv: ship_class)\n- P_j ⊆ I: ports visited by voyage j (voyage_ports.csv)\n- SC ⊆ I×K: class k can call at port i (port_ship_capability.csv)\n- VC = {(j,k) : (i,k) ∈ SC ∀ i ∈ P_j}: feasible voyage/class combinations (derived)\n\nParameters\n- d_i: men waiting at port i (ports.csv: men_to_transport)\n- q_k: capacity of a class-k ship in men (ship_classes.csv: capacity_men)\n- n_k: number of class-k ships (ship_classes.csv: ships_available)\n- L_j: distance of voyage j (voyages.csv: distance)\n- w1, w2, w3: objective weights (parameters.csv: weight_ship_voyages, weight_ship_distance, weight_personnel_distance)\n\nVariables\n- z_jk ∈ {0,…,n_k} integer: number of times voyage j is sailed by a class-k ship, ∀ (j,k) ∈ VC\n- y_jki ≥ 0, continuous: men picked up at port i on voyage j by class k, ∀ (j,k) ∈ VC, i ∈ P_j\n\nObjective\n- min w1·Σ_{(j,k)∈VC} z_jk + w2·Σ_{(j,k)∈VC} L_j·z_jk + w3·Σ_{(j,k)∈VC} Σ_{i∈P_j} L_j·y_jki\n\nConstraints\n- Demand: Σ_{(j,k)∈VC : i∈P_j} y_jki ≥ d_i, ∀ i ∈ I\n- Voyage capacity: Σ_{i∈P_j} y_jki ≤ q_k·z_jk, ∀ (j,k) ∈ VC\n- Fleet limit: Σ_{j:(j,k)∈VC} z_jk ≤ n_k, ∀ k ∈ K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 68,
+    "num_constraints": 30,
+    "num_integer": 23
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 211.111,
+    "elapsed_seconds": 0.04,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 211.111,
+    "original": 211.111,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 559,
+    "model": 561,
+    "code": 982,
+    "total": 2102
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "6da312cf4c329b667a1fe9cf1e035500b118619f675d1e55a0a5db2dcbc1b9b2",
+   "data/port_ship_capability.csv": "9fa18b283ee198f2563e55ef415ebf31d5065de22e4c5412794e8066b7f01800",
+   "data/ports.csv": "d3d13b75a85be6ddc1bcfd7f58b525f70d0e6b7a95a5603c5fa12f6d65589e64",
+   "data/ship_classes.csv": "f26e49295fb753077f5f00800695e3d5c70ed33506d00fad4e5c475e0a97b257",
+   "data/voyage_ports.csv": "e0464daffbe80cffcd442956a73f82f8677cb92afe9836a631f7701fc5d4dca8",
+   "data/voyages.csv": "748e448ec54111f0c02906350dfcda567274acb67386b34c13c0f870b9bb626c"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

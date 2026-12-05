@@ -1,0 +1,88 @@
+{
+ "case_id": "gamslib-cube",
+ "source_dataset": "gamslib",
+ "source_id": "cube (SEQ=42)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_cube.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: H. P. Williams, Experiments in the Formulation of Integer Programming Problems, Mathematical Programming Study 2 (1974)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single MIP solve 'cube' minimizing monochromatic line count num (defining variable num substituted directly into objective)",
+  "objective": 4.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "X: ordered coordinate labels along each axis of the cube\nD: line traversal directions {incr, decr}\nB: lower and upper monochromatic bound types\nLD: set of all axis-aligned, planar-diagonal, and space-diagonal lines across the cube",
+  "parameters": "ls_b: sign (+1 or -1) on line ball sum for bound b in B\nlr_b: right-hand-side threshold for bound b in B\nN_black = floor(|X|^3 / 2): required total number of black balls placed in the cube",
+  "variables": "core_{x,y,z} binary: 1 if cell (x, y, z) receives a black ball and 0 if white, for all x, y, z in X\nline_l >= 0 continuous: monochromatic indicator for line l in LD",
+  "objective": "minimize total number of monochromatic lines sum_{l in LD} line_l",
+  "constraints": "total black balls: sum_{x,y,z in X} core_{x,y,z} = floor(|X|^3 / 2)\nmonochromatic line bounds: ls_b * sum_{k=1..|X|} core_{cell(l,k)} - line_l <= lr_b for all l in LD, b in B"
+ },
+ "tags": [
+  "combinatorial optimization",
+  "3D tic-tac-toe",
+  "noughts and crosses",
+  "hypergraph coloring",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "H. P. Williams (1974) 3x3x3 noughts-and-crosses MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    X = [r[\"label\"] for r in read_csv(\"data/coordinates.csv\")]\n    D = [r[\"direction\"] for r in read_csv(\"data/directions.csv\")]\n    bounds = read_csv(\"data/bounds.csv\")\n\n    n = len(X)\n    inc, dec = D[0], D[1]\n    n_black = (n ** 3) // 2\n\n    LD = []\n    for y in X:\n        for z in X:\n            LD.append((inc, y, z))\n    for x in X:\n        for z in X:\n            LD.append((x, inc, z))\n    for x in X:\n        for y in X:\n            LD.append((x, y, inc))\n    for d in D:\n        for z in X:\n            LD.append((inc, d, z))\n    for x in X:\n        for d in D:\n            LD.append((x, inc, d))\n    for d in D:\n        for y in X:\n            LD.append((d, y, inc))\n    for d in D:\n        for dp in D:\n            LD.append((inc, d, dp))\n\n    core = {(x, y, z): f\"core[{x},{y},{z}]\" for x in X for y in X for z in X}\n    ln = {l: f\"line[{l[0]},{l[1]},{l[2]}]\" for l in LD}\n\n    variables = [{\"name\": core[x, y, z], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for x in X for y in X for z in X]\n    variables += [{\"name\": ln[l], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for l in LD]\n\n    objective = {\"sense\": \"min\", \"coefficients\": {ln[l]: 1.0 for l in LD}, \"constant\": 0}\n    constraints = [{\n        \"name\": \"nbb\",\n        \"coefficients\": {core[x, y, z]: 1.0 for x in X for y in X for z in X},\n        \"sense\": \"=\",\n        \"rhs\": float(n_black),\n    }]\n\n    for l in LD:\n        s1, s2, s3 = l\n        cells = []\n        for k in range(n):\n            c1 = X[k] if s1 == inc else (X[n - 1 - k] if s1 == dec else s1)\n            c2 = X[k] if s2 == inc else (X[n - 1 - k] if s2 == dec else s2)\n            c3 = X[k] if s3 == inc else (X[n - 1 - k] if s3 == dec else s3)\n            cells.append(core[c1, c2, c3])\n        for r in bounds:\n            bname, sgn, rhs = r[\"bound\"], float(r[\"sign\"]), float(r[\"rhs\"])\n            coef = {c: sgn for c in cells}\n            coef[ln[l]] = -1.0\n            constraints.append({\n                \"name\": f\"ldef[{s1},{s2},{s3},{bname}]\",\n                \"coefficients\": coef,\n                \"sense\": \"<=\",\n                \"rhs\": rhs,\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "White and black balls (encoded as 0 and 1) are placed one per cell inside a three-dimensional grid cube whose side coordinates along each axis are indexed by an ordered set of coordinate labels X. Exactly floor(|X|^3 / 2) cells of the cube must contain black balls (value 1), with the remaining cells containing white balls (value 0).\n\nA straight line through the cube spans |X| cells obtained as a parameter k runs over 1, …, |X|, where each of the three axes independently stays fixed at a coordinate label in X, steps forward along X (increasing direction), or steps backward along X (decreasing direction), with at least one axis varying. To enumerate every undirected line exactly once without reversing duplicates, each line is identified by a triple (s_1, s_2, s_3) over X ∪ D (where D contains the increasing and decreasing directions) belonging to one of three geometric classes:\n- axis-aligned lines with one increasing direction and two fixed coordinates: (incr, y, z), (x, incr, z), or (x, y, incr);\n- planar diagonals with one fixed coordinate, one increasing direction, and one direction d ∈ D: (incr, d, z), (x, incr, d), or (d, y, incr);\n- space diagonals across all three axes: (incr, d_1, d_2) for d_1, d_2 ∈ D.\n\nA line is monochromatic if all |X| cells along it have the same color (either all black, sum equal to |X|, or all white, sum equal to 0), enforced via lower and upper signed line-bound inequalities on a nonnegative line indicator variable. Arrange the balls in the cube so that the total number of monochromatic lines is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/coordinates.csv — ordered coordinate labels along each axis of the cube. Columns: label.\n- data/directions.csv — traversal directions (first row increasing, second row decreasing). Columns: direction.\n- data/bounds.csv — monochromatic line-detection inequality signs and right-hand-side offsets. Columns: bound, sign, rhs.\n",
+ "mathematical_model": "Sets\n- X = (x_1, …, x_{|X|}): ordered coordinate labels along each cube axis (data/coordinates.csv: label)\n- D = {incr, decr}: increasing and decreasing line directions (data/directions.csv: direction), with S = X ∪ D\n- B: monochromatic bound types (data/bounds.csv: bound)\n- LD ⊆ S^3: unique line triples {(incr, y, z), (x, incr, z), (x, y, incr) : x, y, z ∈ X} ∪ {(incr, d, z), (x, incr, d), (d, y, incr) : x, y, z ∈ X, d ∈ D} ∪ {(incr, d, d') : d, d' ∈ D}\n\nParameters\n- ls_b: sign multiplier on line cell sum for bound b (bounds.csv: sign), ∀ b ∈ B\n- lr_b: right-hand-side offset for bound b (bounds.csv: rhs), ∀ b ∈ B\n- N_black = ⌊|X|^3 / 2⌋: required total number of black balls (derived from |X|)\n- γ(k, s): coordinate in X at step k ∈ {1, …, |X|} under selector s ∈ S, equal to x_k if s = incr, x_{|X|+1−k} if s = decr, and s if s ∈ X\n\nVariables\n- core_{x,y,z} ∈ {0, 1}, binary: 1 if cell (x, y, z) contains a black ball (0 if white), ∀ x, y, z ∈ X\n- line_{s_1,s_2,s_3} ≥ 0, continuous: indicator equal to 1 when line (s_1, s_2, s_3) is monochromatic, ∀ (s_1, s_2, s_3) ∈ LD\n\nObjective\n- min Σ_{(s_1,s_2,s_3)∈LD} line_{s_1,s_2,s_3}\n\nConstraints\n- Black ball count: Σ_{x∈X} Σ_{y∈X} Σ_{z∈X} core_{x,y,z} = N_black\n- Monochromatic line detection: ls_b · Σ_{k=1}^{|X|} core_{γ(k,s_1), γ(k,s_2), γ(k,s_3)} − line_{s_1,s_2,s_3} ≤ lr_b, ∀ (s_1, s_2, s_3) ∈ LD, b ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 76,
+    "num_constraints": 99,
+    "num_integer": 27
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3.999999999999984,
+    "elapsed_seconds": 0.31,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3.999999999999984,
+    "original": 4.0,
+    "abs_diff": 1.5987211554602254e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 573,
+    "model": 673,
+    "code": 878,
+    "total": 2124
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bounds.csv": "40bf6ec05e668ab9a26e59585059f4bf055eac64a802e6f9cf7dee40703630d6",
+   "data/coordinates.csv": "2c69efef66023646a4fc36dd42af9476e94df49168352041d2eb6481f32a85bd",
+   "data/directions.csv": "f41ce82e67136293c79c55b8999cdca0f715092ebe608bcfa6c6d4a0c233a39b"
+  }
+ }
+}

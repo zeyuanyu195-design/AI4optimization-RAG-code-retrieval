@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-Corporate",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/Corporate/Corporate.py + Corporate.gdx",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/tree/main/models/Corporate",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "Pyomo + HiGHS independent verification of official GAMS/GAMSPy formulation (Corporate.py final integrated TacticalModel with ACTIVE[i]=True, CurrentWeight=1.0, EpsTolerance=0.02, and deterministic GAMS default-seed uniform(1,10) asset weights; 10,000 scenarios exceed GAMS demo license)",
+  "objective": 0.07598721372115098,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "J: broad corporate bond asset classes\nI: individual securities partitioned into broad-class subsets M_j for j in J\nL: equiprobable future return scenarios",
+  "parameters": "u_i: raw index weight of security i, normalized to w_i = u_i / sum_{k in I} u_k, with broad class weights W_j = sum_{i in M_j} w_i\nR_il: return of security i in scenario l\nB_jl = sum_{i in M_j} w_i * R_il: weighted class return in scenario l, and I_l = sum_{j in J} W_j * B_jl: benchmark index return in scenario l\npr_l = 1 / |L|: scenario probability; W_tot: target portfolio weight sum; eps: maximum downside deviation from benchmark",
+  "variables": "x_i >= 0 continuous: portfolio share allocated to security i, for all i in I\nPortRet_l free continuous: realized portfolio return in scenario l, for all l in L",
+  "objective": "maximize expected portfolio return sum_{l in L} pr_l * PortRet_l",
+  "constraints": "budget normalization: sum_{i in I} x_i = W_tot\nportfolio return accounting: PortRet_l - sum_{i in I} R_il * x_i = 0 for all l in L\ndownside benchmark tracking floor: PortRet_l >= I_l - eps for all l in L"
+ },
+ "tags": [
+  "corporate bond indexation",
+  "portfolio optimization",
+  "asset allocation",
+  "downside tracking error",
+  "scenario LP",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) Section 8.3 corporate bond indexation LP over 18 securities and 10,000 scenarios; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    bc, as_, sc, ar, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"broad_classes\", \"assets\", \"scenarios\", \"asset_returns\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    J = [j for (j,) in bc]\n    L = [l for (l,) in sc]\n    I, cl, rw = [], {}, {}\n    for a, c, u in as_:\n        I.append(a)\n        cl[a], rw[a] = c, float(u)\n    ws = sum(rw.values())\n    aw = {a: rw[a] / ws for a in I}\n    bw = {j: sum(aw[a] for a in I if cl[a] == j) for j in J}\n    cw, ep = par[\"current_weight\"], par[\"eps_tolerance\"]\n    pr = 1.0 / len(L)\n\n    X = {a: f\"x[{a}]\" for a in I}\n    P = {l: f\"PortRet[{l}]\" for l in L}\n    p_co = {l: {P[l]: 1.0} for l in L}\n    bar = {(j, l): 0.0 for j in J for l in L}\n    for a, l, v in ar:\n        fv = float(v)\n        if fv:\n            p_co[l][X[a]] = -fv\n            bar[cl[a], l] += aw[a] * fv\n\n    C = \"continuous\"\n    variables = [{\"name\": X[a], \"type\": C, \"lb\": 0, \"ub\": None} for a in I]\n    variables += [{\"name\": P[l], \"type\": C, \"lb\": None, \"ub\": None} for l in L]\n    objective = {\"sense\": \"max\", \"coefficients\": {P[l]: pr for l in L}, \"constant\": 0.0}\n\n    constraints = [{\"name\": \"normal\", \"coefficients\": {X[a]: 1.0 for a in I}, \"sense\": \"=\", \"rhs\": cw}]\n    for l in L:\n        idx_l = sum(bw[j] * bar[j, l] for j in J)\n        constraints.append({\"name\": f\"ret[{l}]\", \"coefficients\": p_co[l], \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"mad[{l}]\", \"coefficients\": {P[l]: 1.0}, \"sense\": \">=\", \"rhs\": idx_l - ep})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An institutional investor constructs an integrated corporate bond index-tracking portfolio across individual securities partitioned into disjoint broad asset classes over a set of equiprobable return scenarios. Each security belongs to one broad asset class and carries a raw index weight; normalizing these raw weights by their sum across all securities yields each security's normalized index weight, and summing normalized security weights within each broad asset class yields that class's broad weight.\n\nUnder every scenario, each broad asset class's weighted return contribution equals the sum over securities in that class of the security's normalized index weight times its scenario return, and the overall benchmark index return in that scenario equals the sum over broad asset classes of the class's broad weight times its weighted return contribution. Each scenario has equal probability equal to the reciprocal of the number of scenarios.\n\nChoose nonnegative portfolio investment fractions across all securities summing to the target total allocation weight, together with unrestricted scenario portfolio return variables defined as the portfolio-weighted sum of security scenario returns, so that in every scenario the portfolio return is at least the benchmark index return minus a downside tolerance, while maximizing expected portfolio return across all scenarios.\n\nAvailable input files:\n- data/broad_classes.csv — broad asset classes: broad_class.\n- data/assets.csv — securities, their broad asset class membership, and raw index weights: asset, broad_class, raw_weight.\n- data/scenarios.csv — return scenarios: scenario.\n- data/asset_returns.csv — security scenario returns (unlisted pairs have zero return): asset, scenario, asset_return.\n- data/parameters.csv — scalar parameters (parameter, value): current_weight, eps_tolerance.\n",
+ "mathematical_model": "Sets\n- J: broad asset classes (data/broad_classes.csv: broad_class)\n- I: individual securities (data/assets.csv: asset), partitioned into broad-class subsets M_j = {i ∈ I : class(i) = j} for j ∈ J (data/assets.csv: broad_class)\n- L: return scenarios (data/scenarios.csv: scenario)\n\nParameters\n- u_i: raw weight of security i (data/assets.csv: raw_weight)\n- w_i = u_i / (Σ_{k∈I} u_k): normalized index weight of security i, ∀ i ∈ I\n- W_j = Σ_{i∈M_j} w_i: broad weight of asset class j, ∀ j ∈ J\n- R_{i,l}: return of security i in scenario l (data/asset_returns.csv: asset_return; 0 if unlisted)\n- B_{j,l} = Σ_{i∈M_j} w_i · R_{i,l}: broad asset class j return contribution in scenario l, ∀ j ∈ J, l ∈ L\n- I_l = Σ_{j∈J} W_j · B_{j,l}: benchmark index return in scenario l, ∀ l ∈ L\n- pr_l = 1 / |L|: equal probability of scenario l, ∀ l ∈ L\n- W_tot, ε: total portfolio allocation weight and downside tracking tolerance (data/parameters.csv: current_weight, eps_tolerance)\n\nVariables\n- x_i ≥ 0, continuous: portfolio fraction invested in security i, ∀ i ∈ I\n- PortRet_l ∈ (−∞, +∞), continuous: portfolio return in scenario l, ∀ l ∈ L\n\nObjective\n- max Σ_{l∈L} pr_l · PortRet_l\n\nConstraints\n- Portfolio normalization: Σ_{i∈I} x_i = W_tot\n- Scenario portfolio return definition: PortRet_l − Σ_{i∈I} R_{i,l} · x_i = 0, ∀ l ∈ L\n- Downside tracking floor: PortRet_l ≥ I_l − ε, ∀ l ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 10018,
+    "num_constraints": 20001,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.07598721372115097,
+    "elapsed_seconds": 0.34,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.07598721372115097,
+    "original": 0.07598721372115098,
+    "abs_diff": 1.3877787807814457e-17
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 423,
+    "model": 557,
+    "code": 732,
+    "total": 1712
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/asset_returns.csv": "b9b2edb7fb4c784d15c2f79b6f21f0bbc4c2c3ff773985d3db35031810a7b6d8",
+   "data/assets.csv": "b9f16de53317c022fe020f8e8e7a04451c3672bf27ba7d904f8a4a8a475b2f59",
+   "data/broad_classes.csv": "18812a1d4c196aa39be945fdb50cb872366df0f44904f7123797f040169109fb",
+   "data/parameters.csv": "2b336a2f876ae35b26c3535451382e32005a122a3e61bde1bbfa7bf979c7be0a",
+   "data/scenarios.csv": "feb083f7d8d6a1b31ff0ede92ece7540cd322c91401d5139d3e9e2bc6c2472a6"
+  }
+ }
+}

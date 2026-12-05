@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-PMU",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/PMU/PMU.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/PMU/PMU.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (GAMS 54.7.0 demo license)",
+  "objective": 4.0,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "B: transmission network buses\nE subseteq B x B: symmetric bus-to-bus connectivity induced by undirected transmission branches",
+  "parameters": "Undirected branch incidence indicator for (i, j) in E (no numerical weights beyond unit PMU count and unit coverage rhs)",
+  "variables": "x_i in {0, 1} binary: 1 if a phasor measurement unit (PMU) is placed at bus i, for all i in B",
+  "objective": "minimize total number of installed PMUs sum_{i in B} x_i",
+  "constraints": "full network observability (dominating set): x_i + sum_{j in B : (i, j) in E} x_j >= 1 for all i in B, ensuring each bus hosts a PMU or borders at least one PMU-equipped neighbor"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "power systems",
+  "PMU placement",
+  "network observability",
+  "dominating set",
+  "set covering",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "v150d30-2hopcds",
+   "seymour1"
+  ],
+  "verdict": "clear",
+  "note": "Soroudi (2017, Ch. 8, Gcode8.1) IEEE 14-bus minimum PMU placement MIP; shares graph dominating-set / set-covering structure only, not the source of any MIPLIB-NL test instance"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    B = [b for (b,) in read_csv_rows(\"data/buses.csv\")[1:]]\n    E = read_csv_rows(\"data/branches.csv\")[1:]\n    cx = {(u, v) for u, v in E} | {(v, u) for u, v in E}\n    x = {b: f\"PMU[{b}]\" for b in B}\n    V = [{\"name\": x[b], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for b in B]\n    C = [\n        {\n            \"name\": f\"obs[{b}]\",\n            \"coefficients\": {x[b]: 1 + int((b, b) in cx), **{x[n]: 1 for n in B if n != b and (b, n) in cx}},\n            \"sense\": \">=\",\n            \"rhs\": 1,\n        }\n        for b in B\n    ]\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": {x[b]: 1 for b in B}, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "An electric power transmission operator plans to install Phasor Measurement Units (PMUs) across the buses of a transmission network without zero-injection buses. Transmission lines connect pairs of buses bidirectionally. Installing a PMU at a bus provides direct voltage and current phasor measurements that make both the host bus itself and every directly connected neighboring bus observable.\n\nDecide at which buses to install PMUs so that every bus in the network is observable—either by hosting a PMU directly or by being adjacent via a transmission line to at least one bus with a PMU—while minimizing the total number of installed PMUs.\n\nAvailable input files:\n- data/buses.csv — network buses. Columns: bus.\n- data/branches.csv — undirected transmission lines connecting pairs of buses. Columns: from_bus, to_bus.\n",
+ "mathematical_model": "Sets\n- B: network buses (data/buses.csv: bus)\n- E ⊆ B × B: symmetric bus adjacency relation constructed from undirected transmission lines (data/branches.csv: from_bus, to_bus), where (i, j) ∈ E iff (i, j) or (j, i) appears in branches.csv\n\nParameters\n- None beyond network topology (B, E)\n\nVariables\n- x_i ∈ {0, 1}, binary: 1 if a PMU is installed at bus i, ∀ i ∈ B\n\nObjective\n- min Σ_{i∈B} x_i\n\nConstraints\n- Bus observability: x_i + Σ_{j∈B : (i,j)∈E} x_j ≥ 1, ∀ i ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 14,
+    "num_constraints": 14,
+    "num_integer": 14
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4.0,
+    "original": 4.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 205,
+    "model": 195,
+    "code": 302,
+    "total": 702
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/branches.csv": "98a97404ba36f8c4dea8dc9930c5bf791086c200e1c56dca8e3624b8652e1547",
+   "data/buses.csv": "a9fb08b7ed7a446113229ab8d45c54cf093b4a5d02f490819b603e1fa26b21cf"
+  }
+ }
+}

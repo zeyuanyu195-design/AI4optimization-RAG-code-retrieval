@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-marilyn",
+ "source_dataset": "gamslib",
+ "source_id": "marilyn (SEQ=193)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_marilyn.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Savant, M., Ask Marilyn, Parade Magazine, May 23, 1988",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model 'm' (defining variable dummy substituted into the objective).",
+  "objective": 36.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "C: eight ordered circles whose 1-based positions index digits 1..8\nNET: symmetric directed adjacency pairs (c, c') between neighboring circles",
+  "parameters": "ord(k) in {1, ..., |C|}: integer digit corresponding to ordinal k\nd_min: minimum absolute difference required between neighboring circles\nM = |C| - 1 + d_min: disjunctive big-M constant",
+  "variables": "x_c in {1, ..., |C|} integer: digit placed in circle c\nll_{c,c'} binary: disjunctive ordering indicator on adjacent pair (c, c') in NET\ny_{c,k} binary: 1 if circle c is assigned digit ord(k)",
+  "objective": "minimize dummy sum of placed digits sum_{c in C} x_c",
+  "constraints": "disjunctive non-serial neighbor separation x_{c'} <= x_c - d_min + M * ll_{c,c'}, x_{c'} >= x_c + d_min - M * ll_{c',c}, and ll_{c,c'} + ll_{c',c} = 1 for all (c, c') in NET\ndigit linking x_c = sum_{k in C} ord(k) * y_{c,k} for all c in C\nbijective permutation assignment sum_{k in C} y_{c,k} = 1 for all c in C and sum_{c in C} y_{c,k} = 1 for all k in C"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "combinatorial puzzle",
+  "all-different permutation",
+  "disjunctive big-M",
+  "graph labeling",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign"
+  ],
+  "verdict": "clear",
+  "note": "Marilyn vos Savant (1988) 8-circle non-consecutive digit placement puzzle MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    C = [r[\"circle\"] for r in read_csv(\"data/circles.csv\")]\n    edge_rows = read_csv(\"data/edges.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    n = len(C)\n    d_min = int(params[\"min_neighbor_diff\"])\n    big_m = n - 1 + d_min\n    ord_val = {c: idx + 1 for idx, c in enumerate(C)}\n\n    raw_pairs = {(r[\"circle1\"], r[\"circle2\"]) for r in edge_rows}\n    NET = [(u, v) for u in C for v in C if (u, v) in raw_pairs or (v, u) in raw_pairs]\n\n    x = {c: f\"x[{c}]\" for c in C}\n    ll = {(u, v): f\"ll[{u},{v}]\" for u, v in NET}\n    y = {(c, k): f\"y[{c},{k}]\" for c in C for k in C}\n\n    variables = [{\"name\": x[c], \"type\": \"integer\", \"lb\": 1, \"ub\": n} for c in C]\n    variables.extend([{\"name\": ll[u, v], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for u, v in NET])\n    variables.extend([{\"name\": y[c, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for c in C for k in C])\n\n    objective = {\"sense\": \"min\", \"coefficients\": {x[c]: 1.0 for c in C}, \"constant\": 0.0}\n\n    constraints = []\n    for u, v in NET:\n        constraints.append({\"name\": f\"less[{u},{v}]\", \"coefficients\": {x[v]: 1.0, x[u]: -1.0, ll[u, v]: -big_m}, \"sense\": \"<=\", \"rhs\": -d_min})\n        constraints.append({\"name\": f\"more[{u},{v}]\", \"coefficients\": {x[v]: 1.0, x[u]: -1.0, ll[v, u]: big_m}, \"sense\": \">=\", \"rhs\": d_min})\n        constraints.append({\"name\": f\"cross[{u},{v}]\", \"coefficients\": {ll[u, v]: 1.0, ll[v, u]: 1.0}, \"sense\": \"=\", \"rhs\": 1.0})\n\n    for c in C:\n        d_coef = {y[c, k]: -ord_val[k] for k in C}\n        d_coef[x[c]] = 1.0\n        constraints.append({\"name\": f\"digit[{c}]\", \"coefficients\": d_coef, \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"rowsum[{c}]\", \"coefficients\": {y[c, k]: 1.0 for k in C}, \"sense\": \"=\", \"rhs\": 1.0})\n\n    for k in C:\n        constraints.append({\"name\": f\"colsum[{k}]\", \"coefficients\": {y[c, k]: 1.0 for c in C}, \"sense\": \"=\", \"rhs\": 1.0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "Consecutive positive integer digits from 1 up to the number of circles must be assigned one-to-one to a network of connected circles so that every digit is used exactly once and every circle receives exactly one digit.\n\nPairs of circles joined by an undirected link in the network are adjacent (the link relation is symmetric in both directions). Whenever two circles are adjacent, the absolute difference between the integer digits placed in them must be at least min_neighbor_diff (so adjacent circles may never contain consecutive digits). Binary orientation indicators on each directed pair of adjacent circles enforce this disjunctive separation via a big-M constant equal to (number of circles - 1 + min_neighbor_diff), while binary circle-to-ordinal assignment variables link each circle's integer digit to its selected ordinal value.\n\nFind a valid digit placement across the circles minimizing the dummy objective given by the sum of all placed circle digits.\n\nAvailable input files (paths relative to working directory):\n- data/circles.csv — ordered circles, whose 1-based row position gives each ordinal digit 1..|C|. Columns: circle.\n- data/edges.csv — undirected adjacency links between circles (symmetrized in both directions). Columns: circle1, circle2.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains min_neighbor_diff.\n",
+ "mathematical_model": "Sets\n- C: ordered circles with 1-based ordinal ord(c) ∈ {1, …, |C|} (data/circles.csv: circle)\n- E_0: listed undirected circle pairs (data/edges.csv: circle1, circle2)\n- NET = {(c, c') ∈ C × C : (c, c') ∈ E_0 ∨ (c', c) ∈ E_0}: symmetric directed adjacency arcs (derived)\n\nParameters\n- d_min: minimum required absolute digit difference between adjacent circles (data/parameters.csv: min_neighbor_diff)\n- M = |C| − 1 + d_min: big-M disjunctive bound on digit differences (derived)\n\nVariables\n- 1 ≤ x_c ≤ |C|, integer: digit placed in circle c, ∀ c ∈ C\n- ll_{c,c'} ∈ {0, 1}: 1 if digit in circle c' is larger than digit in circle c, ∀ (c, c') ∈ NET\n- y_{c,k} ∈ {0, 1}: 1 if circle c receives ordinal digit ord(k), ∀ c ∈ C, k ∈ C\n\nObjective\n- min Σ_{c∈C} x_c\n\nConstraints\n- Smaller-neighbor disjunction: x_{c'} − x_c − M · ll_{c,c'} ≤ −d_min, ∀ (c, c') ∈ NET\n- Larger-neighbor disjunction: x_{c'} − x_c + M · ll_{c',c} ≥ d_min, ∀ (c, c') ∈ NET\n- Antisymmetric link orientation: ll_{c,c'} + ll_{c',c} = 1, ∀ (c, c') ∈ NET\n- Digit value definition: x_c − Σ_{k∈C} ord(k) · y_{c,k} = 0, ∀ c ∈ C\n- One digit per circle: Σ_{k∈C} y_{c,k} = 1, ∀ c ∈ C\n- One circle per digit: Σ_{c∈C} y_{c,k} = 1, ∀ k ∈ C\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 106,
+    "num_constraints": 126,
+    "num_integer": 106
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 36.0,
+    "elapsed_seconds": 0.06,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 36.0,
+    "original": 36.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 346,
+    "model": 577,
+    "code": 983,
+    "total": 1906
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/circles.csv": "7540de5da877fc933b3a89b8c3e695f0286ee818ec01737127f94e3d75c54559",
+   "data/edges.csv": "f30952e09e9d73d169fdff80ed079d9ec2c093a57a79c9ef1a8477082e8ee853",
+   "data/parameters.csv": "897f3e70ea31c4fdd66549bc0e710fab3cc7732abc44fc216ab1fdb348e34a93"
+  }
+ }
+}

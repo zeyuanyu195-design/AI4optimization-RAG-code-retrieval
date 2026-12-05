@@ -1,0 +1,95 @@
+{
+ "case_id": "gurobi_examples-factory_planning_2",
+ "source_dataset": "gurobi_examples",
+ "source_id": "factory_planning/factory_planning_2.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/factory_planning",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 4",
+ "original": {
+  "tool": "gurobipy 14.0.0 with MIPGap=0 (notebook code run unchanged; see original/run_summary.json and original/gurobi_log.txt). Note: display equation (0) in the notebook markdown writes make instead of sell, whereas the executed Python code maximizes profit[p]*sell[t,p] - holding_cost*store[t,p]; also addVars(..., ub=down_req) in the notebook passes a 1-key dict to a 2-key variable tupledict (leaving Gurobi UB infinite, redundant under sum_t repair[t,m] == down_req[m]).",
+  "objective": 108855.0,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: ordered planning months from t_1 to t_|T|\nP: manufactured products\nM: factory machine types",
+  "parameters": "pi_p: unit profit contribution per unit of product p sold\nn_m: number of installed machines of type m\nr_m: required maintenance machine-months for machine type m across the horizon\na_{m,p}: processing hours on machine type m required per unit of product p\nu_{t,p}: monthly market sales ceiling for product p in month t\nh: monthly unit inventory holding cost\nI_max: per-product monthly storage capacity\nI_end: required terminal inventory per product at month t_|T|\nH = shifts_per_day * hours_per_shift * working_days_per_month: monthly operating hours per active machine",
+  "variables": "make_{t,p} >= 0 continuous: units of product p manufactured in month t for all t in T, p in P\n0 <= store_{t,p} <= I_max continuous: end-of-month inventory of product p in month t for all t in T, p in P\n0 <= sell_{t,p} <= u_{t,p} continuous: units of product p sold in month t for all t in T, p in P\n0 <= repair_{t,m} <= r_m integer: number of machines of type m down for maintenance in month t for all t in T, m in M",
+  "objective": "maximize total net profit sum_{t,p} (pi_p * sell_{t,p} - h * store_{t,p}) over the planning horizon",
+  "constraints": "initial inventory balance: make_{t_1,p} = sell_{t_1,p} + store_{t_1,p} for all p in P (zero initial stock)\nmulti-period inventory balance: store_{t-1,p} + make_{t,p} = sell_{t,p} + store_{t,p} for all t > t_1, p in P\nterminal stock target: store_{t_|T|,p} = I_end for all p in P\nmachine capacity with endogenous maintenance: sum_p a_{m,p} * make_{t,p} + H * repair_{t,m} <= H * n_m for all t in T, m in M\nmaintenance requirement: sum_t repair_{t,m} = r_m for all m in M"
+ },
+ "tags": [
+  "production planning",
+  "maintenance scheduling",
+  "multi-period",
+  "inventory balance",
+  "machine capacity",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod1",
+   "prod2"
+  ],
+  "verdict": "clear",
+  "note": "H.P. Williams textbook Factory Planning II MILP (Holman Brothers case); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    months = [r[\"month\"] for r in read_csv(\"data/months.csv\")]\n    prod_rows = read_csv(\"data/products.csv\")\n    mach_rows = read_csv(\"data/machines.csv\")\n    time_rows = read_csv(\"data/machine_time.csv\")\n    sale_rows = read_csv(\"data/max_sales.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    products = [r[\"product\"] for r in prod_rows]\n    profit = {r[\"product\"]: float(r[\"profit_per_unit\"]) for r in prod_rows}\n    machines = [r[\"machine\"] for r in mach_rows]\n    installed = {r[\"machine\"]: float(r[\"installed\"]) for r in mach_rows}\n    down_req = {r[\"machine\"]: float(r[\"down_req\"]) for r in mach_rows}\n    time_req = {(r[\"machine\"], r[\"product\"]): float(r[\"hours_per_unit\"]) for r in time_rows}\n    max_sales = {(r[\"month\"], r[\"product\"]): float(r[\"max_sales\"]) for r in sale_rows}\n\n    holding_cost = params[\"holding_cost\"]\n    max_inventory = params[\"max_inventory\"]\n    store_target = params[\"store_target\"]\n    hours_per_month = params[\"shifts_per_day\"] * params[\"hours_per_shift\"] * params[\"working_days_per_month\"]\n\n    variables = []\n    obj = {}\n    for t in months:\n        for p in products:\n            variables.append({\"name\": f\"make[{t},{p}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"store[{t},{p}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": max_inventory})\n            variables.append({\"name\": f\"sell[{t},{p}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": max_sales[(t, p)]})\n            obj[f\"sell[{t},{p}]\"] = profit[p]\n            obj[f\"store[{t},{p}]\"] = -holding_cost\n    for t in months:\n        for m in machines:\n            variables.append({\"name\": f\"repair[{t},{m}]\", \"type\": \"integer\", \"lb\": 0, \"ub\": down_req[m]})\n\n    constraints = []\n    t0 = months[0]\n    for p in products:\n        constraints.append({\n            \"name\": f\"init_balance[{p}]\",\n            \"coefficients\": {f\"make[{t0},{p}]\": 1, f\"sell[{t0},{p}]\": -1, f\"store[{t0},{p}]\": -1},\n            \"sense\": \"=\",\n            \"rhs\": 0,\n        })\n    for k in range(1, len(months)):\n        t_prev = months[k - 1]\n        t = months[k]\n        for p in products:\n            constraints.append({\n                \"name\": f\"balance[{t},{p}]\",\n                \"coefficients\": {f\"store[{t_prev},{p}]\": 1, f\"make[{t},{p}]\": 1, f\"sell[{t},{p}]\": -1, f\"store[{t},{p}]\": -1},\n                \"sense\": \"=\",\n                \"rhs\": 0,\n            })\n    t_last = months[-1]\n    for p in products:\n        constraints.append({\n            \"name\": f\"end_inventory[{p}]\",\n            \"coefficients\": {f\"store[{t_last},{p}]\": 1},\n            \"sense\": \"=\",\n            \"rhs\": store_target,\n        })\n    for m in machines:\n        for t in months:\n            coeffs = {f\"make[{t},{p}]\": time_req[(m, p)] for p in products if (m, p) in time_req}\n            coeffs[f\"repair[{t},{m}]\"] = hours_per_month\n            constraints.append({\n                \"name\": f\"capacity[{t},{m}]\",\n                \"coefficients\": coeffs,\n                \"sense\": \"<=\",\n                \"rhs\": hours_per_month * installed[m],\n            })\n        constraints.append({\n            \"name\": f\"maintenance[{m}]\",\n            \"coefficients\": {f\"repair[{t},{m}]\": 1 for t in months},\n            \"sense\": \"=\",\n            \"rhs\": down_req[m],\n        })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An engineering factory manufactures several products over an ordered multi-month planning horizon using multiple types of machines. Each machine type has a fixed number of installed units and a required maintenance quota specifying how many machines of that type must undergo one-month maintenance over the course of the horizon. Unlike a fixed outage calendar, the factory chooses how many machines of each type to take offline for maintenance in each month so that the total maintenance outages across the horizon equal the required quota for every machine type. Every active (non-maintained) machine provides monthly operating hours equal to the product of shifts per day, hours per shift, and working days per month. Manufacturing one unit of a product consumes a specified number of hours on each required machine type (and zero hours on machine types not listed), with no sequencing restrictions.\n\nEach unit of a product sold generates a given unit profit contribution (selling price minus raw material cost), and monthly sales of each product cannot exceed its monthly market sales ceiling. Unsold output can be held in end-of-month inventory up to a per-product storage limit at a fixed monthly holding cost per unit. Inventory starts at zero before the first month, and at the end of the final month the stored quantity of every product must hit a prescribed terminal stock target. Production, sales, and inventory quantities are continuous, while monthly machine maintenance counts are nonnegative integers.\n\nJointly determine the monthly production, sales, and inventory plan together with the integer monthly machine maintenance schedule so as to maximize total profit contribution from sales minus total inventory holding cost over the horizon.\n\nAvailable input files (paths relative to working directory):\n- data/months.csv — ordered planning months from first to last. Columns: month.\n- data/products.csv — one row per product. Columns: product, profit_per_unit (USD profit contribution per unit sold).\n- data/machines.csv — one row per machine type. Columns: machine, installed (number of installed machines), down_req (total machine-months of maintenance required across the horizon).\n- data/machine_time.csv — nonzero processing requirements per machine type and product. Columns: machine, product, hours_per_unit (machine hours required per unit manufactured; unlisted pairs require zero hours).\n- data/max_sales.csv — monthly market demand ceilings. Columns: month, product, max_sales (maximum units that can be sold).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains holding_cost (USD per unit stored per month), max_inventory (per-product monthly storage limit), store_target (required end-of-horizon inventory per product), shifts_per_day, hours_per_shift, working_days_per_month.\n",
+ "mathematical_model": "Sets\n- T: ordered planning months (data/months.csv: month), with first month t_1, last month t_{|T|}, and predecessor t−1 for t ∈ T \\ {t_1}\n- P: products (data/products.csv: product)\n- M: machine types (data/machines.csv: machine)\n\nParameters\n- π_p: profit contribution per unit of product p sold, in USD (data/products.csv: profit_per_unit)\n- n_m: number of installed machines of type m (data/machines.csv: installed)\n- r_m: required number of maintenance machine-months for machine type m over the horizon (data/machines.csv: down_req)\n- a_{m,p}: hours required on machine type m per unit of product p manufactured (data/machine_time.csv: hours_per_unit; 0 if unlisted)\n- u_{t,p}: maximum sales of product p in month t (data/max_sales.csv: max_sales)\n- h: monthly inventory holding cost per unit (data/parameters.csv: holding_cost)\n- I_max: maximum end-of-month inventory per product (data/parameters.csv: max_inventory)\n- I_end: required terminal inventory per product at the end of month t_{|T|} (data/parameters.csv: store_target)\n- σ, τ, ω: shifts per day, hours per shift, and working days per month (data/parameters.csv: shifts_per_day, hours_per_shift, working_days_per_month)\n- H = σ · τ · ω: operating hours available per active machine per month\n\nVariables\n- make_{t,p} ≥ 0, continuous: units of product p manufactured in month t, ∀ t ∈ T, p ∈ P\n- 0 ≤ store_{t,p} ≤ I_max, continuous: units of product p held in inventory at the end of month t, ∀ t ∈ T, p ∈ P\n- 0 ≤ sell_{t,p} ≤ u_{t,p}, continuous: units of product p sold in month t, ∀ t ∈ T, p ∈ P\n- 0 ≤ repair_{t,m} ≤ r_m, integer: number of machines of type m down for maintenance in month t, ∀ t ∈ T, m ∈ M\n\nObjective\n- max Σ_{t∈T} Σ_{p∈P} (π_p · sell_{t,p} − h · store_{t,p})\n\nConstraints\n- Initial material balance: make_{t_1,p} = sell_{t_1,p} + store_{t_1,p}, ∀ p ∈ P\n- Multi-period material balance: store_{t−1,p} + make_{t,p} = sell_{t,p} + store_{t,p}, ∀ t ∈ T \\ {t_1}, p ∈ P\n- Terminal inventory target: store_{t_{|T|},p} = I_end, ∀ p ∈ P\n- Machine capacity: Σ_{p∈P} a_{m,p} · make_{t,p} + H · repair_{t,m} ≤ H · n_m, ∀ t ∈ T, m ∈ M\n- Maintenance quota: Σ_{t∈T} repair_{t,m} = r_m, ∀ m ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 156,
+    "num_constraints": 84,
+    "num_integer": 30
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 108855.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 108855.0,
+    "original": 108855.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 668,
+    "model": 864,
+    "code": 1393,
+    "total": 2925
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/machine_time.csv": "9ab5687a5f5a1f7bf8cab0e35108a017495455319ecf9a0b9994bb208d1ad289",
+   "data/machines.csv": "2010b5d0c674f94d8590a04accbbbf79f90fbc9d6b7e666054799405d794327a",
+   "data/max_sales.csv": "14cddf86f28fd24aab75ff8a287cfd2c66d99a1a7d4067789f6248233b04c105",
+   "data/months.csv": "99565388861bb3fc9d153db62bf4d6d414ccd0787931dcdee5cce7fc88fca0db",
+   "data/parameters.csv": "b424e27826c715cb9b7fb74223f53d866dcf65e85154f0fb76197cc464f020ae",
+   "data/products.csv": "556f523c681a39ca5dccde023eb1225f8bc4465f6af659ed4743d91701df7a66"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

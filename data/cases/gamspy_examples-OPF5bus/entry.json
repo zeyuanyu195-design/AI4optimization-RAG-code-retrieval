@@ -1,0 +1,96 @@
+{
+ "case_id": "gamspy_examples-OPF5bus",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/OPF5bus/OPF5bus.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/OPF5bus/OPF5bus.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license); LP model loadflow (Soroudi 2017 Ch. 6 Gcode6.3 5-bus DC-OPF). Epigraph objective variable OF (const3: sum_g Pg*b*Sbase <= OF) and unconnected zero-bounded Pij entries outside symmetric conex are substituted/omitted.",
+  "objective": 17479.896925381036,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "B: transmission buses with reference slack subset B_0\nG: thermal generating units mapped to buses via G_i\nE: symmetric directed transmission arcs (i, j) induced by undirected branches",
+  "parameters": "S_base: system MVA base\ndelta_max: voltage phase-angle bound in radians\nPd_i: active-power load (MW) at bus i\nc_g, Pmin_g, Pmax_g: marginal generation cost ($/MWh) and MW output limits of unit g\nx_{i,j}, b_{i,j} = 1 / x_{i,j}, Fmax_{i,j}: branch per-unit series reactance, susceptance, and bidirectional thermal flow limit (MW)",
+  "variables": "Pmin_g / S_base <= Pg_g <= Pmax_g / S_base continuous: per-unit active-power dispatch of generator g, for all g in G\ndelta_i continuous: bus voltage phase angle (rad), fixed to 0 on slack bus B_0 and bounded in [-delta_max, delta_max] elsewhere\n-Fmax_{i,j} / S_base <= Pij_{i,j} <= Fmax_{i,j} / S_base continuous: per-unit active-power flow on directed branch (i, j) in E",
+  "objective": "minimize total hourly generation cost sum_{g in G} (c_g * S_base) * Pg_g",
+  "constraints": "DC branch flow law: Pij_{i,j} = b_{i,j} * (delta_i - delta_j) for all (i, j) in E\nnodal active-power balance: sum_{g in G_i} Pg_g - sum_{j : (i,j) in E} Pij_{i,j} = Pd_i / S_base for all i in B"
+ },
+ "tags": [
+  "power systems",
+  "DC optimal power flow",
+  "economic dispatch",
+  "transmission congestion",
+  "network flow",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "uccase8",
+   "uccase9",
+   "uccase10",
+   "uccase12"
+  ],
+  "verdict": "clear",
+  "note": "Soroudi (2017) / PJM 5-bus single-period DC-OPF LP benchmark; shares power-systems domain only and is not the origin of any MIPLIB-NL family"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "status": "admitted",
+ "code": "def build_model():\n    buses = read_csv_rows(\"data/buses.csv\")[1:]\n    gens = read_csv_rows(\"data/generators.csv\")[1:]\n    brs = read_csv_rows(\"data/branches.csv\")[1:]\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    sb, amax = par[\"sbase_mva\"], par[\"max_angle_rad\"]\n\n    B = [b for b, _, _ in buses]\n    slack = {b: s == \"1\" for b, s, _ in buses}\n    load = {b: float(ld) / sb for b, _, ld in buses}\n\n    G = [g for g, _, _, _, _ in gens]\n    gbus = {g: b for g, b, _, _, _ in gens}\n    gcost = {g: float(c) * sb for g, _, c, _, _ in gens}\n    pmin = {g: float(lo) / sb for g, _, _, lo, _ in gens}\n    pmax = {g: float(hi) / sb for g, _, _, _, hi in gens}\n\n    E, bij, flim = [], {}, {}\n    for u, v, x, lim in brs:\n        su, fm = 1.0 / float(x), float(lim) / sb\n        for i, j in ((u, v), (v, u)):\n            E.append((i, j))\n            bij[i, j] = su\n            flim[i, j] = fm\n\n    pg = {g: f\"Pg[{g}]\" for g in G}\n    dl = {b: f\"delta[{b}]\" for b in B}\n    pf = {(i, j): f\"Pij[{i},{j}]\" for i, j in E}\n\n    variables = [{\"name\": pg[g], \"type\": \"continuous\", \"lb\": pmin[g], \"ub\": pmax[g]} for g in G]\n    variables += [{\"name\": dl[b], \"type\": \"continuous\", \"lb\": 0.0 if slack[b] else -amax, \"ub\": 0.0 if slack[b] else amax} for b in B]\n    variables += [{\"name\": pf[i, j], \"type\": \"continuous\", \"lb\": -flim[i, j], \"ub\": flim[i, j]} for i, j in E]\n\n    constraints = []\n    for i, j in E:\n        constraints.append({\n            \"name\": f\"flow[{i},{j}]\",\n            \"coefficients\": {pf[i, j]: 1.0, dl[i]: -bij[i, j], dl[j]: bij[i, j]},\n            \"sense\": \"=\",\n            \"rhs\": 0.0,\n        })\n    for b in B:\n        co = {pg[g]: 1.0 for g in G if gbus[g] == b}\n        for i, j in E:\n            if i == b:\n                co[pf[i, j]] = -1.0\n        constraints.append({\"name\": f\"balance[{b}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": load[b]})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {pg[g]: gcost[g] for g in G}, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A transmission system operator dispatches thermal generating units across a multi-bus AC transmission network using a lossless DC Optimal Power Flow (DC-OPF) formulation on a per-unit power base to serve fixed active-power bus loads at minimum total hourly generation cost.\n\nEach network bus has a known active-power load (in MW) and an indicator specifying whether it serves as the reference (slack) bus. Each generating unit is connected to a designated bus, has minimum and maximum active-power output limits (in MW), and incurs a constant marginal generation cost (in dollars per MWh). Undirected transmission branches connect pairs of buses; every branch is bidirectional and symmetric, characterized by its series per-unit reactance and its bidirectional thermal active-power flow limit (in MW).\n\nAll active-power generation outputs, bus loads, and branch power flows are normalized into per-unit quantities by dividing MW values by the system MVA base (`sbase_mva`). Voltage phase angles (in radians) are fixed to zero at the slack bus and bounded between minus and plus the maximum phase-angle limit (`max_angle_rad`) at all non-slack buses. For every directed neighbor pair `(i, j)` induced by an undirected branch `{i, j}`, the per-unit active-power flow from bus `i` to bus `j` equals the branch susceptance (`1 / reactance_pu`) multiplied by the phase-angle difference `delta_i - delta_j`, and must stay within plus or minus its per-unit thermal flow limit. At every bus, total per-unit generation connected to that bus minus net outgoing per-unit branch flows to all adjacent buses must equal that bus's per-unit load.\n\nDetermine the per-unit generator outputs, bus voltage angles, and directed branch flows that minimize total hourly generation cost (`cost_per_mwh * sbase_mva * Pg`).\n\nAvailable input files:\n- data/buses.csv — network buses. Columns: bus, is_slack (1 for slack reference bus, 0 otherwise), load_mw (active-power demand in MW).\n- data/generators.csv — generating units. Columns: generator, bus, cost_per_mwh (marginal dispatch cost in \\$/MWh), pmin_mw, pmax_mw.\n- data/branches.csv — undirected transmission lines. Columns: from_bus, to_bus, reactance_pu (per-unit series reactance), limit_mw (thermal capacity in MW).\n- data/parameters.csv — scalar parameters. Columns: parameter, value (sbase_mva, max_angle_rad).\n",
+ "mathematical_model": "Sets\n- B: network buses (data/buses.csv: bus), with slack subset B_0 = {i ∈ B : is_slack_i = 1}\n- G: generating units (data/generators.csv: generator), with bus-generator incidence G_i = {g ∈ G : bus_g = i}\n- E: symmetric directed branch pairs {(u, v), (v, u)} induced by each undirected line {u, v} in data/branches.csv\n\nParameters\n- S_base: system base power in MVA (data/parameters.csv: sbase_mva)\n- δ_max: voltage phase-angle bound in radians (data/parameters.csv: max_angle_rad)\n- Pd_i: active-power load in MW at bus i (data/buses.csv: load_mw)\n- c_g, P^{min}_g, P^{max}_g: marginal cost (\\$/MWh) and MW output bounds of generator g (data/generators.csv: cost_per_mwh, pmin_mw, pmax_mw)\n- x_{i,j}, F^{max}_{i,j}: series reactance (p.u.) and thermal rating (MW) on directed branch (i, j) ∈ E (symmetric from data/branches.csv: reactance_pu, limit_mw), with susceptance b_{i,j} = 1 / x_{i,j}\n\nVariables\n- P^{min}_g / S_base ≤ Pg_g ≤ P^{max}_g / S_base, continuous: per-unit power output of generator g, ∀ g ∈ G\n- δ_i, continuous: voltage phase angle (rad) at bus i, fixed at δ_i = 0 for i ∈ B_0 and bounded by −δ_max ≤ δ_i ≤ δ_max for i ∈ B \\ B_0\n- −F^{max}_{i,j} / S_base ≤ Pij_{i,j} ≤ F^{max}_{i,j} / S_base, continuous: per-unit active-power flow from bus i to bus j, ∀ (i, j) ∈ E\n\nObjective\n- min Σ_{g∈G} (c_g · S_base) · Pg_g\n\nConstraints\n- DC power flow on branches: Pij_{i,j} − b_{i,j} · (δ_i − δ_j) = 0, ∀ (i, j) ∈ E\n- Nodal active-power balance: Σ_{g∈G_i} Pg_g − Σ_{j:(i,j)∈E} Pij_{i,j} = Pd_i / S_base, ∀ i ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 22,
+    "num_constraints": 17,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 17479.89692538103,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 17479.89692538103,
+    "original": 17479.896925381036,
+    "abs_diff": 7.275957614183426e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 680,
+    "model": 704,
+    "code": 918,
+    "total": 2302
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/branches.csv": "15e3b9849ccb19081deedcecba4b9c349705d863616940cf67d1735a6b49016b",
+   "data/buses.csv": "9c0de7c093f5681cf76a4246ddf5ec13be7b5765a4b3c91c573a89815f858574",
+   "data/generators.csv": "5aa62838fd9c410d02581feb3ad881015ec905395384ac8ad3f7237a522c5214",
+   "data/parameters.csv": "e0b7a8c4f8b6e27654c48bc196609f8c6214207171286feba93452c323608a2b"
+  }
+ }
+}

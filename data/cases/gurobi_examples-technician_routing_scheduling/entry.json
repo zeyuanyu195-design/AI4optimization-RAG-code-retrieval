@@ -1,0 +1,94 @@
+{
+ "case_id": "gurobi_examples-technician_routing_scheduling",
+ "source_dataset": "gurobi_examples",
+ "source_id": "technician_routing_scheduling/technician_routing_scheduling.ipynb (model trs0, data-Sce3.xlsx)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/technician_routing_scheduling",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (notebook function solve_trs0 run unchanged with the local xlsx files; the notebook solves data-Sce0.xlsx (objective 0) and data-Sce3.xlsx (objective 12410); this case uses the non-trivial data-Sce3 scenario; see original/run_summary.json, original/gurobi_log.txt, original/trs0_2.mps)",
+  "objective": 12410.0,
+  "sense": "min",
+  "model_status": "OPTIMAL (Gurobi status 2, gap 0)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "K: field technicians\nC: customer service jobs\nL: towns (depots and customer towns)\nD: depots\nQ_c: technicians qualified for customer c's job type",
+  "parameters": "technician daily capacity in minutes and home depot\ncustomer town, service time window and due time\njob-type priority and duration\nsymmetric town-to-town travel minutes\ntime horizon, unfilled-job penalty and time-window penalty fraction\nbig-M values derived from horizon, durations and travel times",
+  "variables": "binary customer-technician assignment x_ck, unfilled flag g_c, technician-used u_k, arc-per-technician routing y_ijk (arcs touching foreign depots fixed to 0)\ncontinuous service start time per town, lateness, early and late time-window deviation per customer",
+  "objective": "minimize priority-weighted lateness plus penalized time-window violations plus large penalty for unfilled jobs",
+  "constraints": "each job served by one qualified technician or declared unfilled\nat most one technician per job\ncapacity on processing plus driving time\nroute in/out degree equals assignment\nused technician leaves and returns to his own depot once\nbig-M start-time precedence along driven arcs from customers and depots\nsoft time windows\nlateness against due time"
+ },
+ "tags": [
+  "vehicle routing with time windows",
+  "technician scheduling",
+  "assignment",
+  "big-M",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "eil33-2",
+   "eilA101-2",
+   "eilC76-2",
+   "drayage-25-27",
+   "drayage-100-12"
+  ],
+  "verdict": "clear",
+  "note": "small multi-depot technician routing/scheduling with soft time windows; shares routing mechanism with VRP families but is not their origin"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    techs = read_csv(\"data/technicians.csv\")\n    jobs = read_csv(\"data/job_types.csv\")\n    quals = read_csv(\"data/qualifications.csv\")\n    custs = read_csv(\"data/customers.csv\")\n    tt = read_csv(\"data/travel_times.csv\")\n    p = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    H, PEN, FR = p[\"time_horizon_min\"], p[\"unfilled_job_penalty\"], p[\"time_window_penalty_fraction\"]\n    K = [r[\"technician\"] for r in techs]\n    cap = {r[\"technician\"]: float(r[\"capacity_min\"]) for r in techs}\n    depot = {r[\"technician\"]: r[\"depot\"] for r in techs}\n    D = sorted(set(depot.values()))\n    prio = {r[\"job_type\"]: float(r[\"priority\"]) for r in jobs}\n    jdur = {r[\"job_type\"]: float(r[\"duration_min\"]) for r in jobs}\n    C = [r[\"customer\"] for r in custs]\n    loc = {r[\"customer\"]: r[\"location\"] for r in custs}\n    dur = {r[\"customer\"]: jdur[r[\"job_type\"]] for r in custs}\n    pr = {r[\"customer\"]: prio[r[\"job_type\"]] for r in custs}\n    ts = {r[\"customer\"]: float(r[\"window_start\"]) for r in custs}\n    te = {r[\"customer\"]: float(r[\"window_end\"]) for r in custs}\n    due = {r[\"customer\"]: float(r[\"due_time\"]) for r in custs}\n    can = {(r[\"technician\"], r[\"job_type\"]): 1 for r in quals}\n    jt = {r[\"customer\"]: r[\"job_type\"] for r in custs}\n    dist = {}\n    for r in tt:\n        dist[(r[\"location_a\"], r[\"location_b\"])] = float(r[\"travel_min\"])\n        dist[(r[\"location_b\"], r[\"location_a\"])] = float(r[\"travel_min\"])\n    L = sorted(set([a for (a, b) in dist.keys()]) | set(D) | set(loc.values()))\n    for l in L:\n        dist[(l, l)] = 0.0\n    J = [loc[c] for c in C]\n    V = []\n    for c in C:\n        V.append({\"name\": f\"g[{c}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n        for v in [\"z\", \"xa\", \"xb\"]:\n            V.append({\"name\": f\"{v}[{c}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        for k in K:\n            V.append({\"name\": f\"x[{c},{k}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n    for k in K:\n        V.append({\"name\": f\"u[{k}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n        for i in L:\n            for j in L:\n                bad = (i in D and i != depot[k]) or (j in D and j != depot[k])\n                V.append({\"name\": f\"y[{i},{j},{k}]\", \"type\": \"integer\" if bad else \"binary\", \"lb\": 0, \"ub\": 0 if bad else 1})\n    for l in L:\n        V.append({\"name\": f\"t[{l}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": H})\n    obj = {}\n    for c in C:\n        obj[f\"z[{c}]\"] = pr[c]\n        obj[f\"xa[{c}]\"] = FR * PEN * pr[c]\n        obj[f\"xb[{c}]\"] = FR * PEN * pr[c]\n        obj[f\"g[{c}]\"] = PEN * pr[c]\n    R = []\n    for c in C:\n        a = {f\"x[{c},{k}]\": 1 for k in K if can.get((k, jt[c]), 0) == 1}\n        a[f\"g[{c}]\"] = 1\n        R.append({\"name\": f\"assignToJob[{c}]\", \"coefficients\": a, \"sense\": \"=\", \"rhs\": 1})\n        R.append({\"name\": f\"assignOne[{c}]\", \"coefficients\": {f\"x[{c},{k}]\": 1 for k in K}, \"sense\": \"<=\", \"rhs\": 1})\n    for k in K:\n        a = {f\"x[{c},{k}]\": dur[c] for c in C}\n        for i in L:\n            for j in L:\n                a[f\"y[{i},{j},{k}]\"] = dist[(i, j)]\n        a[f\"u[{k}]\"] = -cap[k]\n        R.append({\"name\": f\"techCapacity[{k}]\", \"coefficients\": a, \"sense\": \"<=\", \"rhs\": 0})\n        for c in C:\n            a = {f\"y[{i},{loc[c]},{k}]\": 1 for i in L}\n            a[f\"x[{c},{k}]\"] = -1\n            R.append({\"name\": f\"techTour1[{k},{c}]\", \"coefficients\": a, \"sense\": \"=\", \"rhs\": 0})\n            a = {f\"y[{loc[c]},{j},{k}]\": 1 for j in L}\n            a[f\"x[{c},{k}]\"] = -1\n            R.append({\"name\": f\"techTour2[{k},{c}]\", \"coefficients\": a, \"sense\": \"=\", \"rhs\": 0})\n        a = {f\"y[{j},{depot[k]},{k}]\": 1 for j in J}\n        a[f\"u[{k}]\"] = -1\n        R.append({\"name\": f\"sameDepot1[{k}]\", \"coefficients\": a, \"sense\": \"=\", \"rhs\": 0})\n        a = {f\"y[{depot[k]},{j},{k}]\": 1 for j in J}\n        a[f\"u[{k}]\"] = -1\n        R.append({\"name\": f\"sameDepot2[{k}]\", \"coefficients\": a, \"sense\": \"=\", \"rhs\": 0})\n    for i in C:\n        for j in C:\n            M = H + dur[i] + dist[(loc[i], loc[j])]\n            a = {f\"y[{loc[i]},{loc[j]},{k}]\": -M for k in K}\n            if loc[i] != loc[j]:\n                a[f\"t[{loc[j]}]\"] = 1\n                a[f\"t[{loc[i]}]\"] = -1\n            R.append({\"name\": f\"tempoCustomer[{i},{j}]\", \"coefficients\": a, \"sense\": \">=\", \"rhs\": dur[i] + dist[(loc[i], loc[j])] - M})\n    for d in D:\n        for j in C:\n            M = H + dist[(d, loc[j])]\n            a = {f\"y[{d},{loc[j]},{k}]\": -M for k in K}\n            a[f\"t[{loc[j]}]\"] = 1\n            a[f\"t[{d}]\"] = -1\n            R.append({\"name\": f\"tempoDepot[{d},{j}]\", \"coefficients\": a, \"sense\": \">=\", \"rhs\": dist[(d, loc[j])] - M})\n    for c in C:\n        R.append({\"name\": f\"timeWinA[{c}]\", \"coefficients\": {f\"t[{loc[c]}]\": 1, f\"xa[{c}]\": 1}, \"sense\": \">=\", \"rhs\": ts[c]})\n        R.append({\"name\": f\"timeWinB[{c}]\", \"coefficients\": {f\"t[{loc[c]}]\": 1, f\"xb[{c}]\": -1}, \"sense\": \"<=\", \"rhs\": te[c]})\n        R.append({\"name\": f\"lateness[{c}]\", \"coefficients\": {f\"z[{c}]\": 1, f\"t[{loc[c]}]\": -1}, \"sense\": \">=\", \"rhs\": dur[c] - due[c]})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": R}\n",
+ "description": "A field-service company must schedule one working day for its technicians. Each technician starts and ends the day at a home depot, has a daily working-time capacity (minutes, covering both job processing and driving), and is qualified for certain job types only. Each job type has a priority weight and a processing duration. Each customer, located in some town, requests one job and specifies a time window during which service should start and a due time by which the job should be finished. Travel times between towns are symmetric. All service start times lie between zero and a time horizon.\n\nEach customer job must either be assigned to exactly one qualified technician or be declared unfilled. A technician who is used drives a single tour from his own depot through the towns of his assigned customers and back to the same depot; he can never enter or leave another depot. The technician's total job durations plus driving times may not exceed his capacity. If a technician travels directly from customer i's town to customer j's town (or from a depot to customer j), service at j cannot start before service at i starts plus i's duration plus the travel time (or before the depot departure time plus the travel time). Starting before the window opens or after it closes is allowed but the deviation is penalized, and finishing after the due time creates lateness.\n\nMinimize the priority-weighted total of: lateness minutes, plus time-window deviations charged at a fraction of the unfilled-job penalty per minute, plus the unfilled-job penalty for each job left unfilled.\n\nAvailable input files (paths relative to working directory):\n- data/technicians.csv — Columns: technician, capacity_min, depot.\n- data/job_types.csv — Columns: job_type, priority, duration_min.\n- data/qualifications.csv — one row per (technician, job type) the technician can perform. Columns: technician, job_type.\n- data/customers.csv — Columns: customer, location, job_type, window_start, window_end, due_time (minutes).\n- data/travel_times.csv — one row per unordered town pair. Columns: location_a, location_b, travel_min.\n- data/parameters.csv — Columns: parameter, value. Contains time_horizon_min, unfilled_job_penalty, time_window_penalty_fraction.\n",
+ "mathematical_model": "Sets\n- K: technicians (technicians.csv); C: customers (customers.csv); L: towns (travel_times.csv, depots, customer towns); D ⊆ L: depots\n- Q_c ⊆ K: technicians qualified for c's job type (qualifications.csv)\n\nParameters\n- cap_k, o_k: capacity and depot (technicians.csv: capacity_min, depot)\n- ℓ_c: town of c; a_c, b_c: window start/end; e_c: due time (customers.csv)\n- d_c, π_c: duration and priority of c's job type (job_types.csv)\n- τ_ij: travel time, symmetric, τ_ii = 0 (travel_times.csv)\n- H, P, φ: horizon, unfilled penalty, window penalty fraction (parameters.csv)\n- M_ij = H + d_i + τ_{ℓi,ℓj}; M'_oj = H + τ_{o,ℓj}\n\nVariables\n- x_ck ∈ {0,1}: c served by k; g_c ∈ {0,1}: c unfilled; u_k ∈ {0,1}: k used\n- y_ijk ∈ {0,1}: k drives i→j, ∀ i,j ∈ L; y_ijk = 0 if i or j ∈ D∖{o_k}\n- 0 ≤ t_l ≤ H: service start in town l; z_c, α_c, β_c ≥ 0: lateness, early/late window deviation\n\nObjective\n- min Σ_{c∈C} π_c·(z_c + φ·P·(α_c + β_c) + P·g_c)\n\nConstraints\n- Σ_{k∈Q_c} x_ck + g_c = 1, Σ_{k∈K} x_ck ≤ 1, ∀ c\n- Σ_c d_c x_ck + Σ_{i,j∈L} τ_ij y_ijk ≤ cap_k u_k, ∀ k\n- Σ_{i∈L} y_{i,ℓc,k} = x_ck, Σ_{j∈L} y_{ℓc,j,k} = x_ck, ∀ k, c\n- Σ_{c∈C} y_{ℓc,o_k,k} = u_k, Σ_{c∈C} y_{o_k,ℓc,k} = u_k, ∀ k\n- t_{ℓj} ≥ t_{ℓi} + d_i + τ_{ℓi,ℓj} − M_ij (1 − Σ_k y_{ℓi,ℓj,k}), ∀ i, j ∈ C\n- t_{ℓj} ≥ t_o + τ_{o,ℓj} − M'_oj (1 − Σ_k y_{o,ℓj,k}), ∀ o ∈ D, j ∈ C\n- t_{ℓc} + α_c ≥ a_c, t_{ℓc} − β_c ≤ b_c, z_c ≥ t_{ℓc} + d_c − e_c, ∀ c\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 660,
+    "num_constraints": 217,
+    "num_integer": 630
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 12410.0,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 12410.0,
+    "original": 12410.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 594,
+    "model": 768,
+    "code": 2506,
+    "total": 3868
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/customers.csv": "76b8989d7d5607e43ce3d368580a2c89214b83d766f8c75374229033740479a4",
+   "data/job_types.csv": "48709ca54c1018b9de0fc8a1850c20ed8945457db2299f994aa66c1f362a6a2e",
+   "data/parameters.csv": "1329a6ce77d0dba5d91508c2ad38db6bb82eb3e12d5f21b18bfa80db309509bd",
+   "data/qualifications.csv": "1585b59c4148f7c89cf16fdcefd6f73afaa5e84f0893856264e171f485741925",
+   "data/technicians.csv": "f55fcc360d5d7447d0ee45b3eec2550dad40be86fe62a88844ddea3a5bb77383",
+   "data/travel_times.csv": "a0491eafa1154dd486ce4b7c185f4f43aea24d04404681b7ebc5b6e6ec4b2025"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

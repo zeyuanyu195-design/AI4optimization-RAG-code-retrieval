@@ -1,0 +1,94 @@
+{
+ "case_id": "gamslib-shale",
+ "source_dataset": "gamslib",
+ "source_id": "shale (SEQ=46)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_shale.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Melton, An Investment Planning Model for an Oil Shale Industry in the Piceance Basin, PhD thesis, University of Texas, 1982",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single LP solve of model 'synfuels' (maximize discounted profit pi). Defining water-sum variables (ur, ug) and unconstrained accounting variables (r, phiy, phir, phig, phik, phio, pi) are substituted directly into the segment balances and objective.",
+  "objective": 9354.864360472075,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "TF: extended five-year horizon periods (pre-operating construction period plus four operating periods T, with pre-terminal investment periods TB)\nI: five piecewise segments for water supply curves\ncommodities partitioned into final products CF (including syncrude), shale grades CRS, renewable water CRR, groundwater CRG, intermediates CI, canyon space CC, and reduced air pollutants ER\nprocesses P (with mining subset PMU and underground disposal subset PDU)\nproductive equipment units M",
+  "parameters": "Leontief process input-output matrix a_cp and unit capacity utilization matrix b_mp\nbase prices and annual escalation rates for final products and water sources\nrecoverable shale reserves, canyon disposal capacity, and water endowments\nlinear water supply curve multipliers approximated over equal segments\nplant capital cost, equipment shares, daily unit sizes, stream days, unit life, discount rate, construction lead years, and capital recovery factor\nmeteorological box dispersion parameters and ambient air quality standards\nunderground mine backfill lag and per-ton backfill ratio\nmaximum new syncrude plants per period",
+  "variables": "z_pt >= 0 process activity levels, x_ct >= 0 final product outputs, us_ct >= 0 shale purchases, h_{m,tf} >= 0 productive unit capacity additions, and bounded piecewise segment water purchases uur_{c,k,t} and uug_{c,k}",
+  "objective": "maximize net present value of multi-period sales revenue minus renewable water, operating, syncrude royalty, and annualized capital costs (weighted by period length and discount factors) minus cumulative groundwater cost",
+  "constraints": "commodity material balances across shale grades, renewable/groundwater piecewise segments, intermediates, and final products\nlagged cumulative underground mine backfilling limits\ncumulative shale reserve and canyon disposal caps\nbox-model ambient air pollution standards\nintertemporal productive unit capacity limits and period syncrude expansion caps"
+ },
+ "tags": [
+  "energy investment planning",
+  "oil shale syncrude",
+  "input-output process network",
+  "piecewise linear supply curve",
+  "environmental air and water constraints",
+  "multi-period capacity expansion",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Melton (1982) Piceance Basin oil shale investment planning LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pe, cm, pr, un, io, uu, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"periods\", \"commodities\", \"processes\", \"units\", \"io_matrix\", \"unit_use\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    y0, th, ps, nutot, kbpd, dyr, hrs, baf, ems, caps, bxh, bxw, bxl, rfs, rho, zeta, lead, bfl, bfr, nS = [\n        par[k] for k in \"y0 theta ps nutot kbpd days hrs baf ems caps boxh boxw boxl rfs rho zeta lead bflag bfr nseg\".split()\n    ]\n    lag, K = int(bfl), int(nS)\n    I, od = list(range(1, K + 1)), {p: k + 1 for k, (p, *_) in enumerate(pe)}\n    T = [p for p, op, _ in pe if op == \"1\"]\n    TB = [tf for tf in od if any(od[tf] < od[t] for t in T)]\n    ncap = {p: kbpd * dyr / 1000 * float(mx) for p, op, mx in pe if op == \"1\"}\n    dt = {t: (y0 + th * od[t]) - y0 for t in T}\n    dl = {t: (1 + rho) ** (-dt[t]) for t in T}\n    G, p0, esc, lm, pm, bgc = {r[1]: [] for r in cm}, {}, {}, {}, {}, {}\n    for c, kd, v1, v2, v3, v4, v5 in cm:\n        G[kd].append(c)\n        p0[c], esc[c], lm[c], pm[c], bgc[c] = float(v1), float(v2), float(v3), float(v4), float(v5)\n    CS, CRS, CRR, CRG, CI, CC, ER = [G[k] for k in \"syncrude shale rwater gwater inter canyon emission\".split()]\n    CF, CW = CS + G[\"final\"], CRR + CRG\n    wb, fk = {c: baf * lm[c] / K for c in CW}, {(c, k): (p0[c] / baf) * (1 + (2 * k - 1) * (pm[c] - 1) / (2 * K)) for c in CW for k in I}\n    opc, nu = {p: float(o) for p, o, *_ in pr}, {u: caps * nutot * float(cs) / (float(ds) * dyr) for u, cs, ds in un}\n    P, PMU, PDU = list(opc), [p for p, _, m, _ in pr if m == \"1\"], [p for p, _, _, u in pr if u == \"1\"]\n    M, a, b = list(nu), {(c, p): float(v) for c, p, v in io}, {(u, p): float(v) for u, p, v in uu}\n    ebm, sig = ems / (bxh * bxw * bxl * hrs * dyr), (1 + rho) ** lead * rho / (1 - (1 + rho) ** (-zeta))\n    CT = \"continuous\"\n    pk = [(\"z\", p, t) for p in P for t in T] + [(\"x\", c, t) for c in CF for t in T] + [(\"us\", c, t) for c in CRS for t in T] + [(\"h\", m, tf) for m in M for tf in TB]\n    sp = [(k, CT, 0, None) for k in pk] + [((\"uur\", c, k, t), CT, 0, wb[c]) for c in CRR for k in I for t in T] + [((\"uug\", c, k), CT, 0, wb[c]) for c in CRG for k in I]\n    N = {k: str(k) for k, *_ in sp}\n    V = [{\"name\": N[k], \"type\": tp, \"lb\": lo, \"ub\": hi} for k, tp, lo, hi in sp]\n    az = {(c, t): {N[\"z\", p, t]: v for (cc, p), v in a.items() if cc == c} for c in p0 for t in T}\n    obj = {**{N[\"uug\", c, k]: -fk[c, k] for c in CRG for k in I}, **{N[\"h\", m, tf]: -th * sig * nu[m] * sum(dl[t] for t in T if od[tf] < od[t]) for m in M for tf in TB}}\n    for t in T:\n        w, d = th * dl[t], dt[t]\n        obj.update({**{N[\"x\", c, t]: w * p0[c] * (1 + esc[c]) ** d for c in CF}, **{N[\"uur\", c, k, t]: -w * fk[c, k] * (1 + esc[c]) ** d for c in CRR for k in I}})\n        obj.update({N[\"z\", p, t]: -w * (opc[p] + ps * sum(a.get((c, p), 0) for c in CS)) for p in P})\n    rows = []\n    for t in T:\n        rows += [({**az[c, t], N[\"us\", c, t]: 1}, \"=\", 0) for c in CRS] + [({**az[c, t], **{N[\"uur\", c, k, t]: 1 for k in I}}, \"=\", 0) for c in CRR]\n        rows += [(az[c, t], \"=\", 0) for c in CI] + [({**az[c, t], N[\"x\", c, t]: -1}, \"=\", 0) for c in CF]\n        rows += [({k: ebm * v for k, v in az[c, t].items()}, \"<=\", lm[c] - bgc[c]) for c in ER]\n        rows += [({**{N[\"z\", p, t]: b[m, p] for p in P if (m, p) in b}, **{N[\"h\", m, tf]: -1 for tf in TB if od[tf] < od[t]}}, \"<=\", 0) for m in M]\n    rows += [({**{k: v for t in T for k, v in az[c, t].items()}, **{N[\"uug\", c, k]: 1 for k in I}}, \"=\", 0) for c in CRG]\n    rows.append(({N[\"z\", p, t]: 1 for p in PDU for t in T[:lag]}, \"=\", 0))\n    rows += [({**{N[\"z\", p, t]: 1 for p in PDU for t in T[lag:r + 1]}, **{N[\"z\", p, t]: -bfr for p in PMU for t in T[:r - lag + 1]}}, \"<=\", 0) for r in range(lag, len(T))]\n    rows += [({k: th * v for t in T for k, v in az[c, t].items()}, \"<=\", lm[c]) for c in CC] + [({N[\"us\", c, t]: th for t in T}, \"<=\", rfs * lm[c]) for c in CRS]\n    rows += [({N[\"x\", c, t]: 1, **({N[\"x\", c, T[r - 1]]: -1} if r else {})}, \"<=\", ncap[t]) for r, t in enumerate(T) for c in CS]\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for i, (c, s, r) in enumerate(rows)]}\n",
+ "description": "A planner schedules oil-shale capacity additions, mining, retorting, upgrading, water supply, disposal, and emission control over equal-length periods: one construction period followed by operating periods T, each at midpoint year (base year plus period years times 1-based period index).\n\nProcess levels map to commodities via an input-output matrix. Each operating period, shale and renewable water inputs equal period purchases, intermediates balance to zero, and final outputs equal sales; cumulative groundwater inputs across T equal total groundwater purchases. Period-years-scaled cumulative shale purchases and canyon disposal cannot exceed recoverable reserves (recoverable fraction times limit) and canyon limit. Underground disposal is zero during an initial lag of operating periods; thereafter, cumulative underground disposal cannot exceed the backfill ratio times cumulative mining through one lag earlier. Box-dispersion-scaled emissions plus background cannot exceed ambient standards. Unit use cannot exceed capacity added in earlier periods, and syncrude growth over the prior operating period (zero initially) cannot exceed allowed new plants times annual stream-day plant syncrude capacity.\n\nFinal product and initial renewable water prices escalate annually from base year to period midpoints. Water marginal barrel price rises linearly from initial price to its multiplier at full barrel availability, approximated across equal segments via cumulative-area breakpoint differences. Annualized capital charges apply a capital recovery factor (with lead-year compounding over unit life) to cumulative unit costs from plant cost, cost share, daily size, and stream days. Maximize discounted period cash flows (revenue minus renewable water, operating, syncrude royalty, and annualized capital costs, times period years) minus cumulative groundwater cost.\n\nAvailable input files:\n- data/periods.csv (period, is_operating, max_new_plants); data/commodities.csv (commodity, kind, init_price, escalation, limit, price_mult, bg_conc).\n- data/processes.csv (process, op_cost, is_mining, is_ug_disp); data/units.csv (unit, cost_share, daily_size); data/io_matrix.csv (commodity, process, coeff); data/unit_use.csv (unit, process, coeff).\n- data/parameters.csv (parameter, value: y0, theta, ps, nutot, kbpd, days, hrs, baf, ems, caps, boxh, boxw, boxl, rfs, rho, zeta, lead, bflag, bfr, nseg).\n",
+ "mathematical_model": "Sets\n- TF (periods.csv: period, 1-based ord): T = {tf : is_operating=1} = (t_1,…,t_nT), TB = {tf : ∃ t ∈ T, ord(tf) < ord(t)}\n- C (commodities.csv: commodity, by kind): CS (syncrude), CF (syncrude ∪ final), CRS (shale), CRR (rwater), CRG (gwater), CI (inter), CC (canyon), ER (emission)\n- P (processes.csv: process), PMU (is_mining=1), PDU (is_ug_disp=1); M (units.csv: unit); I = {1,…,K} (K = nseg)\n\nParameters\n- y0, θ = theta, ps, nutot, kbpd, days, hrs, baf, ems, caps, boxh, boxw, boxl, rfs, ρ = rho, ζ = zeta, lead, L = bflag, β = bfr, K = nseg (parameters.csv)\n- Np_t (max_new_plants); p0_c, esc_c, lim_c, μ_c, bgc_c (commodities.csv); opc_p (op_cost); cs_m, ds_m (cost_share, daily_size); a_cp (io_matrix.csv); b_mp (unit_use.csv)\n- Δ_t = (y0 + θ·ord(t)) − y0; δ_t = (1+ρ)^{−Δ_t}; pf_ct = p0_c(1+esc_c)^{Δ_t}; ncap_t = (kbpd·days/1000)Np_t\n- nu_m = caps·nutot·cs_m/(ds_m·days); σ = (1+ρ)^{lead}ρ/(1−(1+ρ)^{−ζ}); ebm = ems/(boxh·boxw·boxl·hrs·days)\n- w_c = baf·lim_c/K; f_ck = (p0_c/baf)[1 + (2k−1)(μ_c−1)/(2K)]; sr_ckt = f_ck(1+esc_c)^{Δ_t} (CRR)\n\nVariables\n- z_pt ≥ 0 (P×T); x_ct ≥ 0 (CF×T); us_ct ≥ 0 (CRS×T); h_m,tf ≥ 0 (M×TB); 0 ≤ uur_ckt ≤ w_c (CRR×I×T); 0 ≤ uug_ck ≤ w_c (CRG×I)\n\nObjective\n- max Σ_t θ·δ_t [Σ_{CF} pf_ct x_ct − Σ_{CRR,I} sr_ckt uur_ckt − Σ_p (opc_p + ps Σ_{CS} a_cp) z_pt − σ Σ_{m,tf: ord(tf)<ord(t)} nu_m h_m,tf] − Σ_{CRG,I} f_ck uug_ck\n\nConstraints\n- Σ_p a_cp z_pt + us_ct = 0 ∀ c ∈ CRS, t; Σ_p a_cp z_pt + Σ_k uur_ckt = 0 ∀ c ∈ CRR, t; Σ_{p,t} a_cp z_pt + Σ_k uug_ck = 0 ∀ c ∈ CRG\n- Σ_p a_cp z_pt = 0 ∀ c ∈ CI, t; Σ_p a_cp z_pt − x_ct = 0 ∀ c ∈ CF, t\n- Σ_{q≤L, PDU} z_{p,t_q} = 0; Σ_{L<q≤r, PDU} z_{p,t_q} − β Σ_{q≤r−L, PMU} z_{p,t_q} ≤ 0 ∀ r > L\n- θ Σ_{p,t} a_cp z_pt ≤ lim_c ∀ c ∈ CC; θ Σ_t us_ct ≤ rfs·lim_c ∀ c ∈ CRS; ebm Σ_p a_cp z_pt ≤ lim_c − bgc_c ∀ c ∈ ER, t\n- Σ_p b_mp z_pt − Σ_{tf: ord(tf)<ord(t)} h_m,tf ≤ 0 ∀ m, t; x_{c,t_r} − x_{c,t_{r−1}} ≤ ncap_{t_r} ∀ c ∈ CS, r (x_{c,t_0}=0)\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 269,
+    "num_constraints": 192,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 9354.864360472073,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 9354.864360472073,
+    "original": 9354.864360472075,
+    "abs_diff": 1.8189894035458565e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 644,
+    "model": 1164,
+    "code": 2182,
+    "total": 3990
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/commodities.csv": "c59185a1ead55d7d4a0178332853a9da214de3ee870862a4aaba313e7afde443",
+   "data/io_matrix.csv": "6a7468b848d8bd4ef87d897d0e7afee04e90f7a4dc379baf291fe9e21ab3f98f",
+   "data/parameters.csv": "c057be43b5a1671c354fe4635f3d9b4cfb76303558fc655239dab385fa13ed48",
+   "data/periods.csv": "3fe9b464e7dc1d3227de88c57c40bed95da6facfe09d2bf4ac8425503de8a7f4",
+   "data/processes.csv": "c1ce36d876e1c895f34c3c915dbb715be568af6c2cbda0bb8d53561ed162605a",
+   "data/unit_use.csv": "56802dd587ddedf08f0da3cb7119dce0e9a324346c4a5db3b0cb1e515b95ec9f",
+   "data/units.csv": "e080181008463f6309a3d1f5bf19a2320f1b59b0753a514ffe860f57f464dd20"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

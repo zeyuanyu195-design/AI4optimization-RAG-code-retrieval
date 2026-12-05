@@ -1,0 +1,88 @@
+{
+ "case_id": "gamslib-queens",
+ "source_dataset": "gamslib",
+ "source_id": "queens (SEQ=103)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_queens.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Dudeney, Amusements in Mathematics, Dover (1970); Beauvais, IBM Kingston EKKNEWS 2 (1991)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; first solve: MIP model 'queen1' maximizing placed non-attacking queens (objective 8.0, with defining variable tot substituted into the objective; subsequent loop solves of model 'queens' append dynamic rotation/reflection no-good cuts to enumerate all 12 symmetry groups).",
+  "objective": 8.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: ordered chessboard ranks and files with 1-based ordinal ord(i) in {1, ..., |I|}\nS = {1, ..., 2|I| - 3}: interior diagonal indices of length at least 2",
+  "parameters": "sh_s = s - |I| + 1: diagonal shift offset for diagonal s in S\nrev_i = |I| + 1 - 2 * ord(i): rank reversal offset for rank i in I",
+  "variables": "x_{i,j} binary: 1 if a queen is placed on square (i, j), 0 otherwise, for all i, j in I",
+  "objective": "maximize total number of placed non-attacking queens sum_{i in I, j in I} x_{i,j}",
+  "constraints": "exact rank occupancy sum_{j in I} x_{i,j} = 1 for all i in I\nexact file occupancy sum_{i in I} x_{i,j} = 1 for all j in I\nforward diagonal packing sum_{ord(j) = ord(i) + sh_s} x_{i,j} <= 1 for all s in S\nbackward diagonal packing sum_{ord(j) = ord(i) + rev_i + sh_s} x_{i,j} <= 1 for all s in S"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "n-queens",
+  "chessboard placement",
+  "set partitioning and packing",
+  "combinatorial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "pigeon"
+  ],
+  "verdict": "clear",
+  "note": "Classic 8x8 maximum queens chessboard placement MIP (Dudeney 1970; Beauvais 1991); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    I = [r[\"index\"] for r in read_csv(\"data/board_lines.csv\")]\n    n = len(I)\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in I for j in I}\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[i, j]: 1.0 for i in I for j in I}, \"constant\": 0.0}\n\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"a[{i}]\", \"coefficients\": {x[i, j]: 1.0 for j in I}, \"sense\": \"=\", \"rhs\": 1.0})\n    for j in I:\n        constraints.append({\"name\": f\"b[{j}]\", \"coefficients\": {x[i, j]: 1.0 for i in I}, \"sense\": \"=\", \"rhs\": 1.0})\n\n    for s in range(1, 2 * n - 2):\n        sh = s - n + 1\n        fwd = {}\n        bwd = {}\n        for r in range(n):\n            p = r + 1\n            qf = p + sh\n            if 1 <= qf <= n:\n                fwd[x[I[r], I[qf - 1]]] = 1.0\n            qb = n + 1 - p + sh\n            if 1 <= qb <= n:\n                bwd[x[I[r], I[qb - 1]]] = 1.0\n        constraints.append({\"name\": f\"c[{s}]\", \"coefficients\": fwd, \"sense\": \"<=\", \"rhs\": 1.0})\n        constraints.append({\"name\": f\"d[{s}]\", \"coefficients\": bwd, \"sense\": \"<=\", \"rhs\": 1.0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "Chess queens are to be placed on a square chessboard of ordered ranks (rows) and files (columns) so that no two queens attack one another along any rank, file, forward diagonal, or backward diagonal.\n\nEvery rank must contain exactly one queen, and every file must contain exactly one queen. Across all interior forward diagonals of length at least two (each defined by a constant shift between column ordinal and row ordinal) and all interior backward diagonals of length at least two (each defined by a constant sum of row ordinal and column ordinal), at most one square on each diagonal may be occupied by a queen.\n\nDetermine which squares are occupied by queens so as to maximize the total number of non-attacking queens placed on the board.\n\nAvailable input files (paths relative to working directory):\n- data/board_lines.csv — ordered chessboard rank and file labels (1-based position gives ord(i) in 1..|I|). Columns: index.\n",
+ "mathematical_model": "Sets\n- I: ordered board rank and file indices with 1-based ordinal ord(i) ∈ {1, …, |I|} (data/board_lines.csv: index)\n- S = {1, …, 2|I| − 3}: interior diagonal indices of length at least 2 (derived)\n\nParameters\n- sh_s = s − |I| + 1: diagonal column shift for diagonal s ∈ S (derived)\n- rev_i = |I| + 1 − 2 · ord(i): reversal offset for rank i ∈ I (derived)\n\nVariables\n- x_{i,j} ∈ {0, 1}: 1 if square (i, j) is occupied by a queen, 0 otherwise, ∀ i ∈ I, j ∈ I\n\nObjective\n- max Σ_{i∈I} Σ_{j∈I} x_{i,j}\n\nConstraints\n- One queen per rank: Σ_{j∈I} x_{i,j} = 1, ∀ i ∈ I\n- One queen per file: Σ_{i∈I} x_{i,j} = 1, ∀ j ∈ I\n- Forward diagonal conflict: Σ_{(i,j)∈I×I : ord(j) = ord(i) + sh_s} x_{i,j} ≤ 1, ∀ s ∈ S\n- Backward diagonal conflict: Σ_{(i,j)∈I×I : ord(j) = ord(i) + rev_i + sh_s} x_{i,j} ≤ 1, ∀ s ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 64,
+    "num_constraints": 42,
+    "num_integer": 64
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 8.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 8.0,
+    "original": 8.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 247,
+    "model": 385,
+    "code": 541,
+    "total": 1173
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/board_lines.csv": "bcc92a34f76a32596fc655af7bda4b6bdfc906a85976be5d1613f8851c4e4136"
+  }
+ }
+}

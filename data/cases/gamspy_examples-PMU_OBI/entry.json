@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-PMU_OBI",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/PMU-OBI/PMU-OBI.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/PMU-OBI/PMU-OBI.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (GAMS 54.7.0 demo license), relative_optimality_gap=0; final solve c4 (NPMU=4) of sensitivity loop c1..c4 (NPMU=1,2,3,4 with objectives 6, 10, 13, 14)",
+  "objective": 14.0,
+  "sense": "max",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "B: transmission network buses\nE subseteq B x B: symmetric bus-to-bus connectivity induced by undirected transmission branches",
+  "parameters": "K: maximum allowable number of installed PMUs (budget cap NPMU)",
+  "variables": "x_i in {0, 1} binary: 1 if a PMU is installed at bus i, for all i in B\nalpha_i in {0, 1} binary: 1 if bus i is observable, for all i in B",
+  "objective": "maximize total number of observable buses sum_{i in B} alpha_i",
+  "constraints": "PMU deployment budget: sum_{i in B} x_i <= K\nbus observability coverage: x_i + sum_{j in B : (i, j) in E} x_j >= alpha_i for all i in B, allowing alpha_i = 1 only when bus i or a directly connected neighbor hosts a PMU"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "power systems",
+  "PMU placement",
+  "maximum observability",
+  "maximum coverage",
+  "budgeted dominating set",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "v150d30-2hopcds"
+  ],
+  "verdict": "clear",
+  "note": "Soroudi (2017, Ch. 8, Gcode8.4) IEEE 14-bus maximum observability PMU placement (maximal covering location) MIP; shares maximum-coverage structure only, not the source of any MIPLIB-NL test instance"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    B = [b for (b,) in read_csv_rows(\"data/buses.csv\")[1:]]\n    E = read_csv_rows(\"data/branches.csv\")[1:]\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    cx = {(u, v) for u, v in E} | {(v, u) for u, v in E}\n    x = {b: f\"PMU[{b}]\" for b in B}\n    a = {b: f\"alpha[{b}]\" for b in B}\n    V = [{\"name\": x[b], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for b in B] + [{\"name\": a[b], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for b in B]\n    C = [{\"name\": \"pmu_limit\", \"coefficients\": {x[b]: 1 for b in B}, \"sense\": \"<=\", \"rhs\": par[\"max_pmus\"]}]\n    for b in B:\n        C.append(\n            {\n                \"name\": f\"obs[{b}]\",\n                \"coefficients\": {x[b]: 1 + int((b, b) in cx), **{x[n]: 1 for n in B if n != b and (b, n) in cx}, a[b]: -1},\n                \"sense\": \">=\",\n                \"rhs\": 0,\n            }\n        )\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": {a[b]: 1 for b in B}, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "An electric power transmission operator wants to maximize network observability across the buses of a transmission grid without zero-injection buses when only a limited number of Phasor Measurement Units (PMUs) can be deployed. Transmission lines connect pairs of buses bidirectionally. Installing a PMU at a bus provides direct voltage and incident current phasor measurements that can observe both the host bus itself and all directly connected neighboring buses.\n\nSubject to an upper bound on the total number of installed PMUs, choose which buses receive a PMU and which buses are observed—where a bus can be marked observable only if a PMU is installed at that bus or at one or more of its directly adjacent neighboring buses—so as to maximize the total number of observable buses in the network.\n\nAvailable input files:\n- data/buses.csv — network buses. Columns: bus.\n- data/branches.csv — undirected transmission lines connecting pairs of buses. Columns: from_bus, to_bus.\n- data/parameters.csv — scalar budget parameter. Columns: parameter, value (max_pmus).\n",
+ "mathematical_model": "Sets\n- B: network buses (data/buses.csv: bus)\n- E ⊆ B × B: symmetric bus adjacency relation constructed from undirected transmission lines (data/branches.csv: from_bus, to_bus), where (i, j) ∈ E iff (i, j) or (j, i) appears in branches.csv\n\nParameters\n- K: maximum number of PMUs that can be installed (data/parameters.csv: max_pmus)\n\nVariables\n- x_i ∈ {0, 1}, binary: 1 if a PMU is installed at bus i, ∀ i ∈ B\n- α_i ∈ {0, 1}, binary: 1 if bus i is observable, ∀ i ∈ B\n\nObjective\n- max Σ_{i∈B} α_i\n\nConstraints\n- PMU budget limit: Σ_{i∈B} x_i ≤ K\n- Bus observability condition: x_i + Σ_{j∈B : (i,j)∈E} x_j ≥ α_i, ∀ i ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 28,
+    "num_constraints": 15,
+    "num_integer": 28
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 14.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 14.0,
+    "original": 14.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 273,
+    "model": 263,
+    "code": 466,
+    "total": 1002
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/branches.csv": "98a97404ba36f8c4dea8dc9930c5bf791086c200e1c56dca8e3624b8652e1547",
+   "data/buses.csv": "a9fb08b7ed7a446113229ab8d45c54cf093b4a5d02f490819b603e1fa26b21cf",
+   "data/parameters.csv": "09b9f315f3c8e8d0ea4776f845262bd5f2d6a40f625ae08698284e6fc6dc2e44"
+  }
+ }
+}

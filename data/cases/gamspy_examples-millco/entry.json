@@ -1,0 +1,89 @@
+{
+ "case_id": "gamspy_examples-millco",
+ "source_dataset": "gamspy_examples",
+ "source_id": "notebooks/millco/millco.ipynb",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/notebooks/millco/millco.ipynb",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license); primary model millco (Cell 2-3); Cell 6-7 generic_model is an equivalent matrix-form restatement with identical objective 5760.0",
+  "objective": 5760.0,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "S: logging sites harvesting lumber truckloads\nM: wood mills receiving lumber deliveries",
+  "parameters": "s_i: daily lumber harvest supply at logging site i in truckloads\nd_j: daily lumber demand at wood mill j in truckloads\ndist_{i,j}: road distance in miles from logging site i to mill j\nc: hauling cost per truckload-mile",
+  "variables": "ship_{i,j} >= 0 continuous: daily truckloads of lumber shipped from logging site i to wood mill j for all i in S, j in M",
+  "objective": "minimize total daily lumber hauling cost sum_{i in S} sum_{j in M} c * dist_{i,j} * ship_{i,j}",
+  "constraints": "defsupply: sum_{j in M} ship_{i,j} = s_i full daily harvest shipped from each logging site for all i in S\ndefdemand: sum_{i in S} ship_{i,j} = d_j exact daily lumber demand met at each wood mill for all j in M"
+ },
+ "tags": [
+  "transportation",
+  "forestry",
+  "lumber hauling",
+  "network flow",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Reeb & Leavengood textbook 3x3 lumber transportation LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    sites = read_csv(\"data/sites.csv\")\n    mills = read_csv(\"data/mills.csv\")\n    dists = read_csv(\"data/distances.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    c = params[\"cost_per_haul\"]\n\n    S = [r[\"site\"] for r in sites]\n    M = [r[\"mill\"] for r in mills]\n    sup = {r[\"site\"]: float(r[\"supply\"]) for r in sites}\n    dem = {r[\"mill\"]: float(r[\"demand\"]) for r in mills}\n    dist = {(r[\"site\"], r[\"mill\"]): float(r[\"distance\"]) for r in dists}\n\n    x = {(i, j): f\"ship[{i},{j}]\" for i in S for j in M}\n    variables = [{\"name\": x[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in S for j in M]\n    objective = {\n        \"sense\": \"min\",\n        \"coefficients\": {x[i, j]: c * dist[i, j] for i in S for j in M},\n        \"constant\": 0,\n    }\n    constraints = []\n    for i in S:\n        constraints.append({\n            \"name\": f\"defsupply[{i}]\",\n            \"coefficients\": {x[i, j]: 1.0 for j in M},\n            \"sense\": \"=\",\n            \"rhs\": sup[i],\n        })\n    for j in M:\n        constraints.append({\n            \"name\": f\"defdemand[{j}]\",\n            \"coefficients\": {x[i, j]: 1.0 for i in S},\n            \"sense\": \"=\",\n            \"rhs\": dem[j],\n        })\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A lumber company operates wood mills and plans new logging sites to supply them. Each logging site harvests a fixed number of truckloads of lumber per day that must be shipped out, and each wood mill requires a fixed daily demand of truckloads to be delivered. Hauling cost for each truckload routed from a logging site to a wood mill equals a constant hauling rate per mile multiplied by the site-to-mill distance in miles. Shipment quantities are modeled as nonnegative continuous flows.\n\nDetermine the daily truckload shipments from each logging site to each wood mill so that every logging site ships its full daily supply and every mill receives its exact daily demand at minimum total hauling cost.\n\nAvailable input files:\n- data/sites.csv — logging sites and daily harvest supply in truckloads. Columns: site, supply.\n- data/mills.csv — wood mills and daily lumber demand in truckloads. Columns: mill, demand.\n- data/distances.csv — one-way road distances in miles between logging sites and mills. Columns: site, mill, distance.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (contains cost_per_haul).\n",
+ "mathematical_model": "Sets\n- S: logging sites (data/sites.csv: site)\n- M: wood mills (data/mills.csv: mill)\n\nParameters\n- s_i: daily lumber supply at logging site i in truckloads (data/sites.csv: supply)\n- d_j: daily lumber demand at mill j in truckloads (data/mills.csv: demand)\n- dist_{i,j}: distance from logging site i to mill j in miles (data/distances.csv: distance)\n- c: hauling cost multiplier per truckload-mile (data/parameters.csv: cost_per_haul)\n\nVariables\n- ship_{i,j} >= 0, continuous: daily truckloads of lumber hauled from logging site i to mill j, ∀ i ∈ S, j ∈ M\n\nObjective\n- min Σ_{i∈S} Σ_{j∈M} c · dist_{i,j} · ship_{i,j}\n\nConstraints\n- Site supply balance: Σ_{j∈M} ship_{i,j} = s_i, ∀ i ∈ S\n- Mill demand balance: Σ_{i∈S} ship_{i,j} = d_j, ∀ j ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 9,
+    "num_constraints": 6,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 5760.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 5760.0,
+    "original": 5760.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 294,
+    "model": 302,
+    "code": 543,
+    "total": 1139
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/distances.csv": "071ff730bb7cc8aced3f984e112e21066f644d7f470dde45801c57ff341c0c8a",
+   "data/mills.csv": "d68f6977ccd6d311632c75754328b1e990c1739aa090c177fbf83c0c1bdb3a28",
+   "data/parameters.csv": "c2a7ddc06b143f0bff9bfeae5e29ed2ced988112922f3195abec46e44dd252dc",
+   "data/sites.csv": "f2d7fa17201de6f2f8ddda1352c923b2eb9f7d6fca368e4289f99e19e7f69268"
+  }
+ }
+}

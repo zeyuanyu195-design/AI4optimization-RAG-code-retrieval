@@ -1,0 +1,87 @@
+{
+ "case_id": "gamslib-sparta",
+ "source_dataset": "gamslib",
+ "source_id": "sparta (SEQ=108)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_sparta.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Wagner, Principles of Operations Research, 2nd Ed., Prentice-Hall (1975), p. 66",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); fourth LP solve: preferred stock-balance formulation sparta4 (all four equivalent formulations sparta1..sparta4 yield optimal objective 3466.38). Defining cost variable z is substituted directly into the objective.",
+  "objective": 3466.38,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: ordered 10-year planning horizon\nL: multi-year enlistment contract length options (1 to 4 years)",
+  "parameters": "infl_t: annual inflation index\nreq_t: annual active-duty troop requirement\nd_l: contract service duration in years\nclen_l: base per-recruit service cost for contract length l",
+  "variables": "x_{t,l} >= 0 continuous number of recruits enlisted in year t under contract length l\ne_t >= req_t continuous stock of active-duty enlisted soldiers in year t",
+  "objective": "minimize total inflation-adjusted enlistment cost sum_{t in T} sum_{l in L} infl_t * clen_l * x_{t,l}",
+  "constraints": "intertemporal active-duty troop stock balance e_t = e_{t-1} + sum_l (x_{t,l} - x_{t-d_l,l}) in each planning year, with lower bounds e_t >= req_t enforcing annual manpower requirements"
+ },
+ "tags": [
+  "manpower planning",
+  "multi-period scheduling",
+  "stock-flow balance",
+  "contract length selection",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Wagner (1975) military manpower enlistment LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    periods = read_csv(\"data/periods.csv\")\n    enlistments = read_csv(\"data/enlistments.csv\")\n\n    T = [r[\"year\"] for r in periods]\n    infl = {r[\"year\"]: float(r[\"inflation_index\"]) for r in periods}\n    req = {r[\"year\"]: float(r[\"troop_requirement\"]) for r in periods}\n    L = [r[\"enlistment\"] for r in enlistments]\n    dur = {r[\"enlistment\"]: int(r[\"duration_years\"]) for r in enlistments}\n    clen = {r[\"enlistment\"]: float(r[\"base_cost\"]) for r in enlistments}\n\n    x = {(t, l): f\"x[{t},{l}]\" for t in T for l in L}\n    e = {t: f\"e[{t}]\" for t in T}\n\n    variables = [{\"name\": x[t, l], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for t in T for l in L]\n    variables.extend([{\"name\": e[t], \"type\": \"continuous\", \"lb\": req[t], \"ub\": None} for t in T])\n\n    obj = {x[t, l]: infl[t] * clen[l] for t in T for l in L}\n    constraints = []\n    for h, t in enumerate(T):\n        co = {e[t]: 1.0}\n        if h > 0:\n            co[e[T[h - 1]]] = -1.0\n        for l in L:\n            co[x[t, l]] = -1.0\n            if h >= dur[l]:\n                co[x[T[h - dur[l]], l]] = 1.0\n        constraints.append({\"name\": f\"bal4[{t}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A military manpower planner schedules annual recruitments over a multi-year planning horizon to maintain required active-duty troop levels at minimum total inflation-adjusted enlistment cost.\n\nAt the start of each planning year, recruits may be enlisted under several contract length options, where each option keeps its recruits on active duty for its specified duration in consecutive years (starting in the enlistment year and departing at the start of the year once that duration has elapsed). No prior troops are carried into the first planning year. Enlisting one unit of recruits in a given year under a given contract option incurs a cost equal to that year's inflation index multiplied by the contract option's base cost of service. Recruitment quantities may be fractional.\n\nIn every year of the horizon, total active-duty enlisted personnel (prior-year active force, if any, plus new recruits entering that year minus recruits whose contracts expire at the start of that year) must be at least that year's troop requirement. Determine the recruitment schedule and annual active-duty force levels that minimize total cost over the horizon.\n\nAvailable input files (paths relative to working directory):\n- data/periods.csv — ordered planning years. Columns: year, inflation_index, troop_requirement.\n- data/enlistments.csv — enlistment contract options. Columns: enlistment, duration_years, base_cost.\n",
+ "mathematical_model": "Sets\n- T: ordered planning years t_0, t_1, …, t_{|T|−1} (data/periods.csv: year)\n- L: enlistment contract options (data/enlistments.csv: enlistment)\n\nParameters\n- infl_t: inflation index in year t (data/periods.csv: inflation_index)\n- req_t: minimum active-duty troop requirement in year t (data/periods.csv: troop_requirement)\n- d_l: service duration in years of contract option l (data/enlistments.csv: duration_years)\n- clen_l: base service cost per unit recruited under option l (data/enlistments.csv: base_cost)\n\nVariables\n- x_{t,l} ≥ 0, continuous: recruits enlisted in year t under contract option l, ∀ t ∈ T, l ∈ L\n- e_t ≥ req_t, continuous: total active-duty enlisted soldiers in year t, ∀ t ∈ T\n\nObjective\n- min Σ_{t∈T} Σ_{l∈L} infl_t · clen_l · x_{t,l}\n\nConstraints\n- Troop stock balance (at ordered index h ∈ {0, …, |T|−1}, t = t_h):\n  e_{t_h} − I(h > 0) · e_{t_{h−1}} − Σ_{l∈L} x_{t_h,l} + Σ_{l∈L : h ≥ d_l} x_{t_{h−d_l},l} = 0, ∀ h ∈ {0, …, |T|−1}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 50,
+    "num_constraints": 10,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3466.38,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3466.38,
+    "original": 3466.38,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 346,
+    "model": 424,
+    "code": 570,
+    "total": 1340
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/enlistments.csv": "555cb17b086bb46c689e1072061586c94ba9f3439c9cca93f4da36864420c5f8",
+   "data/periods.csv": "24b348c8faab90e4982eb7e1bf2eadb8b79e777d7c0da7bdb453aa17133e6314"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

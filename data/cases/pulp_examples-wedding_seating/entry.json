@@ -1,0 +1,90 @@
+{
+ "case_id": "pulp_examples-wedding_seating",
+ "source_dataset": "pulp_examples",
+ "source_id": "examples/wedding.py",
+ "source_url": "https://github.com/coin-or/pulp/blob/master/examples/wedding.py",
+ "source_revision": "15ceb811e9e013033c61240967fd408faae5c7f9",
+ "license": "MIT",
+ "original": {
+  "tool": "PuLP 4.3.1 + pulp.HiGHS(msg=False)",
+  "objective": 12.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "G: ordered wedding guests identified by uppercase letters\nT: all non-empty guest combinations t subseteq G with 1 <= |t| <= K",
+  "parameters": "M: maximum number of reception tables allowed\nK: maximum seating capacity per table\nh_t = |alpha(t_1) - alpha(t_{|t|})|: alphabetical dispersion cost between the first and last guest in candidate table t",
+  "variables": "x_t in {0, 1} binary: 1 if candidate guest combination t is selected as a reception table, 0 otherwise, for all t in T",
+  "objective": "minimize total table dispersion penalty sum_{t in T} h_t x_t",
+  "constraints": "venue table limit: sum_{t in T} x_t <= M\nguest set partitioning: sum_{t in T : g in t} x_t = 1 for all g in G"
+ },
+ "tags": [
+  "set partitioning",
+  "seat assignment",
+  "subset enumeration",
+  "combinatorial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "air",
+   "nw"
+  ],
+  "verdict": "clear",
+  "note": "Tutorial 17-guest wedding seating set-partitioning MILP; shares set-partitioning structure with crew-pairing families (air/nw) without sharing any instance data."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    G = [r[\"guest\"].strip() for r in read_csv(\"data/guests.csv\")]\n    par = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    mt, ms = par[\"max_tables\"], par[\"max_table_size\"]\n    al = {c: i for i, c in enumerate(\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\")}\n    tabs = [()]\n    for g in G:\n        tabs += [t + (g,) for t in tabs if len(t) < ms]\n    T = tabs[1:]\n    N = {t: f\"x_{i}\" for i, t in enumerate(T)}\n\n    variables = [{\"name\": N[t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T]\n    obj = {N[t]: abs(al[t[0]] - al[t[-1]]) for t in T}\n    by_g = {g: {} for g in G}\n    for t in T:\n        nt = N[t]\n        for g in t:\n            by_g[g][nt] = 1\n    constraints = [{\"name\": \"max_tables\", \"coefficients\": {N[t]: 1 for t in T}, \"sense\": \"<=\", \"rhs\": mt}]\n    for g in G:\n        constraints.append({\"name\": f\"seat[{g}]\", \"coefficients\": by_g[g], \"sense\": \"=\", \"rhs\": 1})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A wedding planner assigns an ordered list of guests—each identified by an uppercase English letter—to reception tables using a set-partitioning formulation over all feasible guest combinations. A candidate table is any non-empty subset of guests (preserving input order) whose size does not exceed the maximum allowed seats per table.\n\nEach candidate table incurs an unhappiness (dispersion) penalty equal to the absolute difference in 26-letter English alphabet positions (A = 1 through Z = 26, equivalently ASCII code distance) between the first guest and the last guest in that table combination; a single-guest table therefore has zero penalty. Every guest must be seated at exactly one chosen table, and the total number of chosen tables cannot exceed the venue's maximum table limit.\n\nSelect binary table indicators to seat every guest at exactly one table within the table-count limit while minimizing total unhappiness across all chosen tables.\n\nAvailable input files:\n- data/guests.csv — ordered wedding guests (single uppercase English letters) with column: guest.\n- data/parameters.csv — scalar parameters with columns: parameter, value (contains max_tables and max_table_size).\n",
+ "mathematical_model": "Sets\n- G: ordered list of wedding guests (data/guests.csv: guest)\n- T = {t ⊆ G : 1 ≤ |t| ≤ K, ordered as in G}: all non-empty guest combinations of size up to K (K from data/parameters.csv: max_table_size)\n\nParameters\n- M: maximum number of reception tables allowed (data/parameters.csv: max_tables)\n- K: maximum number of guests seated at a single table (data/parameters.csv: max_table_size)\n- α(g) ∈ {1, …, 26}: standard English alphabet index of uppercase letter guest g ∈ G\n- h_t = |α(first(t)) − α(last(t))|: letter-distance unhappiness penalty of candidate table t ∈ T\n\nVariables\n- x_t ∈ {0, 1}, binary: 1 if candidate table combination t is selected, 0 otherwise, ∀ t ∈ T\n\nObjective\n- min Σ_{t∈T} h_t · x_t\n\nConstraints\n- Maximum number of tables: Σ_{t∈T} x_t ≤ M\n- Set partitioning per guest: Σ_{t∈T : g∈t} x_t = 1, ∀ g ∈ G\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 3213,
+    "num_constraints": 18,
+    "num_integer": 3213
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 11.999999999999995,
+    "elapsed_seconds": 0.1,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 11.999999999999995,
+    "original": 12.0,
+    "abs_diff": 5.329070518200751e-15
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 284,
+    "model": 319,
+    "code": 485,
+    "total": 1088
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/guests.csv": "2d094bafc0a7deab4d66c7f1945d0f50105f52be99e14707b6c9ebd9a8da1582",
+   "data/parameters.csv": "44e7bb06edc84c38eb064dae6215d489294adae385deaa9fda86fdeb08621912"
+  }
+ }
+}

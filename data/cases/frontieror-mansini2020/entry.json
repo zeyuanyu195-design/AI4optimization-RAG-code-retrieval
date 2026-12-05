@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-mansini2020",
+ "source_dataset": "FrontierOR",
+ "source_id": "mansini2020",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/mansini2020",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 5143.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: disjoint item classes (groups)\nJ_i: candidate items belonging to group i in I\nK = {0, ..., m - 1}: shared knapsack resources",
+  "parameters": "c_k >= 0: capacity limit of resource k in K\np_{i,j} >= 0: profit of item j in group i\nw_{i,j,k} >= 0: consumption of resource k by item j in group i",
+  "variables": "x_{i,j} in {0, 1}: binary indicator equal to 1 if item j is selected from group i, for all i in I, j in J_i",
+  "objective": "maximize total profit of selected items sum_{i in I} sum_{j in J_i} p_{i,j} * x_{i,j}",
+  "constraints": "multidimensional resource capacities: sum_{i in I} sum_{j in J_i} w_{i,j,k} * x_{i,j} <= c_k for all k in K\nmultiple-choice group selection: sum_{j in J_i} x_{i,j} = 1 for all i in I"
+ },
+ "tags": [
+  "knapsack",
+  "multidimensional multiple-choice knapsack",
+  "resource allocation",
+  "combinatorial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Mansini & Zanotti 2020)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    m = int(d[\"parameters\"][\"m_resources\"])\n    capacities = [float(c) for c in d[\"capacities\"]]\n    groups = d[\"groups\"]\n\n    x = {}\n    variables = []\n    obj = {}\n    for g in groups:\n        i = g[\"group_id\"]\n        for it in g[\"items\"]:\n            j = it[\"item_id\"]\n            name = f\"x[{i},{j}]\"\n            x[i, j] = name\n            variables.append({\"name\": name, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            obj[name] = float(it[\"profit\"])\n\n    constraints = []\n    for k in range(m):\n        constraints.append({\n            \"name\": f\"resource[{k}]\",\n            \"coefficients\": {\n                x[g[\"group_id\"], it[\"item_id\"]]: float(it[\"weights\"][k])\n                for g in groups\n                for it in g[\"items\"]\n            },\n            \"sense\": \"<=\",\n            \"rhs\": capacities[k],\n        })\n\n    for g in groups:\n        i = g[\"group_id\"]\n        constraints.append({\n            \"name\": f\"choice[{i}]\",\n            \"coefficients\": {x[i, it[\"item_id\"]]: 1 for it in g[\"items\"]},\n            \"sense\": \"=\",\n            \"rhs\": 1,\n        })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A collection of items is partitioned into disjoint groups, where every item belongs to exactly one group and yields a nonnegative profit while consuming specified nonnegative amounts of several shared resources. Each shared resource has a fixed nonnegative capacity.\n\nSelect exactly one item from every group—neither omitting any group nor choosing multiple items from the same group—so that total consumption of each shared resource across all selected items does not exceed that resource's capacity, maximizing the total profit of the selected items.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `parameters.n_groups`, `parameters.m_resources`, `capacities` (list of resource capacities indexed `0 .. m_resources - 1`), and `groups` (list of group objects with `group_id` and `items`, each item having `item_id`, `profit`, and `weights` list across resources).\n",
+ "mathematical_model": "Sets\n- `I`: disjoint item groups (`instance.json`: `groups`, indexed by `group_id`)\n- `J_i`: candidate items in group `i in I` (`instance.json`: `groups[i].items`, indexed by `item_id`)\n- `K = {0, ..., m - 1}`: shared resources (`instance.json`: `parameters.m_resources`)\n\nParameters\n- `c_k >= 0`: capacity of resource `k in K` (`instance.json`: `capacities[k]`)\n- `p_{i,j} >= 0`: profit of item `j in J_i` in group `i in I` (`instance.json`: `profit`)\n- `w_{i,j,k} >= 0`: consumption of resource `k in K` by item `j in J_i` in group `i in I` (`instance.json`: `weights[k]`)\n\nVariables\n- `x_{i,j} in {0, 1}`: 1 if item `j in J_i` is chosen from group `i in I`, for all `i in I`, `j in J_i`\n\nObjective\n- `max sum_{i in I} sum_{j in J_i} p_{i,j} * x_{i,j}`\n\nConstraints\n- Resource capacity: `sum_{i in I} sum_{j in J_i} w_{i,j,k} * x_{i,j} <= c_k`, for all `k in K`\n- Multiple-choice group selection: `sum_{j in J_i} x_{i,j} = 1`, for all `i in I`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 500,
+    "num_constraints": 60,
+    "num_integer": 500
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 5143.0,
+    "elapsed_seconds": 0.04,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 5143.0,
+    "original": 5143.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 230,
+    "model": 447,
+    "code": 459,
+    "total": 1136
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "db2322e7c2ec25f81d5d0f0aaa2a3d14cd495bafea0cb3d0a353934d6f00e69d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

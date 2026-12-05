@@ -1,0 +1,88 @@
+{
+ "case_id": "frontieror-gangammanavar2020",
+ "source_dataset": "FrontierOR",
+ "source_id": "gangammanavar2020",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/gangammanavar2020",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 29.19018612878519,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I = {0..N-1}: nonidentical retailer locations indexed by i, j\nOmega = {0..S-1}: discrete demand and transshipment-cost scenarios indexed by omega",
+  "parameters": "h_i: unit ending-inventory holding cost at retailer i\np_i: unit backlog penalty cost at retailer i\npi_omega: occurrence probability of scenario omega\nd_{omega,i}: realized customer demand at retailer i in scenario omega\nc_{omega,i,j}: realized unit transshipment cost from retailer i to retailer j (i != j) in scenario omega",
+  "variables": "s_i >= 0: continuous first-stage order-up-to stock level at retailer i\nf_{omega,i} >= 0: continuous on-hand stock used locally at retailer i in scenario omega\ne_{omega,i} >= 0: continuous ending inventory at retailer i in scenario omega\nq_{omega,i} >= 0: continuous replenishment quantity restoring retailer i to s_i in scenario omega\nr_{omega,i} >= 0: continuous unmet-demand backlog at retailer i in scenario omega\nt_{omega,i,j} >= 0: continuous transshipment quantity from retailer i to retailer j (i != j) in scenario omega",
+  "objective": "minimize expected recourse cost sum_{omega in Omega} pi_omega * (sum_{i in I} (h_i * e_{omega,i} + p_i * r_{omega,i}) + sum_{i != j} c_{omega,i,j} * t_{omega,i,j})",
+  "constraints": "f_{omega,i} + sum_{j != i} t_{omega,i,j} + e_{omega,i} = s_i for all omega in Omega, i in I: stock allocation between local demand, outbound transshipments, and ending inventory\nf_{omega,i} + sum_{j != i} t_{omega,j,i} + r_{omega,i} = d_{omega,i} for all omega in Omega, i in I: local demand covered by local stock, inbound transshipments, and backlog\ne_{omega,i} + q_{omega,i} = s_i for all omega in Omega, i in I: ending inventory plus replenishment equals order-up-to stock\nsum_{i in I} (r_{omega,i} + q_{omega,i}) = sum_{i in I} d_{omega,i} for all omega in Omega: system-wide replenishment and backlog balance"
+ },
+ "tags": [
+  "two-stage stochastic programming",
+  "multilocation transshipment",
+  "inventory pooling",
+  "sample average approximation",
+  "deterministic equivalent",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Gangammanavar, Liu & Sen 2020, INFORMS Journal on Computing)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    inst = read_json(\"data/instance.json\")\n    N = int(inst[\"N\"])\n    sec = inst[\"second_stage\"]\n    hc, pc = [float(x) for x in sec[\"holding_costs\"]], [float(x) for x in sec[\"penalty_costs\"]]\n    dd = sec[\"demand_distribution\"]\n    S, dem, pr = int(dd[\"num_scenarios\"]), dd[\"scenarios\"], [float(x) for x in dd[\"probabilities\"]]\n    c_sc = {(int(r[\"scenario\"]), int(r[\"from_retailer\"]), int(r[\"to_retailer\"])): float(r[\"cost\"]) for r in read_csv(\"data/scenario_costs.csv\")}\n    I, OM = list(range(N)), list(range(S))\n    s = {i: f\"s_{i}\" for i in I}\n    e = {(w, i): f\"e_{w}_{i}\" for w in OM for i in I}\n    f = {(w, i): f\"f_{w}_{i}\" for w in OM for i in I}\n    q = {(w, i): f\"q_{w}_{i}\" for w in OM for i in I}\n    rv = {(w, i): f\"r_{w}_{i}\" for w in OM for i in I}\n    t = {(w, i, j): f\"t_{w}_{i}_{j}\" for w in OM for i in I for j in I if i != j}\n    V = [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in (*s.values(), *e.values(), *f.values(), *q.values(), *rv.values(), *t.values())]\n    obj = {}\n    rows = []\n    for w in OM:\n        pw, dw = pr[w], [float(x) for x in dem[w]]\n        for i in I:\n            obj[e[w, i]] = pw * hc[i]\n            obj[rv[w, i]] = pw * pc[i]\n            for j in I:\n                if i != j:\n                    obj[t[w, i, j]] = pw * c_sc[w, i, j]\n            rows.append(({**{t[w, i, j]: 1 for j in I if j != i}, f[w, i]: 1, e[w, i]: 1, s[i]: -1}, \"=\", 0))\n            rows.append(({**{t[w, j, i]: 1 for j in I if j != i}, f[w, i]: 1, rv[w, i]: 1}, \"=\", dw[i]))\n            rows.append(({e[w, i]: 1, q[w, i]: 1, s[i]: -1}, \"=\", 0))\n        rows.append(({**{rv[w, i]: 1 for i in I}, **{q[w, i]: 1 for i in I}}, \"=\", sum(dw)))\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": sn, \"rhs\": b} for k, (co, sn, b) in enumerate(rows)],\n    }\n",
+ "description": "A retail distribution network consists of `N` nonidentical retailer locations (`0, ..., N - 1`). Before uncertain demands and transshipment costs are realized, a central planner chooses a nonnegative first-stage order-up-to stock level for each retailer at zero direct first-stage procurement cost.\n\nUncertainty is represented by a finite discrete set of scenarios, each with a known occurrence probability, a vector of realized customer demands across all `N` retailers, and realized directed unit transshipment costs between distinct retailers `i != j`. Each retailer `i` also has a unit inventory holding cost and a unit backlog penalty cost.\n\nIn each scenario, after demands and transshipment costs are observed, the planner determines nonnegative recourse quantities for every retailer `i`: on-hand stock used locally to serve demand at `i`, ending inventory remaining at `i`, replenishment quantity needed to restore stock at `i` back to its order-up-to level, and unmet-demand backlog at `i`, together with nonnegative transshipment quantities shipped from retailer `i` to retailer `j` (`i != j`). Four balance conditions hold in every scenario:\n- Stock allocation at each retailer `i`: local stock use plus total outbound transshipments from `i` plus ending inventory equals `i`'s first-stage order-up-to stock level.\n- Demand satisfaction at each retailer `i`: local stock use plus total inbound transshipments into `i` plus backlog equals `i`'s realized scenario demand.\n- Inventory-replenishment balance at each retailer `i`: ending inventory plus replenishment quantity equals `i`'s order-up-to stock level.\n- System-wide balance: the sum of backlogs and replenishment quantities across all retailers equals total realized demand across all retailers.\n\nChoose the first-stage order-up-to levels and scenario recourse actions to minimize probability-weighted expected holding, backlog penalty, and transshipment costs across all scenarios.\n\nAvailable input files:\n- data/instance.json: `N`, `second_stage.holding_costs`, `second_stage.penalty_costs`, and `second_stage.demand_distribution` (`num_scenarios`, `scenarios`, `probabilities`).\n- data/scenario_costs.csv: realized per-scenario directed transshipment costs (`scenario`, `from_retailer`, `to_retailer`, `cost`).\n",
+ "mathematical_model": "Sets\n- I = {0..N−1}: retailer locations i, j (instance.json: N)\n- Ω = {0..S−1}: discrete scenarios ω (second_stage.demand_distribution.num_scenarios)\n\nParameters\n- h_i: unit ending-inventory holding cost at retailer i ∈ I (second_stage.holding_costs)\n- p_i: unit backlog penalty cost at retailer i ∈ I (second_stage.penalty_costs)\n- π_ω: probability of scenario ω ∈ Ω (second_stage.demand_distribution.probabilities)\n- d_{ω,i}: realized demand at retailer i ∈ I in scenario ω ∈ Ω (second_stage.demand_distribution.scenarios)\n- c_{ω,ij}: realized unit transshipment cost from i to j (i ≠ j) in scenario ω ∈ Ω (scenario_costs.csv: cost)\n\nVariables\n- s_i ≥ 0, continuous: first-stage order-up-to stock level at retailer i ∈ I\n- f_{ω,i} ≥ 0, continuous: on-hand stock used locally at retailer i in scenario ω ∈ Ω\n- e_{ω,i} ≥ 0, continuous: ending inventory at retailer i in scenario ω ∈ Ω\n- q_{ω,i} ≥ 0, continuous: post-recourse replenishment quantity at retailer i in scenario ω ∈ Ω\n- r_{ω,i} ≥ 0, continuous: unmet-demand backlog at retailer i in scenario ω ∈ Ω\n- t_{ω,ij} ≥ 0, continuous: quantity transshipped from retailer i to retailer j (i ≠ j) in scenario ω ∈ Ω\n\nObjective\n- Minimize expected second-stage holding, backlog, and transshipment cost:\n  min Σ_{ω∈Ω} π_ω · [ Σ_{i∈I} (h_i · e_{ω,i} + p_i · r_{ω,i}) + Σ_{i∈I} Σ_{j∈I: j≠i} c_{ω,ij} · t_{ω,ij} ]\n\nConstraints\n- Stock allocation: f_{ω,i} + Σ_{j∈I: j≠i} t_{ω,ij} + e_{ω,i} − s_i = 0, ∀ ω ∈ Ω, i ∈ I\n- Demand satisfaction: f_{ω,i} + Σ_{j∈I: j≠i} t_{ω,ji} + r_{ω,i} = d_{ω,i}, ∀ ω ∈ Ω, i ∈ I\n- Inventory-replenishment balance: e_{ω,i} + q_{ω,i} − s_i = 0, ∀ ω ∈ Ω, i ∈ I\n- System-wide balance: Σ_{i∈I} (r_{ω,i} + q_{ω,i}) = Σ_{i∈I} d_{ω,i}, ∀ ω ∈ Ω\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 147,
+    "num_constraints": 80,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 29.190186128785186,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 29.190186128785186,
+    "original": 29.19018612878519,
+    "abs_diff": 3.552713678800501e-15
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 634,
+    "model": 781,
+    "code": 936,
+    "total": 2351
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "9b87b49757acbfbccab28fcdee2d30be7f4c3c67c27096d6bf02cadb656f309e",
+   "data/scenario_costs.csv": "c6ea193d1286506d0269d0f577f1b638640c63fdeca2a83236553bb1ca6a3d9a"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,89 @@
+{
+ "case_id": "docplex_examples-marketing_campaign",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/marketing_campaign.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/jupyter/marketing_campaign.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex 2.31 export_as_lp + HiGHS 1.16.1 (mip_rel_gap=0); matches notebook solve log (844.4226)",
+  "objective": 844.4226,
+  "sense": "max",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "O: prospective bank customers receiving targeted campaign offers\nP: financial service products promoted in the campaign\nC: marketing outreach channels",
+  "parameters": "p1_o, p2_o in P and gamma1_o, gamma2_o: top two scored products and predicted acceptance confidences for customer o\nv_p: unit financial value of product p upon acceptance\ns_p: maximum permissible share of total campaign offers allocated to product p\nkappa_c, phi_c: per-offer outreach cost and response effectiveness factor of channel c\nB_max: overall campaign budget ceiling\nr_{o,p,c} = v_p * phi_c * (gamma1_o * I[p = p1_o] + gamma2_o * I[p = p2_o]): expected revenue from offering product p to customer o via channel c",
+  "variables": "x_{o,p,c} in {0, 1} binary: whether customer o is offered product p through channel c, for all o in O, p in P, c in C\nn >= 0 integer: total number of campaign offers sent\nb_p >= 0 continuous: outreach expenditure on product p, for all p in P\nb >= 0 continuous: total campaign expenditure across all products",
+  "objective": "maximize total expected campaign revenue sum_{o in O} sum_{p in P} sum_{c in C} r_{o,p,c} * x_{o,p,c}",
+  "constraints": "customer exclusivity: sum_{p in P} sum_{c in C} x_{o,p,c} <= 1 for all o in O\noffer count balance: n - sum_{o in O} sum_{p in P} sum_{c in C} x_{o,p,c} = 0\nproduct expenditure definition: b_p - sum_{o in O} sum_{c in C} kappa_c * x_{o,p,c} = 0 for all p in P\ntotal expenditure definition: b - sum_{p in P} b_p = 0\nproduct offer-share cap: sum_{o in O} sum_{c in C} x_{o,p,c} - s_p * n <= 0 for all p in P\nbudget limit: b <= B_max"
+ },
+ "tags": [
+  "marketing campaign",
+  "targeted offers",
+  "budget allocation",
+  "assignment",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Targeted banking marketing campaign MILP with channel selection and product offer-share caps; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    custs = read_csv(\"data/customers.csv\")\n    prods = read_csv(\"data/products.csv\")\n    chans = read_csv(\"data/channels.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    O = [r[\"customer_id\"] for r in custs]\n    P = [r[\"product\"] for r in prods]\n    C = [r[\"channel\"] for r in chans]\n    val = {r[\"product\"]: float(r[\"value\"]) for r in prods}\n    shr = {r[\"product\"]: float(r[\"max_offer_share\"]) for r in prods}\n    cost = {r[\"channel\"]: float(r[\"cost\"]) for r in chans}\n    fac = {r[\"channel\"]: float(r[\"factor\"]) for r in chans}\n    conf = {}\n    for r in custs:\n        o = r[\"customer_id\"]\n        for p in P:\n            conf[o, p] = (float(r[\"confidence_1\"]) if p == r[\"product_1\"] else 0.0) + (float(r[\"confidence_2\"]) if p == r[\"product_2\"] else 0.0)\n\n    x = {(o, p, c): f\"x[{o},{p},{c}]\" for o in O for p in P for c in C}\n    bp = {p: f\"budget_prod[{p}]\" for p in P}\n    tot_n, spent = \"total_offers\", \"budget_spent\"\n\n    variables = [{\"name\": x[o, p, c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for o in O for p in P for c in C]\n    variables.append({\"name\": tot_n, \"type\": \"integer\", \"lb\": 0, \"ub\": None})\n    variables.append({\"name\": spent, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    variables.extend([{\"name\": bp[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P])\n\n    obj = {x[o, p, c]: val[p] * fac[c] * conf[o, p] for o in O for p in P for c in C if conf[o, p] > 0}\n    constraints = []\n    for o in O:\n        constraints.append({\"name\": f\"one_offer[{o}]\", \"coefficients\": {x[o, p, c]: 1.0 for p in P for c in C}, \"sense\": \"<=\", \"rhs\": 1.0})\n    constraints.append({\"name\": \"def_total_offers\", \"coefficients\": {**{x[o, p, c]: -1.0 for o in O for p in P for c in C}, tot_n: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n    for p in P:\n        constraints.append({\"name\": f\"def_prod_budget[{p}]\", \"coefficients\": {**{x[o, p, c]: -cost[c] for o in O for c in C}, bp[p]: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n    constraints.append({\"name\": \"def_spent\", \"coefficients\": {**{bp[p]: -1.0 for p in P}, spent: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n    for p in P:\n        constraints.append({\"name\": f\"share[{p}]\", \"coefficients\": {**{x[o, p, c]: 1.0 for o in O for c in C}, tot_n: -shr[p]}, \"sense\": \"<=\", \"rhs\": 0.0})\n    constraints.append({\"name\": \"budget_cap\", \"coefficients\": {spent: 1.0}, \"sense\": \"<=\", \"rhs\": par[\"available_budget\"]})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A retail bank is designing a targeted marketing campaign to promote financial products to prospective customers through multiple outreach channels under a limited campaign budget. Prior customer response scoring provides, for each customer, two candidate products (`product_1` and `product_2`) together with their predicted response confidence levels (`confidence_1` and `confidence_2`); offering a product that does not appear in a customer's scored pair yields zero expected revenue.\n\nEach financial product has an expected unit value when accepted and a maximum offer share specifying the largest fraction of total campaign offers that may be devoted to that product. Each communication channel incurs a fixed outreach cost per offer and carries a channel effectiveness factor that scales the customer's response confidence. Offering product p to customer o via channel c generates expected revenue equal to the product's value multiplied by the channel's effectiveness factor and the customer's confidence score for product p.\n\nDetermine which product-and-channel offers to send to which customers, along with the total number of offers, per-product outreach spending, and overall campaign spending, so as to maximize total expected revenue subject to the following rules:\n- Each customer may receive at most one offer across all products and channels.\n- The total number of offers equals the sum of all selected customer–product–channel offers, and for every product, the number of offers made for that product cannot exceed its maximum offer share multiplied by the total number of offers.\n- Each product's spending equals the total outreach cost of offers made for that product, overall campaign spending equals the sum of product spendings, and overall campaign spending cannot exceed the available budget.\n\nAvailable input files (paths relative to working directory):\n- data/customers.csv — one row per prospective customer. Columns: customer_id, name, product_1, confidence_1, product_2, confidence_2.\n- data/products.csv — one row per financial product. Columns: product, value, max_offer_share.\n- data/channels.csv — one row per outreach channel. Columns: channel, cost, factor.\n- data/parameters.csv — scalar campaign parameters. Columns: parameter, value. Contains available_budget.\n",
+ "mathematical_model": "Sets\n- O: prospective customers (data/customers.csv: customer_id)\n- P: financial products (data/products.csv: product)\n- C: outreach channels (data/channels.csv: channel)\n\nParameters\n- p1_o, p2_o ∈ P: first and second scored products for customer o (data/customers.csv: product_1, product_2)\n- γ1_o, γ2_o: response confidence for p1_o and p2_o of customer o (data/customers.csv: confidence_1, confidence_2)\n- v_p: unit value of product p (data/products.csv: value)\n- s_p: maximum offer share of product p (data/products.csv: max_offer_share)\n- κ_c: per-offer outreach cost of channel c (data/channels.csv: cost)\n- φ_c: effectiveness factor of channel c (data/channels.csv: factor)\n- B_max: total available campaign budget (data/parameters.csv: available_budget)\n- r_{o,p,c} = v_p · φ_c · (γ1_o · I[p = p1_o] + γ2_o · I[p = p2_o]): expected revenue of offering product p to customer o via channel c\n\nVariables\n- x_{o,p,c} ∈ {0, 1}, binary: 1 if customer o is offered product p via channel c, ∀ o ∈ O, p ∈ P, c ∈ C\n- n ≥ 0, integer: total number of offers made across the campaign\n- b_p ≥ 0, continuous: campaign expenditure on product p, ∀ p ∈ P\n- b ≥ 0, continuous: total campaign expenditure\n\nObjective\n- max Σ_{o∈O} Σ_{p∈P} Σ_{c∈C} r_{o,p,c} · x_{o,p,c}\n\nConstraints\n- Single offer per customer: Σ_{p∈P} Σ_{c∈C} x_{o,p,c} ≤ 1, ∀ o ∈ O\n- Total offers accounting: n − Σ_{o∈O} Σ_{p∈P} Σ_{c∈C} x_{o,p,c} = 0\n- Product expenditure accounting: b_p − Σ_{o∈O} Σ_{c∈C} κ_c · x_{o,p,c} = 0, ∀ p ∈ P\n- Total expenditure accounting: b − Σ_{p∈P} b_p = 0\n- Product offer-share balance: Σ_{o∈O} Σ_{c∈C} x_{o,p,c} − s_p · n ≤ 0, ∀ p ∈ P\n- Campaign budget limit: b ≤ B_max\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 248,
+    "num_constraints": 36,
+    "num_integer": 244
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 844.4226000000002,
+    "elapsed_seconds": 0.05,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 844.4226000000002,
+    "original": 844.4226,
+    "abs_diff": 2.2737367544323206e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 507,
+    "model": 687,
+    "code": 1174,
+    "total": 2368
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/channels.csv": "22da50a4b79fccf909694396c78c55c59cc24e217b03a9721a456a72da065111",
+   "data/customers.csv": "c712b1324b0cf97f7b32d271366f6f87407a86f5298e8d8517497d3116e63222",
+   "data/parameters.csv": "aaa8d7473d90fcd10f7c42ff87fe3cae02d4a9e8d24f52a268a5b1d9f0df0f2f",
+   "data/products.csv": "b18cb384dfd147bb47ffe55d30c086d710eb1cc94c3c4224a1ac44d47d646a52"
+  }
+ }
+}

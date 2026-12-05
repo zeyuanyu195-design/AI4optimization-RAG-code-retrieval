@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-prodsch",
+ "source_dataset": "gamslib",
+ "source_id": "prodsch (SEQ=9)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_prodsch.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: CDC APEX-III Reference Manual v1.2 (1980), MIP sample problem",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); the only solve in the file: model prod1 ('initial employment', all equations except eb2). The defining variables cost/dpc/isc/wfc are substituted into the objective in the DSL.",
+  "objective": 3254.0238,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "Q: four seasonal quarters in order\nS: two production shifts\nL: ordered production levels (crew size / motor output breakpoints)",
+  "parameters": "seasonal demand d_q (peak in one quarter), annual lease cost lc_q, initial employment ei_q, peak-quarter output cap fraction\nlevel crew a_l and output o_l\nshift fixed cost F_s and wage W_s\nmaterial cost, space rental per motor, hiring and firing cost, quarterly discount rate\nI_max = total demand",
+  "variables": "production p_q, inventory inv_q, rented space cost src_q, hires h_q, fires f_q, employment e_q, shift crew se_qs, shift-on binary shift_qs, piecewise interpolation weights ss_lqs with binary segment selectors ssb_lqs, lease-or-rent binary lease",
+  "objective": "minimize discounted quarterly cost (thousand dollars) of materials, shift fixed and labor costs, lease or space rental, hiring and firing",
+  "constraints": "output and crew defined by interpolation over production levels\nweights sum to shift indicator\ninventory balance from zero start\nrental cost >= sr*(inventory - I_max*lease)\nemployment = sum of crews and evolves by hires/fires from initial staff\none segment selector per shift and SOS2-style adjacency linking weights to selectors\noutput cap in peak quarter"
+ },
+ "tags": [
+  "production planning",
+  "aggregate planning",
+  "workforce planning",
+  "piecewise linear",
+  "SOS2 formulation",
+  "lease vs rent",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod (prod1, prod2)"
+  ],
+  "verdict": "clear",
+  "note": "GAMS names its models prod1/prod2, but MIPLIB prod1/prod2 have 250/301 columns and objective -56 etc., while this model has 118 variables, 89 equations and positive cost 3254; it is not the origin of that family"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    qrows = read_csv(\"data/quarters.csv\")\n    lrows = read_csv(\"data/production_levels.csv\")\n    srows = read_csv(\"data/shifts.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    Q = [r[\"quarter\"] for r in qrows]\n    L = [r[\"level\"] for r in lrows]\n    S = [r[\"shift\"] for r in srows]\n    dem = {r[\"quarter\"]: float(r[\"demand\"]) for r in qrows}\n    lc = {r[\"quarter\"]: float(r[\"lease_cost\"]) for r in qrows}\n    ei = {r[\"quarter\"]: float(r[\"initial_employment\"]) for r in qrows}\n    labor = {r[\"level\"]: float(r[\"labor\"]) for r in lrows}\n    motors = {r[\"level\"]: float(r[\"motors\"]) for r in lrows}\n    fixc = {r[\"shift\"]: float(r[\"fixed_cost\"]) for r in srows}\n    labc = {r[\"shift\"]: float(r[\"labor_cost\"]) for r in srows}\n    delt = {q: 1.0 / (1 + par[\"discount_rate\"]) ** k for k, q in enumerate(Q)}\n    invmax = sum(dem.values())\n    pmax = len(S) * max(motors.values())\n    pub = {r[\"quarter\"]: (float(r[\"output_cap_fraction\"]) * pmax if r[\"output_cap_fraction\"].strip() != \"\" else None) for r in qrows}\n\n    V = []\n    obj = {}\n    for q in Q:\n        V.append({\"name\": f\"p[{q}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": pub[q]})\n        V.append({\"name\": f\"inv[{q}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        V.append({\"name\": f\"src[{q}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        V.append({\"name\": f\"e[{q}]\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n        V.append({\"name\": f\"h[{q}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        V.append({\"name\": f\"f[{q}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        obj[f\"p[{q}]\"] = delt[q] * par[\"material_cost\"] / 1000\n        obj[f\"src[{q}]\"] = delt[q] / 1000\n        obj[f\"h[{q}]\"] = delt[q] * par[\"hiring_cost\"] / 1000\n        obj[f\"f[{q}]\"] = delt[q] * par[\"firing_cost\"] / 1000\n        for s in S:\n            V.append({\"name\": f\"se[{q},{s}]\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n            V.append({\"name\": f\"shift[{q},{s}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            obj[f\"se[{q},{s}]\"] = delt[q] * labc[s] / 1000\n            obj[f\"shift[{q},{s}]\"] = delt[q] * fixc[s] / 1000\n            for l in L:\n                V.append({\"name\": f\"ss[{l},{q},{s}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n                V.append({\"name\": f\"ssb[{l},{q},{s}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n    V.append({\"name\": \"lease\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n    obj[\"lease\"] = sum(delt[q] * lc[q] for q in Q) / 1000\n\n    C = []\n    for k, q in enumerate(Q):\n        c = {f\"p[{q}]\": 1}\n        for s in S:\n            for l in L:\n                c[f\"ss[{l},{q},{s}]\"] = -motors[l]\n        C.append({\"name\": f\"sbp[{q}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": 0})\n        c = {f\"inv[{q}]\": 1, f\"p[{q}]\": -1}\n        if k > 0:\n            c[f\"inv[{Q[k - 1]}]\"] = -1\n        C.append({\"name\": f\"invb[{q}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": -dem[q]})\n        C.append({\"name\": f\"dsrc[{q}]\", \"coefficients\": {f\"src[{q}]\": 1, f\"inv[{q}]\": -par[\"space_rental\"], \"lease\": par[\"space_rental\"] * invmax}, \"sense\": \">=\", \"rhs\": 0})\n        c = {f\"e[{q}]\": 1}\n        for s in S:\n            c[f\"se[{q},{s}]\"] = -1\n        C.append({\"name\": f\"ed[{q}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": 0})\n        c = {f\"e[{q}]\": 1, f\"h[{q}]\": -1, f\"f[{q}]\": 1}\n        if k > 0:\n            c[f\"e[{Q[k - 1]}]\"] = -1\n        C.append({\"name\": f\"eb1[{q}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": ei[q]})\n        for s in S:\n            c = {f\"se[{q},{s}]\": 1}\n            for l in L:\n                c[f\"ss[{l},{q},{s}]\"] = -labor[l]\n            C.append({\"name\": f\"sbse[{q},{s}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": 0})\n            c = {f\"ss[{l},{q},{s}]\": 1 for l in L}\n            c[f\"shift[{q},{s}]\"] = -1\n            C.append({\"name\": f\"scc[{q},{s}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": 0})\n            C.append({\"name\": f\"messb[{q},{s}]\", \"coefficients\": {f\"ssb[{l},{q},{s}]\": 1 for l in L}, \"sense\": \"=\", \"rhs\": 1})\n            for j, l in enumerate(L):\n                c = {}\n                for jj in range(max(0, j - 1), j + 1):\n                    c[f\"ss[{L[jj]},{q},{s}]\"] = 1\n                for jj in range(max(0, j - 2), j + 1):\n                    c[f\"ssb[{L[jj]},{q},{s}]\"] = -1\n                C.append({\"name\": f\"lssb[{l},{q},{s}]\", \"coefficients\": c, \"sense\": \"<=\", \"rhs\": 0})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "A manufacturer of outboard motors faces a highly seasonal demand and plans production over the four quarters of a year (in calendar order). Quarterly demand must be met from production plus inventory carried over; inventory at the start of the first quarter is zero and inventory may never be negative.\n\nProduction is organized in up to two shifts per quarter. If a shift is operated it incurs a fixed cost per quarter, and its crew is paid a labor cost per employee. The output of a shift is a piecewise-linear function of its crew size, given by a list of production levels (crew size and corresponding motor output). The operating point of each shift is an interpolation between at most two adjacent production levels: the interpolation weights are nonnegative and sum to one if the shift runs (zero otherwise); exactly one \"segment selector\" level is active per quarter and shift, and the weights of levels l−1 and l together may not exceed the number of active selectors among levels l−2, l−1 and l. Total employment in a quarter is the sum of the shift crews; it changes from one quarter to the next through hiring and firing (each with a cost per employee), and the first quarter starts from a given initial employment. In the quarter flagged with an output cap fraction, production may not exceed that fraction of the output obtained when every shift runs at the highest production level.\n\nStorage: the company either leases a warehouse for the whole year (paying the leasing cost given per quarter) or rents space, paying a space rental per motor on all inventory in each quarter not covered by the lease (when leasing, the lease covers up to the total annual demand). Every motor produced also costs a material cost.\n\nAll quarterly costs (in thousands of dollars) are discounted at the given rate per quarter (the first quarter is undiscounted). Decide which shifts to run, the production level mix, production, inventory, hiring, firing and the lease decision to minimize the total discounted cost.\n\nAvailable input files (paths relative to working directory):\n- data/quarters.csv — quarters in order. Columns: quarter, demand (motors), lease_cost (dollars charged in that quarter if leasing), initial_employment (employees present before that quarter's changes), output_cap_fraction (blank if no cap).\n- data/production_levels.csv — ordered production levels per shift. Columns: level, labor (employees), motors (output per quarter).\n- data/shifts.csv — one row per shift. Columns: shift, fixed_cost (dollars per quarter), labor_cost (dollars per employee per quarter).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains material_cost (dollars per motor), space_rental (dollars per motor), hiring_cost, firing_cost (dollars per employee), discount_rate (per quarter).\n",
+ "mathematical_model": "Sets\n- Q: quarters in order, q−1 the previous quarter (data/quarters.csv: quarter)\n- S: shifts (data/shifts.csv: shift)\n- L: production levels in order (data/production_levels.csv: level)\n\nParameters\n- d_q, lc_q, ei_q: demand, leasing cost, initial employment (quarters.csv)\n- γ_q: output cap fraction, defined only for flagged quarters (quarters.csv: output_cap_fraction)\n- a_l, o_l: crew size and motor output of level l (production_levels.csv: labor, motors)\n- F_s, W_s: shift fixed cost and labor cost per employee (shifts.csv)\n- mc, sr, hc, fc, ρ (parameters.csv: material_cost, space_rental, hiring_cost, firing_cost, discount_rate)\n- δ_q = (1+ρ)^−(ord(q)−1); I^max = Σ_q d_q; P̄ = |S| · max_l o_l\n\nVariables\n- p_q ≥ 0 (p_q ≤ γ_q P̄ where defined), inv_q ≥ 0, src_q ≥ 0, h_q ≥ 0, f_q ≥ 0, e_q free, ∀ q ∈ Q\n- se_qs free; shift_qs ∈ {0,1}, ∀ q, s\n- ss_lqs ≥ 0; ssb_lqs ∈ {0,1}, ∀ l, q, s\n- lease ∈ {0,1}\n\nObjective (thousand dollars)\n- min Σ_{q∈Q} δ_q · [ mc·p_q + Σ_{s∈S}(F_s·shift_qs + W_s·se_qs) + lc_q·lease + src_q + hc·h_q + fc·f_q ] / 1000\n\nConstraints\n- Output: p_q = Σ_{s∈S} Σ_{l∈L} o_l · ss_lqs, ∀ q\n- Shift crew: se_qs = Σ_{l∈L} a_l · ss_lqs, ∀ q, s\n- Shift link: Σ_{l∈L} ss_lqs = shift_qs, ∀ q, s\n- Inventory balance: inv_q = inv_{q−1} + p_q − d_q, ∀ q (inv before first quarter = 0)\n- Space rental: src_q ≥ sr · (inv_q − I^max · lease), ∀ q\n- Employment: e_q = Σ_{s∈S} se_qs, ∀ q\n- Employment balance: e_q = e_{q−1} + h_q − f_q + ei_q, ∀ q (e before first quarter = 0)\n- Segment selector: Σ_{l∈L} ssb_lqs = 1, ∀ q, s\n- Adjacency: ss_{l−1,qs} + ss_lqs ≤ ssb_{l−2,qs} + ssb_{l−1,qs} + ssb_lqs, ∀ l, q, s (terms with nonexistent levels omitted)\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 105,
+    "num_constraints": 76,
+    "num_integer": 41
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3254.023811324259,
+    "elapsed_seconds": 0.3,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3254.023811324259,
+    "original": 3254.0238,
+    "abs_diff": 1.1324259048706153e-05
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 695,
+    "model": 839,
+    "code": 2203,
+    "total": 3737
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "110573b231c3f382aa9bbd09cc6aed7f32452d6060f7b11044b376189824564c",
+   "data/production_levels.csv": "d7d8fe1d5c444084dacfdbb27c877514ac9804c8f733c3398d855d510fbb8470",
+   "data/quarters.csv": "5c846b71b9433499bbff16a6c6cf2456a286723417035eef50d84f507f3cdc67",
+   "data/shifts.csv": "0cb320dc5e077d54062e3235e55425b6b154c721473757b1fa904e3711e82f9d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-mws",
+ "source_dataset": "gamslib",
+ "source_id": "mws (SEQ=331)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_mws.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Florios & Skouras (2007), Horowitz, Journal of Econometrics 58 (1993), 49-70",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; MIP model MaxWeightedScore (maximize mws). Defining variable mws is substituted directly into the objective.",
+  "objective": 765.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "T: commuter household observations\nP: explanatory covariates partitioned into unit-normalized covariate DCOST and free bounded covariates",
+  "parameters": "y_t binary mode choice, raw covariate matrix X_tp, sample mean mu_p and standard deviation stdev_p, standardized matrix Xnms_tp, coefficient box bound delta, unit normalization value, and observation-specific tight big-M constants omega_t",
+  "variables": "z_t binary: indicator of sign coincidence between observed mode choice y_t and linear index on household t\nbeta_p continuous: covariate weights fixed at 1 on DCOST and bounded in [-delta, delta] otherwise",
+  "objective": "maximize total number of household sign coincidences sum_{t in T} z_t",
+  "constraints": "disjunctive sign-coincidence inequalities (1 - 2 y_t) sum_p Xnms_tp beta_p + omega_t z_t <= omega_t for each household t"
+ },
+ "tags": [
+  "maximum score estimation",
+  "econometrics",
+  "discrete choice",
+  "big-M disjunctive programming",
+  "classification",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Horowitz (1993) / Florios & Skouras (2007) Washington DC work-trip mode-choice maximum score MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cov_rows = read_csv(\"data/covariates.csv\")\n    resp_rows = read_csv(\"data/responses.csv\")\n    feat_rows = read_csv(\"data/features.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    delta, b0 = par[\"delta\"], par[\"unit_beta\"]\n\n    P = [r[\"covariate\"] for r in cov_rows]\n    is_fix = {r[\"covariate\"]: r[\"is_normalized_unit\"] == \"1\" for r in cov_rows}\n    T = [r[\"household\"] for r in resp_rows]\n    N = len(T)\n    y = {r[\"household\"]: float(r[\"choice\"]) for r in resp_rows}\n    X = {(r[\"household\"], r[\"covariate\"]): float(r[\"value\"]) for r in feat_rows}\n\n    mean = {p: sum(X[t, p] for t in T) / N for p in P}\n    stdev = {p: (sum((X[t, p] - mean[p]) ** 2 for t in T) / (N - 1)) ** 0.5 for p in P}\n    Xnms = {(t, p): (X[t, p] - mean[p]) / stdev[p] if stdev[p] > 0 else 1.0 for t in T for p in P}\n    omega = {\n        t: sum((b0 if is_fix[p] else delta) * abs(Xnms[t, p]) for p in P)\n        for t in T\n    }\n\n    z = {t: f\"z[{t}]\" for t in T}\n    beta = {p: f\"beta[{p}]\" for p in P}\n\n    variables = [{\"name\": z[t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T]\n    for p in P:\n        if is_fix[p]:\n            variables.append({\"name\": beta[p], \"type\": \"continuous\", \"lb\": b0, \"ub\": b0})\n        else:\n            variables.append({\"name\": beta[p], \"type\": \"continuous\", \"lb\": -delta, \"ub\": delta})\n\n    objective = {\"sense\": \"max\", \"coefficients\": {z[t]: 1.0 for t in T}, \"constant\": 0}\n\n    constraints = []\n    for t in T:\n        sgn = 1.0 - 2.0 * y[t]\n        coeffs = {beta[p]: sgn * Xnms[t, p] for p in P}\n        coeffs[z[t]] = omega[t]\n        constraints.append({\"name\": f\"cosg[{t}]\", \"coefficients\": coeffs, \"sense\": \"<=\", \"rhs\": omega[t]})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An econometrician estimates a semiparametric work-trip mode-choice model across a sample of commuter households deciding between driving an automobile and taking an alternative mode for the daily commute. Each household has an observed binary mode choice outcome and measurements on a set of explanatory covariates (travel cost and time differentials, household vehicle ownership, and an intercept term).\n\nFirst standardize the design matrix across the household sample: for each covariate whose sample standard deviation (using denominator sample size minus one) is strictly positive, subtract its sample mean and divide by its sample standard deviation; for any covariate with zero sample standard deviation, set its standardized value to unity for every household. To identify scale, any covariate flagged as unit-normalized has its coefficient fixed to `unit_beta`, while every other covariate's coefficient is bounded symmetrically within `[−delta, +delta]`.\n\nFor each household, compute the tight disjunctive upper bound `omega` as `unit_beta` times the absolute standardized value of unit-normalized covariates plus `delta` times the sum of absolute standardized values of the remaining covariates. A binary indicator records whether the linear index has the weak sign matching the household's observed choice: when the indicator is active, `(1 − 2·choice)` times the household's standardized linear score cannot exceed zero, and when inactive, it is relaxed by `omega`. Choose the covariate coefficients and binary indicators to maximize the total number of sign coincidences across all households.\n\nAvailable input files (paths relative to working directory):\n- data/covariates.csv — explanatory variables. Columns: covariate, description, is_normalized_unit (1 if fixed to unit_beta, 0 otherwise).\n- data/responses.csv — binary work-trip mode choice per household. Columns: household, choice.\n- data/features.csv — raw covariate values in long format. Columns: household, covariate, value.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains delta and unit_beta.\n",
+ "mathematical_model": "Sets\n- T: commuter households (data/responses.csv: household), with sample size N = |T|\n- P: explanatory covariates (data/covariates.csv: covariate), partitioned into P_fix = {p ∈ P : is_normalized_unit = 1} and P_free = P ∖ P_fix\n\nParameters\n- y_t ∈ {0, 1}: observed binary mode choice of household t (data/responses.csv: choice)\n- X_{tp}: raw value of covariate p for household t (data/features.csv: value)\n- δ: half-width bound on free covariate coefficients (data/parameters.csv: delta)\n- β_0: fixed scale value for unit-normalized covariates (data/parameters.csv: unit_beta)\n- μ_p = (1 / N) Σ_{t∈T} X_{tp}: sample mean of covariate p, ∀ p ∈ P\n- σ_p = sqrt( (1 / (N − 1)) Σ_{t∈T} (X_{tp} − μ_p)^2 ): sample standard deviation of covariate p, ∀ p ∈ P\n- X̃_{tp} = (X_{tp} − μ_p) / σ_p if σ_p > 0 else 1: standardized covariate matrix, ∀ t ∈ T, p ∈ P\n- ω_t = β_0 · Σ_{p∈P_fix} |X̃_{tp}| + δ · Σ_{p∈P_free} |X̃_{tp}|: tight big-M bound for household t, ∀ t ∈ T\n\nVariables\n- z_t ∈ {0, 1}, binary: 1 if sign coincidence holds for household t, ∀ t ∈ T\n- β_p, continuous: covariate score coefficient, fixed at β_p = β_0 for p ∈ P_fix and bounded by −δ ≤ β_p ≤ δ for p ∈ P_free\n\nObjective\n- max Σ_{t∈T} z_t\n\nConstraints\n- Sign coincidence: (1 − 2 y_t) Σ_{p∈P} X̃_{tp} · β_p + ω_t · z_t ≤ ω_t, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 847,
+    "num_constraints": 842,
+    "num_integer": 842
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 765.0000000000091,
+    "elapsed_seconds": 577.82,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 765.0000000000091,
+    "original": 765.0,
+    "abs_diff": 9.094947017729282e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 526,
+    "model": 582,
+    "code": 795,
+    "total": 1903
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/covariates.csv": "520581c4cd71253ee892b437940e7578b9bd44e25d75aa63553516db9a0946c9",
+   "data/features.csv": "860b2b1f7aced5a988ec68d3fb636ff9ed373f3087e47fa2186003f8fa2a207b",
+   "data/parameters.csv": "f5850d97d6cb6bded7df0d0662ba90236e11d99688703ecb1502743546a8ecc6",
+   "data/responses.csv": "077a2828cabf5269851b7e6c87cb626e97dc3baeb12a1355a0f8dc0e2a6a5834"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

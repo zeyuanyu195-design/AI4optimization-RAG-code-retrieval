@@ -1,0 +1,93 @@
+{
+ "case_id": "gamspy_examples-TEP",
+ "source_dataset": "gamspy_examples",
+ "source_id": "TEP",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/TEP/TEP.py",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy 1.30.2 (GAMS 54.7.0 + CPLEX demo license, optCr=0, model loadflow); epigraph variable OF substituted into the linear objective and fixed existing-circuit binaries alpha.fx[i,j,k1]=1 encoded as equality constraints.",
+  "objective": 1034262857.1428572,
+  "sense": "min",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "B: transmission network buses (with slack bus subset S)\nG: thermal generators (mapped to buses via GB)\nK: ordered parallel circuit slots per corridor (first slot k_1)\nE: symmetric directed corridor pairs (i, j) on existing and candidate right-of-ways",
+  "parameters": "S_base: system MVA base\nY, H: planning horizon years and hours per year\nV_LS, C_scale: load-shedding penalty per p.u.-hour and USD per million USD capital scale\ndelta_max, Phi_M: bus voltage angle limit and big-M angle span\nPd_i: nodal load demand in MW at bus i\nc_g, Pmin_g, Pmax_g: generator marginal cost and output bounds\nx_{ij}, b_{ij} = 1/x_{ij}, L_{ij}, inv_{ij}, stat_{ij}: corridor reactance, susceptance, thermal rating, circuit investment cost, and existing status\nM = max_{(i,j) in E} (b_{ij} * Phi_M): disjunctive DC power-flow big-M constant",
+  "variables": "Pg_g in [Pmin_g/S_base, Pmax_g/S_base] continuous: per-unit thermal generation for all g in G\nLS_i in [0, Pd_i/S_base] continuous: per-unit load shedding at bus i for all i in B\ndelta_i in [-delta_max, delta_max] (0 on slack S) continuous: voltage phase angle at bus i for all i in B\nPij_{i,j,k} in [-L_{ij}/S_base, L_{ij}/S_base] continuous: directed per-unit power flow on corridor (i,j) circuit k for all (i,j) in E, k in K\nalpha_{i,j,k} in {0,1} binary: circuit activation/expansion status on corridor (i,j) slot k for all (i,j) in E, k in K",
+  "objective": "minimize multi-year generation and load-shedding cost plus new-circuit investment cost Y*H*(sum_{g in G} S_base*c_g*Pg_g + V_LS*sum_{i in B} LS_i) + C_scale*sum_{(i,j) in E} sum_{k != k_1 or stat_{ij}=0} 0.5*inv_{ij}*alpha_{i,j,k}",
+  "constraints": "existing first-circuit fixing: alpha_{i,j,k_1} = 1 for all (i,j) in E with stat_{ij} = 1\ndisjunctive DC power flow: -M*(1 - alpha_{i,j,k}) <= Pij_{i,j,k} - b_{ij}*(delta_i - delta_j) <= M*(1 - alpha_{i,j,k}) for all (i,j) in E, k in K\nthermal flow capacity: -(L_{ij}/S_base)*alpha_{i,j,k} <= Pij_{i,j,k} <= (L_{ij}/S_base)*alpha_{i,j,k} for all (i,j) in E, k in K\ndirectional symmetry: alpha_{i,j,k} = alpha_{j,i,k} for all (i,j) in E, k in K\nnodal power balance: LS_i + sum_{g:(i,g) in GB} Pg_g - sum_{j:(i,j) in E} sum_{k in K} Pij_{i,j,k} = Pd_i/S_base for all i in B"
+ },
+ "tags": [
+  "transmission expansion planning",
+  "DC power flow",
+  "power systems",
+  "big-M disjunction",
+  "network design",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase"
+  ],
+  "verdict": "clear",
+  "note": "Soroudi (2017) Garver 6-bus DC transmission expansion planning MILP; distinct from MIPLIB-NL uccase unit-commitment instances."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    sb = par[\"sbase_mva\"]\n    op_mult = par[\"planning_years\"] * par[\"hours_per_year\"]\n    voll = par[\"voll_per_pu_h\"]\n    cscale = par[\"cost_scale_usd_per_musd\"]\n    ang_lim = par[\"angle_limit_rad\"]\n    m_span = par[\"big_m_angle_span\"]\n\n    bu = read_csv_rows(\"data/buses.csv\")[1:]\n    B = [b for b, _, _ in bu]\n    pd_pu = {b: float(d) / sb for b, d, _ in bu}\n    slack = {b for b, _, s in bu if int(s) == 1}\n\n    ge = read_csv_rows(\"data/generators.csv\")[1:]\n    G = [g for g, _, _, _, _ in ge]\n    gbus = {g: b for g, b, _, _, _ in ge}\n    gcost = {g: float(c) for g, _, c, _, _ in ge}\n    pmin = {g: float(lo) / sb for g, _, _, lo, _ in ge}\n    pmax = {g: float(hi) / sb for g, _, _, _, hi in ge}\n\n    K = [k for (k,) in read_csv_rows(\"data/circuits.csv\")[1:]]\n    k1 = K[0]\n\n    E, bij, lim_pu, inv, stat = [], {}, {}, {}, {}\n    for u, v, x_s, lim_s, c_s, st_s in read_csv_rows(\"data/branches.csv\")[1:]:\n        b_val = 1.0 / float(x_s)\n        l_val = float(lim_s) / sb\n        c_val = float(c_s)\n        s_val = int(st_s)\n        for i, j in ((u, v), (v, u)):\n            E.append((i, j))\n            bij[i, j] = b_val\n            lim_pu[i, j] = l_val\n            inv[i, j] = c_val\n            stat[i, j] = s_val\n    M = max(bij[e] * m_span for e in E)\n\n    v_pg = {g: f\"Pg[{g}]\" for g in G}\n    v_ls = {i: f\"LS[{i}]\" for i in B}\n    v_dl = {i: f\"delta[{i}]\" for i in B}\n    v_fl = {(i, j, k): f\"Pij[{i},{j},{k}]\" for i, j in E for k in K}\n    v_al = {(i, j, k): f\"alpha[{i},{j},{k}]\" for i, j in E for k in K}\n\n    variables = (\n        [{\"name\": v_pg[g], \"type\": \"continuous\", \"lb\": pmin[g], \"ub\": pmax[g]} for g in G]\n        + [{\"name\": v_ls[i], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": pd_pu[i]} for i in B]\n        + [{\"name\": v_dl[i], \"type\": \"continuous\", \"lb\": 0.0 if i in slack else -ang_lim, \"ub\": 0.0 if i in slack else ang_lim} for i in B]\n        + [{\"name\": v_fl[i, j, k], \"type\": \"continuous\", \"lb\": -lim_pu[i, j], \"ub\": lim_pu[i, j]} for i, j in E for k in K]\n        + [{\"name\": v_al[i, j, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i, j in E for k in K]\n    )\n\n    obj = {v_pg[g]: op_mult * sb * gcost[g] for g in G}\n    for i in B:\n        obj[v_ls[i]] = op_mult * voll\n    for i, j in E:\n        for k in K:\n            if k != k1 or stat[i, j] == 0:\n                obj[v_al[i, j, k]] = cscale * 0.5 * inv[i, j]\n\n    constraints = []\n    for i, j in E:\n        b_ij, l_ij = bij[i, j], lim_pu[i, j]\n        if stat[i, j] == 1:\n            constraints.append({\"name\": f\"fix[{i},{j},{k1}]\", \"coefficients\": {v_al[i, j, k1]: 1.0}, \"sense\": \"=\", \"rhs\": 1.0})\n        for k in K:\n            constraints.append({\"name\": f\"c1a[{i},{j},{k}]\", \"coefficients\": {v_fl[i, j, k]: 1.0, v_dl[i]: -b_ij, v_dl[j]: b_ij, v_al[i, j, k]: M}, \"sense\": \"<=\", \"rhs\": M})\n            constraints.append({\"name\": f\"c1b[{i},{j},{k}]\", \"coefficients\": {v_fl[i, j, k]: 1.0, v_dl[i]: -b_ij, v_dl[j]: b_ij, v_al[i, j, k]: -M}, \"sense\": \">=\", \"rhs\": -M})\n            constraints.append({\"name\": f\"c1c[{i},{j},{k}]\", \"coefficients\": {v_fl[i, j, k]: 1.0, v_al[i, j, k]: -l_ij}, \"sense\": \"<=\", \"rhs\": 0.0})\n            constraints.append({\"name\": f\"c1d[{i},{j},{k}]\", \"coefficients\": {v_fl[i, j, k]: 1.0, v_al[i, j, k]: l_ij}, \"sense\": \">=\", \"rhs\": 0.0})\n            constraints.append({\"name\": f\"c1e[{i},{j},{k}]\", \"coefficients\": {v_al[i, j, k]: 1.0, v_al[j, i, k]: -1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for i in B:\n        co = {v_ls[i]: 1.0}\n        for g in G:\n            if gbus[g] == i:\n                co[v_pg[g]] = 1.0\n        for u, v in E:\n            if u == i:\n                for k in K:\n                    co[v_fl[u, v, k]] = -1.0\n        constraints.append({\"name\": f\"bal[{i}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": pd_pu[i]})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A power system planner selects new transmission circuits and dispatches thermal generators across a network of buses to serve nodal electricity demand at minimum total multi-year generation, load-shedding, and transmission-expansion cost. Each candidate or existing corridor between two connected buses supports an ordered set of parallel circuit slots, where corridors with positive existing status already have their first parallel circuit installed and fixed in service, while all additional parallel slots on existing corridors and all parallel slots on candidate corridors are binary expansion decisions.\n\nUnder a per-unit DC power-flow model (normalized by the system MVA base), each active circuit carries bidirectional power bounded by its thermal limit and proportional to the susceptance (reciprocal of per-unit reactance) times the voltage phase-angle difference between its terminal buses; inactive circuits carry zero flow and decouple terminal bus angles via a disjunctive big-M bound (computed as the maximum corridor susceptance times the big-M angle span). Phase angles are bounded symmetrically at every bus and fixed to zero at the slack bus, and binary installation decisions on each parallel slot are symmetric between the two directions of every corridor. At each bus, local generation plus non-negative load shedding (capped at nodal demand) minus nodal per-unit demand equals total outgoing power flow across all connected corridors and parallel circuits. Minimize total multi-year operating cost (annual hours times planning years applied to generator energy costs and penalized load shedding) plus upfront capital cost of newly built transmission circuits.\n\nAvailable input files:\n- data/parameters.csv — scalar parameters. Columns: parameter, value (sbase_mva, planning_years, hours_per_year, voll_per_pu_h, cost_scale_usd_per_musd, angle_limit_rad, big_m_angle_span).\n- data/buses.csv — network buses, nodal demands, and slack-bus indicator. Columns: bus, demand_mw, is_slack.\n- data/generators.csv — thermal generating units, connected bus, marginal cost, and output limits. Columns: generator, bus, cost_per_mwh, pmin_mw, pmax_mw.\n- data/circuits.csv — ordered parallel circuit indices per corridor. Columns: circuit.\n- data/branches.csv — undirected transmission corridors with per-unit reactance, thermal limit, capital cost per circuit, and existing first-circuit indicator. Columns: from_bus, to_bus, reactance_pu, limit_mw, investment_cost_musd, existing_status.\n",
+ "mathematical_model": "Sets\n- B: buses i, j ∈ B (data/buses.csv: bus), with slack subset S = {i ∈ B : is_slack = 1}\n- G: generating units g ∈ G (data/generators.csv: generator), with bus-generator connection map GB ⊆ B × G (data/generators.csv: bus, generator)\n- K: ordered parallel circuit slots k ∈ K (data/circuits.csv: circuit), with first slot k_1\n- E: symmetric directed corridor pairs (i, j) ∈ E formed from undirected rows (from_bus, to_bus) and their reversals (to_bus, from_bus) in data/branches.csv\n\nParameters\n- S_base, Y, H, V_LS, C_scale, δ_max, Φ_M: base MVA, planning years, hours per year, load-shedding penalty per p.u.-hour, USD per million USD, phase-angle bound, and big-M angle span (data/parameters.csv)\n- Pd_i: demand at bus i in MW (data/buses.csv: demand_mw)\n- c_g, Pmin_g, Pmax_g: marginal generation cost, minimum output, and maximum output of unit g (data/generators.csv: cost_per_mwh, pmin_mw, pmax_mw)\n- x_{ij}, L_{ij}, inv_{ij}, stat_{ij}: symmetrical corridor reactance, thermal limit in MW, investment cost per circuit, and existing first-circuit status for (i, j) ∈ E (data/branches.csv: reactance_pu, limit_mw, investment_cost_musd, existing_status)\n- b_{ij} = 1 / x_{ij}: susceptance of corridor (i, j) ∈ E; M = max_{(i,j)∈E} (b_{ij} · Φ_M)\n\nVariables\n- Pg_g ∈ [Pmin_g / S_base, Pmax_g / S_base], continuous: per-unit generation of unit g, ∀ g ∈ G\n- LS_i ∈ [0, Pd_i / S_base], continuous: per-unit load shedding at bus i, ∀ i ∈ B\n- δ_i ∈ [-δ_max, δ_max] (fixed δ_i = 0 for i ∈ S), continuous: voltage phase angle at bus i, ∀ i ∈ B\n- Pij_{i,j,k} ∈ [-L_{ij} / S_base, L_{ij} / S_base], continuous: per-unit directed power flow on corridor (i, j) slot k, ∀ (i, j) ∈ E, k ∈ K\n- α_{i,j,k} ∈ {0, 1}, binary: active status of corridor (i, j) slot k, ∀ (i, j) ∈ E, k ∈ K\n\nObjective\n- min Y · H · (Σ_{g∈G} S_base · c_g · Pg_g + V_LS · Σ_{i∈B} LS_i) + C_scale · Σ_{(i,j)∈E} Σ_{k∈K : k≠k_1 ∨ stat_{ij}=0} 0.5 · inv_{ij} · α_{i,j,k}\n\nConstraints\n- Existing first-circuit fixing: α_{i,j,k_1} = 1, ∀ (i, j) ∈ E with stat_{ij} = 1\n- DC power-flow upper disjunction: Pij_{i,j,k} − b_{ij} · (δ_i − δ_j) + M · α_{i,j,k} ≤ M, ∀ (i, j) ∈ E, k ∈ K\n- DC power-flow lower disjunction: Pij_{i,j,k} − b_{ij} · (δ_i − δ_j) − M · α_{i,j,k} ≥ −M, ∀ (i, j) ∈ E, k ∈ K\n- Thermal flow upper bound: Pij_{i,j,k} − (L_{ij} / S_base) · α_{i,j,k} ≤ 0, ∀ (i, j) ∈ E, k ∈ K\n- Thermal flow lower bound: Pij_{i,j,k} + (L_{ij} / S_base) · α_{i,j,k} ≥ 0, ∀ (i, j) ∈ E, k ∈ K\n- Bidirectional status symmetry: α_{i,j,k} − α_{j,i,k} = 0, ∀ (i, j) ∈ E, k ∈ K\n- Nodal power balance: LS_i + Σ_{g : (i,g)∈GB} Pg_g − Σ_{j : (i,j)∈E} Σ_{k∈K} Pij_{i,j,k} = Pd_i / S_base, ∀ i ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 143,
+    "num_constraints": 338,
+    "num_integer": 64
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1034262857.1428573,
+    "elapsed_seconds": 0.99,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1034262857.1428573,
+    "original": 1034262857.1428572,
+    "abs_diff": 1.1920928955078125e-07
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 649,
+    "model": 1273,
+    "code": 1909,
+    "total": 3831
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/branches.csv": "86ea76d253dad64f7106d99f8bc3b9b3a3f586c3c7ec7e0a886b905618bfe752",
+   "data/buses.csv": "15a51e129338f86eef6906621485dc3ea313167f2ddb62a6f19358ff8e8198fd",
+   "data/circuits.csv": "46c27a46252a584a92ecad65c784a2b99050ef34d8d1f2a7e6b61163e8a82319",
+   "data/generators.csv": "2b60f9c3483fd9570cd2076b98da72a5553cee027d6ed37b77c29fc7b7dc4f14",
+   "data/parameters.csv": "d8778a9237a9a8844e3e572d2fb9a485f95a1a2a52653f07272b414c5854a34d"
+  }
+ }
+}

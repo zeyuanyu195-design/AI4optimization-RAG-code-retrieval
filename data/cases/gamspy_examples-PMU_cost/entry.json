@@ -1,0 +1,93 @@
+{
+ "case_id": "gamspy_examples-PMU_cost",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/PMU-cost/PMU-cost.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/PMU-cost/PMU-cost.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (GAMS 54.7.0 demo license), relative_optimality_gap=0",
+  "objective": 5.0,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "B: transmission network buses\nE subseteq B x B: symmetric bus-to-bus connectivity induced by undirected transmission branches",
+  "parameters": "c_0: fixed base cost per installed PMU\nc_1: incremental channel cost per incident transmission line\nc_i = c_0 + c_1 * sum_{j in B : (i, j) in E} 1: total installation cost of placing a PMU at bus i, proportional to its incident line degree",
+  "variables": "x_i in {0, 1} binary: 1 if a phasor measurement unit (PMU) is placed at bus i, for all i in B",
+  "objective": "minimize total weighted PMU installation cost sum_{i in B} c_i * x_i",
+  "constraints": "full network observability (weighted dominating set): x_i + sum_{j in B : (i, j) in E} x_j >= 1 for all i in B, requiring each bus to host a PMU or border at least one PMU-equipped neighbor"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "power systems",
+  "PMU placement",
+  "network observability",
+  "weighted dominating set",
+  "weighted set covering",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "v150d30-2hopcds",
+   "rail507",
+   "seymour1"
+  ],
+  "verdict": "clear",
+  "note": "Soroudi (2017, Ch. 8, Gcode8.2) IEEE 14-bus minimum-cost PMU allocation MIP; shares weighted dominating-set / set-covering structure only, not the source of any MIPLIB-NL test instance"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    B = [b for (b,) in read_csv_rows(\"data/buses.csv\")[1:]]\n    E = read_csv_rows(\"data/branches.csv\")[1:]\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    cx = {(u, v) for u, v in E} | {(v, u) for u, v in E}\n    cost = {b: par[\"base_pmu_cost\"] + par[\"channel_cost_per_line\"] * sum(1 for n in B if (b, n) in cx) for b in B}\n    x = {b: f\"PMU[{b}]\" for b in B}\n    V = [{\"name\": x[b], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for b in B]\n    C = [\n        {\n            \"name\": f\"obs[{b}]\",\n            \"coefficients\": {x[b]: 1 + int((b, b) in cx), **{x[n]: 1 for n in B if n != b and (b, n) in cx}},\n            \"sense\": \">=\",\n            \"rhs\": 1,\n        }\n        for b in B\n    ]\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": {x[b]: cost[b] for b in B}, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "An electric power transmission operator plans to install Phasor Measurement Units (PMUs) across the buses of a transmission network without zero-injection buses. Transmission lines connect pairs of buses bidirectionally. Installing a PMU at a bus provides voltage and incident current phasor measurements that make both the host bus itself and every directly connected neighboring bus observable.\n\nThe installation cost of a PMU depends on the number of measurement channels required at its host bus: placing a PMU at a bus incurs a fixed base unit cost plus an incremental channel cost for every transmission line connected to that bus. Decide at which buses to install PMUs so that every bus in the network is observable at minimum total installation cost.\n\nAvailable input files:\n- data/buses.csv — network buses. Columns: bus.\n- data/branches.csv — undirected transmission lines connecting pairs of buses. Columns: from_bus, to_bus.\n- data/parameters.csv — scalar cost parameters. Columns: parameter, value (base_pmu_cost, channel_cost_per_line).\n",
+ "mathematical_model": "Sets\n- B: network buses (data/buses.csv: bus)\n- E ⊆ B × B: symmetric bus adjacency relation constructed from undirected transmission lines (data/branches.csv: from_bus, to_bus), where (i, j) ∈ E iff (i, j) or (j, i) appears in branches.csv\n\nParameters\n- c_0: fixed base cost per installed PMU (data/parameters.csv: base_pmu_cost)\n- c_1: incremental channel cost per incident transmission line (data/parameters.csv: channel_cost_per_line)\n- c_i = c_0 + c_1 · Σ_{j∈B : (i,j)∈E} 1: total cost of installing a PMU at bus i, ∀ i ∈ B\n\nVariables\n- x_i ∈ {0, 1}, binary: 1 if a PMU is installed at bus i, ∀ i ∈ B\n\nObjective\n- min Σ_{i∈B} c_i · x_i\n\nConstraints\n- Bus observability: x_i + Σ_{j∈B : (i,j)∈E} x_j ≥ 1, ∀ i ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 14,
+    "num_constraints": 14,
+    "num_integer": 14
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 5.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 5.0,
+    "original": 5.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 263,
+    "model": 295,
+    "code": 396,
+    "total": 954
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/branches.csv": "98a97404ba36f8c4dea8dc9930c5bf791086c200e1c56dca8e3624b8652e1547",
+   "data/buses.csv": "a9fb08b7ed7a446113229ab8d45c54cf093b4a5d02f490819b603e1fa26b21cf",
+   "data/parameters.csv": "791f1f113d4ef891138be8d2ff6d873ad641468564eb8da4cbbf4ae8f51f691c"
+  }
+ }
+}

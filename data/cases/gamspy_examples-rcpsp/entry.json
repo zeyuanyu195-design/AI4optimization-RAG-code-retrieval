@@ -1,0 +1,94 @@
+{
+ "case_id": "gamspy_examples-rcpsp",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/rcpsp/rcpsp.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/rcpsp/rcpsp.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "Pyomo + HiGHS independent verification of official GAMS/GAMSPy formulation on bundled PSPLIB instance rcpsp.sm (j301_1, makespan=43 documented in rcpsp.py docstring; exceeds GAMS demo license size limit rc=7). Defining variable makespan is substituted directly into the objective as in rcpsp.py Model(..., objective=...).",
+  "objective": 43.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "J: 32 topologically ordered jobs with dummy start j1, dummy sink j32 (lastJob), and 30 actual jobs A\nT: 158 ordered discrete scheduling periods with 1-based ordinal ord(t)\nR: 4 renewable resources\nPred: finish-to-start precedence pairs (i, j)\nTW: feasible job finishing-period pairs (j, t) with eft_j <= ord(t) <= lft_j\nFW: triples (j, t, tau) where job j finishing in tau ((j, tau) in TW) is active during period t (ord(t) <= ord(tau) <= ord(t) + d_j - 1)",
+  "parameters": "d_j: non-preemptive processing duration of job j\ncap_r: per-period renewable capacity of resource r\ndem_{j,r}: per-period demand of job j for resource r while active\neft_j, lft_j: forward earliest and backward latest finishing period ordinals derived from topological precedence relations",
+  "variables": "x_{j,t} in {0, 1} binary: 1 if and only if job j finishes in period t, for all (j, t) in TW",
+  "objective": "minimize project makespan sum_{t: (j_{|J|}, t) in TW} (ord(t) - 1) * x_{j_{|J|}, t}",
+  "constraints": "once_j: sum_{t: (j, t) in TW} x_{j,t} = 1 schedules every job to finish once for all j in J\nprecedence_{i,j}: sum_t ord(t)*x_{i,t} - sum_t ord(t)*x_{j,t} <= -d_j enforces finish-to-start precedence for all (i, j) in Pred\nresusage_{r,t}: sum_{j in A} dem_{j,r} * sum_{tau: (j, t, tau) in FW} x_{j,tau} <= cap_r bounds renewable resource consumption in every period for all r in R, t in T"
+ },
+ "tags": [
+  "project scheduling",
+  "RCPSP",
+  "renewable resources",
+  "time-indexed binary formulation",
+  "precedence constraints",
+  "makespan minimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched"
+  ],
+  "verdict": "clear",
+  "note": "Pritsker et al. (1969) time-indexed RCPSP MIP on PSPLIB benchmark instance j301_1 (Kolisch & Sprecher 1997); mechanism relates to cumulative scheduling (csched) but no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    job_rows = read_csv(\"data/jobs.csv\")\n    per_rows = read_csv(\"data/periods.csv\")\n    res_rows = read_csv(\"data/resources.csv\")\n    pred_rows = read_csv(\"data/precedences.csv\")\n    dem_rows = read_csv(\"data/demands.csv\")\n\n    J = [r[\"job\"] for r in job_rows]\n    dur = {r[\"job\"]: int(r[\"duration\"]) for r in job_rows}\n    T = [r[\"period\"] for r in per_rows]\n    nT = len(T)\n    ord_t = {t: k + 1 for k, t in enumerate(T)}\n    R = [r[\"resource\"] for r in res_rows]\n    cap = {r[\"resource\"]: float(r[\"capacity\"]) for r in res_rows}\n    pred = [(r[\"predecessor\"], r[\"successor\"]) for r in pred_rows]\n    dem = {(r[\"job\"], r[\"resource\"]): float(r[\"demand\"]) for r in dem_rows}\n\n    preds = {j: [] for j in J}\n    succs = {j: [] for j in J}\n    for i, j in pred:\n        preds[j].append(i)\n        succs[i].append(j)\n\n    eft = {J[0]: 1}\n    for j in J[1:]:\n        eft[j] = max([0] + [eft[i] + dur[j] for i in preds[j]])\n\n    lft = {j: nT for j in J}\n    for k in range(len(J) - 1, -1, -1):\n        i = J[k]\n        lft[i] = min([nT] + [lft[j] - dur[j] for j in succs[i]])\n\n    tw_by_j = {j: [t for k, t in enumerate(T) if eft[j] <= k + 1 <= lft[j]] for j in J}\n    x = {(j, t): f\"x[{j},{t}]\" for j in J for t in tw_by_j[j]}\n    variables = [{\"name\": x[j, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J for t in tw_by_j[j]]\n\n    last_j = J[-1]\n    actual = J[1:-1]\n    obj = {x[last_j, t]: float(ord_t[t] - 1) for t in tw_by_j[last_j] if ord_t[t] - 1 != 0}\n\n    constraints = []\n    for j in J:\n        constraints.append({\n            \"name\": f\"once[{j}]\",\n            \"coefficients\": {x[j, t]: 1.0 for t in tw_by_j[j]},\n            \"sense\": \"=\",\n            \"rhs\": 1.0,\n        })\n\n    for i, j in pred:\n        co = {x[i, t]: float(ord_t[t]) for t in tw_by_j[i]}\n        for t in tw_by_j[j]:\n            co[x[j, t]] = co.get(x[j, t], 0.0) - float(ord_t[t])\n        constraints.append({\n            \"name\": f\"precedence[{i},{j}]\",\n            \"coefficients\": co,\n            \"sense\": \"<=\",\n            \"rhs\": -float(dur[j]),\n        })\n\n    for r in R:\n        for k, t in enumerate(T):\n            co = {}\n            for j in actual:\n                d_jr = dem[j, r]\n                if d_jr > 0 and dur[j] > 0:\n                    hi = k + dur[j] if k + dur[j] < nT else nT\n                    for tau_idx in range(k, hi):\n                        tau = T[tau_idx]\n                        if (j, tau) in x:\n                            co[x[j, tau]] = d_jr\n            if co:\n                constraints.append({\n                    \"name\": f\"resusage[{r},{t}]\",\n                    \"coefficients\": co,\n                    \"sense\": \"<=\",\n                    \"rhs\": cap[r],\n                })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A project manager schedules a topologically ordered set of jobs over a discrete horizon of ordered time periods subject to finish-to-start precedence relations and per-period renewable resource capacities in order to minimize total project makespan.\n\nThe first job in the ordering is a zero-duration dummy supersource and the last job is a zero-duration dummy supersink; all intermediate jobs are actual project activities with nonnegative integer processing durations and per-period demands for each renewable resource while active. Every job is non-preemptive and must finish in exactly one period within its feasible finishing-time window. Periods are indexed by 1-based ordinal positions: the dummy supersource has earliest finishing ordinal 1, each subsequent job's earliest finishing ordinal is the maximum over its predecessors of the predecessor's earliest finishing ordinal plus the job's own duration, and each job's latest finishing ordinal is computed backward from the horizon length as the minimum over its successors of the successor's latest finishing ordinal minus that successor's duration.\n\nFor every precedence pair, the predecessor's finishing period ordinal cannot exceed the successor's finishing period ordinal minus the successor's processing duration. An actual job of duration d that finishes at period ordinal tau occupies its required renewable resource units during every period ordinal t satisfying t <= tau <= t + d - 1; in every period and for every renewable resource, total resource usage across all active actual jobs cannot exceed that resource's available per-period capacity.\n\nBecause period ordinal 1 represents time zero (completion of the zero-duration supersource), the project makespan equals the finishing period ordinal of the last dummy job minus one. Determine the binary finishing-period schedule that minimizes project makespan.\n\nAvailable input files:\n- data/jobs.csv — topologically ordered jobs (including dummy first and last jobs) and processing durations. Columns: job, duration.\n- data/periods.csv — ordered discrete time periods over the scheduling horizon. Columns: period.\n- data/resources.csv — renewable resources and per-period available capacities. Columns: resource, capacity.\n- data/precedences.csv — direct finish-to-start precedence pairs. Columns: predecessor, successor.\n- data/demands.csv — per-period renewable resource units required by each job while active. Columns: job, resource, demand.\n",
+ "mathematical_model": "Sets\n- J: topologically ordered jobs (j_1, …, j_{|J|}) (data/jobs.csv: job), with dummy start j_1, dummy end lastJob = {j_{|J|}}, and actual jobs A = J ∖ {j_1, j_{|J|}}\n- T: ordered time periods (data/periods.csv: period), with 1-based ordinal ord(t) ∈ {1, …, |T|}\n- R: renewable resources (data/resources.csv: resource)\n- Pred ⊆ J × J: direct finish-to-start precedence pairs (data/precedences.csv: predecessor, successor)\n- TW = {(j, t) ∈ J × T : eft_j ≤ ord(t) ≤ lft_j}: feasible finishing-period window per job\n- FW = {(j, t, τ) ∈ J × T × T : (j, τ) ∈ TW and ord(t) ≤ ord(τ) ≤ ord(t) + d_j − 1}: active-to-finish period triples\n\nParameters\n- d_j: processing duration of job j (data/jobs.csv: duration)\n- cap_r: available per-period capacity of renewable resource r (data/resources.csv: capacity)\n- dem_{j,r}: units of resource r occupied per active period by job j (data/demands.csv: demand)\n- eft_j: forward earliest finishing ordinal, eft_{j_1} = 1 and eft_j = max_{(i,j)∈Pred} (eft_i + d_j) for j ∈ J ∖ {j_1}\n- lft_i: backward latest finishing ordinal, lft_i = min({|T|} ∪ {lft_j − d_j : (i,j) ∈ Pred}) for i ∈ J\n\nVariables\n- x_{j,t} ∈ {0, 1}, binary: 1 if job j finishes in period t, ∀ (j, t) ∈ TW\n\nObjective\n- min Σ_{t : (j_{|J|}, t) ∈ TW} (ord(t) − 1) · x_{j_{|J|}, t}\n\nConstraints\n- Single completion (once): Σ_{t : (j, t) ∈ TW} x_{j,t} = 1, ∀ j ∈ J\n- Precedence relations (precedence): Σ_{t : (i, t) ∈ TW} ord(t) · x_{i,t} − Σ_{t : (j, t) ∈ TW} ord(t) · x_{j,t} ≤ −d_j, ∀ (i, j) ∈ Pred\n- Renewable resource capacity (resusage): Σ_{j∈A} dem_{j,r} · (Σ_{τ : (j, t, τ) ∈ FW} x_{j,τ}) ≤ cap_r, ∀ r ∈ R, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 4042,
+    "num_constraints": 683,
+    "num_integer": 4042
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 43.0,
+    "elapsed_seconds": 0.93,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 43.0,
+    "original": 43.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 616,
+    "model": 767,
+    "code": 1140,
+    "total": 2523
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demands.csv": "289fb59a3ec219568cebc721914763e72f83e1fd03cbe561b82509edefd721cd",
+   "data/jobs.csv": "f7217cbe953c7c95acdd3e0d36a2ef026db19c9073e34f2c914e3d940a5c030e",
+   "data/periods.csv": "8f2335c45a266a54b9db77c4a67ecc4322e7450fafde3c68811c29bb91d54f76",
+   "data/precedences.csv": "0ca2a0d43d49fa0250f99148c292552654687321eaeb1d7bc83568d5f7921f18",
+   "data/resources.csv": "9768c59dafd11807d57469ca44a77922dd83ff97ba727d2602a8b3663c49656c"
+  }
+ }
+}

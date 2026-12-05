@@ -4,7 +4,7 @@ import http.client,threading,warnings
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 RAG=ROOT.parent/'LP_MILP_RAG_600_五要素增补检索版_20261113'
-CORPUS=ROOT/'data/reviewed_corpus.jsonl'
+CORPUS=ROOT.parent/'data/corpus_v3.jsonl'
 CACHE=Path('E:/codex/2026-11-06/new-chat/outputs/lp_milp_rag/data/model_cache')
 
 def read(p):return json.loads(p.read_text(encoding='utf8'))

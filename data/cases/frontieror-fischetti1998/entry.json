@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-fischetti1998",
+ "source_dataset": "FrontierOR",
+ "source_id": "fischetti1998",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/fischetti1998",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 287.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V = {1..n}: cities including depot d in V and non-depot cities V_0 = V \\ {d}\nE = {(i, j) : i < j in V}: undirected travel links with incident sets delta(v); A: bidirected orientation of E",
+  "parameters": "p_v >= 0: prize value collected upon visiting city v in V (p_d = 0)\nt_e >= 0: symmetric travel time on undirected edge e in E\nt_0 > 0: maximum total travel time budget for the closed tour",
+  "variables": "x_e in {0,1}: binary decision indicating whether undirected edge e in E is traversed\ny_v in {0,1}: binary decision indicating whether city v in V is visited\n0 <= f_{u,v} <= n - 1: continuous depot-rooted connectivity flow on directed arc (u, v) in A",
+  "objective": "maximize sum_{v in V} p_v * y_v: total prize collected across all cities visited on the tour",
+  "constraints": "sum_{e in E} t_e * x_e <= t_0: total tour travel time stays within the time budget\nsum_{e in delta(v)} x_e = 2 * y_v for all v in V, y_d = 1, and x_e <= y_v for all v in V_0, e in delta(v): degree-2 simple cycle at visited cities including the depot\nsum_{u in N(v)} (f_{u,v} - f_{v,u}) = y_v for all v in V_0 and f_{i,j} + f_{j,i} <= (n - 1) * x_{i,j} for all (i, j) in E: single-commodity connectivity flow eliminating disconnected subtours"
+ },
+ "tags": [
+  "orienteering problem",
+  "prize-collecting routing",
+  "selective TSP",
+  "time budget",
+  "single-commodity flow subtour elimination",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Fischetti, Salazar Gonzalez & Toth 1998, INFORMS Journal on Computing)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n, depot, t0 = int(d[\"n\"]), int(d[\"depot\"]), float(d[\"t0\"])\n    V = list(range(1, n + 1))\n    pr = {int(k): float(v) for k, v in d[\"prizes\"].items()}\n    tr = {}\n    for ks, cost in d[\"travel_times\"].items():\n        a, b = parse_literal(ks)\n        tr[min(int(a), int(b)), max(int(a), int(b))] = float(cost)\n    E = sorted(tr.keys())\n    dv, nb = {v: [] for v in V}, {v: [] for v in V}\n    for i, j in E:\n        dv[i].append((i, j))\n        dv[j].append((i, j))\n        nb[i].append(j)\n        nb[j].append(i)\n    x = {e: f\"x_{e[0]}_{e[1]}\" for e in E}\n    y = {v: f\"y_{v}\" for v in V}\n    f = {}\n    for i, j in E:\n        f[i, j] = f\"f_{i}_{j}\"\n        f[j, i] = f\"f_{j}_{i}\"\n    M = float(n - 1)\n    vars_ = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*x.values(), *y.values())]\n    vars_ += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": M} for nm in f.values()]\n    obj = {y[v]: pr[v] for v in V}\n    rows = [({x[e]: tr[e] for e in E}, \"<=\", t0), ({y[depot]: 1.0}, \"=\", 1.0)]\n    for v in V:\n        rows.append(({**{x[e]: 1.0 for e in dv[v]}, y[v]: -2.0}, \"=\", 0.0))\n        if v != depot:\n            for e in dv[v]:\n                rows.append(({x[e]: 1.0, y[v]: -1.0}, \"<=\", 0.0))\n            co = {y[v]: -1.0}\n            for u in nb[v]:\n                co[f[u, v]] = 1.0\n                co[f[v, u]] = -1.0\n            rows.append((co, \"=\", 0.0))\n    for i, j in E:\n        rows.append(({f[i, j]: 1.0, f[j, i]: 1.0, x[i, j]: -M}, \"<=\", 0.0))\n    return {\n        \"variables\": vars_,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A single vehicle stationed at `depot` in a network of `n` cities (`V = {1, ..., n}`) selects a subset of cities to visit along a single simple closed tour (the Orienteering Problem, `OP`). Each city `v in V` offers a nonnegative prize `p_v` (`0` at `depot`), and each undirected link `e = (i, j) in E` (`i < j`) has a symmetric nonnegative travel time `t_e`.\n\nThe tour must include `depot`, traverse edges whose total travel time does not exceed the time budget `t0`, and form one connected simple cycle passing through `depot`. Every visited city has degree `2` in the selected edge set, every unvisited city has degree `0`, no edge incident to an unvisited city may be used, and every visited non-depot city must be connected to `depot` along active tour edges (enforced via single-commodity connectivity flow from `depot` over the bidirected orientation of selected edges so that disconnected subtours are excluded).\n\nMaximize the total prize collected over all visited cities.\n\nAvailable input files:\n- `data/instance.json`: `n` (number of cities), `depot` (1-based depot ID), `t0` (maximum total travel time), `prizes` (mapping string node ID `\"v\"` to prize `p_v`), and `travel_times` (mapping string pair `\"(i,j)\"` with `i < j` to edge travel time `t_{i,j}`).\n",
+ "mathematical_model": "Sets\n- V = {1, ..., n}: cities (`instance.json`: `n`), with depot d in V (`depot`) and non-depot cities V_0 = V \\ {d}\n- E = {(i, j) : i, j in V, i < j}: undirected edges (`travel_times` keys); A = {(i, j), (j, i) : (i, j) in E}: bidirected arcs for connectivity flow\n- delta(v) = {e in E : v in e}: undirected edges incident to v in V; N(v) = {u in V : (min(u, v), max(u, v)) in E}: neighbors of v in V\n\nParameters (from `data/instance.json`)\n- p_v >= 0: prize collected when city v in V is visited (`prizes[str(v)]`)\n- t_e >= 0: symmetric travel time of edge e = (i, j) in E (`travel_times[\"(i,j)\"]`)\n- t_0 > 0: maximum allowed total tour travel time (`t0`)\n\nVariables\n- x_e in {0, 1}, binary: 1 if undirected edge e in E is traversed in the tour, 0 otherwise\n- y_v in {0, 1}, binary: 1 if city v in V is visited, 0 otherwise\n- 0 <= f_{u,v} <= n - 1, continuous: depot-rooted connectivity flow on directed arc (u, v) in A\n\nObjective\n- Maximize total prize collected across visited cities:\n  max sum_{v in V} p_v * y_v\n\nConstraints\n- Travel time budget: sum_{e in E} t_e * x_e <= t_0\n- Node degree equations: sum_{e in delta(v)} x_e - 2 * y_v = 0, for all v in V\n- Depot inclusion: y_d = 1\n- Edge-visit logical linking: x_e - y_v <= 0, for all v in V_0, e in delta(v)\n- Connectivity flow conservation: sum_{u in N(v)} f_{u,v} - sum_{u in N(v)} f_{v,u} - y_v = 0, for all v in V_0\n- Edge flow capacity coupling: f_{i,j} + f_{j,i} - (n - 1) * x_{i,j} <= 0, for all (i, j) in E\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 925,
+    "num_constraints": 927,
+    "num_integer": 325
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 287.0,
+    "elapsed_seconds": 5.93,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 287.0,
+    "original": 287.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 397,
+    "model": 634,
+    "code": 844,
+    "total": 1875
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "36980652d6ed548c09b10ebbb75211735dcff13a2d1cd3ccc9253b8320b64e5d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

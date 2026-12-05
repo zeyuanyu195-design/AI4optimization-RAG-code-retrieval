@@ -1,0 +1,88 @@
+{
+ "case_id": "gamslib-dice",
+ "source_dataset": "gamslib",
+ "source_id": "dice (SEQ=176)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_dice.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Gardner, Scientific American; Bosch, OPTIMA MPS Newsletter Vol. 70 (2003) & Vol. 71 (2004)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); primary MIP solve 'xdice' maximizing pairwise win count wnx (optimal objective 21.0; the subsequent RMIP solve 'facecomp' fixes binary dominance variables comp to the incumbent solution merely to round continuous face values)",
+  "objective": 21.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "D: ordered set of dice in a cyclic dominance tournament\nF: ordered set of faces on each die",
+  "parameters": "flo: lowest allowed face value\nfup = |D| * |F|: highest allowed face value\nM = fup - flo + 1: big-M pairwise dominance constant",
+  "variables": "wnx continuous (free): common number of pairwise face wins per die against its cyclic successor\nfval_{d,f} in [flo, fup] continuous (fixed to flo on first face of first die): value on face f of die d, for all d in D, f in F\ncomp_{d,f,f'} binary: 1 if face f of die d beats face f' of cyclic successor next(d), for all d in D, f, f' in F",
+  "objective": "maximize common pairwise face win count wnx",
+  "constraints": "win count balance: sum_{f in F, f' in F} comp_{d,f,f'} = wnx for all d in D\nbig-M dominance relation: fval_{d,f} + M * (1 - comp_{d,f,f'}) >= fval_{next(d),f'} + 1 for all d in D, f, f' in F\nstrictly increasing faces per die: fval_{d,f_{k-1}} + 1 <= fval_{d,f_k} for all d in D, k = 2..|F|"
+ },
+ "tags": [
+  "combinatorial design",
+  "nontransitive dice",
+  "big-M dominance",
+  "mathematical games",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Gardner / Bosch (2003) non-transitive dice design MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    D = [r[\"die\"] for r in read_csv(\"data/dice.csv\")]\n    F = [r[\"face\"] for r in read_csv(\"data/faces.csv\")]\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    flo = params[\"lowest_face_value\"]\n    nD, nF = len(D), len(F)\n    fup = float(nD * nF)\n    bigM = fup - flo + 1.0\n    nxt = {D[i]: D[(i + 1) % nD] for i in range(nD)}\n\n    fval = {(d, f): f\"fval[{d},{f}]\" for d in D for f in F}\n    comp = {(d, f, fp): f\"comp[{d},{f},{fp}]\" for d in D for f in F for fp in F}\n\n    variables = [{\"name\": \"wnx\", \"type\": \"continuous\", \"lb\": None, \"ub\": None}]\n    for i, d in enumerate(D):\n        for j, f in enumerate(F):\n            ub = flo if (i == 0 and j == 0) else fup\n            variables.append({\"name\": fval[d, f], \"type\": \"continuous\", \"lb\": flo, \"ub\": ub})\n    for d in D:\n        for f in F:\n            for fp in F:\n                variables.append({\"name\": comp[d, f, fp], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n\n    constraints = []\n    for d in D:\n        coef = {comp[d, f, fp]: 1.0 for f in F for fp in F}\n        coef[\"wnx\"] = -1.0\n        constraints.append({\"name\": f\"eq1[{d}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for d in D:\n        nd = nxt[d]\n        for f in F:\n            for fp in F:\n                constraints.append({\n                    \"name\": f\"eq3[{d},{f},{fp}]\",\n                    \"coefficients\": {fval[d, f]: 1.0, fval[nd, fp]: -1.0, comp[d, f, fp]: -bigM},\n                    \"sense\": \">=\",\n                    \"rhs\": 1.0 - bigM,\n                })\n\n    for d in D:\n        for j in range(1, nF):\n            constraints.append({\n                \"name\": f\"eq4[{d},{F[j - 1]}]\",\n                \"coefficients\": {fval[d, F[j - 1]]: 1.0, fval[d, F[j]]: -1.0},\n                \"sense\": \"<=\",\n                \"rhs\": -1.0,\n            })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": {\"wnx\": 1.0}, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "Design an ordered cycle of custom dice, each having an ordered set of faces, so that every die beats the next die in cyclic order (and the last die beats the first die) on as many face-to-face outcomes as possible. Each face of each die is assigned a real value bounded between a given lowest face value and a derived highest face value equal to the number of dice times the number of faces per die, with the first face of the first die fixed to the lowest face value. On each individual die, consecutive faces in the ordered face list must increase by at least 1 from each face to the next; values may be shared across different dice.\n\nEach die competes against its cyclic successor across all pairs of faces (one face from the current die and one face from the next die). Binary pairwise win indicators record whether face f of die d exceeds face f' of its cyclic successor by at least 1, enforced via a big-M dominance constraint with constant equal to the highest face value minus the lowest face value plus 1. All dice in the cycle are required to achieve the exact same total count of winning face pairs against their respective cyclic successors.\n\nChoose the face values and binary win indicators to maximize the common number of pairwise face wins per die.\n\nAvailable input files (paths relative to working directory):\n- data/dice.csv — ordered list of dice in the cyclic tournament. Columns: die.\n- data/faces.csv — ordered list of faces on each die. Columns: face.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains lowest_face_value.\n",
+ "mathematical_model": "Sets\n- D: ordered set of dice, with 1-based ordinal ord(d) ∈ {1, …, |D|} and cyclic successor next(d) (data/dice.csv: die)\n- F = (f_1, …, f_{|F|}): ordered set of faces on each die (data/faces.csv: face)\n\nParameters\n- flo: minimum allowed face value (parameters.csv: lowest_face_value)\n- fup = |D| · |F|: maximum allowed face value (derived from |D|, |F|)\n- M = fup − flo + 1: big-M dominance constant\n\nVariables\n- wnx ∈ ℝ, continuous: common number of pairwise face wins achieved by each die against its cyclic successor\n- fval_{d,f} ∈ [flo, fup], continuous (fixed to fval_{d_1,f_1} = flo): value assigned to face f of die d, ∀ d ∈ D, f ∈ F\n- comp_{d,f,f'} ∈ {0, 1}, binary: 1 if face f of die d beats face f' of next(d) by at least 1, ∀ d ∈ D, f ∈ F, f' ∈ F\n\nObjective\n- max wnx\n\nConstraints\n- Common win count: Σ_{f∈F} Σ_{f'∈F} comp_{d,f,f'} − wnx = 0, ∀ d ∈ D\n- Non-transitive dominance relation: fval_{d,f} − fval_{next(d),f'} − M · comp_{d,f,f'} ≥ 1 − M, ∀ d ∈ D, f ∈ F, f' ∈ F\n- Distinct ordered faces per die: fval_{d,f_{k-1}} − fval_{d,f_k} ≤ −1, ∀ d ∈ D, k ∈ {2, …, |F|}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 127,
+    "num_constraints": 126,
+    "num_integer": 108
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 21.0,
+    "elapsed_seconds": 3.88,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 21.0,
+    "original": 21.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 392,
+    "model": 496,
+    "code": 813,
+    "total": 1701
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/dice.csv": "4204eecf0b993e398358bf1953df246a5a4498355abe823649102a6a61338a07",
+   "data/faces.csv": "fdadbf1337daba26a10337d12fb8224c836a0afbde64af018ac6bf64fbfb3a7b",
+   "data/parameters.csv": "c961bca52c75cce38857ef10bd9b1296acfad753f298ad39167eba1a84550905"
+  }
+ }
+}

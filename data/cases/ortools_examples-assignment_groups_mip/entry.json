@@ -1,0 +1,92 @@
+{
+ "case_id": "ortools_examples-assignment_groups_mip",
+ "source_dataset": "ortools_examples",
+ "source_id": "ortools/linear_solver/samples/assignment_groups_mip.py",
+ "source_url": "https://github.com/google/or-tools/blob/9c35065ebccecaebfa80bacc171439dbcb7f68e5/ortools/linear_solver/samples/assignment_groups_mip.py",
+ "source_revision": "9c35065ebccecaebfa80bacc171439dbcb7f68e5",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "Google OR-Tools 9.15.6755 pywraplp + SCIP 10.0.0 [LP: SoPlex 8.0.0]. Note: each ranged conjunction row 0 <= work[a] + work[b] - 2*p <= 1 in pywraplp is represented as its equivalent lower (>= 0) and upper (<= 1) linear inequalities.",
+  "objective": 239.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "W: candidate workers\nT: tasks to be staffed\nG: disjoint worker groups\nP_g: allowed compatible two-worker pairs within group g in G",
+  "parameters": "c_{w,t}: assignment cost when worker w performs task t\n(a_{g,k}, b_{g,k}): worker pair comprising allowed subgroup k in P_g of group g",
+  "variables": "x_{w,t} in {0,1}: binary assignment of worker w to task t for all w in W, t in T\ny_w in {0,1}: binary indicator that worker w is assigned a task for all w in W\np_{g,k} in {0,1}: binary conjunction indicator that both workers a_{g,k} and b_{g,k} in group g are active for all g in G, k in P_g",
+  "objective": "minimize total worker-to-task assignment cost sum_{w in W} sum_{t in T} c_{w,t} x_{w,t}",
+  "constraints": "at most one task per worker: sum_{t in T} x_{w,t} <= 1 for all w in W\nexact single-worker coverage per task: sum_{w in W} x_{w,t} = 1 for all t in T\nworker activity definition: y_w - sum_{t in T} x_{w,t} = 0 for all w in W\nlinearized AND conjunction for allowed pairs: 0 <= y_{a_{g,k}} + y_{b_{g,k}} - 2 p_{g,k} <= 1 for all g in G, k in P_g\none active allowed worker pair per group: sum_{k in P_g} p_{g,k} = 1 for all g in G"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "assignment",
+  "worker compatibility groups",
+  "logical conjunction linearization",
+  "staffing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign",
+   "f2gap"
+  ],
+  "verdict": "clear",
+  "note": "Small canonical 12-worker, 6-task group-constrained assignment tutorial from Google OR-Tools; shares only assignment mechanism with MIPLIB-NL assign/f2gap families."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    W = [r[\"worker\"] for r in read_csv(\"data/workers.csv\")]\n    T = [r[\"task\"] for r in read_csv(\"data/tasks.csv\")]\n    cost = {(r[\"worker\"], r[\"task\"]): float(r[\"cost\"]) for r in read_csv(\"data/costs.csv\")}\n    pair_rows = read_csv(\"data/allowed_pairs.csv\")\n    groups = {}\n    for r in pair_rows:\n        g, k = r[\"group\"], r[\"pair_index\"]\n        if g not in groups:\n            groups[g] = []\n        groups[g].append((k, r[\"worker_a\"], r[\"worker_b\"]))\n\n    x = {(w, t): f\"x[{w},{t}]\" for w in W for t in T}\n    y = {w: f\"work[{w}]\" for w in W}\n    p = {(g, k): f\"p[{g},{k}]\" for g, lst in groups.items() for k, _, _ in lst}\n\n    variables = (\n        [{\"name\": x[w, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for w in W for t in T]\n        + [{\"name\": y[w], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for w in W]\n        + [{\"name\": p[g, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for g, lst in groups.items() for k, _, _ in lst]\n    )\n    objective = {\"sense\": \"min\", \"coefficients\": {x[w, t]: cost[w, t] for w in W for t in T}, \"constant\": 0}\n    constraints = []\n    for w in W:\n        constraints.append({\"name\": f\"worker_cap[{w}]\", \"coefficients\": {x[w, t]: 1 for t in T}, \"sense\": \"<=\", \"rhs\": 1})\n    for t in T:\n        constraints.append({\"name\": f\"task_assign[{t}]\", \"coefficients\": {x[w, t]: 1 for w in W}, \"sense\": \"=\", \"rhs\": 1})\n    for w in W:\n        co = {x[w, t]: -1 for t in T}\n        co[y[w]] = 1\n        constraints.append({\"name\": f\"work_def[{w}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0})\n    for g, lst in groups.items():\n        for k, wa, wb in lst:\n            co = {y[wa]: 1, y[wb]: 1, p[g, k]: -2}\n            constraints.append({\"name\": f\"pair_lb[{g},{k}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": 0})\n            constraints.append({\"name\": f\"pair_ub[{g},{k}]\", \"coefficients\": co.copy(), \"sense\": \"<=\", \"rhs\": 1})\n        constraints.append({\"name\": f\"group_sel[{g}]\", \"coefficients\": {p[g, k]: 1 for k, _, _ in lst}, \"sense\": \"=\", \"rhs\": 1})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A coordinator assigns a set of tasks to a pool of workers to minimize total assignment cost. Every task must be assigned to exactly one worker, and each worker can perform at most one task.\n\nIn addition to individual capacity and task coverage, worker compatibility rules govern which subsets of workers may be active simultaneously. The workforce is organized into disjoint worker groups, and each group specifies a collection of allowed two-worker pairs. A worker is considered active if assigned to a task, and a pair indicator equals one if and only if both workers in that allowed pair are active (enforced via linear conjunction bounds on the sum of the two workers' activity indicators minus twice the pair indicator). Within every group, the pair indicators across its allowed pairs must sum to one, ensuring that an allowed compatible pair is jointly active in each group.\n\nAvailable input files:\n- data/workers.csv — one row per worker. Columns: worker.\n- data/tasks.csv — one row per task. Columns: task.\n- data/costs.csv — assignment cost for each worker–task pair. Columns: worker, task, cost.\n- data/allowed_pairs.csv — allowed two-worker subgroups within each worker group. Columns: group, pair_index, worker_a, worker_b.\n",
+ "mathematical_model": "Sets\n- W: workers (data/workers.csv: worker)\n- T: tasks (data/tasks.csv: task)\n- G: worker groups (distinct group values in data/allowed_pairs.csv: group)\n- P_g: allowed pair indices within group g ∈ G (data/allowed_pairs.csv: pair_index)\n\nParameters\n- c_{w,t}: cost of assigning worker w ∈ W to task t ∈ T (data/costs.csv: cost)\n- a_{g,k}, b_{g,k} ∈ W: first and second workers of allowed pair k ∈ P_g in group g ∈ G (data/allowed_pairs.csv: worker_a, worker_b)\n\nVariables\n- x_{w,t} ∈ {0, 1}: 1 if worker w is assigned to task t, ∀ w ∈ W, t ∈ T\n- y_w ∈ {0, 1}: 1 if worker w is assigned to any task, ∀ w ∈ W\n- p_{g,k} ∈ {0, 1}: 1 if both workers a_{g,k} and b_{g,k} in allowed pair (g, k) are active, ∀ g ∈ G, k ∈ P_g\n\nObjective\n- min Σ_{w∈W} Σ_{t∈T} c_{w,t} · x_{w,t}\n\nConstraints\n- Worker capacity: Σ_{t∈T} x_{w,t} ≤ 1, ∀ w ∈ W\n- Task coverage: Σ_{w∈W} x_{w,t} = 1, ∀ t ∈ T\n- Worker activity link: y_w - Σ_{t∈T} x_{w,t} = 0, ∀ w ∈ W\n- Pair conjunction lower bound: y_{a_{g,k}} + y_{b_{g,k}} - 2 p_{g,k} ≥ 0, ∀ g ∈ G, k ∈ P_g\n- Pair conjunction upper bound: y_{a_{g,k}} + y_{b_{g,k}} - 2 p_{g,k} ≤ 1, ∀ g ∈ G, k ∈ P_g\n- Group pair selection: Σ_{k∈P_g} p_{g,k} = 1, ∀ g ∈ G\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 99,
+    "num_constraints": 63,
+    "num_integer": 99
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 239.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 239.0,
+    "original": 239.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 323,
+    "model": 594,
+    "code": 971,
+    "total": 1888
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/allowed_pairs.csv": "bc954f35045120c9d5d4b11e2f8076ce839dc8a96b57945727230efd198a2b15",
+   "data/costs.csv": "261d4a561568fdd037a0532945cfcf8c397c80ac628b2d1880e61e0f0a1c26e9",
+   "data/tasks.csv": "00d009941fd134b5d562e8a2ea08a6541565357e83fabe17db856df6112d1766",
+   "data/workers.csv": "e0a95f9a225ee9a16447c3218fb9969214887b79648e82af74f58e3f3e35bc01"
+  }
+ }
+}

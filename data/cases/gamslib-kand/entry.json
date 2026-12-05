@@ -1,0 +1,96 @@
+{
+ "case_id": "gamslib-kand",
+ "source_dataset": "gamslib",
+ "source_id": "kand (SEQ=187)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_kand.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kall & Wallace, Stochastic Programming (1994)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); primary LP model 'kand' (deterministic equivalent of the multi-stage stochastic blending problem). The second solve 'kandsp' only appends zero-valued EPS back-links for legacy SPOSL stage detection and yields the identical optimal objective 2613.0.",
+  "objective": 2613.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: raw materials\nJ: refined products\nT: future time periods\nN: scenario tree nodes with period-node mapping TN and parent-child links E",
+  "parameters": "c_i: present unit cost of raw material i\na_{j,i}: yield of product j per unit of raw material i\nf_{j,t}: unit outsourcing cost of product j in period t\nb: total raw-material inventory capacity\nq_n: conditional branch probability of node n\np_n: unconditional scenario node probability derived from the tree\nd_{n,j}: product demand at node n",
+  "variables": "x_{i,t} >= 0 continuous: raw material i purchased now and stocked for period t\ny_{j,t,n} >= 0 continuous: outsourced units of product j in period t at scenario node n",
+  "objective": "minimize present raw-material purchase cost plus expected outsourcing cost sum_{i,t} c_i x_{i,t} + sum_{j,(t,n) in TN} p_n f_{j,t} y_{j,t,n}",
+  "constraints": "total inventory limit sum_{i,t} x_{i,t} <= b\nnode-level product demand satisfaction sum_i a_{j,i} x_{i,t} + y_{j,t,n} >= d_{n,j} for each product j and period-node pair (t,n)"
+ },
+ "tags": [
+  "stochastic programming",
+  "deterministic equivalent",
+  "scenario tree",
+  "blending",
+  "inventory capacity",
+  "outsourcing",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Kall & Wallace (1994) small stochastic refinery blending and recourse LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    raw_rows = read_csv(\"data/raw_materials.csv\")\n    prod_rows = read_csv(\"data/products.csv\")\n    per_rows = read_csv(\"data/periods.csv\")\n    yield_rows = read_csv(\"data/yields.csv\")\n    out_rows = read_csv(\"data/outsourcing_costs.csv\")\n    node_rows = read_csv(\"data/nodes.csv\")\n    tree_rows = read_csv(\"data/scenario_tree.csv\")\n    dem_rows = read_csv(\"data/demands.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    I = [r[\"raw_material\"] for r in raw_rows]\n    J = [r[\"product\"] for r in prod_rows]\n    T = [r[\"period\"] for r in per_rows]\n    c = {r[\"raw_material\"]: float(r[\"purchase_cost\"]) for r in raw_rows}\n    a = {(r[\"product\"], r[\"raw_material\"]): float(r[\"yield_rate\"]) for r in yield_rows}\n    f = {(r[\"product\"], r[\"period\"]): float(r[\"outsourcing_cost\"]) for r in out_rows}\n    b = params[\"inventory_capacity\"]\n\n    TN = [(r[\"period\"], r[\"node\"]) for r in node_rows]\n    q = {r[\"node\"]: float(r[\"conditional_prob\"]) for r in node_rows}\n    edges = [(r[\"parent_node\"], r[\"child_node\"]) for r in tree_rows]\n    dem = {(r[\"node\"], r[\"product\"]): float(r[\"demand\"]) for r in dem_rows}\n\n    prob = {}\n    for t, n in TN:\n        if t == T[0]:\n            prob[n] = q[n]\n        else:\n            prob[n] = sum(q[nn] * q[n] for nn, child in edges if child == n)\n\n    x = {(i, t): f\"x[{i},{t}]\" for i in I for t in T}\n    y = {(j, t, n): f\"y[{j},{t},{n}]\" for j in J for t, n in TN}\n\n    variables = [{\"name\": x[i, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I for t in T]\n    variables.extend([{\"name\": y[j, t, n], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j in J for t, n in TN])\n\n    obj_coeffs = {x[i, t]: c[i] for i in I for t in T}\n    obj_coeffs.update({y[j, t, n]: prob[n] * f[j, t] for j in J for t, n in TN})\n    objective = {\"sense\": \"min\", \"coefficients\": obj_coeffs, \"constant\": 0}\n\n    constraints = [\n        {\n            \"name\": \"bal\",\n            \"coefficients\": {x[i, t]: 1.0 for i in I for t in T},\n            \"sense\": \"<=\",\n            \"rhs\": b,\n        }\n    ]\n    for j in J:\n        for t, n in TN:\n            coeffs = {x[i, t]: a[j, i] for i in I}\n            coeffs[y[j, t, n]] = 1.0\n            constraints.append({\n                \"name\": f\"dembal[{j},{t},{n}]\",\n                \"coefficients\": coeffs,\n                \"sense\": \">=\",\n                \"rhs\": dem[n, j],\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A refinery purchases and stocks raw materials at present so that they can be refined to meet uncertain product demands across future time periods. Management must decide now how many units of each raw material to purchase and earmark for each future time period, subject to a single overall inventory capacity limit on the total quantity of raw materials purchased and stocked across all raw materials and periods combined.\n\nEach unit of a raw material processed in a given period simultaneously yields fixed amounts of each finished product according to the refinery yield table. Future demand uncertainty is represented by a scenario tree whose nodes are partitioned across the future time periods. First-period nodes have unconditional probabilities equal to their given conditional probabilities, whereas each second-period node has an unconditional probability equal to its conditional probability multiplied by the conditional probability of its parent node in the scenario tree.\n\nIn every scenario node, demand for each product must be completely satisfied by the refined output from raw materials earmarked for that node's time period plus any outsourced product quantity purchased in that node at a period- and product-specific unit outsourcing cost. All purchase and outsourcing quantities are nonnegative continuous decisions. Minimize the sum of present raw-material purchase costs and expected future outsourcing costs across all scenario nodes.\n\nAvailable input files (paths relative to working directory):\n- data/raw_materials.csv — one row per raw material. Columns: raw_material, purchase_cost.\n- data/products.csv — one row per finished product. Columns: product.\n- data/periods.csv — ordered future time periods. Columns: period.\n- data/yields.csv — refined product output per unit of raw material. Columns: product, raw_material, yield_rate.\n- data/outsourcing_costs.csv — unit cost of outsourcing a product in a period. Columns: product, period, outsourcing_cost.\n- data/nodes.csv — scenario tree nodes, their time period, and conditional branch probability. Columns: node, period, conditional_prob.\n- data/scenario_tree.csv — directed parent-to-child links between scenario nodes across consecutive periods. Columns: parent_node, child_node.\n- data/demands.csv — product demand at each scenario node. Columns: node, product, demand.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains inventory_capacity.\n",
+ "mathematical_model": "Sets\n- I: raw materials (data/raw_materials.csv: raw_material)\n- J: products (data/products.csv: product)\n- T: ordered time periods, with t_1 denoting the first period and t_2 the second period (data/periods.csv: period)\n- N: scenario tree nodes (data/nodes.csv: node)\n- TN ⊆ T × N: time-period to scenario-node membership pairs (data/nodes.csv: period, node)\n- E ⊆ N × N: parent-child scenario tree arcs (nn, n) (data/scenario_tree.csv: parent_node, child_node)\n\nParameters\n- c_i: present unit purchase cost of raw material i (raw_materials.csv: purchase_cost)\n- a_{j,i}: yield of product j per unit of raw material i processed (yields.csv: yield_rate)\n- f_{j,t}: unit outsourcing cost of product j in period t (outsourcing_costs.csv: outsourcing_cost)\n- b: total raw-material inventory capacity (parameters.csv: inventory_capacity)\n- q_n: conditional branch probability at node n (nodes.csv: conditional_prob)\n- d_{n,j}: demand for product j at scenario node n (demands.csv: demand)\n- p_n: unconditional probability of scenario node n, defined as p_n = q_n for (t_1, n) ∈ TN and p_n = Σ_{(nn,n)∈E} q_{nn} · q_n for (t_2, n) ∈ TN\n\nVariables\n- x_{i,t} ≥ 0, continuous: quantity of raw material i purchased at present for use in period t, ∀ i ∈ I, t ∈ T\n- y_{j,t,n} ≥ 0, continuous: quantity of product j outsourced at scenario node n in period t, ∀ j ∈ J, (t, n) ∈ TN\n\nObjective\n- min Σ_{i∈I} Σ_{t∈T} c_i · x_{i,t} + Σ_{j∈J} Σ_{(t,n)∈TN} p_n · f_{j,t} · y_{j,t,n}\n\nConstraints\n- Inventory capacity: Σ_{i∈I} Σ_{t∈T} x_{i,t} ≤ b\n- Scenario demand satisfaction: Σ_{i∈I} a_{j,i} · x_{i,t} + y_{j,t,n} ≥ d_{n,j}, ∀ j ∈ J, (t, n) ∈ TN\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 28,
+    "num_constraints": 25,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2612.9999999999964,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2612.9999999999964,
+    "original": 2613.0,
+    "abs_diff": 3.637978807091713e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 606,
+    "model": 678,
+    "code": 1063,
+    "total": 2347
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demands.csv": "59555bb9828caa5c6af9604c9e67637c7560062e6d4d5b8548bc6e2f82307f68",
+   "data/nodes.csv": "c65856b60f4494273267adfafe547705c50d1eb47ddf9e4c08288dc8c731ee74",
+   "data/outsourcing_costs.csv": "9162690e160412a4378b2469320231b9c66b8e1c26d6fa80467e3e222640c3fa",
+   "data/parameters.csv": "f18216da12b4b790ee12664fc76f6922ea075e2e7f7b168ea161b6d1293d2853",
+   "data/periods.csv": "6ca1818b4df6f0eec90ddef2c82dd920d32124a395bbd1f930c5125536aa450d",
+   "data/products.csv": "1b6a3cdd639bc0c42f6625ffa7d7322c38ef40aca05ecacd8c0c69abd69993d9",
+   "data/raw_materials.csv": "2753710a3f2ac007fef6b01ae424a75b4fa9860fa8ae6a72d74315edbbcc35db",
+   "data/scenario_tree.csv": "6380cd4bd86351f0af4c38997c7d2326f4ad2e0250cac7ec6a235f43c50229b1",
+   "data/yields.csv": "fbe220c91fca89499114e89c487498575c5765fbd8a534ba1c279d3d00d4c6f1"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

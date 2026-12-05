@@ -1,0 +1,91 @@
+{
+ "case_id": "pyscipopt_examples-eld",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/unfinished/eld.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/unfinished/eld.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP) running eld_complete on __main__ instance (eld13(), d=2520, n=100; SOS2 constraints represented via companion piecewise.py logarithmic Gray-code binary formulation in DSL)",
+  "objective": 24169.9132784058,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "U: thermal electricity generating units\nK_u = {0, ..., m_u}: ordered valve-point discretization breakpoints for unit u in U\nB_u = {0, ..., ceil(log2(m_u)) - 1}: Gray-code binary bit positions for unit u in U",
+  "parameters": "a_u, b_u, c_u, e_u, f_u: quadratic and sinusoidal valve-point fuel cost coefficients of generator u in U\np_min_u, p_max_u: minimum and maximum power output bounds of generator u in U\nd, n: total system electricity demand and subintervals per valve-point half-wave\n(X_{u,k}, Y_{u,k}): breakpoint power output and valve-point fuel cost ordinate for unit u at k in K_u\nO_{u,r}, Z_{u,r}: breakpoint subsets sharing Gray-code bit value 1 or 0 across adjacent segments for bit r in B_u",
+  "variables": "p_min_u <= p_u <= p_max_u continuous: power dispatched from unit u in U\nF_u >= 0 continuous: piecewise-linear fuel cost of unit u in U\n0 <= z_{u,k} <= 1 continuous: convex combination weight on breakpoint k in K_u for unit u in U\ng_{u,r} in {0, 1} binary: Gray-code segment selector bit r in B_u for unit u in U",
+  "objective": "minimize total system generation fuel cost sum_{u in U} F_u",
+  "constraints": "system load balance: sum_{u in U} p_u = d\npower output interpolation: sum_{k in K_u} X_{u,k} * z_{u,k} - p_u = 0 for all u in U\nfuel cost interpolation: sum_{k in K_u} Y_{u,k} * z_{u,k} - F_u = 0 for all u in U\nconvexity normalization: sum_{k in K_u} z_{u,k} = 1 for all u in U\nlogarithmic SOS2 adjacency (one-bits): sum_{k in O_{u,r}} z_{u,k} - g_{u,r} <= 0 for all u in U, r in B_u\nlogarithmic SOS2 adjacency (zero-bits): sum_{k in Z_{u,r}} z_{u,k} + g_{u,r} <= 1 for all u in U, r in B_u"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "economic load dispatch",
+  "valve-point effect",
+  "power generation",
+  "piecewise-linear approximation",
+  "logarithmic SOS2",
+  "Gray code",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase"
+  ],
+  "verdict": "clear",
+  "note": "Standard 13-unit valve-point economic load dispatch benchmark (eld13, demand=2520) modeled by Pedroso & Kubo (2012); single-period static dispatch distinct from multi-period unit commitment uccase instances in MIPLIB-NL."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    urows = read_csv(\"data/units.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    dem, n = par[\"demand\"], int(par[\"num_subintervals\"])\n    pi = 3.141592653589793\n\n    V, C = [], []\n    p_var, F_var = {}, {}\n    for r in urows:\n        u = int(r[\"unit\"])\n        a, b, c = float(r[\"a\"]), float(r[\"b\"]), float(r[\"c\"])\n        e, f, pmin, pmax = float(r[\"e\"]), float(r[\"f\"]), float(r[\"p_min\"]), float(r[\"p_max\"])\n        fe = f if f != 0.0 else pi / (pmax - pmin)\n        rat = fe * (pmax - pmin) / pi\n        nv = int(rat) if int(rat) == rat else int(rat) + 1\n        cand = []\n        for i in range(nv + 1):\n            p0 = pmin + i * pi / fe\n            if p0 >= pmax - 1e-12:\n                cand.append(pmax)\n                break\n            for j in range(n):\n                pv = p0 + j * pi / fe / n\n                if pv >= pmax:\n                    break\n                cand.append(pv)\n        X, Y = [], []\n        for pv in cand:\n            ang = abs(f * (pmin - pv))\n            rem = ang - int(ang / pi) * pi\n            if rem > 0.5 * pi:\n                rem = pi - rem\n            s, term = 0.0, rem\n            for m in range(1, 12):\n                s += term\n                term *= -rem * rem / ((2 * m) * (2 * m + 1))\n            X.append(pv)\n            Y.append(a + b * pv + c * pv * pv + abs(e * s))\n\n        m_u = len(X) - 1\n        G_u = [g for g in range(16) if (1 << g) >= m_u][0]\n        pu, Fu = f\"p[{u}]\", f\"F[{u}]\"\n        p_var[u], F_var[u] = pu, Fu\n        V.append({\"name\": pu, \"type\": \"continuous\", \"lb\": pmin, \"ub\": pmax})\n        V.append({\"name\": Fu, \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n        zn = [f\"z[{u},{k}]\" for k in range(m_u + 1)]\n        gn = [f\"g[{u},{bit}]\" for bit in range(G_u)]\n        V += [{\"name\": zn[k], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": 1.0} for k in range(m_u + 1)]\n        V += [{\"name\": gn[bit], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for bit in range(G_u)]\n\n        C.append({\"name\": f\"p_int[{u}]\", \"coefficients\": {**{zn[k]: X[k] for k in range(m_u + 1)}, pu: -1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n        C.append({\"name\": f\"F_int[{u}]\", \"coefficients\": {**{zn[k]: Y[k] for k in range(m_u + 1)}, Fu: -1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n        C.append({\"name\": f\"conv[{u}]\", \"coefficients\": {zn[k]: 1.0 for k in range(m_u + 1)}, \"sense\": \"=\", \"rhs\": 1.0})\n        for bit in range(G_u):\n            zeros, ones = [0], []\n            for k in range(1, m_u + 1):\n                gk = k ^ (k >> 1)\n                gk1 = (k - 1) ^ ((k - 1) >> 1)\n                if ((gk >> bit) & 1) == 1 and ((gk1 >> bit) & 1) == 1:\n                    ones.append(k)\n                if ((gk >> bit) & 1) == 0 and ((gk1 >> bit) & 1) == 0:\n                    zeros.append(k)\n            C.append({\"name\": f\"sos_one[{u},{bit}]\", \"coefficients\": {**{zn[k]: 1.0 for k in ones}, gn[bit]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n            C.append({\"name\": f\"sos_zero[{u},{bit}]\", \"coefficients\": {**{zn[k]: 1.0 for k in zeros}, gn[bit]: 1.0}, \"sense\": \"<=\", \"rhs\": 1.0})\n\n    C.append({\"name\": \"demand\", \"coefficients\": {p_var[int(r[\"unit\"])]: 1.0 for r in urows}, \"sense\": \"=\", \"rhs\": dem})\n    obj = {F_var[int(r[\"unit\"])]: 1.0 for r in urows}\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": C}\n",
+ "description": "A power system operator dispatches active power generation across a fleet of thermal generating units to meet a fixed total system load demand at minimum total fuel cost. Each generating unit must operate between its minimum and maximum power output limits, and the sum of power outputs across all units must equal the system demand.\n\nEach unit's fuel cost curve includes a quadratic base fuel cost plus a non-convex valve-point loading ripple term:\n  cost_u(p) = a_u + b_u * p + c_u * p^2 + |e_u * sin(f_u * (p_min,u - p))|.\nTo formulate a piecewise-linear lower-envelope mixed-integer linear model, each unit's operating range [p_min,u, p_max,u] is partitioned at valve points separated by pi / f_eff,u (where f_eff,u = f_u if f_u != 0 else pi / (p_max,u - p_min,u)), and each valve interval is subdivided into n equal subintervals of width pi / (f_eff,u * n), stopping at p_max,u (using tolerance 1e-12 when checking whether a valve point has reached p_max,u).\n\nEach unit's power output and approximated fuel cost are interpolated as a convex combination of its ordered breakpoints (X_{u,k}, Y_{u,k}), constrained so that nonzero interpolation weights can occur only on at most two adjacent breakpoints (a single active linear segment, encoded via logarithmic Gray-code binary segment-selection variables). Determine each unit's power output and piecewise-linear fuel cost to satisfy system demand at minimum total fuel cost.\n\nAvailable input files:\n- data/units.csv — thermal generator cost coefficients and operating bounds. Columns: unit, a, b, c, e, f, p_min, p_max.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains demand and num_subintervals.\n",
+ "mathematical_model": "Sets\n- U: set of thermal generating units (data/units.csv: unit)\n- K_u = {0, 1, …, m_u}: ordered breakpoint index set for unit u ∈ U, with m_u segments\n- B_u = {0, 1, …, G_u − 1}: Gray-code binary bit indices for unit u ∈ U, where G_u = ⌈log_2(m_u)⌉\n\nParameters\n- a_u, b_u, c_u, e_u, f_u: quadratic and sinusoidal valve-point fuel cost parameters of unit u ∈ U (data/units.csv: a, b, c, e, f)\n- p^{min}_u, p^{max}_u: minimum and maximum generation limits of unit u ∈ U (data/units.csv: p_min, p_max)\n- d, n: total power demand and subintervals per valve cycle (data/parameters.csv: demand, num_subintervals)\n- (X_{u,k}, Y_{u,k}): ordered breakpoint power abscissas and fuel-cost ordinates Y_{u,k} = a_u + b_u X_{u,k} + c_u X_{u,k}^2 + |e_u sin(f_u (p^{min}_u − X_{u,k}))| across [p^{min}_u, p^{max}_u] with step π / (f^{eff}_u n)\n- O_{u,r} = {k ∈ {1, …, m_u} : bit_r(gray(k)) = 1 ∧ bit_r(gray(k−1)) = 1}, Z_{u,r} = {0} ∪ {k ∈ {1, …, m_u} : bit_r(gray(k)) = 0 ∧ bit_r(gray(k−1)) = 0}, where gray(s) = s ⊕ ⌊s/2⌋, ∀ u ∈ U, r ∈ B_u\n\nVariables\n- p^{min}_u ≤ p_u ≤ p^{max}_u, continuous: power output of unit u, ∀ u ∈ U\n- F_u ≥ 0, continuous: piecewise-linear fuel cost of unit u, ∀ u ∈ U\n- 0 ≤ z_{u,k} ≤ 1, continuous: convex-combination weight at breakpoint k of unit u, ∀ u ∈ U, k ∈ K_u\n- g_{u,r} ∈ {0, 1}, binary: Gray-code bit r selecting the active adjacent breakpoint pair for unit u, ∀ u ∈ U, r ∈ B_u\n\nObjective\n- min Σ_{u∈U} F_u\n\nConstraints\n- System load balance: Σ_{u∈U} p_u = d\n- Power interpolation: Σ_{k∈K_u} X_{u,k} · z_{u,k} − p_u = 0, ∀ u ∈ U\n- Fuel-cost interpolation: Σ_{k∈K_u} Y_{u,k} · z_{u,k} − F_u = 0, ∀ u ∈ U\n- Convexity weights: Σ_{k∈K_u} z_{u,k} = 1, ∀ u ∈ U\n- Adjacent-pair SOS2 Gray-code one-bits: Σ_{k∈O_{u,r}} z_{u,k} − g_{u,r} ≤ 0, ∀ u ∈ U, r ∈ B_u\n- Adjacent-pair SOS2 Gray-code zero-bits: Σ_{k∈Z_{u,r}} z_{u,k} + g_{u,r} ≤ 1, ∀ u ∈ U, r ∈ B_u\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 4091,
+    "num_constraints": 256,
+    "num_integer": 108
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 24169.913278405755,
+    "elapsed_seconds": 1.53,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 24169.913278405755,
+    "original": 24169.9132784058,
+    "abs_diff": 4.3655745685100555e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 515,
+    "model": 968,
+    "code": 1412,
+    "total": 2895
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "1d685d4f5149dcbd8a9a1f435bb323cd6dd9562945b9f58886a21d800086fd68",
+   "data/units.csv": "13e63b9da7ae8f3710953b5865a720ac13638fd6922823ac927ec06646522d60"
+  }
+ }
+}

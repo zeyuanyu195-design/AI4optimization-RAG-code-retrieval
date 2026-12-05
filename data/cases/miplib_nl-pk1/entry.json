@@ -1,0 +1,91 @@
+{
+ "case_id": "miplib_nl-pk1",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "pk1",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/pk1",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 11.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "P: candidate startup projects i\nD: market or resource exposure dimensions k",
+  "parameters": "T_k: target cumulative exposure benchmark for dimension k\nc_{i,k}: exposure contribution of candidate project i toward dimension k",
+  "variables": "z_i in {0, 1}: binary decision equal to 1 if project i is selected into the portfolio, for all i in P\nd >= 0, continuous: maximum absolute target deviation across all dimensions\np_k >= 0, continuous: target shortfall on dimension k, for all k in D\nn_k >= 0, continuous: target surplus on dimension k, for all k in D",
+  "objective": "Minimize worst-case absolute deviation across all exposure dimensions: min d",
+  "constraints": "Dimension target balance: sum_{i in P} c_{i,k} * z_i + p_k - n_k = T_k for all k in D\nMinimax shortfall bound: d - p_k >= 0 for all k in D\nMinimax surplus bound: d - n_k >= 0 for all k in D"
+ },
+ "tags": [
+  "portfolio balancing",
+  "multi-dimensional subset selection",
+  "minimax L-infinity deviation",
+  "market split",
+  "goal programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "markshare"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    items = [int(r[\"item_id\"]) for r in read_csv(\"data/items.csv\")]\n    dims = [(int(r[\"dimension_id\"]), float(r[\"target_value\"])) for r in read_csv(\"data/dimensions.csv\")]\n\n    by_dim = {k: [] for k, _ in dims}\n    for r in read_csv(\"data/contributions.csv\"):\n        by_dim[int(r[\"dimension_id\"])].append((int(r[\"item_id\"]), float(r[\"contribution\"])))\n\n    d_var = \"max_deviation\"\n    z = {i: f\"select_item_{i}\" for i in items}\n    pos = {k: f\"pos_dev_{k}\" for k, _ in dims}\n    neg = {k: f\"neg_dev_{k}\" for k, _ in dims}\n\n    variables = [{\"name\": d_var, \"type\": \"continuous\", \"lb\": 0, \"ub\": None}]\n    variables += [{\"name\": z[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in items]\n    for k, _ in dims:\n        variables.append({\"name\": pos[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        variables.append({\"name\": neg[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    objective = {\"sense\": \"min\", \"coefficients\": {d_var: 1.0}, \"constant\": 0}\n\n    constraints = []\n    for k, target in dims:\n        bal = {}\n        for i, val in by_dim[k]:\n            bal[z[i]] = bal.get(z[i], 0.0) + val\n        bal[pos[k]] = 1.0\n        bal[neg[k]] = -1.0\n        constraints.append({\"name\": f\"balance_dim_{k}\", \"coefficients\": bal, \"sense\": \"=\", \"rhs\": target})\n        constraints.append({\"name\": f\"max_dev_pos_{k}\", \"coefficients\": {d_var: 1.0, pos[k]: -1.0}, \"sense\": \">=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"max_dev_neg_{k}\", \"coefficients\": {d_var: 1.0, neg[k]: -1.0}, \"sense\": \">=\", \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A venture capital firm is assembling a balanced multi-sector portfolio from a pool of candidate startup projects. Each candidate project may either be selected into the portfolio or omitted, and each selected project contributes specified exposure amounts across multiple market or resource dimensions simultaneously.\n\nEvery market dimension has an ideal cumulative target exposure benchmark. Rather than maximizing return, the investment mandate seeks uniform alignment across all dimensions simultaneously by minimizing the worst-case absolute deviation (sector drift) between the portfolio's achieved cumulative exposure and the target benchmark across every dimension. No cardinality or budget limits restrict how many projects are chosen.\n\nSelect a subset of candidate projects to minimize the maximum absolute deviation from target exposure across all dimensions.\n\nAvailable input files:\n- `data/items.csv` — candidate projects with columns `item_id, item_name, description`.\n- `data/dimensions.csv` — target dimensions with columns `dimension_id, dimension_name, target_value, description`.\n- `data/contributions.csv` — project-dimension exposure contributions with columns `item_id, dimension_id, contribution`.\n",
+ "mathematical_model": "Sets\n- `P`: candidate projects `i` (`data/items.csv`: `item_id`)\n- `D`: exposure dimensions `k` (`data/dimensions.csv`: `dimension_id`)\n\nParameters\n- `T_k`: target exposure benchmark for dimension `k` (`data/dimensions.csv`: `target_value`)\n- `c_{i,k}`: contribution of project `i` to dimension `k` (`data/contributions.csv`: `contribution`, 0 if absent)\n\nVariables\n- `z_i in {0, 1}`: binary variable equal to 1 if project `i` is selected, for all `i in P`\n- `d >= 0, continuous`: maximum absolute deviation across all dimensions\n- `p_k >= 0, continuous`: shortfall below target `T_k` on dimension `k`, for all `k in D`\n- `n_k >= 0, continuous`: surplus above target `T_k` on dimension `k`, for all `k in D`\n\nObjective\n- Minimize the maximum absolute deviation across all dimensions:\n  `min d`\n\nConstraints\n- Dimension exposure balance: `sum_{i in P} c_{i,k} * z_i + p_k - n_k = T_k`, for all `k in D`\n- Shortfall bound on maximum deviation: `d - p_k >= 0`, for all `k in D`\n- Surplus bound on maximum deviation: `d - n_k >= 0`, for all `k in D`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 86,
+    "num_constraints": 45,
+    "num_integer": 55
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 10.999999000000017,
+    "elapsed_seconds": 253.6,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 10.999999000000017,
+    "original": 11.0,
+    "abs_diff": 9.99999983264388e-07
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 279,
+    "model": 390,
+    "code": 720,
+    "total": 1389
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/contributions.csv": "e0cd46662122754cad094f151ddb91b968f44ba03dd8a458e5a7e80237ed7463",
+   "data/dimensions.csv": "144a1e0be48ebd673eb2bb07ab19fd9462663f25cbc55f462d611eccc9a916c3",
+   "data/items.csv": "2cba983d8661518f536185e6fcba8c77ef5d9543cc1eaef2b50da826a01c5f73"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

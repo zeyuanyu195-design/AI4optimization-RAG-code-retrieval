@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-desaulniers2016",
+ "source_dataset": "FrontierOR",
+ "source_id": "desaulniers2016",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/desaulniers2016",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 3018.499545203943,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N = {1..n}: customers indexed by i, j; V = {0} U N: depot 0 and all customer locations\nP = {1..T}: discrete planning periods indexed by p\nK = {0..m-1}: homogeneous delivery vehicles indexed by k",
+  "parameters": "Q: load capacity of each vehicle in K\nc_{i,j}: travel cost on directed arc (i, j) for i != j in V\nh_i: per-unit end-of-period holding cost at location i in V\nd_{0,p}: production quantity added at depot 0 in period p in P\nd_{i,p}: customer consumption demand of i in N in period p in P\nC_i, I^0_i: maximum inventory capacity and initial inventory at location i in V",
+  "variables": "x_{i,j,p,k} in {0,1}: binary indicator that vehicle k in K traverses arc (i, j) in period p in P\nz_{i,p,k} in {0,1}: binary indicator that vehicle k in K visits customer i in N in period p in P\nq_{i,p,k} >= 0: continuous delivery quantity to customer i in N by vehicle k in K in period p in P\nI_{i,p} >= 0: continuous ending inventory at location i in V in period p in P\n0 <= u_{i,p,k} <= Q and 0 <= o_{i,p,k} <= n: continuous cumulative-load and visit-order MTZ variables for customer i in N, period p in P, vehicle k in K",
+  "objective": "minimize sum_{p in P} sum_{k in K} sum_{i != j in V} c_{i,j} * x_{i,j,p,k} + sum_{p in P} sum_{i in V} h_i * I_{i,p}: total vehicle routing cost plus depot and customer inventory holding costs",
+  "constraints": "I_{0,p} = I_{0,p-1} + d_{0,p} - sum_{i in N} sum_{k in K} q_{i,p,k} <= C_0 and I_{i,p} = I_{i,p-1} + sum_{k in K} q_{i,p,k} - d_{i,p} >= 0 for all i in N, p in P: multi-period depot and customer inventory balances without stockouts\nI_{i,p-1} + sum_{k in K} q_{i,p,k} <= C_i and q_{i,p,k} <= C_i * z_{i,p,k} for all i in N, p in P, k in K: maximum-level replenishment policy and visit-delivery linking\nsum_{j != i} x_{j,i,p,k} = sum_{j != i} x_{i,j,p,k} = z_{i,p,k}, sum_{k in K} z_{i,p,k} <= 1, sum_{j in N} x_{0,j,p,k} = sum_{j in N} x_{j,0,p,k} <= 1, and sum_{i in N} q_{i,p,k} <= Q for all i in N, p in P, k in K: single-visit degree, depot tour, and vehicle capacity constraints with symmetry breaking across vehicles\nu_{i,p,k} - u_{j,p,k} + Q * x_{i,j,p,k} <= Q - q_{j,p,k} with q_{i,p,k} <= u_{i,p,k} and o_{i,p,k} - o_{j,p,k} + (n + 1) * x_{i,j,p,k} <= n with z_{i,p,k} <= o_{i,p,k} <= n * z_{i,p,k}: load-based and visit-order MTZ subtour elimination"
+ },
+ "tags": [
+  "inventory routing",
+  "maximum-level policy",
+  "multi-vehicle routing",
+  "multi-period inventory",
+  "MTZ subtour elimination",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Desaulniers, Rakke & Coelho 2016, Transportation Science)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n, T, m, Q = int(d[\"num_customers\"]), int(d[\"num_periods\"]), int(d[\"num_vehicles\"]), float(d[\"vehicle_capacity\"])\n    dist, h = d[\"distance_matrix\"], [float(v) for v in d[\"holding_costs\"]]\n    cd, sp = d[\"customer_demands\"], [float(v) for v in d[\"supplier_production\"]]\n    cap, i0 = [float(v) for v in d[\"inventory_capacities\"]], [float(v) for v in d[\"initial_inventories\"]]\n    N, V, P, K = list(range(1, n + 1)), list(range(n + 1)), list(range(1, T + 1)), list(range(m))\n    x = {(i, j, p, k): f\"x_{i}_{j}_{p}_{k}\" for p in P for k in K for i in V for j in V if i != j}\n    z = {(i, p, k): f\"z_{i}_{p}_{k}\" for i in N for p in P for k in K}\n    q = {(i, p, k): f\"q_{i}_{p}_{k}\" for i in N for p in P for k in K}\n    Iv = {(i, p): f\"I_{i}_{p}\" for i in V for p in P}\n    u = {(i, p, k): f\"u_{i}_{p}_{k}\" for i in N for p in P for k in K}\n    o = {(i, p, k): f\"o_{i}_{p}_{k}\" for i in N for p in P for k in K}\n    vars_ = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*x.values(), *z.values())]\n    vars_ += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in (*q.values(), *Iv.values())]\n    vars_ += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": Q} for nm in u.values()]\n    vars_ += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": float(n)} for nm in o.values()]\n    obj = {**{x[i, j, p, k]: float(dist[i][j]) for i, j, p, k in x}, **{Iv[i, p]: h[i] for i, p in Iv}}\n    rows = []\n    for p in P:\n        co = {**{q[i, p, k]: 1.0 for i in N for k in K}, Iv[0, p]: 1.0}\n        if p > 1:\n            co[Iv[0, p - 1]] = -1.0\n        rows.append((co, \"=\", (i0[0] if p == 1 else 0.0) + sp[p - 1]))\n        rows.append(({Iv[0, p]: 1.0}, \"<=\", cap[0]))\n        for k in range(m - 1):\n            rows.append(({**{x[0, j, p, k]: 1.0 for j in N}, **{x[0, j, p, k + 1]: -1.0 for j in N}}, \">=\", 0.0))\n    for i in N:\n        for p in P:\n            dem = float(cd[i - 1][p - 1])\n            co = {**{q[i, p, k]: -1.0 for k in K}, Iv[i, p]: 1.0}\n            cap_co = {q[i, p, k]: 1.0 for k in K}\n            if p > 1:\n                co[Iv[i, p - 1]] = -1.0\n                cap_co[Iv[i, p - 1]] = 1.0\n            rows.append((co, \"=\", (i0[i] if p == 1 else 0.0) - dem))\n            rows.append((cap_co, \"<=\", cap[i] - (i0[i] if p == 1 else 0.0)))\n            rows.append(({z[i, p, k]: 1.0 for k in K}, \"<=\", 1.0))\n    for p in P:\n        for k in K:\n            rows.append(({x[0, j, p, k]: 1.0 for j in N}, \"<=\", 1.0))\n            rows.append(({**{x[0, j, p, k]: 1.0 for j in N}, **{x[j, 0, p, k]: -1.0 for j in N}}, \"=\", 0.0))\n            rows.append(({q[i, p, k]: 1.0 for i in N}, \"<=\", Q))\n            for i in N:\n                rows.append(({q[i, p, k]: 1.0, z[i, p, k]: -cap[i]}, \"<=\", 0.0))\n                rows.append(({**{x[j, i, p, k]: 1.0 for j in V if j != i}, z[i, p, k]: -1.0}, \"=\", 0.0))\n                rows.append(({**{x[i, j, p, k]: 1.0 for j in V if j != i}, z[i, p, k]: -1.0}, \"=\", 0.0))\n                rows.append(({q[i, p, k]: 1.0, u[i, p, k]: -1.0}, \"<=\", 0.0))\n                rows.append(({o[i, p, k]: 1.0, z[i, p, k]: -1.0}, \">=\", 0.0))\n                rows.append(({o[i, p, k]: 1.0, z[i, p, k]: -float(n)}, \"<=\", 0.0))\n                for j in N:\n                    if i != j:\n                        rows.append(({u[i, p, k]: 1.0, u[j, p, k]: -1.0, x[i, j, p, k]: Q, q[j, p, k]: 1.0}, \"<=\", Q))\n                        rows.append(({o[i, p, k]: 1.0, o[j, p, k]: -1.0, x[i, j, p, k]: float(n + 1)}, \"<=\", float(n)))\n    return {\n        \"variables\": vars_,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for idx, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A supplier at a central depot (location `0`) distributes a single product to `n` customers (`N = {1, ..., n}`) over a discrete planning horizon `P = {1, ..., T}` using a homogeneous fleet of `m` vehicles (`K = {0, ..., m - 1}`), each with load capacity `vehicle_capacity`. All locations form `V = {0} U N` with travel costs given by `distance_matrix`.\n\nIn each period `p in P`, the depot first adds `supplier_production[p - 1]` units to its inventory, then dispatches vehicles on simple tours starting and ending at the depot, and visited customers receive deliveries before satisfying their period demand `customer_demands[i - 1][p - 1]`. Ending inventories at all locations `i in V` start from `initial_inventories[i]`, must remain nonnegative (no stockouts), and incur per-unit holding cost `holding_costs[i]` at the end of every period.\n\nReplenishments follow the Maximum-Level (`ML`) policy: immediately after delivery in period `p`, customer `i`'s inventory (prior ending inventory plus total period-`p` deliveries) cannot exceed `inventory_capacities[i]`, while ending depot inventory cannot exceed `inventory_capacities[0]`. Each customer is visited by at most one vehicle per period, a vehicle delivers to a customer only if it visits that customer, and total deliveries on any vehicle route cannot exceed `vehicle_capacity`. Each vehicle performs at most one depot-to-depot tour per period, ordered across identical vehicles so lower-indexed vehicles are used first, with load-based and visit-order Miller-Tucker-Zemlin constraints eliminating disconnected customer subtours (including zero-delivery visits).\n\nMinimize total arc travel cost across all vehicles and periods plus total period-end inventory holding cost across the depot and all customers.\n\nAvailable input files:\n- `data/instance.json`: `num_customers`, `num_periods`, `num_vehicles`, `vehicle_capacity`, `distance_matrix` (`|V| x |V|`), `holding_costs` (length `|V|`), `customer_demands` (`n x T`), `supplier_production` (length `T`), `inventory_capacities` (length `|V|`), `initial_inventories` (length `|V|`), and `coordinates`.\n",
+ "mathematical_model": "Sets\n- N = {1, ..., n}: customers (`instance.json`: `num_customers`); V = {0} U N: depot 0 and all customers\n- P = {1, ..., T}: planning periods (`num_periods`)\n- K = {0, ..., m - 1}: homogeneous vehicles (`num_vehicles`)\n\nParameters (from `data/instance.json`)\n- Q: vehicle load capacity (`vehicle_capacity`)\n- c_{i,j}: travel cost from i in V to j in V, i != j (`distance_matrix[i][j]`)\n- h_i: end-of-period unit holding cost at location i in V (`holding_costs[i]`)\n- d_{0,p}: depot production in period p in P (`supplier_production[p - 1]`)\n- d_{i,p}: demand of customer i in N in period p in P (`customer_demands[i - 1][p - 1]`)\n- C_i: inventory capacity at location i in V (`inventory_capacities[i]`)\n- I^0_i: initial inventory at location i in V (`initial_inventories[i]`)\n\nVariables\n- x_{i,j,p,k} in {0, 1}, binary: 1 if vehicle k in K traverses arc (i, j) (i != j in V) in period p in P\n- z_{i,p,k} in {0, 1}, binary: 1 if vehicle k in K visits customer i in N in period p in P\n- q_{i,p,k} >= 0, continuous: quantity delivered to customer i in N by vehicle k in K in period p in P\n- I_{i,p} >= 0, continuous: ending inventory at location i in V in period p in P\n- 0 <= u_{i,p,k} <= Q, continuous: cumulative load MTZ variable for customer i in N, period p in P, vehicle k in K\n- 0 <= o_{i,p,k} <= n, continuous: visit-order MTZ variable for customer i in N, period p in P, vehicle k in K\n\nObjective\n- Minimize total routing cost plus depot and customer holding costs:\n  min sum_{p in P} sum_{k in K} sum_{i in V} sum_{j in V: j != i} c_{i,j} * x_{i,j,p,k} + sum_{p in P} sum_{i in V} h_i * I_{i,p}\n\nConstraints\n- Depot inventory balance (with I_{0,0} = I^0_0): I_{0,p} - I_{0,p-1} + sum_{i in N} sum_{k in K} q_{i,p,k} = d_{0,p}, for all p in P\n- Customer inventory balance (with I_{i,0} = I^0_i): I_{i,p} - I_{i,p-1} - sum_{k in K} q_{i,p,k} = -d_{i,p}, for all i in N, p in P\n- Maximum-level replenishment and depot capacity: I_{i,p-1} + sum_{k in K} q_{i,p,k} <= C_i for all i in N, p in P; I_{0,p} <= C_0 for all p in P\n- Visit-delivery linking and single visit: q_{i,p,k} - C_i * z_{i,p,k} <= 0 for all i in N, p in P, k in K; sum_{k in K} z_{i,p,k} <= 1 for all i in N, p in P\n- Customer degree conservation: sum_{j in V: j != i} x_{j,i,p,k} - z_{i,p,k} = 0 and sum_{j in V: j != i} x_{i,j,p,k} - z_{i,p,k} = 0, for all i in N, p in P, k in K\n- Depot tour and vehicle capacity: sum_{j in N} x_{0,j,p,k} <= 1, sum_{j in N} (x_{0,j,p,k} - x_{j,0,p,k}) = 0, and sum_{i in N} q_{i,p,k} <= Q, for all p in P, k in K\n- Fleet symmetry breaking: sum_{j in N} (x_{0,j,p,k} - x_{0,j,p,k+1}) >= 0, for all p in P, k in {0, ..., m - 2}\n- Load MTZ subtour elimination: q_{i,p,k} - u_{i,p,k} <= 0 for all i in N, p in P, k in K; u_{i,p,k} - u_{j,p,k} + Q * x_{i,j,p,k} + q_{j,p,k} <= Q for all p in P, k in K, i != j in N\n- Visit-order connectivity: o_{i,p,k} - z_{i,p,k} >= 0 and o_{i,p,k} - n * z_{i,p,k} <= 0 for all i in N, p in P, k in K; o_{i,p,k} - o_{j,p,k} + (n + 1) * x_{i,j,p,k} <= n for all p in P, k in K, i != j in N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 318,
+    "num_constraints": 492,
+    "num_integer": 210
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3018.4999999999764,
+    "elapsed_seconds": 1.79,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3018.4999999999764,
+    "original": 3018.499545203943,
+    "abs_diff": 0.0004547960334093659
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 653,
+    "model": 1430,
+    "code": 1809,
+    "total": 3892
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "f95d3cb96f7a50e331a9e968367f47433d58fc9b26be85f57ca8f6d95d8f068d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

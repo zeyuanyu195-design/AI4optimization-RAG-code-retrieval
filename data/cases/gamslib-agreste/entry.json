@@ -1,0 +1,99 @@
+{
+ "case_id": "gamslib-agreste",
+ "source_dataset": "gamslib",
+ "source_id": "agreste (SEQ=88)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_agreste.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kutcher & Scandizzo, The Agricultural Economy of Northeast Brazil, Johns Hopkins University Press, 1981",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); first solve of model 'agreste' (LP, risk-averse base case with phi = 1, CPLEX objective 16277.489483), used here. The source afterwards re-solves with phi = 0 (risk-neutral comparison, objective 17706.430037), which is not part of this entry. Defining accounting variables (xprod, xlive, rationr, revenue, cropcost, labcost, vetcost, yfarm) are substituted directly.",
+  "objective": 16277.489483,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "S: three land quality types with cropland subset SC and downgradable subset SW\nC: nine crops\nP: twelve monoculture and intercropping activities with feasible (activity, land) pairs PS\nR: three livestock feeding regimes\nTM: twelve months\nTY: ten historical revenue sample years\nDR: three family self-consumption bundles",
+  "parameters": "land endowments and cascading land-downgrading links\ncrop reference prices and cropland-exemption flag (cotton-h)\nactivity yields, area caps, summed input technology costs, and monthly labor requirements\nlivestock ration costs, land-per-head coefficients, and monthly labor requirements\nfamily consumption bundle compositions and valuation\nhistorical crop revenue series and derived per-ton annual price deviations\nwages, family labor cap, working capital limit, and MOTAD risk factor phi",
+  "variables": "xcrop_ps >= 0 (bounded where capped) hectares planted\nxliver_r >= 0 livestock heads by regime\nlswitch_s >= 0 downgraded hectares\nsales_c >= 0 commercial crop sales in tons\ncons_d >= 0 family consumption bundle weights\nflab_m bounded family labor, tlab_m >= 0 temporary labor, plab >= 0 permanent workers\npdev_y, ndev_y >= 0 positive and negative annual revenue deviations",
+  "objective": "maximize risk-adjusted net farm income equal to crop and livestock sales plus valued self-consumption minus family/hired labor, livestock rations and veterinary care, cropping technology inputs, and phi-weighted mean absolute annual revenue deviation",
+  "constraints": "land availability balances with cascading downgrading and cotton cropland exemption\ncrop output allocation between commercial sales and chosen family consumption bundle\nconvex combination of consumption bundles\nmonthly labor supply-demand balances\nannual MOTAD price-deviation accounting identities\nworking capital cap on cash outlays"
+ },
+ "tags": [
+  "agricultural economics",
+  "farm planning",
+  "MOTAD risk programming",
+  "intercropping",
+  "livestock feeding",
+  "workforce planning",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank Northeast Brazil Agreste farm-level MOTAD LP (Kutcher & Scandizzo 1981); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n  lt, cr, yld, lim, tc, clb, lr, lld, llb, cb, crv, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"land_types\", \"crops\", \"crop_yields\", \"crop_limits\", \"technology_costs\", \"crop_labor\", \"livestock_rations\", \"livestock_land\", \"livestock_labor\", \"consumption_bundles\", \"crop_revenue_history\", \"parameters\")]\n  par = {k: float(v) for k, v in pa}\n  wf, wt, wp, dpm = par[\"family_wage_per_month\"], par[\"temp_wage_per_month\"], par[\"perm_wage_per_year\"], par[\"man_days_per_month\"]\n  vsc, wcbar, famlab = par[\"self_consumption_value\"], par[\"working_capital_limit\"], par[\"family_labor_limit\"]\n  lprice, vetpr, phi = par[\"livestock_price\"], par[\"vet_cost_per_head\"], par[\"risk_factor\"]\n  S, landc = [s for s, *_ in lt], {s: float(e) for s, e, *_ in lt}\n  SC, dt = [s for s, _, ic, _ in lt if ic == \"1\"], {s: d for s, *_, d in lt if d != \"\"}\n  C, prc, Cex = [c for c, *_ in cr], {c: float(p) for c, p, _ in cr}, [c for c, _, ex in cr if ex == \"1\"]\n  y = {(p, c, s): float(v) for p, c, s, v in yld}\n  P, TM, PS = list({p: 1 for p, *_ in clb}), list({m: 1 for _, m, _ in clb}), list({(p, s): 1 for p, _, s, _ in yld})\n  ub = {(p, s): float(v) for p, s, v in lim}\n  pc = {p: 0.0 for p in P}\n  for p, _, v in tc:\n    pc[p] += float(v)\n  a = {p: 0.0 if any(y.get((p, c, s), 0) > 0 for c in Cex for s in S) else 1.0 for p in P}\n  lab, llab = {(p, m): float(v) for p, m, v in clb}, {(m, r): float(v) for m, r, v in llb}\n  R, rat, lio = [r for r, _ in lr], {r: float(v) for r, v in lr}, {(s, r): float(v) for s, r, v in lld}\n  DR, cbndl = list({d: 1 for _, d, _ in cb}), {(c, d): float(v) for c, d, v in cb}\n  TY, crev = list({t: 1 for _, t, _ in crv}), {(c, t): float(v) for c, t, v in crv}\n  ravg = {c: sum(crev.get((c, t), 0) for t in TY) / len(TY) for c in C}\n  dv = {(c, t): 1000 * prc[c] * (crev[c, t] / ravg[c] - 1) if ravg[c] > 0 else 0.0 for c in C for t in TY}\n  vs = [(f\"xc,{p},{s}\", ub.get((p, s)), -pc[p]) for p, s in PS] + [(f\"xl,{r}\", None, lprice - rat[r] - vetpr) for r in R] + [(f\"ls,{s}\", None, 0.0) for s in dt]\n  vs += [(f\"sa,{c}\", None, 1000 * prc[c]) for c in C] + [(f\"co,{d}\", None, vsc) for d in DR] + [(\"plab\", None, -wp)]\n  vs += [(f\"fl,{m}\", famlab, -wf / dpm) for m in TM] + [(f\"tl,{m}\", None, -wt / dpm) for m in TM]\n  vs += [(f\"{k},{t}\", None, -phi / len(TY)) for t in TY for k in (\"pd\", \"nd\")]\n  V = [{\"name\": n, \"type\": \"continuous\", \"lb\": 0, \"ub\": u} for n, u, _ in vs]\n  rows = [({**({f\"xc,{p},{s}\": a[p] for p, ss in PS if ss == s and a[p]} if s in SC else {}), **({f\"ls,{s}\": 1} if s in dt else {}), **{f\"ls,{sp}\": -1 for sp, d in dt.items() if d == s}, **{f\"xl,{r}\": lio[s, r] for r in R if (s, r) in lio}}, \"<=\", landc[s]) for s in S]\n  rows += [({f\"sa,{c}\": -1, **{f\"xc,{p},{s}\": y[p, c, s] / 1000 for p, s in PS if (p, c, s) in y}, **{f\"co,{d}\": -cbndl[c, d] for d in DR if (c, d) in cbndl}}, \">=\", 0) for c in C]\n  rows.append(({f\"co,{d}\": 1 for d in DR}, \"=\", 1))\n  rows += [({f\"fl,{m}\": -1, f\"tl,{m}\": -1, \"plab\": -dpm, **{f\"xc,{p},{s}\": lab[p, m] for p, s in PS}, **{f\"xl,{r}\": llab[m, r] for r in R}}, \"<=\", 0) for m in TM]\n  rows += [({f\"pd,{t}\": -1, f\"nd,{t}\": 1, **{f\"sa,{c}\": dv[c, t] for c in C if dv[c, t]}}, \"=\", 0) for t in TY]\n  rows.append(({\"plab\": wp, **{f\"xc,{p},{s}\": pc[p] for p, s in PS if pc[p]}, **{f\"xl,{r}\": rat[r] + vetpr for r in R}, **{f\"tl,{m}\": wt / dpm for m in TM}}, \"<=\", wcbar))\n  return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": {n: c for n, _, c in vs if c}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A medium-sized farm plans cropping, livestock feeding, land downgrading, family self-consumption, crop sales, and labor hiring under revenue risk.\n\nLand types have initial hectare endowments; any type with a downgrades_to target may be downgraded one-for-one into that target type. Cropping activities operate on (activity, land_type) pairs with positive yields, subject to optional upper area limits. On cropland types (is_cropland = 1), an activity uses 1 ha per ha planted unless it produces a crop flagged exempts_cropland = 1 (0 ha used); livestock regimes also use land per head.\n\nCropping yields (kg/ha divided by 1000 for tons) cover commercial sales plus on-farm consumption across bundle options whose weights sum to one. Each cropping activity incurs per-ha technology cost summed over its listed inputs. Monthly cropping and livestock labor demand (man-days) cannot exceed family labor (capped at family_labor_limit per month), temporary labor, plus man_days_per_month times permanent workers. Cash outlays—technology costs, livestock rations, veterinary costs, temporary wages (temp_wage_per_month / man_days_per_month per man-day), and permanent wages—cannot exceed working_capital_limit.\n\nFor crops with historical revenue series over sample years, let ravg_c be the mean revenue across sample years; year y's per-ton price deviation is 1000 * price_per_kg_c * (revenue_per_ha_{c,y} / ravg_c - 1). Annual sales-weighted deviation equals positive minus negative deviation. Maximize net farm income: livestock revenue (livestock_price per head), crop sales (1000 * price_per_kg per ton), and self_consumption_value times consumption bundles, minus family/temporary/permanent labor, rations, veterinary, and technology costs, minus (risk_factor / number of sample years) times total positive and negative deviations.\n\nAvailable input files (under data/):\n- land_types.csv (land_type, endowment_ha, is_cropland, downgrades_to); crops.csv (crop, price_per_kg, exempts_cropland)\n- crop_yields.csv (activity, crop, land_type, yield_kg_per_ha); crop_limits.csv (activity, land_type, max_area_ha)\n- technology_costs.csv (activity, input_type, cost_per_ha); crop_labor.csv (activity, month, man_days_per_ha)\n- livestock_rations.csv (regime, ration_cost_per_head); livestock_land.csv (land_type, regime, ha_per_head); livestock_labor.csv (month, regime, man_days_per_head)\n- consumption_bundles.csv (crop, bundle, tons_per_bundle); crop_revenue_history.csv (crop, year, revenue_per_ha)\n- parameters.csv (parameter, value: family_wage_per_month, temp_wage_per_month, perm_wage_per_year, self_consumption_value, working_capital_limit, family_labor_limit, livestock_price, vet_cost_per_head, man_days_per_month, risk_factor)\n",
+ "mathematical_model": "Sets\n- S: land types (land_types.csv: land_type); SC = {s : is_cropland = 1}, SW = {s : downgrades_to ≠ ∅} with target τ(s)\n- C: crops (crops.csv: crop), C_ex = {c : exempts_cropland = 1}\n- P: activities; PS = {(p,s) : Σ_c y_{pcs} > 0} (crop_yields.csv: activity, land_type)\n- R: livestock regimes (livestock_rations.csv); TM: months (crop_labor.csv); TY: sample years (crop_revenue_history.csv); DR: bundles (consumption_bundles.csv)\n\nParameters\n- L_s (endowment_ha); p_c (price_per_kg); y_{pcs} (yield_kg_per_ha); U_{ps} (crop_limits.csv: max_area_ha)\n- tc_p = Σ_k techc_{pk} (technology_costs.csv: cost_per_ha); a_p = 0 if ∃ c ∈ C_ex, s with y_{pcs} > 0 else 1\n- rat_r (ration_cost_per_head); lio_{sr} (ha_per_head); lab_{pm} (crop_labor.csv), llab_{mr} (livestock_labor.csv)\n- cb_{cd} (tons_per_bundle); crev_{cy} (revenue_per_ha); ravg_c = Σ_{y∈TY} crev_{cy} / |TY|; δ_{cy} = 1000 p_c (crev_{cy}/ravg_c − 1) if ravg_c > 0 else 0\n- wf, wt, wp, vsc, W̄, F̄, pliv, vet, dpm, φ (parameters.csv: family_wage_per_month, temp_wage_per_month, perm_wage_per_year, self_consumption_value, working_capital_limit, family_labor_limit, livestock_price, vet_cost_per_head, man_days_per_month, risk_factor)\n\nVariables (≥ 0 continuous)\n- xcrop_{ps} (≤ U_{ps}) ∀ (p,s) ∈ PS; xliver_r ∀ r ∈ R; lswitch_s ∀ s ∈ SW; sales_c ∀ c ∈ C; cons_d ∀ d ∈ DR\n- flab_m ≤ F̄, tlab_m ∀ m ∈ TM; plab; pdev_y, ndev_y ∀ y ∈ TY\n\nObjective\n- max Σ_{c∈C} 1000 p_c sales_c + Σ_{r∈R} (pliv − rat_r − vet) xliver_r + vsc Σ_{d∈DR} cons_d − Σ_{(p,s)∈PS} tc_p xcrop_{ps} − Σ_{m∈TM} (wf · flab_m + wt · tlab_m)/dpm − wp · plab − (φ/|TY|) Σ_{y∈TY} (pdev_y + ndev_y)\n\nConstraints\n- [s∈SC] Σ_{p:(p,s)∈PS} a_p xcrop_{ps} + [s∈SW] lswitch_s − Σ_{s'∈SW:τ(s')=s} lswitch_{s'} + Σ_{r∈R} lio_{sr} xliver_r ≤ L_s, ∀ s ∈ S\n- Σ_{(p,s)∈PS} (y_{pcs}/1000) xcrop_{ps} − sales_c − Σ_{d∈DR} cb_{cd} cons_d ≥ 0, ∀ c ∈ C\n- Σ_{d∈DR} cons_d = 1\n- Σ_{(p,s)∈PS} lab_{pm} xcrop_{ps} + Σ_{r∈R} llab_{mr} xliver_r − flab_m − tlab_m − dpm · plab ≤ 0, ∀ m ∈ TM\n- Σ_{c∈C} δ_{cy} sales_c − pdev_y + ndev_y = 0, ∀ y ∈ TY\n- Σ_{(p,s)∈PS} tc_p xcrop_{ps} + Σ_{r∈R} (rat_r + vet) xliver_r + (wt/dpm) Σ_{m∈TM} tlab_m + wp · plab ≤ W̄\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 85,
+    "num_constraints": 36,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 16277.489482649748,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 16277.489482649748,
+    "original": 16277.489483,
+    "abs_diff": 3.502518666209653e-07
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 862,
+    "model": 1173,
+    "code": 1913,
+    "total": 3948
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/consumption_bundles.csv": "381f4f3f3efb9f67949aff61e0cd4a8629a457d17230fbf8220afb1dede84d1e",
+   "data/crop_labor.csv": "f4ed39350e1d797fc72a8d41a0b302c1a47a482a425f6590d98d0da4a7809ecb",
+   "data/crop_limits.csv": "88ac0c02396f9cdf305b3e6e013bdf470728daece036a4db07421524695b1c9c",
+   "data/crop_revenue_history.csv": "9681a0a16e5713b9b77c731925648a4e7aa441dd7413a387b8fabcc11320c718",
+   "data/crop_yields.csv": "2912e3ade57ef1bb5a3d8466fd24b23ad13f27e475fc1d98320f93709a4931bb",
+   "data/crops.csv": "aee3bace71ecd57682c85892b1d32236cd472b08b66d30314f1ab3b27aec1c45",
+   "data/land_types.csv": "281a5c68d239c511363b7f00eb2e471a4fcc9835037f9d5cb51c9bd748dca51b",
+   "data/livestock_labor.csv": "2314d7144f87779b09fd8798ed36652e0cf2e8fc736932aa185f7344edc7993f",
+   "data/livestock_land.csv": "fba409f2d16ccdfb1e7fdf028b87bf36085dfbc4af63bf2e75dbf9e5f2932a46",
+   "data/livestock_rations.csv": "ea90ed0755275a1f9180a42026c1960ed4997d358af86830e470842508561767",
+   "data/parameters.csv": "b6af857091b8bfb1d5544a4eaff4d5eaeff5d1ce1b2364fb71cf0cdb33b5c0c0",
+   "data/technology_costs.csv": "8e485929acd2337145dd2bf5a1babca56ef2ac9117a9d32d15132498c9071ac4"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

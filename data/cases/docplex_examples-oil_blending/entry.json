@@ -1,0 +1,88 @@
+{
+ "case_id": "docplex_examples-oil_blending",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/oil_blending.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/jupyter/oil_blending.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex 2.31 export_as_lp + HiGHS 1.16.1; matches notebook solve output (287750.0)",
+  "objective": 287750.0,
+  "sense": "max",
+  "model_status": "Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "O: crude oil feedstocks\nG: finished blended motor fuel grades",
+  "parameters": "c_o, p^oil_o, q^oct_o, q^lead_o: daily barrel supply limit, unit purchase price, octane rating, and lead content of crude oil o\nd_g, p^gas_g, m^oct_g, m^lead_g: baseline daily barrel demand, unit selling price, minimum octane rating, and maximum lead content of fuel grade g\nc_prod: refining transformation cost per barrel blended\nP_max: total daily refinery processing capacity in barrels\nalpha: incremental demand in barrels per unit of advertising expenditure",
+  "variables": "x_{o,g} >= 0 continuous: daily barrels of crude oil o blended into fuel grade g, for all o in O, g in G\na_g >= 0 continuous: daily advertising expenditure on fuel grade g, for all g in G",
+  "objective": "maximize daily net profit sum_{o in O} sum_{g in G} (p^gas_g - p^oil_o - c_prod) * x_{o,g} - sum_{g in G} a_g",
+  "constraints": "demand balance with advertising lift: sum_{o in O} x_{o,g} - alpha * a_g = d_g for all g in G\ncrude oil purchase limit: sum_{g in G} x_{o,g} <= c_o for all o in O\nlinearized minimum octane blend quality: sum_{o in O} (q^oct_o - m^oct_g) * x_{o,g} >= 0 for all g in G\nlinearized maximum lead blend quality: sum_{o in O} (q^lead_o - m^lead_g) * x_{o,g} <= 0 for all g in G\ntotal refinery throughput limit: sum_{o in O} sum_{g in G} x_{o,g} <= P_max"
+ },
+ "tags": [
+  "blending",
+  "refinery planning",
+  "quality specifications",
+  "advertising demand expansion",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic three-crude three-gasoline refinery blending LP with advertising-induced demand; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    gases = read_csv(\"data/gasolines.csv\")\n    oils = read_csv(\"data/crude_oils.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    G = [r[\"gasoline\"] for r in gases]\n    O = [r[\"oil\"] for r in oils]\n    dem = {r[\"gasoline\"]: float(r[\"demand\"]) for r in gases}\n    pgas = {r[\"gasoline\"]: float(r[\"price\"]) for r in gases}\n    goct = {r[\"gasoline\"]: float(r[\"octane\"]) for r in gases}\n    glead = {r[\"gasoline\"]: float(r[\"lead\"]) for r in gases}\n\n    cap = {r[\"oil\"]: float(r[\"capacity\"]) for r in oils}\n    poil = {r[\"oil\"]: float(r[\"price\"]) for r in oils}\n    ooct = {r[\"oil\"]: float(r[\"octane\"]) for r in oils}\n    olead = {r[\"oil\"]: float(r[\"lead\"]) for r in oils}\n\n    c_prod, p_max, adv_ret = par[\"production_cost\"], par[\"production_max\"], par[\"advert_return\"]\n    x = {(o, g): f\"blend[{o},{g}]\" for o in O for g in G}\n    a = {g: f\"advert[{g}]\" for g in G}\n\n    variables = [{\"name\": x[o, g], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for o in O for g in G]\n    variables.extend([{\"name\": a[g], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for g in G])\n\n    obj = {**{x[o, g]: pgas[g] - poil[o] - c_prod for o in O for g in G}, **{a[g]: -1.0 for g in G}}\n    constraints = []\n    for g in G:\n        constraints.append({\"name\": f\"demand[{g}]\", \"coefficients\": {**{x[o, g]: 1.0 for o in O}, a[g]: -adv_ret}, \"sense\": \"=\", \"rhs\": dem[g]})\n    for o in O:\n        constraints.append({\"name\": f\"oil_cap[{o}]\", \"coefficients\": {x[o, g]: 1.0 for g in G}, \"sense\": \"<=\", \"rhs\": cap[o]})\n    for g in G:\n        constraints.append({\"name\": f\"octane[{g}]\", \"coefficients\": {x[o, g]: ooct[o] - goct[g] for o in O}, \"sense\": \">=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"lead[{g}]\", \"coefficients\": {x[o, g]: olead[o] - glead[g] for o in O}, \"sense\": \"<=\", \"rhs\": 0.0})\n    constraints.append({\"name\": \"max_prod\", \"coefficients\": {x[o, g]: 1.0 for o in O for g in G}, \"sense\": \"<=\", \"rhs\": p_max})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "An oil refinery manufactures several grades of motor fuel (such as gasolines and diesel) by purchasing and blending multiple types of crude oil on a daily basis. Each crude oil type has a maximum daily purchase availability (in barrels), a purchase price per barrel, an octane rating, and a lead concentration rating. Each finished fuel grade has a baseline daily customer demand (in barrels), a unit selling price per barrel, a minimum required blend octane rating, and a maximum allowable blend lead rating.\n\nThe refinery can also spend money on product-specific advertising: every monetary unit spent advertising a given fuel grade increases daily customer demand for that grade by a fixed number of barrels (`advert_return`). Refining incurs a constant transformation cost (`production_cost`) per barrel of crude oil blended into finished fuel, and total daily volume blended across all crude oils and fuel grades cannot exceed the refinery's maximum daily processing capacity (`production_max`). Quality ratings blend linearly by volume: for each fuel grade, the volume-weighted average octane rating of the crude oils blended into it must be at least its minimum octane rating, and the volume-weighted average lead rating must not exceed its maximum lead rating. Total daily output of each fuel grade must equal its baseline demand plus the demand induced by advertising for that grade.\n\nDecide the nonnegative barrel quantities of each crude oil blended into each fuel grade and the nonnegative advertising expenditure on each fuel grade so as to maximize daily net profit (total fuel sales revenue minus crude oil purchase costs, refining transformation costs, and advertising expenditures).\n\nAvailable input files (paths relative to working directory):\n- data/gasolines.csv — one row per finished fuel grade. Columns: gasoline, demand, price, octane, lead.\n- data/crude_oils.csv — one row per crude oil type. Columns: oil, capacity, price, octane, lead.\n- data/parameters.csv — scalar refinery parameters. Columns: parameter, value. Contains production_cost, production_max, and advert_return.\n",
+ "mathematical_model": "Sets\n- O: crude oil types (data/crude_oils.csv: oil)\n- G: finished fuel grades (data/gasolines.csv: gasoline)\n\nParameters\n- c_o: daily purchase capacity of crude oil o in barrels (data/crude_oils.csv: capacity)\n- p^oil_o: purchase price per barrel of crude oil o (data/crude_oils.csv: price)\n- q^oct_o: octane rating of crude oil o (data/crude_oils.csv: octane)\n- q^lead_o: lead rating of crude oil o (data/crude_oils.csv: lead)\n- d_g: baseline daily demand of fuel grade g in barrels (data/gasolines.csv: demand)\n- p^gas_g: selling price per barrel of fuel grade g (data/gasolines.csv: price)\n- m^oct_g: minimum octane rating required for fuel grade g (data/gasolines.csv: octane)\n- m^lead_g: maximum lead rating allowed for fuel grade g (data/gasolines.csv: lead)\n- c_prod: refining cost per barrel blended (data/parameters.csv: production_cost)\n- P_max: maximum total daily barrels processed (data/parameters.csv: production_max)\n- α: demand increase in barrels per unit of advertising spend (data/parameters.csv: advert_return)\n\nVariables\n- x_{o,g} ≥ 0, continuous: barrels of crude oil o blended into fuel grade g per day, ∀ o ∈ O, g ∈ G\n- a_g ≥ 0, continuous: daily advertising expenditure for fuel grade g, ∀ g ∈ G\n\nObjective\n- max Σ_{o∈O} Σ_{g∈G} (p^gas_g − p^oil_o − c_prod) · x_{o,g} − Σ_{g∈G} a_g\n\nConstraints\n- Demand fulfillment: Σ_{o∈O} x_{o,g} − α · a_g = d_g, ∀ g ∈ G\n- Crude oil supply limit: Σ_{g∈G} x_{o,g} ≤ c_o, ∀ o ∈ O\n- Minimum octane specification: Σ_{o∈O} (q^oct_o − m^oct_g) · x_{o,g} ≥ 0, ∀ g ∈ G\n- Maximum lead specification: Σ_{o∈O} (q^lead_o − m^lead_g) · x_{o,g} ≤ 0, ∀ g ∈ G\n- Refinery processing capacity: Σ_{o∈O} Σ_{g∈G} x_{o,g} ≤ P_max\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 12,
+    "num_constraints": 13,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 287750.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 287750.0,
+    "original": 287750.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 507,
+    "model": 691,
+    "code": 1007,
+    "total": 2205
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/crude_oils.csv": "a40adfd9b70247a800ba79a97951d6d5971f047be3c916a1aef378a5a08164a1",
+   "data/gasolines.csv": "33e814f6859e14fd1cc6a3ce0eb243a06fdbe48fcf991aa368ec55378aaee580",
+   "data/parameters.csv": "70fed70c68a2cb269640ad7934ad8a3e11083ad8d8b42491ddca20673fd877f5"
+  }
+ }
+}

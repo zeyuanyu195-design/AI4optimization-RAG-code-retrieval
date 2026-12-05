@@ -1,0 +1,8 @@
+A phytosanitary treatment facility schedules real treatment items across a discrete planning horizon of periods `1..T` using identical capacitated bins of capacity `W`. Up to `L` bins may be opened in each period (when `L` is `"infinity"`, up to `n` bins per period, where `n` is the number of real treatment items). Each real item has a positive weight not exceeding `W`.
+
+Pairwise timing relationships over real items and two auxiliary timing anchors — a source fixed at period `0` and a sink fixed at period `T + 1` — are given by directed arcs `(u, v)` with integer lags (positive, zero, or negative). All-pairs longest paths on the directed graph determine each real item's earliest feasible period `es(i) = max(1, d(source, i))` (or `1` if unreachable) and latest feasible period `ls(i) = min(T, T + 1 - d(i, sink))` (or `T` if unreachable), restricting item `i`'s assignment variables to `es(i) <= p <= ls(i)`.
+
+Every real item must be assigned to exactly one bin in one feasible period. In any period that has at least one candidate item, total weight assigned to each bin cannot exceed `W` if the bin-period is opened (and zero otherwise). For every directed arc `(i, j)` between two real items, `lag(i, j)` plus item `i`'s assigned period cannot exceed item `j`'s assigned period. Within each period, identical bins are ordered by non-increasing opening indicators to break symmetry. Minimize the total number of opened bin-period pairs across the horizon.
+
+Available input files:
+- `data/instance.json`: JSON object containing `parameters` (`T`, `W`, `L`, plus request metadata `Q, N, U`), `source_item_id`, `sink_item_id`, `items` (`item_id`, `weight`, `type` in `{"treatment", "source", "sink"}`), `requests`, and `arcs` (`from`, `to`, `lag`).

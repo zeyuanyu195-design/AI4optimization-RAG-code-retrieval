@@ -1,0 +1,96 @@
+{
+ "case_id": "gamspy_examples-poutil",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/poutil/poutil.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/poutil/poutil.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "Pyomo + HiGHS independent verification of official GAMS/GAMSPy formulation (mip_rel_gap=0; official GAMSPy script has 1260 variables / 773 discrete variables and exceeds GAMS demo license limit rc=7; note poutil.py sets relative_optimality_gap=0.1 for fast CI whereas exact MIP optimum solved here matches poutil.gms optCr=1e-6)",
+  "objective": 266793.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "T: ordered equal-length daily time slices\nM: ordered discrete operating stages of the thermal power plant (first stage m_1 is idle, higher stages are active output levels)\nIS, II: forward lead-window index sets enforcing minimum constant-stage operation and minimum idle duration\nB: ordered energy volume zones of the piecewise-linear load-following contract (LFC) tariff",
+  "parameters": "D_t: electric power demand forecast in slice t, with peak cap D_max = max_{t in T} D_t\nh: time-slice duration in hours; cp, Pmax, f_m: plant variable cost, maximum capacity, and active stage output fractions\ncbl, hbl, cpl, hpl, ipl_t: base-load and peak-load spot contract unit prices, daily contract hours, and peak-slice indicator\nPref: maximum LFC withdrawal power; eb_b = ey_b / Y, cv_b, cs_b: daily LFC zone energy borders, marginal segment prices, and accumulated prior-zone costs",
+  "variables": "cPP, cSM, cLFC >= 0 continuous: daily costs of power plant generation, spot-market contracts, and load-following contract\np_t, q_t >= 0 and 0 <= r_t <= Pref continuous: slice power supplied by the plant, spot market, and LFC, for all t in T\ndelta_{m,t} in {0, 1} binary: 1 if the power plant operates in stage m at slice t; s_t, u_t >= 0 continuous: stage-change and idle-exit indicators\n0 <= alpha, beta <= D_max integer: numbers of base-load and peak-load spot contracts\nE >= 0, y_b >= 0 continuous, and mu_b in {0, 1} binary: total daily LFC energy, incremental energy in zone b, and active price-zone selector",
+  "objective": "minimize total daily electricity portfolio procurement cost cPP + cSM + cLFC",
+  "constraints": "slice power balance: p_t + q_t + r_t = D_t for all t in T\nplant cost, discrete stage output, and single-stage assignment: cPP = cp * sum_{t in T} h * p_t, p_t = Pmax * sum_{ord(m)>1} f_m * delta_{m,t}, and sum_{m in M} delta_{m,t} = 1 for all t in T\nplant stage-change and minimum constant-operation window: s_t >= delta_{m,t} - delta_{m,t-1} and s_t >= delta_{m,t-1} - delta_{m,t} for ord(t) > 1, with sum_{d=1..|IS|} s_{t+d} <= 1\nplant idle-exit and minimum idle-time window: u_{t_1} >= -delta_{m_1,t_1}, u_t >= delta_{m_1,t-1} - delta_{m_1,t} for ord(t) > 1, with sum_{d=1..|II|} u_{t+d} <= 1\nspot-market contract cost and delivery: cSM = hbl * cbl * alpha + hpl * cpl * beta and q_t = alpha + ipl_t * beta for all t in T\npiecewise-linear LFC zone pricing: sum_{b in B} mu_b = 1, E = sum_{t in T} h * r_t = sum_{ord(b)>1} eb_{b-1} * mu_b + sum_{b in B} y_b, zone width bounds on y_b, and cLFC = sum_{b in B} (cs_b * mu_b + cv_b * y_b)"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "energy portfolio optimization",
+  "unit commitment",
+  "economic dispatch",
+  "day-ahead spot market",
+  "piecewise linear tariff",
+  "minimum up and down time",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "vpphard"
+  ],
+  "verdict": "clear",
+  "note": "Rebennack, Kallrath & Pardalos (2010) German electric utility daily portfolio optimization (GAMS POUTIL SEQ=342); shares unit-commitment / energy dispatch mechanisms only, not the source of any MIPLIB-NL test instance"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    ts, ms, cs_i, id_i, sg, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"time_slices\", \"stages\", \"constant_intervals\", \"idle_intervals\", \"lfc_segments\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    T, M, nS, nI = [t for t, _ in ts], [m for (m,) in ms], len(cs_i), len(id_i)\n    nT, PF = len(T), {t: float(v) for t, v in ts}\n    dmax, dh, pmax, pref = max(PF.values()), par[\"slice_hours\"], par[\"pPPMax\"], par[\"pLFCref\"]\n    ipl = {T[k]: float(par[\"peak_start_ord\"] <= k + 1 <= par[\"peak_end_ord\"]) for k in range(nT)}\n    B = [b for b, _, _ in sg]\n    eb, cv = {b: float(ey) / par[\"days_per_year\"] for b, ey, _ in sg}, {b: float(c) for b, _, c in sg}\n    cs = {B[0]: 0.0, B[1]: cv[B[0]] * eb[B[0]]}\n    for j in range(2, len(B)):\n        cs[B[j]] = cs[B[j - 1]] + cv[B[j - 1]] * (eb[B[j - 1]] - eb[B[j - 2]])\n    C = \"continuous\"\n    pk = [\"cPP\", \"cSM\", \"cLFC\", \"E\"] + [(w, t) for w in (\"p\", \"s\", \"u\", \"q\") for t in T] + [(\"y\", b) for b in B]\n    sp = [(k, C, 0, None) for k in pk] + [((\"r\", t), C, 0, pref) for t in T] + [((\"d\", m, t), \"binary\", 0, 1) for m in M for t in T] + [((\"mu\", b), \"binary\", 0, 1) for b in B] + [(\"al\", \"integer\", 0, dmax), (\"be\", \"integer\", 0, dmax)]\n    N = {k: str(k) for k, *_ in sp}\n    V = [{\"name\": N[k], \"type\": tp, \"lb\": lo, \"ub\": hi} for k, tp, lo, hi in sp]\n    rows = [({\"cPP\": 1, **{N[\"p\", t]: -par[\"cPPvar\"] * dh for t in T}}, \"=\", 0), ({\"cSM\": 1, \"al\": -par[\"base_contract_hours\"] * par[\"cBL\"], \"be\": -par[\"peak_contract_hours\"] * par[\"cPL\"]}, \"=\", 0)]\n    for t in T:\n        rows += [(({N[\"p\", t]: 1, N[\"q\", t]: 1, N[\"r\", t]: 1}, \"=\", PF[t])), (({N[\"p\", t]: 1, **{N[\"d\", M[k], t]: -pmax * par[\"stage_fraction_step\"] * (k + 1 + par[\"stage_fraction_offset\"]) for k in range(1, len(M))}}, \"=\", 0)), (({N[\"d\", m, t]: 1 for m in M}, \"=\", 1)), (({N[\"q\", t]: 1, \"al\": -1, **({\"be\": -1} if ipl[t] else {})}, \"=\", 0))]\n    for k in range(1, nT):\n        tc, tp = T[k], T[k - 1]\n        rows.append(({N[\"u\", tc]: 1, N[\"d\", M[0], tp]: -1, N[\"d\", M[0], tc]: 1}, \">=\", 0))\n        for m in M:\n            rows += [(({N[\"s\", tc]: 1, N[\"d\", m, tc]: -1, N[\"d\", m, tp]: 1}, \">=\", 0)), (({N[\"s\", tc]: 1, N[\"d\", m, tp]: -1, N[\"d\", m, tc]: 1}, \">=\", 0))]\n    rows.append(({N[\"u\", T[0]]: 1, N[\"d\", M[0], T[0]]: 1}, \">=\", 0))\n    for w, nW in ((\"s\", nS), (\"u\", nI)):\n        for k in range(nT - nW + 1):\n            rows.append(({N[w, T[k + s]]: 1 for s in range(1, nW + 1) if k + s < nT}, \"<=\", 1))\n    rows += [({\"cLFC\": 1, **{N[\"mu\", b]: -cs[b] for b in B if cs[b]}, **{N[\"y\", b]: -cv[b] for b in B}}, \"=\", 0), ({\"E\": 1, **{N[\"r\", t]: -dh for t in T}}, \"=\", 0), ({N[\"mu\", b]: 1 for b in B}, \"=\", 1), ({\"E\": 1, **{N[\"mu\", B[j]]: -eb[B[j - 1]] for j in range(1, len(B))}, **{N[\"y\", b]: -1 for b in B}}, \"=\", 0), ({N[\"y\", B[0]]: 1, N[\"mu\", B[0]]: -eb[B[0]]}, \"<=\", 0)]\n    for j in range(1, len(B)):\n        rows.append(({N[\"y\", B[j]]: 1, N[\"mu\", B[j]]: -(eb[B[j]] - eb[B[j - 1]])}, \"<=\", 0))\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": {\"cPP\": 1, \"cSM\": 1, \"cLFC\": 1}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "An electric utility satisfies forecasted electricity demand across ordered, equal-length daily time slices using three sources: its own thermal power plant, day-ahead spot-market block contracts, and a load-following contract (LFC).\n\nIn every slice, plant output, spot-market delivery, and LFC withdrawal sum to forecasted demand. The plant occupies one stage from an ordered stage set in each slice: the first stage is idle (zero output), and each higher stage outputs a fraction of maximal plant capacity equal to `stage_fraction_step * (ord + stage_fraction_offset)` using its 1-based stage index. Plant cost equals `cPPvar` times total plant energy (`slice_hours` per slice). Nonnegative stage-change variables bound absolute stage-membership changes between consecutive slices (after slice 1) and sum to at most one over every forward lead window indexed by the constant-operation interval set. Nonnegative startup variables bound drops in idle-stage membership from the prior slice (with pre-horizon idle status zero at slice 1) and sum to at most one over every forward lead window indexed by the idle-interval set.\n\nSpot-market supply uses integer base-load contracts (constant unit power in all slices) and peak-load contracts (unit power in slices with 1-based index between `peak_start_ord` and `peak_end_ord` inclusive), each bounded above by peak forecasted demand and priced over `base_contract_hours` and `peak_contract_hours`. LFC slice power is capped at `pLFCref`, and total daily LFC energy is priced across ordered tariff zones with daily borders equal to annual borders divided by `days_per_year`: binary selectors choose one zone, bounding incremental zone energy within that zone's width and pricing total LFC cost as accumulated prior-zone cost plus marginal price times incremental energy. Minimize total daily supply cost.\n\nAvailable input files:\n- data/time_slices.csv (time_slice, power_forecast); data/stages.csv (stage).\n- data/constant_intervals.csv (interval); data/idle_intervals.csv (interval).\n- data/lfc_segments.csv (segment, annual_energy_border, unit_price).\n- data/parameters.csv (parameter, value: slice_hours, cPPvar, pPPMax, stage_fraction_step, stage_fraction_offset, cBL, base_contract_hours, cPL, peak_contract_hours, peak_start_ord, peak_end_ord, pLFCref, days_per_year).\n",
+ "mathematical_model": "Sets\n- T = (t_1, …, t_n): ordered time slices (time_slices.csv: time_slice), 1-based index k = ord(t)\n- M = (m_1, …, m_{|M|}): ordered plant stages (stages.csv: stage), 1-based index ord(m); m_1 is idle\n- IS, II: constant-operation and idle lead sets of sizes |IS|, |II| (constant_intervals.csv, idle_intervals.csv: interval)\n- B = (b_1, …, b_{|B|}): ordered LFC tariff zones (lfc_segments.csv: segment), 1-based index j = ord(b)\n\nParameters\n- D_t (power_forecast), D_max = max_{t∈T} D_t; ey_b, cv_b (annual_energy_border, unit_price)\n- h, cp, Pmax, γ, ω, cbl, hbl, cpl, hpl, τ1, τ2, Pref, Y (parameters.csv: slice_hours, cPPvar, pPPMax, stage_fraction_step, stage_fraction_offset, cBL, base_contract_hours, cPL, peak_contract_hours, peak_start_ord, peak_end_ord, pLFCref, days_per_year)\n- ipl_t = 1 if τ1 ≤ ord(t) ≤ τ2 else 0; f_m = γ(ord(m) + ω) for ord(m) > 1; eb_b = ey_b / Y\n- cs_{b_1} = 0, cs_{b_2} = cv_{b_1} eb_{b_1}, cs_{b_j} = cs_{b_{j-1}} + cv_{b_{j-1}}(eb_{b_{j-1}} − eb_{b_{j-2}}) for j > 2\n\nVariables\n- cPP, cSM, cLFC, E ≥ 0; p_t, q_t, s_t, u_t ≥ 0, 0 ≤ r_t ≤ Pref (∀ t ∈ T); y_b ≥ 0 (∀ b ∈ B), continuous\n- δ_{m,t} ∈ {0,1} (∀ m ∈ M, t ∈ T), μ_b ∈ {0,1} (∀ b ∈ B), binary; 0 ≤ α, β ≤ D_max, integer\n\nObjective\n- min cPP + cSM + cLFC\n\nConstraints\n- p_t + q_t + r_t = D_t, ∀ t ∈ T; cPP = cp Σ_{t∈T} h p_t; p_t = Pmax Σ_{m∈M : ord(m)>1} f_m δ_{m,t}, ∀ t ∈ T; Σ_{m∈M} δ_{m,t} = 1, ∀ t ∈ T\n- s_t ≥ δ_{m,t} − δ_{m,t−1}, s_t ≥ δ_{m,t−1} − δ_{m,t}, ∀ t ∈ T (ord(t) > 1), m ∈ M; Σ_{d=1..|IS| : ord(t)+d≤n} s_{t+d} ≤ 1, ∀ t ∈ T (ord(t) ≤ n − |IS| + 1)\n- u_{t_1} ≥ −δ_{m_1,t_1}; u_t ≥ δ_{m_1,t−1} − δ_{m_1,t}, ∀ t ∈ T (ord(t) > 1); Σ_{d=1..|II| : ord(t)+d≤n} u_{t+d} ≤ 1, ∀ t ∈ T (ord(t) ≤ n − |II| + 1)\n- cSM = hbl·cbl·α + hpl·cpl·β; q_t = α + ipl_t β, ∀ t ∈ T\n- cLFC = Σ_{b∈B} (cs_b μ_b + cv_b y_b); E = Σ_{t∈T} h r_t; Σ_{b∈B} μ_b = 1; E = Σ_{b∈B : ord(b)>1} eb_{b−1} μ_b + Σ_{b∈B} y_b\n- y_{b_1} ≤ eb_{b_1} μ_{b_1}; y_b ≤ (eb_b − eb_{b−1}) μ_b, ∀ b ∈ B (ord(b) > 1)\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1260,
+    "num_constraints": 2177,
+    "num_integer": 773
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 266793.0,
+    "elapsed_seconds": 60.97,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 266793.0,
+    "original": 266793.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 663,
+    "model": 1159,
+    "code": 1718,
+    "total": 3540
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/constant_intervals.csv": "a60cd83632d8976d8f8c0725d30241b2cbe6d62521e65407e9a2e8407e18d608",
+   "data/idle_intervals.csv": "66b405991698805b0de5b751a75ebae1c4445dadb59e89b1e2ef4bbcae229112",
+   "data/lfc_segments.csv": "f5e1e564e741cb21a514f7ebafce8c4b875d0c611f166a9452247c152a9e956a",
+   "data/parameters.csv": "422ab5b17eede42d054dc1f032fbf9163a957b00fb11bd4d5fe25564023bd71d",
+   "data/stages.csv": "958610915d799cfbdea60c33581de06f75e72623c88c573e74ef7883c0dc1f10",
+   "data/time_slices.csv": "5cf9dc6cd95feec60991ffde8d8df481196745651b1879513c7a651b6a9b1e49"
+  }
+ }
+}

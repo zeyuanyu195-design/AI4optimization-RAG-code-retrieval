@@ -1,0 +1,90 @@
+{
+ "case_id": "gurobi_examples-protein_folding",
+ "source_dataset": "gurobi_examples",
+ "source_id": "protein_folding/protein_folding.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/protein_folding",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); problem from H. P. Williams, Model Building in Mathematical Programming, 5th ed., Example 28, and Forrester & Greenberg (2008)",
+ "original": {
+  "tool": "gurobipy 14.0.0 model export to original/model.mps (2441 rows > 2000 pip license limit) solved with highspy via scripts/original_tools.py mps -> 10.0 (original/highs_mps_check.json), matching notebook Gurobi 9.1.0 output 10.0",
+  "objective": 10.0,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "A: ordered amino acid chain positions 1..50\nH: subset of hydrophobic amino acid positions in A\nP: non-contiguous hydrophobic pairs (i, j) with j > i + 1\nP_fold: pairs (i, j) in P whose midpoint k = (i + j - 1) / 2 is an integer position",
+  "parameters": "h_k in {0, 1}: indicator of whether amino acid at chain position k is hydrophobic",
+  "variables": "x_{i,j} in {0, 1} binary: 1 if non-contiguous hydrophobic acids i and j are matched, for all (i, j) in P\ny_k in {0, 1} binary: 1 if a hairpin fold occurs between positions k and k + 1, for all k in A",
+  "objective": "maximize total matched hydrophobic pairs enabled by valid midpoint folds sum_{(i,j) in P_fold} x_{i,j}",
+  "constraints": "no intermediate folds: y_k + x_{i,j} <= 1 for all (i, j) in P and i <= k < j with 2*k != i + j - 1\nrequired midpoint fold: x_{i,j} <= y_k for all (i, j) in P_fold with k = (i + j - 1) / 2"
+ },
+ "tags": [
+  "computational biology",
+  "protein folding",
+  "hydrophobic-polar chain",
+  "combinatorial matching",
+  "binary programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "proteindesign121pgb11p9",
+   "proteindesign122trx11p8"
+  ],
+  "verdict": "clear",
+  "note": "Williams textbook 50-acid 1D hairpin folding binary IP (Forrester & Greenberg 2008); unrelated in formulation and origin to MIPLIB-NL side-chain rotamer PDB proteindesign instances"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    rows = read_csv(\"data/amino_acids.csv\")\n    A = [int(r[\"position\"]) for r in rows]\n    H = [int(r[\"position\"]) for r in rows if int(r[\"is_hydrophobic\"]) == 1]\n\n    P = [(i, j) for i in H for j in H if j > i + 1]\n    x = {(i, j): f\"match[{i},{j}]\" for (i, j) in P}\n    y = {k: f\"fold[{k}]\" for k in A}\n\n    variables = [{\"name\": x[p], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for p in P]\n    variables += [{\"name\": y[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in A]\n\n    obj = {}\n    cons = []\n    for (i, j) in P:\n        for k in range(i, j):\n            if 2 * k == i + j - 1:\n                obj[x[(i, j)]] = 1\n                cons.append({\"name\": f\"C2[{i},{j},{k}]\", \"coefficients\": {x[(i, j)]: 1, y[k]: -1}, \"sense\": \"<=\", \"rhs\": 0})\n            else:\n                cons.append({\"name\": f\"C1[{i},{j},{k}]\", \"coefficients\": {y[k]: 1, x[(i, j)]: 1}, \"sense\": \"<=\", \"rhs\": 1})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": cons}\n",
+ "description": "A protein consists of a linear chain of amino acids indexed in sequence from one end of the chain to the other. Each amino acid is classified as either hydrophobic (water-hating) or hydrophilic (water-loving). In an aqueous environment, the chain folds back on itself in one-dimensional hairpin turns so as to bring as many non-contiguous hydrophobic amino acids into alignment (matched pairs) as possible.\n\nA fold may occur immediately after any position along the chain, bending the chain by 180 degrees between that position and the next position. Two hydrophobic amino acids at non-contiguous positions i and j (with j > i + 1) can be matched if and only if there is an even number of chain positions strictly between them—equivalently, the midpoint k = (i + j - 1) / 2 is an integer chain position—and a fold occurs at that exact midpoint k while no other fold occurs at any intermediate position between i and j (i <= k' < j, k' != k). To match the baseline formulation over all non-contiguous hydrophobic pairs (i, j) with j > i + 1, if a pair (i, j) is marked matched then no fold may occur at any k' in {i, ..., j - 1} other than (i + j - 1) / 2, and only pairs whose midpoint (i + j - 1) / 2 is an integer position can contribute to the objective and require a fold at that midpoint.\n\nChoose the fold positions along the chain and the matched hydrophobic pairs so as to maximize the number of matched hydrophobic pairs enabled by valid midpoint folds.\n\nAvailable input files (paths relative to working directory):\n- data/amino_acids.csv — one row per position along the amino acid chain. Columns: position (1-based chain index), is_hydrophobic (1 if hydrophobic, 0 if hydrophilic).\n",
+ "mathematical_model": "Sets\n- A: ordered amino acid positions k ∈ A (data/amino_acids.csv: position)\n- H = {i ∈ A : is_hydrophobic_i = 1}: hydrophobic amino acid positions (data/amino_acids.csv: is_hydrophobic)\n- P = {(i, j) ∈ H × H : j > i + 1}: non-contiguous hydrophobic pairs\n- T_2 = {(i, j, k) : (i, j) ∈ P, k ∈ A, i ≤ k < j, 2k = i + j − 1}: valid midpoint-fold triples\n- T_1 = {(i, j, k) : (i, j) ∈ P, k ∈ A, i ≤ k < j, 2k ≠ i + j − 1}: forbidden intermediate-fold triples\n- P_fold = {(i, j) : ∃ k with (i, j, k) ∈ T_2}: hydrophobic pairs separated by an even number of intermediate acids\n\nParameters\n- h_k ∈ {0, 1}: hydrophobicity indicator at chain position k (data/amino_acids.csv: is_hydrophobic)\n\nVariables\n- x_{i,j} ∈ {0, 1}, binary: 1 if hydrophobic acids i and j are matched, ∀ (i, j) ∈ P\n- y_k ∈ {0, 1}, binary: 1 if a fold occurs between position k and k + 1, ∀ k ∈ A\n\nObjective\n- max Σ_{(i,j)∈P_fold} x_{i,j}\n\nConstraints\n- No intermediate folds: y_k + x_{i,j} ≤ 1, ∀ (i, j, k) ∈ T_1\n- Required midpoint fold: x_{i,j} − y_k ≤ 0, ∀ (i, j, k) ∈ T_2\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 197,
+    "num_constraints": 2441,
+    "num_integer": 197
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 10.0,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 10.0,
+    "original": 10.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 469,
+    "model": 484,
+    "code": 487,
+    "total": 1440
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/amino_acids.csv": "9a10ba610d809018586820871bf638fd58f5c6a722158592228a52d9c5abff83"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-pessoa2021",
+ "source_dataset": "FrontierOR",
+ "source_id": "pessoa2021",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/pessoa2021",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 380.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V_0 = {1..n}: customers; V = {0} U V_0: depot 0 and all customers\nA = {(i,j) in V x V : i != j}: directed arcs; K = {0..Gamma}: demand-deviation budget levels",
+  "parameters": "m: required number of active vehicles\nC: homogeneous vehicle capacity\nGamma: integer cardinality budget bounding how many customers can simultaneously reach peak demand deviation\nd_bar_i, d_hat_i: nominal demand and maximum upward demand deviation of customer i in V_0\nc_{i,j}: travel cost on directed arc (i,j) in A",
+  "variables": "x_{i,j} in {0,1}: binary indicator that a vehicle traverses arc (i,j) in A\nu_{i,g} in [d_bar_i + 1_{g>0}*d_hat_i, C]: continuous worst-case cumulative route load at customer i in V_0 under at most g customer deviations for g in K",
+  "objective": "minimize sum_{(i,j) in A} c_{i,j} * x_{i,j}: total transportation cost of the m robust vehicle routes",
+  "constraints": "sum_{i != j} x_{i,j} = 1 and sum_{j != i} x_{i,j} = 1 for all customers in V_0: exact single visit per customer\nsum_{j in V_0} x_{0,j} = m and sum_{i in V_0} x_{i,0} = m: exact fleet of m vehicles departing and returning to depot\nu_{i,g} - u_{j,g} + C * x_{i,j} <= C - d_bar_j for all i != j in V_0, g in K: nominal demand propagation along traversed arcs\nu_{i,g-1} - u_{j,g} + C * x_{i,j} <= C - d_bar_j - d_hat_j for all i != j in V_0, g in K \\ {0}: worst-case deviated demand propagation bounded by C\nx_{i,j} + x_{j,i} <= 1 for all i < j in V_0: two-customer subtour elimination"
+ },
+ "tags": [
+  "robust optimization",
+  "capacitated vehicle routing",
+  "budgeted demand uncertainty",
+  "layered MTZ",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Pessoa, Poss, Sadykov & Vanderbeck 2021, Operations Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n, m, C = int(d[\"num_customers\"]), int(d[\"num_vehicles\"]), float(d[\"vehicle_capacity\"])\n    G, dist = int(d[\"uncertainty_set\"][\"Gamma\"]), d[\"distance_matrix\"]\n    V, V0, K = list(range(n + 1)), list(range(1, n + 1)), list(range(G + 1))\n    bd, hd = {}, {}\n    for c in d[\"customers\"]:\n        cid = int(c[\"id\"])\n        bd[cid], hd[cid] = float(c[\"nominal_demand\"]), float(c[\"demand_deviation\"])\n    x = {(i, j): f\"x_{i}_{j}\" for i in V for j in V if i != j}\n    u = {(i, g): f\"u_{i}_{g}\" for i in V0 for g in K}\n    vars_list = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i, j in x]\n    vars_list += [{\"name\": u[i, g], \"type\": \"continuous\", \"lb\": bd[i] + (hd[i] if g else 0.0), \"ub\": C} for i in V0 for g in K]\n    obj = {x[i, j]: float(dist[i][j]) for i, j in x if dist[i][j]}\n    rows = []\n    for j in V0:\n        rows.append(({x[i, j]: 1 for i in V if i != j}, \"=\", 1))\n        rows.append(({x[j, i]: 1 for i in V if i != j}, \"=\", 1))\n    rows.append(({x[0, j]: 1 for j in V0}, \"=\", m))\n    rows.append(({x[i, 0]: 1 for i in V0}, \"=\", m))\n    for i in V0:\n        for j in V0:\n            if i != j:\n                for g in K:\n                    rows.append(({u[i, g]: 1, u[j, g]: -1, x[i, j]: C}, \"<=\", C - bd[j]))\n                    if g > 0:\n                        rows.append(({u[i, g - 1]: 1, u[j, g]: -1, x[i, j]: C}, \"<=\", C - bd[j] - hd[j]))\n            if i < j:\n                rows.append(({x[i, j]: 1, x[j, i]: 1}, \"<=\", 1))\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A delivery company dispatches a fixed fleet of `num_vehicles` identical vehicles, each with capacity `vehicle_capacity`, from a single depot (`0`) to serve `num_customers` customers (`1, ..., n`) on a complete directed network with arc costs given by `distance_matrix`.\n\nCustomer demands are subject to cardinality-constrained uncertainty: each customer `i` has a known `nominal_demand` and a maximum upward `demand_deviation`, and an integer uncertainty budget `Gamma` caps the total fractional upward deviation across all customers in any realized scenario. Consequently, the worst-case realized demand of any route equals the sum of nominal demands along the route plus at most `Gamma` largest demand deviations among the customers on that route.\n\nDesign `num_vehicles` simple routes starting and ending at the depot so that every customer is visited on exactly one route, every route's worst-case realized demand under budget `Gamma` does not exceed `vehicle_capacity`, and total arc transportation cost is minimized.\n\nAvailable input files:\n- data/instance.json: `num_customers`, `num_vehicles`, `vehicle_capacity`, `uncertainty_set` (`Gamma`), `depot` (`id`, `x`, `y`), `customers` (list of `{id, x, y, nominal_demand, demand_deviation}`), and `(num_customers + 1) x (num_customers + 1)` `distance_matrix` over `{0, 1, ..., num_customers}`.\n",
+ "mathematical_model": "Sets\n- V_0 = {1, ..., n}: customers (instance.json: num_customers, customers[].id); V = {0} U V_0: depot 0 and all customers\n- A = {(i, j) in V x V : i != j}: directed arcs\n- K = {0, 1, ..., Gamma}: deviation-budget levels up to Gamma (uncertainty_set.Gamma)\n\nParameters (from data/instance.json)\n- m: exact number of vehicles used (num_vehicles)\n- C: vehicle capacity (vehicle_capacity)\n- Gamma: integer demand uncertainty budget (uncertainty_set.Gamma)\n- d_bar_i, d_hat_i: nominal_demand and demand_deviation of customer i in V_0 (customers)\n- c_{ij}: directed travel cost on arc (i, j) in A (distance_matrix)\n\nVariables\n- x_{ij} in {0, 1}: 1 if arc (i, j) in A is traversed by a vehicle\n- u_{ig} continuous, with d_bar_i <= u_{i0} <= C and d_bar_i + d_hat_i <= u_{ig} <= C for g in K \\ {0}: worst-case cumulative demand up to customer i in V_0 along its route when at most g visited customers deviate\n\nObjective\n- Minimize total route transportation cost:\n  min sum_{(i,j) in A} c_{ij} * x_{ij}\n\nConstraints\n- Customer degree: sum_{i in V : i != j} x_{ij} = 1 for all j in V_0, and sum_{j in V : j != i} x_{ij} = 1 for all i in V_0\n- Fleet size at depot: sum_{j in V_0} x_{0j} = m and sum_{i in V_0} x_{i0} = m\n- Robust layered load propagation (no-deviation step): u_{ig} - u_{jg} + C * x_{ij} <= C - d_bar_j, for all i, j in V_0 (i != j), g in K\n- Robust layered load propagation (deviation step): u_{i,g-1} - u_{jg} + C * x_{ij} <= C - d_bar_j - d_hat_j, for all i, j in V_0 (i != j), g in K \\ {0}\n- Two-customer subtour elimination: x_{ij} + x_{ji} <= 1, for all i, j in V_0 with i < j\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 204,
+    "num_constraints": 1016,
+    "num_integer": 156
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 380.0,
+    "elapsed_seconds": 9.09,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 380.0,
+    "original": 380.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 412,
+    "model": 667,
+    "code": 839,
+    "total": 1918
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "c4cf3400bde39ff7564e5f60d276bad5d6725cff9170746a7b7aaf30a89355ef"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

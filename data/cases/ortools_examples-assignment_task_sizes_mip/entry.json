@@ -1,0 +1,92 @@
+{
+ "case_id": "ortools_examples-assignment_task_sizes_mip",
+ "source_dataset": "ortools_examples",
+ "source_id": "ortools/linear_solver/samples/assignment_task_sizes_mip.py",
+ "source_url": "https://github.com/google/or-tools/blob/9c35065ebccecaebfa80bacc171439dbcb7f68e5/ortools/linear_solver/samples/assignment_task_sizes_mip.py",
+ "source_revision": "9c35065ebccecaebfa80bacc171439dbcb7f68e5",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "Google OR-Tools 9.15.6755 pywraplp + SCIP 10.0.0 [LP: SoPlex 8.0.0]",
+  "objective": 326.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "W: available workers\nT: tasks to be assigned",
+  "parameters": "s_t: workload size of task t in T\nc_{w,t}: assignment cost when worker w performs task t\nS_max: maximum cumulative task size allowed per worker",
+  "variables": "x_{w,t} in {0,1}: binary decision equal to 1 if worker w is assigned task t, for all w in W, t in T",
+  "objective": "minimize total assignment cost sum_{w in W} sum_{t in T} c_{w,t} x_{w,t}",
+  "constraints": "worker workload cap: sum_{t in T} s_t x_{w,t} <= S_max for all w in W\nsingle-worker task coverage: sum_{w in W} x_{w,t} = 1 for all t in T"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "generalized assignment",
+  "task sizes",
+  "workload capacity",
+  "staffing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "f2gap",
+   "assign"
+  ],
+  "verdict": "clear",
+  "note": "Small 10-worker, 8-task generalized assignment tutorial from Google OR-Tools with task-dependent sizes; shares only GAP mechanism with MIPLIB-NL f2gap/assign families."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    W = [r[\"worker\"] for r in read_csv(\"data/workers.csv\")]\n    task_rows = read_csv(\"data/tasks.csv\")\n    T = [r[\"task\"] for r in task_rows]\n    size = {r[\"task\"]: float(r[\"size\"]) for r in task_rows}\n    cost = {(r[\"worker\"], r[\"task\"]): float(r[\"cost\"]) for r in read_csv(\"data/costs.csv\")}\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    s_max = params[\"total_size_max\"]\n\n    x = {(w, t): f\"x[{w},{t}]\" for w in W for t in T}\n    variables = [{\"name\": x[w, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for w in W for t in T]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[w, t]: cost[w, t] for w in W for t in T}, \"constant\": 0}\n    constraints = []\n    for w in W:\n        constraints.append({\"name\": f\"worker_load[{w}]\", \"coefficients\": {x[w, t]: size[t] for t in T}, \"sense\": \"<=\", \"rhs\": s_max})\n    for t in T:\n        constraints.append({\"name\": f\"task_cover[{t}]\", \"coefficients\": {x[w, t]: 1 for w in W}, \"sense\": \"=\", \"rhs\": 1})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A manager assigns a set of tasks of varying sizes to a pool of workers at minimum total assignment cost. Every task must be assigned to exactly one worker. Unlike one-to-one assignment, a worker may be assigned multiple tasks provided that the sum of the sizes of all tasks assigned to that worker does not exceed a uniform per-worker maximum workload capacity.\n\nDetermine a binary worker-to-task assignment that covers every task without exceeding any worker's workload capacity and minimizes the total cost of the assignments.\n\nAvailable input files:\n- data/workers.csv — one row per worker. Columns: worker.\n- data/tasks.csv — one row per task with its workload size. Columns: task, size.\n- data/costs.csv — assignment cost for each worker–task pair. Columns: worker, task, cost.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (contains total_size_max).\n",
+ "mathematical_model": "Sets\n- W: workers (data/workers.csv: worker)\n- T: tasks (data/tasks.csv: task)\n\nParameters\n- s_t: workload size of task t ∈ T (data/tasks.csv: size)\n- c_{w,t}: cost of assigning worker w ∈ W to task t ∈ T (data/costs.csv: cost)\n- S_max: maximum total task size permitted for any worker (data/parameters.csv: total_size_max)\n\nVariables\n- x_{w,t} ∈ {0, 1}: 1 if worker w is assigned to task t, ∀ w ∈ W, t ∈ T\n\nObjective\n- min Σ_{w∈W} Σ_{t∈T} c_{w,t} · x_{w,t}\n\nConstraints\n- Worker workload capacity: Σ_{t∈T} s_t · x_{w,t} ≤ S_max, ∀ w ∈ W\n- Task assignment: Σ_{w∈W} x_{w,t} = 1, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 80,
+    "num_constraints": 18,
+    "num_integer": 80
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 326.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 326.0,
+    "original": 326.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 247,
+    "model": 274,
+    "code": 510,
+    "total": 1031
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/costs.csv": "81042426f3966fc8b9c3b5d141ed511c82ea5e95a583882743bbe049cd1ef7c7",
+   "data/parameters.csv": "cc099f6e835a00faa0df25d652f092bd072755e163d34fe26686fcbf6cd7f3c2",
+   "data/tasks.csv": "0eefcd318aef2ada69fc51d40c43dff17a59b156d1d4f58a8a52232d71d2b8b5",
+   "data/workers.csv": "1d0400e3f31d4f72549630dea2f8c217aa1b164b2c43816ccc99bb7f01fab2b3"
+  }
+ }
+}

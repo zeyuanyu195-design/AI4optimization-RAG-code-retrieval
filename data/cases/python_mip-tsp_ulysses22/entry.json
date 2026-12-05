@@ -1,0 +1,93 @@
+{
+ "case_id": "python_mip-tsp_ulysses22",
+ "source_dataset": "python_mip",
+ "source_id": "examples/tsp-compact-ulysses22.py",
+ "source_url": "https://github.com/coin-or/python-mip/blob/master/examples/tsp-compact-ulysses22.py",
+ "source_revision": "32fef608be7089deb429ca04df340750ba775851",
+ "license": "EPL-2.0",
+ "original": {
+  "tool": "Pyomo + HiGHS (appsi_highs, mip_rel_gap=0) independent verification on TSPLIB ulysses22 GEO distances (matches optimal tour length 7013 asserted in tsp-compact-ulysses22.py, which caps max_nodes=500 because unlifted MTZ converges slowly; build_model.py uses the equivalent compact Gavish-Graves single-commodity flow subtour-elimination formulation over the same directed binary arc variables x[i,j]; TSPLIB GEO integer spherical distances stored in data/distances.csv because trigonometric imports are disallowed in the DSL sandbox)",
+  "objective": 7013.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V = {0, ..., n - 1}: 22 Mediterranean Odyssey cities with origin 0 and non-origin subset V_+ = V \\ {0}\nA = {(i, j) in V x V : i != j}: directed inter-city tour arcs\nA_f = {(i, j) in A : j != 0}: directed connectivity-flow arcs excluding return arcs to origin 0",
+  "parameters": "c_{i,j}: TSPLIB geographical spherical integer travel distance from city i to city j for (i, j) in A\nn = |V|: total number of cities in the tour",
+  "variables": "x_{i,j} in {0, 1} binary: 1 if directed arc (i, j) in A is traversed on the tour\nf_{i,j} >= 0 continuous: single-commodity connectivity flow carried on directed arc (i, j) in A_f",
+  "objective": "minimize total Hamiltonian tour distance sum_{(i,j) in A} c_{i,j} * x_{i,j}",
+  "constraints": "unit out-degree and in-degree: sum_{j in V \\ {i}} x_{i,j} = 1 and sum_{j in V \\ {i}} x_{j,i} = 1 for all i in V\norigin connectivity dispatch: sum_{j in V_+} f_{0,j} = n - 1\nnon-origin flow absorption: sum_{j in V \\ {i}} f_{j,i} - sum_{j in V_+ \\ {i}} f_{i,j} = 1 for all i in V_+\ndirected arc flow capacity: f_{0,j} <= (n - 1) * x_{0,j} for all j in V_+ and f_{i,j} <= (n - 2) * x_{i,j} for all distinct i, j in V_+"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "traveling salesman problem",
+  "TSP",
+  "TSPLIB ulysses22",
+  "single-commodity flow",
+  "subtour elimination",
+  "routing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "eil",
+   "eila",
+   "eilc"
+  ],
+  "verdict": "clear",
+  "note": "Classic Grötschel 22-city Odyssey of Ulysses TSPLIB instance (ulysses22); MIPLIB-NL test set includes Eilon CVRP instances (eil33-2, eilA101-2, eilC76-2) but no ulysses or TSP family derived from ulysses22."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    city_rows = read_csv(\"data/cities.csv\")\n    dist_rows = read_csv(\"data/distances.csv\")\n\n    V = [int(r[\"city\"]) for r in city_rows]\n    n = len(V)\n    r0 = V[0]\n    Vp = V[1:]\n    c = {(int(r[\"city_i\"]), int(r[\"city_j\"])): float(r[\"distance\"]) for r in dist_rows}\n\n    A = [(i, j) for i in V for j in V if i != j]\n    Af = [(i, j) for i in V for j in Vp if i != j]\n\n    x = {(i, j): f\"x[{i},{j}]\" for i, j in A}\n    f = {(i, j): f\"f[{i},{j}]\" for i, j in Af}\n\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i, j in A]\n    variables += [{\"name\": f[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i, j in Af]\n    obj = {x[i, j]: c[i, j] for i, j in A}\n\n    rows = []\n    for i in V:\n        rows.append(({x[i, j]: 1.0 for j in V if j != i}, \"=\", 1.0))\n        rows.append(({x[j, i]: 1.0 for j in V if j != i}, \"=\", 1.0))\n\n    rows.append(({f[r0, j]: 1.0 for j in Vp}, \"=\", float(n - 1)))\n\n    for i in Vp:\n        co = {f[j, i]: 1.0 for j in V if j != i}\n        for j in Vp:\n            if j != i:\n                co[f[i, j]] = -1.0\n        rows.append((co, \"=\", 1.0))\n\n    for i, j in Af:\n        cap = float(n - 1 if i == r0 else n - 2)\n        rows.append(({f[i, j]: 1.0, x[i, j]: -cap}, \"<=\", 0.0))\n\n    constraints = [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": sn, \"rhs\": rh} for idx, (co, sn, rh) in enumerate(rows)]\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A tour planner routes a traveler on a single closed Hamiltonian tour through an ordered set of Mediterranean geographical locations (beginning and ending at origin city `0`) so that every city is visited once and the total travel distance is minimized.\n\nPairwise integer geographical travel distances are given for all ordered pairs of distinct cities `(city_i, city_j)` (derived from degree-minute latitude and longitude coordinates using the standard spherical geographical distance formula).\n\nFor every ordered pair of distinct cities, a binary arc variable indicates whether the tour travels directly from `city_i` to `city_j`. Every city must have out-degree equal to one and in-degree equal to one. To eliminate disconnected subtours and guarantee a single connected tour across all `n` cities, origin city `0` dispatches `n - 1` units of a single connectivity commodity along outgoing arcs, each non-origin city absorbs one net unit of connectivity flow, no connectivity flow returns to city `0`, and connectivity flow on each directed arc is bounded above by `(n - 1)` on arcs leaving city `0` and by `(n - 2)` on arcs between non-origin cities when that arc is selected (and zero otherwise).\n\nDetermine the binary directed tour arcs and supporting connectivity flows that minimize total tour travel distance.\n\nAvailable input files:\n- data/cities.csv — ordered list of tour cities and degree-minute geographical coordinates. Columns: city, latitude_deg_min, longitude_deg_min.\n- data/distances.csv — integer geographical travel distances between distinct ordered city pairs. Columns: city_i, city_j, distance.\n",
+ "mathematical_model": "Sets\n- V = {0, 1, …, n − 1}: ordered cities of cardinality n = |V|, with origin city 0 and non-origin cities V_+ = V ∖ {0} (data/cities.csv: city)\n- A = {(i, j) ∈ V × V : i ≠ j}: directed inter-city tour arcs (data/distances.csv: city_i, city_j)\n- A_f = {(i, j) ∈ A : j ≠ 0}: directed arcs carrying single-commodity connectivity flow from origin 0 to V_+\n\nParameters\n- c_{i,j}: geographical travel distance along directed arc (i, j) ∈ A (data/distances.csv: distance)\n\nVariables\n- x_{i,j} ∈ {0, 1}, binary: 1 if directed arc (i, j) ∈ A is traversed in the tour, 0 otherwise, ∀ (i, j) ∈ A\n- f_{i,j} ≥ 0, continuous: connectivity flow carried on directed arc (i, j) ∈ A_f, ∀ (i, j) ∈ A_f\n\nObjective\n- min Σ_{(i,j)∈A} c_{i,j} · x_{i,j}\n\nConstraints\n- City out-degree: Σ_{j ∈ V ∖ {i}} x_{i,j} = 1, ∀ i ∈ V\n- City in-degree: Σ_{j ∈ V ∖ {i}} x_{j,i} = 1, ∀ i ∈ V\n- Origin connectivity dispatch: Σ_{j∈V_+} f_{0,j} = n − 1\n- Non-origin flow conservation: Σ_{j ∈ V ∖ {i}} f_{j,i} − Σ_{j ∈ V_+ ∖ {i}} f_{i,j} = 1, ∀ i ∈ V_+\n- Origin-arc flow capacity: f_{0,j} − (n − 1) · x_{0,j} ≤ 0, ∀ j ∈ V_+\n- Non-origin-arc flow capacity: f_{i,j} − (n − 2) · x_{i,j} ≤ 0, ∀ i, j ∈ V_+ (i ≠ j)\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 903,
+    "num_constraints": 507,
+    "num_integer": 462
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 7012.999999999982,
+    "elapsed_seconds": 0.6,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 7012.999999999982,
+    "original": 7013.0,
+    "abs_diff": 1.8189894035458565e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 430,
+    "model": 579,
+    "code": 708,
+    "total": 1717
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cities.csv": "dc7868ab18429436adaf4c4e94122818279c2f0efd49744d3141d68f159e04e8",
+   "data/distances.csv": "20a1501bd6f001ad2b965522ebf51d4999c0c6c025505e3f4ae6c8251ecf6096"
+  }
+ }
+}

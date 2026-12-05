@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-oliveira2020",
+ "source_dataset": "FrontierOR",
+ "source_id": "oliveira2020",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/oliveira2020",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 77.99996728394903,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "J: non-preemptive jobs indexed by id\nK = {0, ..., m - 1}: identical parallel machines\nP = {(i, j) in J x J : i < j}: unordered job pairs for machine sequencing",
+  "parameters": "m: number of identical parallel machines\np_j, w_j, d_j: processing time, priority weight, and due date of job j\nH = floor((sum_{j in J} p_j - max_{j in J} p_j) / m) + max_{j in J} p_j: schedule completion horizon (and big-M sequencing constant M = H)",
+  "variables": "a_{j,k} in {0, 1}: binary indicator equal to 1 if job j is assigned to machine k, for all j in J, k in K\n0 <= S_j <= H - p_j: continuous start time of job j, for all j in J\nT_j >= 0: continuous tardiness of job j, for all j in J\nb_{i,j,k}, b_{j,i,k} in {0, 1}: binary precedence indicators equal to 1 if jobs i and j share machine k with i before j (or j before i), for all (i, j) in P, k in K",
+  "objective": "minimize total weighted tardiness sum_{j in J} w_j * T_j",
+  "constraints": "single-machine assignment: sum_{k in K} a_{j,k} = 1 for all j in J\ntardiness lower bound: T_j >= S_j + p_j - d_j for all j in J\nsame-machine ordering activation: b_{i,j,k} <= a_{i,k}, b_{i,j,k} <= a_{j,k}, b_{j,i,k} <= a_{i,k}, b_{j,i,k} <= a_{j,k}, a_{i,k} + a_{j,k} - 1 <= b_{i,j,k} + b_{j,i,k} <= 1 for all (i, j) in P, k in K\ndisjunctive non-overlap: S_j >= S_i + p_i - M * (1 - b_{i,j,k}) and S_i >= S_j + p_j - M * (1 - b_{j,i,k}) for all (i, j) in P, k in K"
+ },
+ "tags": [
+  "parallel machine scheduling",
+  "weighted tardiness",
+  "disjunctive sequencing",
+  "due dates",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Oliveira & Pessoa 2020)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    by_id = {int(r[\"id\"]): r for r in d[\"jobs\"]}\n    J = sorted(by_id.keys())\n    p = {j: int(by_id[j][\"processing_time\"]) for j in J}\n    w = {j: int(by_id[j][\"weight\"]) for j in J}\n    due = {j: int(by_id[j][\"due_date\"]) for j in J}\n    m = int(d[\"parameters\"][\"m\"])\n    K = list(range(m))\n    pmax = max(p[j] for j in J)\n    H = int(d.get(\"time_horizon\", (sum(p[j] for j in J) - pmax) // m + pmax))\n    M = float(H)\n\n    a, S, T, b = {}, {}, {}, {}\n    variables = []\n    for j in J:\n        for k in K:\n            a[j, k] = f\"a[{j},{k}]\"\n            variables.append({\"name\": a[j, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n    for j in J:\n        S[j] = f\"S[{j}]\"\n        variables.append({\"name\": S[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": H - p[j]})\n    for j in J:\n        T[j] = f\"T[{j}]\"\n        variables.append({\"name\": T[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    for pos, i in enumerate(J):\n        for j in J[pos + 1:]:\n            for k in K:\n                b[i, j, k] = f\"b[{i},{j},{k}]\"\n                b[j, i, k] = f\"b[{j},{i},{k}]\"\n                variables.append({\"name\": b[i, j, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n                variables.append({\"name\": b[j, i, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n\n    rows = []\n    for j in J:\n        rows.append(({a[j, k]: 1 for k in K}, \"=\", 1))\n        rows.append(({T[j]: 1, S[j]: -1}, \">=\", p[j] - due[j]))\n\n    for pos, i in enumerate(J):\n        for j in J[pos + 1:]:\n            for k in K:\n                bij, bji = b[i, j, k], b[j, i, k]\n                aik, ajk = a[i, k], a[j, k]\n                rows.append(({bij: 1, aik: -1}, \"<=\", 0))\n                rows.append(({bij: 1, ajk: -1}, \"<=\", 0))\n                rows.append(({bji: 1, aik: -1}, \"<=\", 0))\n                rows.append(({bji: 1, ajk: -1}, \"<=\", 0))\n                rows.append(({bij: 1, bji: 1, aik: -1, ajk: -1}, \">=\", -1))\n                rows.append(({bij: 1, bji: 1}, \"<=\", 1))\n                rows.append(({S[j]: 1, S[i]: -1, bij: -M}, \">=\", p[i] - M))\n                rows.append(({S[i]: 1, S[j]: -1, bji: -M}, \">=\", p[j] - M))\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {T[j]: w[j] for j in J}, \"constant\": 0},\n        \"constraints\": [\n            {\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": s, \"rhs\": rhs}\n            for idx, (co, s, rhs) in enumerate(rows)\n        ],\n    }\n",
+ "description": "A manufacturing facility schedules a set of jobs across a given number of identical parallel machines. Each job has an integer processing time, a positive integer priority weight, and an integer due date. Every machine is available starting at time zero and can process at most one job at a time; once started, a job runs without preemption or machine transfer until completion at its start time plus processing time. Idle time between jobs on a machine is allowed, and every job must be assigned to and processed on exactly one machine within the planning horizon.\n\nUnless explicitly provided in the input, the planning horizon equals the floor of total processing time minus maximum single-job processing time divided by the number of machines, plus the maximum processing time. Each job finishes no later than this horizon, so its start time cannot exceed the horizon minus its processing time.\n\nA job's tardiness is the amount by which its completion time exceeds its due date, or zero if completed on or before its due date. Determine machine assignments, pairwise job sequencing on shared machines, and job start times to minimize the total weighted tardiness across all jobs.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `parameters.m` (number of identical parallel machines), optional `time_horizon`, and `jobs` (list of objects with `id`, `processing_time`, `weight`, and `due_date`).\n",
+ "mathematical_model": "Sets\n- `J`: jobs sorted by `id` (`instance.json`: `jobs`)\n- `K = {0, ..., m - 1}`: identical parallel machines (`instance.json`: `parameters.m`)\n- `P = {(i, j) in J x J : i < j}`: ordered pairs of distinct jobs\n\nParameters\n- `m`: number of parallel machines (`instance.json`: `parameters.m`)\n- `p_j, w_j, d_j`: processing time, priority weight, and due date of job `j` (`instance.json`: `jobs`)\n- `p_max = max_{j in J} p_j`; `H`: planning horizon (`instance.json`: `time_horizon`, or `floor((sum_{j in J} p_j - p_max) / m) + p_max`)\n- `M = H`: big-M disjunctive sequencing constant\n\nVariables\n- `a_{j,k} in {0, 1}`: 1 if job `j` is assigned to machine `k`, for all `j in J`, `k in K`\n- `0 <= S_j <= H - p_j`, continuous: start time of job `j`, for all `j in J`\n- `T_j >= 0`, continuous: tardiness of job `j`, for all `j in J`\n- `b_{i,j,k}, b_{j,i,k} in {0, 1}`: 1 if jobs `i` and `j` are both assigned to machine `k` and `i` precedes `j` (or `j` precedes `i`), for all `(i, j) in P`, `k in K`\n\nObjective\n- `min sum_{j in J} w_j * T_j`\n\nConstraints\n- Machine assignment: `sum_{k in K} a_{j,k} = 1`, for all `j in J`\n- Tardiness lower bound: `T_j - S_j >= p_j - d_j`, for all `j in J`\n- Pairwise machine-order linking, for all `(i, j) in P`, `k in K`:\n  - `b_{i,j,k} <= a_{i,k}`, `b_{i,j,k} <= a_{j,k}`, `b_{j,i,k} <= a_{i,k}`, `b_{j,i,k} <= a_{j,k}`\n  - `b_{i,j,k} + b_{j,i,k} >= a_{i,k} + a_{j,k} - 1`\n  - `b_{i,j,k} + b_{j,i,k} <= 1`\n- Disjunctive non-overlap, for all `(i, j) in P`, `k in K`:\n  - `S_j - S_i + M * b_{i,j,k} <= M - p_i` (equivalently `S_j >= S_i + p_i - M * (1 - b_{i,j,k})`)\n  - `S_i - S_j + M * b_{j,i,k} <= M - p_j` (equivalently `S_i >= S_j + p_j - M * (1 - b_{j,i,k})`)\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 144,
+    "num_constraints": 464,
+    "num_integer": 128
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 77.99999999999659,
+    "elapsed_seconds": 2.36,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 77.99999999999659,
+    "original": 77.99996728394903,
+    "abs_diff": 3.271604755639146e-05
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 336,
+    "model": 873,
+    "code": 1114,
+    "total": 2323
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "af263e66ddd7afa088839bd3b566b4de16d0ec40634ca332ac279c02609189c1"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

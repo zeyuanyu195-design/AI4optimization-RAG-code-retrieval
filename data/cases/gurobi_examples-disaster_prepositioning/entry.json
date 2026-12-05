@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-disaster_prepositioning",
+ "source_dataset": "gurobi_examples",
+ "source_id": "optimization202/ESUPS_case_study/opti202_disaster_prepositioning.ipynb (all_disaster_allocation, Madagascar Buckets)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/optimization202/ESUPS_case_study",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); dataset from ESUPS STOCKHOLM / EM-DAT Madagascar humanitarian logistics case study",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license, 1024 continuous vars / 1088 constraints, fingerprint 0xd98f621f) -> 327403.0 (matching notebook Gurobi 11.0.3 output 327403.0); see original/run_log.txt and original/run_summary.json",
+  "objective": 327403.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "LP",
+  "note": "encodes the notebook's stochastic multi-disaster LP 'all_disaster_allocation' (Cell 84, 64 Madagascar disaster scenarios x 16 bucket-holding warehouses, optimal objective 327403.0). The subsequent 'full_allocation' cell (Cell 92, also 327403.0) omits 'for i in range(n):' so y[k,i]<=X[i] is added only for stray loop index i=15 while retaining y[k,i]<=supplies[2], making its feasible shipment set and optimum identical to Cell 84"
+ },
+ "five_elements": {
+  "sets": "K: 64 historical Madagascar disaster scenarios filtered by included disaster types\nI: 16 regional warehouses in Madagascar holding Buckets inventory",
+  "parameters": "x_i: starting bucket inventory at warehouse i (total national stock S = sum_{i in I} x_i = 40811)\nd_k = min(A_k, S): bucket demand in disaster scenario k capped at total national stock\np_k = 1 / |K|: uniform probability of disaster scenario k\ntau_i: driving time in hours from warehouse i to the reference disaster location",
+  "variables": "y_{k,i} >= 0 continuous: quantity of buckets shipped from warehouse i in disaster scenario k, for all k in K, i in I",
+  "objective": "minimize expected total driving time across disaster scenarios sum_{k in K} p_k * sum_{i in I} tau_i * y_{k,i}",
+  "constraints": "scenario demand fulfillment: sum_{i in I} y_{k,i} = d_k for all k in K\nwarehouse stock cap: y_{k,i} <= x_i for all k in K, i in I"
+ },
+ "tags": [
+  "humanitarian logistics",
+  "disaster response",
+  "stochastic programming",
+  "supply allocation",
+  "transportation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "ESUPS / EM-DAT Madagascar humanitarian bucket allocation stochastic LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    p_raw = {r[\"parameter\"]: r[\"value\"] for r in read_csv(\"data/parameters.csv\")}\n    item_name = p_raw[\"target_item\"]\n    ref_idx = int(float(p_raw[\"reference_disaster_index\"]))\n\n    inc_types = {r[\"disasterType\"]: 1 for r in read_csv(\"data/disasterTypeSelection.csv\") if r[\"include\"].strip() == \"1\"}\n    dis_rows = read_csv(\"data/disasters.csv\")\n    tot_aff = {}\n    first_loc = {}\n    for r in dis_rows:\n        if r[\"Type\"] in inc_types and r[\"TotAffected\"].strip() != \"\":\n            did = r[\"DisasterID\"]\n            tot_aff[did] = tot_aff.get(did, 0.0) + float(r[\"TotAffected\"])\n            if did not in first_loc:\n                first_loc[did] = r[\"gglAddress\"]\n    K_ids = sorted(tot_aff.keys())\n    ref_loc = first_loc[K_ids[ref_idx]]\n\n    dmap = {r[\"gglAddressAsciiMapFrom\"]: r[\"gglAddressAsciiMapTo\"] for r in read_csv(\"data/depotMapping.csv\")}\n    inv_map = {}\n    for r in read_csv(\"data/actual.csv\"):\n        if r[\"ItemName\"] == item_name:\n            addr = dmap.get(r[\"gglAddress\"], r[\"gglAddress\"])\n            inv_map[addr] = inv_map.get(addr, 0.0) + float(r[\"Total\"])\n    W_addrs = sorted(inv_map.keys())\n    w_set = {a: 1 for a in W_addrs}\n    stock = [inv_map[a] for a in W_addrs]\n    tot_stock = sum(stock)\n\n    dm_rows = read_csv_rows(\"data/distanceMatrix.csv\")[1:]\n    filt = [(r[0], idx, float(r[12])) for idx, r in enumerate(dm_rows) if r[3] in w_set and r[9] == ref_loc]\n    filt_sorted = sorted(filt)\n    tau = [t for (_, _, t) in filt_sorted]\n\n    n = len(W_addrs)\n    m = len(K_ids)\n    dem = [min(tot_aff[did], tot_stock) for did in K_ids]\n    prob = 1.0 / m\n\n    V = [{\"name\": f\"y[{k},{i}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for k in range(m) for i in range(n)]\n    obj = {f\"y[{k},{i}]\": prob * tau[i] for k in range(m) for i in range(n)}\n\n    C = []\n    for k in range(m):\n        C.append({\"name\": f\"demand[{k}]\", \"coefficients\": {f\"y[{k},{i}]\": 1 for i in range(n)}, \"sense\": \"=\", \"rhs\": dem[k]})\n        for i in range(n):\n            C.append({\"name\": f\"stock[{k},{i}]\", \"coefficients\": {f\"y[{k},{i}]\": 1}, \"sense\": \"<=\", \"rhs\": stock[i]})\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "A humanitarian logistics initiative evaluates national relief-supply readiness across historical disaster scenarios by allocating pre-positioned stock of a designated relief item (target_item) from regional warehouses to meet scenario demands in minimum expected driving time.\n\nFirst, filter the historical disaster records to rows whose disaster type is marked included (include = 1) in the disaster-type selection table and whose affected population is present. Group the retained rows in ascending lexicographic order of DisasterID: for each disaster scenario, sum TotAffected across its rows to obtain total affected people, and identify the reference disaster location as the first row's gglAddress of the scenario at 0-based position reference_disaster_index.\n\nNext, standardize warehouse addresses in the actual inventory table using the address mapping table, aggregate Total inventory by (ItemName, gglAddress), and select all warehouses holding target_item, ordered lexicographically by standardized gglAddress. The sum of target_item stock across these warehouses gives total national inventory; each disaster scenario's item demand equals the lesser of its total affected people and total national inventory, and all scenarios have equal occurrence probability (one divided by the number of scenarios). From the depot-to-disaster distance matrix (which has a repeated gglCountryAscii header column), select rows whose depot address is among the selected warehouses and whose disaster address equals the reference disaster location, ordered lexicographically by depotCity, to obtain the driving time in hours for each warehouse index.\n\nFor every disaster scenario and every warehouse, decide the nonnegative quantity of supplies shipped so that total shipments in each scenario equal that scenario's demand, shipments from each warehouse in each scenario do not exceed that warehouse's inventory, and probability-weighted expected total driving time (shipment quantity times driving hours) across all scenarios is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/disasterTypeSelection.csv — disaster types to retain. Columns: disasterType, include (1 to include).\n- data/disasters.csv — historical regional disaster impact rows. Columns: Day, Month, Year, origDistrictAddress, gglCountry, Type, DisasterID, TotAffected, gglAddress.\n- data/depotMapping.csv — warehouse address canonicalization map. Columns: gglAddressAsciiMapFrom, gglAddressAsciiMapTo.\n- data/actual.csv — current warehouse inventories by item. Columns: ItemName, Warehouse(Region), gglAddress, gglCountry, Total.\n- data/distanceMatrix.csv — depot-to-disaster travel table (note duplicate gglCountryAscii column name). Columns: depotCity, depotCountry, gglCountryAscii, depotGglAddressAscii, depotGglLat, depotGglLong, emdatCity, emdatCountry, gglCountryAscii, disasterGglAddressAscii, disasterGglLat, disasterGglLong, drivingTime_hrs, distance_km.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains target_item and reference_disaster_index.\n",
+ "mathematical_model": "Sets\n- T_inc: disaster types with include = 1 (data/disasterTypeSelection.csv: disasterType, include)\n- K = {0, …, m − 1}: historical disaster scenarios (distinct DisasterID values in data/disasters.csv with Type ∈ T_inc, sorted lexicographically)\n- I = {0, …, n − 1}: warehouses holding target_item after applying gglAddressAsciiMapFrom → gglAddressAsciiMapTo (data/depotMapping.csv, data/actual.csv: ItemName, gglAddress), sorted lexicographically by canonical gglAddress\n\nParameters\n- x_i: starting inventory of target_item at warehouse i ∈ I, summed over matching rows (data/actual.csv: Total)\n- S = Σ_{i∈I} x_i: total national warehouse inventory of target_item\n- A_k: total affected population in scenario k ∈ K, summed over scenario rows (data/disasters.csv: TotAffected)\n- d_k = min(A_k, S): capped item demand in scenario k, ∀ k ∈ K\n- p_k = 1 / m: uniform probability of disaster scenario k, ∀ k ∈ K\n- loc*: gglAddress of the first record of scenario k* = reference_disaster_index (data/parameters.csv, data/disasters.csv)\n- τ_i: driving time in hours for index i when rows of data/distanceMatrix.csv with depotGglAddressAscii ∈ I and disasterGglAddressAscii = loc* are sorted by depotCity (data/distanceMatrix.csv: drivingTime_hrs)\n\nVariables\n- y_{k,i} ≥ 0, continuous: quantity of target_item shipped from warehouse i in disaster scenario k, ∀ k ∈ K, i ∈ I\n\nObjective\n- min Σ_{k∈K} p_k · Σ_{i∈I} τ_i · y_{k,i}\n\nConstraints\n- Scenario demand satisfaction: Σ_{i∈I} y_{k,i} = d_k, ∀ k ∈ K\n- Warehouse stock limit: y_{k,i} ≤ x_i, ∀ k ∈ K, i ∈ I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1024,
+    "num_constraints": 1088,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 327403.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 327403.0,
+    "original": 327403.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 806,
+    "model": 574,
+    "code": 987,
+    "total": 2367
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/actual.csv": "514a7e230d728f67d5008cae0327d5006a275ff6c1f455e5638da54dd593aa00",
+   "data/depotMapping.csv": "67ceacc929f9a58e56627c62bd01626b73fd7be5f1c843ad9631edbd9a0b1413",
+   "data/disasters.csv": "781edd766c055ac2c3f42f758c837095884a8abe9e4cb6c055ad59eb51803aaa",
+   "data/disasterTypeSelection.csv": "ff1092e3ef51596761f3efab533f156c3466b804a7168fe14f6eaaf85404ab76",
+   "data/distanceMatrix.csv": "87b48aa555fe6f334e7280d9ca5b665bb4f163fff4a8f1fe3883390ee970b391",
+   "data/parameters.csv": "a5f08712459c96f84b288305223f7fd205b1b20fcac86550c4197654416f7bef"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

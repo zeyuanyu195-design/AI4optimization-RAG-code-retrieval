@@ -1,0 +1,83 @@
+{
+ "case_id": "gamslib-sroute",
+ "source_dataset": "gamslib",
+ "source_id": "sroute (SEQ=6)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_sroute.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig 1963, Ch. 17.3",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single solve 'route' (LP)",
+  "objective": 6468.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "N: cities of the US road network\nA: directed arcs obtained from undirected roads in both directions",
+  "parameters": "u_ab road length between two cities\nc_ab symmetric directed arc length = max(u_ab, u_ba)",
+  "variables": "x_sab >= 0 continuous flow of origin s on directed arc (a,b) (multi-commodity flow, one commodity per origin)",
+  "objective": "minimize total length-weighted flow over all origins, equal to the sum of all-pairs shortest-path distances",
+  "constraints": "node balance per origin s and city j != s: inflow of commodity s into j >= outflow from j + 1"
+ },
+ "tags": [
+  "shortest path",
+  "all-pairs shortest route",
+  "multi-commodity network flow",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dantzig textbook all-pairs shortest route LP on 9 US cities; pure network LP, no MIPLIB-NL family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    N = [r[\"city\"] for r in read_csv(\"data/cities.csv\")]\n    length = {}\n    for r in read_csv(\"data/roads.csv\"):\n        a, b, d = r[\"city_a\"], r[\"city_b\"], float(r[\"distance\"])\n        length[(a, b)] = max(length.get((a, b), 0.0), d)\n        length[(b, a)] = max(length.get((b, a), 0.0), d)\n    A = [(a, b) for a in N for b in N if (a, b) in length]\n\n    variables = []\n    obj = {}\n    for s in N:\n        for (a, b) in A:\n            x = f\"x[{s},{a},{b}]\"\n            variables.append({\"name\": x, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[x] = length[(a, b)]\n    constraints = []\n    for s in N:\n        for j in N:\n            if j == s:\n                continue\n            coef = {}\n            for (a, b) in A:\n                if b == j:\n                    coef[f\"x[{s},{a},{b}]\"] = coef.get(f\"x[{s},{a},{b}]\", 0) + 1\n                if a == j:\n                    coef[f\"x[{s},{a},{b}]\"] = coef.get(f\"x[{s},{a},{b}]\", 0) - 1\n            constraints.append({\"name\": f\"nb[{s},{j}]\", \"coefficients\": coef, \"sense\": \">=\", \"rhs\": 1})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A freight carrier wants to know the shortest road distance from every city in its network to every other city. The network consists of cities connected by two-way roads; each road has a length, and it can be travelled in either direction at the same length.\n\nModel the problem as a single linear program that simultaneously routes, for every ordered pair of distinct cities (origin, destination), one unit of flow from the origin to the destination along the roads. Flows on roads may be fractional and are non-negative; the flow belonging to each origin is tracked separately for every directed road. For every origin and every other city, the flow of that origin arriving at the city must be at least the flow of that origin leaving the city plus one (the one unit delivered to that city). Flow of an origin may leave the origin city itself freely.\n\nThe total cost is the sum, over all origins and all directed roads, of the road length times the flow of that origin on that road. Find flows that minimize the total cost; the minimum equals the sum of all pairwise shortest-path distances.\n\nAvailable input files (paths relative to working directory):\n- data/cities.csv — one row per city. Columns: city.\n- data/roads.csv — one row per two-way road (listed once). Columns: city_a, city_b, distance.\n",
+ "mathematical_model": "Sets\n- N: cities (cities.csv: city)\n- A ⊆ N×N: directed arcs; (a,b) ∈ A and (b,a) ∈ A for every road listed in roads.csv (city_a, city_b)\n\nParameters\n- u_ab: length of the road between a and b (roads.csv: distance)\n- c_ab = max(u_ab, u_ba): length of directed arc (a,b) ∈ A (derived, symmetric)\n\nVariables\n- x_sab ≥ 0, continuous: flow originating at city s on arc (a,b), ∀ s ∈ N, (a,b) ∈ A\n\nObjective\n- min Σ_{s∈N} Σ_{(a,b)∈A} c_ab · x_sab\n\nConstraints\n- Node balance: Σ_{a:(a,j)∈A} x_saj ≥ Σ_{b:(j,b)∈A} x_sjb + 1, ∀ s ∈ N, j ∈ N, j ≠ s\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 306,
+    "num_constraints": 72,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6468.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6468.0,
+    "original": 6468.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 320,
+    "model": 262,
+    "code": 512,
+    "total": 1094
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cities.csv": "76c63a9fe26def909fa6de04fb120dbd6c19c1acef77219ad12c5979f9e51df6",
+   "data/roads.csv": "f9939a8baa8b469d983477fe16824c5713c733dcf75f30f9a8104ceff58cddf9"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

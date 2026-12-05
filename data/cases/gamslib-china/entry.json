@@ -1,0 +1,97 @@
+{
+ "case_id": "gamslib-china",
+ "source_dataset": "gamslib",
+ "source_id": "china (SEQ=56)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_china.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Wiens, The Economics of High-yield Agriculture in China: Triple-Cropping at the Baimano Peoples' Commune, World Bank (1985)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single solve 'china' (LP). Defining accounting variables ccost and income are substituted directly into the objective, and empty zero-coefficient material balance rows are omitted.",
+  "objective": 40561.57392632332,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "CA: 29 agricultural, livestock, feed, compost, and chemical commodities with subsets C (crops), G (grains), CU (upland crops), CP (purchased inputs), CS (marketable outputs), and CF (fertilizers)\nSS: feasible (crop_sequence, fertilization_intensity) pairs\nT: 15 seasonal labor periods\nP: pig-raising activities\nEN: 5 effective plant nutrients and humus",
+  "parameters": "paddy and upland land endowments, multi-cropping shares mcp_sc, paddy/upland yields and straw/rapeseed-cake ratios, period lengths, daily labor supply and peak adjustment, crop labor gongs, pig input-output coefficients, raw nutrient compositions and utilization rates, crop nutrient offtakes, soil nutrient/irrigation credits, early-rice plowed-straw nutrient credits, composting recipes, state chemical-nitrogen allocations, quota minimums, purchase caps, procurement/above-quota prices, and cash costs",
+  "variables": "xcrop_sf >= 0 paddy sequence areas (mu)\nxupland_a >= 0 upland crop areas (mu)\nxpig_p >= 0 pig raising (tons)\nxfeed_g >= 0 grain feed mixing (tons)\nxfert_f >= 0 fertilization/composting (tons)\nbounded purchase_a >= 0 (tons)\nquota sales_a >= quota_sale and aqsales_a >= 0 above-quota sales (tons)",
+  "objective": "maximize annual brigade net cash income: quota and above-quota sales revenue minus paddy sequence, pig-raising, fertilization, and input-purchase cash costs",
+  "constraints": "commodity material balances across cropping, livestock, feed mixing, composting, purchases, and sales\n15-period daily labor limits\neffective nutrient and humus replenishment balances\nchemical ammonium-bicarbonate purchase allocation\npaddy and upland land limits\ngreen-manure seed self-sufficiency\naggregate grain quota sales minimum"
+ },
+ "tags": [
+  "agricultural economics",
+  "triple-cropping",
+  "organic and chemical fertilizer",
+  "nutrient balance",
+  "livestock and feed mixing",
+  "input-output",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank Jiangsu triple-cropping and organic fertilizer LP (Wiens 1985); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cm, mp, pe, cl, pi, en_r, fn, un, cr, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"commodities\", \"mcp\", \"periods\", \"labor\", \"pig_io\", \"nutrients\", \"fert_nutrients\", \"upland_req\", \"recipes\", \"parameters\")]\n    Lp, Lu, mha, jpk, gq, lsup, kc, hdr, aqc, aqo, hym, rcr, gm = [float(v) for _, v in pa]\n    CA = [r[0] for r in cm]\n    C, G, CU, CP, CS, CF = [[r[0] for r in cm if ch in r[1]] for ch in \"CGUPSF\"]\n    d = {r[0]: [float(x) for x in r[2:]] for r in cm}\n    yv, sq = {a: d[a][0] / jpk / 1000 for a in CA}, {s: h for s, h, _, _ in mp}\n    SS = [(s, \"normal\") for s in sq] + [(s, \"high\") for s, h in sq.items() if h == \"1\"]\n    X = {k: k[0] + k[1] for k in SS}\n    m = {(s, c): 0.0 for s in sq for c in C}\n    m.update({(s, c): float(v) for s, _, c, v in mp})\n    lu, cxp, pio = {(t, c): float(v) for t, c, v in cl}, {k: float(c) for k, c, _, _ in pi}, {(a, k): float(v) for k, _, a, v in pi}\n    EN, mult, nup = [e for e, _ in en_r], {e: float(v) for e, v in en_r}, {(a, e): float(v) for a, e, v in un}\n    enc = {(f, e): 0.0 for f in CF for e in EN}\n    for f, _, pc, e, ut in fn:\n        enc[f, e] += float(ut) * float(pc) / 100\n    fq, sy, sr, er = {}, {}, {}, \"e-rice\"\n    for c in C:\n        cn, cp_, ck = [d[c][i] * yv[c] / 100 for i in (12, 13, 14)]\n        fq[c, EN[1]], fq[c, EN[2]], fq[c, EN[0]] = cn * d[c][17], cn, hdr * cn * (1 - d[c][17])\n        fq[c, EN[3]], fq[c, EN[4]] = cp_ * (1 - d[c][15]), ck * (1 - d[c][16]) - d[c][18] * kc / mha / 1e6\n    for s, f in SS:\n        w, hf = X[s, f], f == \"high\"\n        for c in C:\n            sy[c, w] = yv[c] * (hym if hf else 1) * m[s, c]\n        sy[\"straw\", w] = sum(d[c][2] * sy[c, w] for c in C if c != er)\n        sy[\"rapes-c\", w] = rcr * sy[\"rapeseed\", w]\n        for e in EN:\n            sr[w, e] = sum(fq[c, e] * (mult[e] if hf else 1) * m[s, c] for c in C) - d[er][2] * sy[er, w] * enc[\"c-straw\", e] / 100 * m[s, er]\n    crec = {(a, f): float(v) for a, f, v in cr}\n    crec.update({(f, f): 1 for f in CF if not any(ff == f for _, ff in crec)})\n    W = list(X.values())\n    sp = [(w, 0, None) for w in W] + [(w + a, 0, None) for w, A in ((\"u\", CU), (\"p\", cxp), (\"g\", G), (\"f\", CF), (\"a\", CS)) for a in A] + [(\"b\" + a, 0, d[a][7] or None) for a in CP] + [(\"s\" + a, d[a][4], None) for a in CS]\n    V = [{\"name\": n, \"type\": \"continuous\", \"lb\": l, \"ub\": u} for n, l, u in sp]\n    obj = {**{\"s\" + a: d[a][3] for a in CS}, **{\"a\" + a: (aqc if a in C else aqo) * d[a][3] for a in CS}, **{X[s, f]: -sum(d[c][1] * m[s, c] for c in C) for s, f in SS}, **{\"p\" + k: -cxp[k] for k in cxp}, **{\"f\" + f: -d[f][8] for f in CF}, **{\"b\" + a: -d[a][6] for a in CP}}\n    rows = [({X[s, f]: sum(lu.get((t, c), 0) * m[s, c] for c in C) / float(dy) for s, f in SS}, \"<=\", (1 + float(adj)) * lsup) for t, dy, adj in pe] + [({**{w: sr[w, e] for w in W}, **{\"u\" + a: 0.001 * nup[a, e] for a in CU if (a, e) in nup}, **{\"f\" + f: -0.01 * enc[f, e] for f in CF}}, \"<=\", 0) for e in EN]\n    for a in CA:\n        co = {**{w: sy[a, w] for w in W if sy.get((a, w), 0)}, **{\"p\" + k: pio[a, k] for k in cxp if (a, k) in pio}, **{\"f\" + f: -crec[a, f] for f in CF if (a, f) in crec}}\n        if a in CP: co[\"b\" + a] = 1\n        if a in G: co[\"g\" + a] = -1\n        if a == \"g-feed\": co.update({\"g\" + g: 1 for g in G})\n        if a in CU: co[\"u\" + a] = d[a][5]\n        if a in CS: co[\"s\" + a], co[\"a\" + a] = -1, -1\n        if co: rows.append((co, \">=\", 0))\n    rows += [({**{X[s, f]: 0.001 * sum(d[c][9] * m[s, c] for c in C) for s, f in SS}, **{\"s\" + a: d[a][10] for a in CS}, **{\"a\" + a: d[a][11] for a in CS}, \"bamm-bi\": -1}, \">=\", 0), ({w: 1 for w in W}, \"<=\", Lp), ({\"u\" + a: 1 for a in CU}, \"<=\", Lu), ({X[s, f]: (1 - gm) * m[s, \"gm-seeds\"] - gm * m[s, \"g-manure\"] for s, f in SS}, \">=\", 0), ({\"s\" + g: 1 for g in G}, \">=\", gq)]\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"r{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A brigade plans paddy triple-cropping, upland crops, pigs, feed mixing, composting, purchases, and quota/above-quota sales to maximize net cash income (yuan). Commodity group flags are C (crops), G (grains), U (upland), P (purchased), S (sold), and F (fertilizers).\n\nPaddy land uses sequences at normal intensity, plus high where allowed, planting crops by area shares at share-weighted crop costs. Base paddy yield (tons/mu) is jin yield over 1000 times jin-per-kg, scaled by the high-yield multiplier at high intensity; sequence output is yield times share. Straw sums straw ratios times output except plowed-under early rice; rapeseed-cake is cake ratio times rapeseed output; seed balance requires (1 − seed ratio) times gm-seeds area − seed ratio times g-manure area ≥ 0. Upland grows U crops at upland yields.\n\nPeriod daily paddy labor (gongs/days, share-weighted) ≤ (1 + adj) times labor supply. Pig activities use pig_io at unit costs; feed mixing turns 1 ton of grain into g-feed; fertilization (at fertilizer cost/ton) uses recipe tons, or 1 ton of itself if unreciped.\n\nEffective fertilizer content (% weight) sums utilization times nutrient percent / 100. Crop N, P2O5, K2O offtakes (tons/mu) are percents times base yield / 100; normal demands are N offtake times inr (immediate N), N offtake (total N), P2O5 offtake times (1 − soil P2O5), K2O offtake times (1 − soil K2O) minus irrigation water times water K2O ppm over 10^6 times mu-per-ha, and hdr times (total − immediate N), times nutrient multipliers at high intensity. Sequence demand subtracts early-rice straw ratio times output times (c-straw content / 100) times share. Paddy plus upland (0.001 times kg/mu) demand ≤ supply (0.01 times content).\n\nPurchases pay unit prices (up to positive limits), with amm-bi bounded by paddy (0.001 times kg/mu times share) and sales allocations. Sold goods earn procurement prices on quota sales (meeting item and grain quotas) and crop or other marked-up prices above quota.\n\nAvailable input files:\n- data/commodities.csv (commodity, groups, yield_jin, crop_cost, straw_y, proc_price, quota, upland_y, pur_price, pur_limit, fert_cost, chem_crop, chem_qsa, chem_aqsa, n_pct, p2o5_pct, k2o_pct, soil_p2o5, soil_k2o, inr, iwr).\n- data/mcp.csv (sequence, high_ok, crop, share); data/periods.csv (period, days, adj); data/labor.csv (period, crop, gongs); data/pig_io.csv (activity, cost, commodity, coef).\n- data/upland_req.csv (crop, en, kg_per_mu); data/nutrients.csv (en, mult); data/fert_nutrients.csv (fert, nh, pct, en, util); data/recipes.csv (commodity, fert, tons).\n- data/parameters.csv (parameter, value: paddy, upland, muperha, jinperkg, grainquota, lsup, kc, hdr, aqs_crop, aqs_other, hyield_mult, rapesc_ratio, gmseed_ratio).\n",
+ "mathematical_model": "Sets\n- CA (commodities.csv): C, G, CU, CP, CS, CF via groups C, G, U, P, S, F\n- SS = {(s,normal)} ∪ {(s,high) : high_ok=1} (mcp.csv); T (periods.csv); P (pig_io.csv); EN (nutrients.csv)\n\nParameters\n- Lp, Lu, μ, γ, Q, L0, kc, hdr, αc, αo, β, ρr, θ (parameters.csv); m_sc (mcp.csv); m_e (nutrients.csv); nup_ae (upland_req.csv)\n- y_c = yield_jin_c/(1000γ), cc_c, st_c, pr_a, qs_a, yu_a, pp_a, pu_a, cf_f, chc_c, chq_a, cha_a, pct_cn, sp_c, sk_c, inr_c, iwr_c (commodities.csv)\n- pa_a = (αc if a∈C else αo)pr_a; cx_s = Σ_C cc_c m_sc; sc_s = 0.001 Σ_C chc_c m_sc; l_ts = Σ_C gongs_tc m_sc/days_t (labor.csv)\n- cp_p, pio_ap (pig_io.csv); enc_fe = Σ_nh util_fnhe pct_fnh/100 (fert_nutrients.csv); cr_af (recipes.csv; cr_ff=1 if unreciped)\n- o_cn = pct_cn y_c/100; fq_ce = [hdr(o_cn−o_cn inr_c), o_cn inr_c, o_cn, o_cp(1−sp_c), o_ck(1−sk_c)−iwr_c kc/(10^6μ)] on EN\n- sy_csf = y_c(β if high else 1)m_sc; sy_straw,sf = Σ_{c≠er} st_c sy_csf (er=e-rice); sy_rapes-c,sf = ρr sy_rapeseed,sf\n- sr_sef = Σ_C fq_ce(m_e if high else 1)m_sc − st_er sy_er,sf(enc_c-straw,e/100)m_s,er\n\nVariables (≥ 0 continuous)\n- x_sf ∀ SS; u_a ∀ CU; p_k ∀ P; g_c ∀ G; f_i ∀ CF; b_a ≤ pu_a (pu_a>0) ∀ CP; s_a ≥ qs_a, a_a ≥ 0 ∀ CS\n\nObjective\n- max Σ_CS(pr_a s_a + pa_a a_a) − Σ_SS cx_s x_sf − Σ_P cp_k p_k − Σ_CF cf_i f_i − Σ_CP pp_a b_a\n\nConstraints\n- Σ_SS sy_asf x_sf + Σ_P pio_ak p_k + b_a(CP) + (Σ_G g_c if g-feed else −g_a(G)) + yu_a u_a(CU) − (s_a+a_a)(CS) − Σ_CF cr_ai f_i ≥ 0 ∀ active a∈CA\n- Σ_SS l_ts x_sf ≤ (1+adj_t)L0 ∀ t∈T; Σ_SS sr_sef x_sf + 0.001 Σ_CU nup_ae u_a − 0.01 Σ_CF enc_ie f_i ≤ 0 ∀ e∈EN\n- Σ_SS sc_s x_sf + Σ_CS(chq_a s_a + cha_a a_a) − b_amm-bi ≥ 0; Σ_SS x_sf ≤ Lp; Σ_CU u_a ≤ Lu; Σ_SS((1−θ)m_s,gm-seeds − θ m_s,g-manure)x_sf ≥ 0; Σ_G s_c ≥ Q\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 65,
+    "num_constraints": 50,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 40561.57392632334,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 40561.57392632334,
+    "original": 40561.57392632332,
+    "abs_diff": 2.1827872842550278e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 941,
+    "model": 1042,
+    "code": 2012,
+    "total": 3995
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/commodities.csv": "1bffc33a4dd412540b36f2a5b0d91ba15fbdeb4edf7b1b614506eb9f6e88082e",
+   "data/fert_nutrients.csv": "de926c5b550bcca876fdb763656c4951f5930653423f8e483a739ff80019cb5b",
+   "data/labor.csv": "76bc2ead8ea1c6549ee090384f858938ac9fdfff5b983ad1b0b3a5ceda4c1a28",
+   "data/mcp.csv": "f91a5f3148ae92878879cd84605d5c19c0becba92f05497b35e7875bbf621914",
+   "data/nutrients.csv": "1d33eef667154317672993a675d2d96018c69df71cccbc87fc6cb3c7ff8b8c22",
+   "data/parameters.csv": "f2c42ab54f08b18cd91c49f29d9d1a2d1770317b79e208bb979aa2c9782b8ac6",
+   "data/periods.csv": "f16a505cae535dc4b0246c15e31931d87193136824d7abd1c2b1f3507b25a6e0",
+   "data/pig_io.csv": "c386fb6bca743f8476e9fb0004c861c8fa6801afa7728a85c8da82cf7bcf297b",
+   "data/recipes.csv": "7d283ddbf86dda025aa209e3e283ae3ee7d235d91f3888726f086e4c22bf4139",
+   "data/upland_req.csv": "48e33ed85e7ef3377c872ccf980c330b43879c292e837d1ba928cb9b6f76487d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

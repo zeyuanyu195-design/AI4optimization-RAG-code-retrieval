@@ -1,0 +1,89 @@
+{
+ "case_id": "gamslib-cmo",
+ "source_dataset": "gamslib",
+ "source_id": "cmo (SEQ=114)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_cmo.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dahl, Meeraus & Zenios, Some Financial Optimization Models: Risk Management, in Zenios (Ed.), Financial Optimization, Cambridge University Press, 1993",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model 'cmo' (maximize proceeds; cmo.gms sets optCr = 0.001, and zero-gap solve confirms 97.34506842155865 is globally optimal). Unconstrained defining variables (proceeds, pv, pvres, tpp) are substituted directly into the objective and WAL constraints.",
+  "objective": 97.34506842155865,
+  "sense": "max",
+  "model_status": "8 Integer Solution",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "TP: ordered time periods from settlement TS through payment periods T to maturity TL\nI: ordered candidate CMO tranches partitioned into normal tranches N and accrual (M) tranches M\nZP/ZPT: active tranche-period pairs filtered by collateral weighted average life",
+  "parameters": "collateral nominal balance, gross coupon, servicing rate, PSA prepayment speed, periodicity, mortgage term, and derived periodic rates, zero-prepayment annuity, bond-value factors, expected collateral cashflows, structuring principal payments, cumulative collateral WAL, tranche periodic coupons/yields, WAL lower/upper bounds, residual yield, minimum normal/M tranche counts, and tranche size bounds",
+  "variables": "x_{i,tp} >= 0 tranche outstanding principal (fixed to 0 at maturity and inactive successor periods), p_{i,t} tranche principal payment (>= 0 for normal tranches, free for accrual M tranches), c_{i,t} >= 0 tranche cashflow, r_t >= 0 residual payment, y_{i,t} >= 0 cumulative sequencing variables, z_{i,t} binary period tranche-utilization indicators, and tin_i binary tranche-inclusion indicators",
+  "objective": "maximize gross proceeds equal to the present value of all active tranche cashflows and residual cashflows discounted at their respective periodic yields",
+  "constraints": "tranche principal amortization and coupon-plus-principal cashflow accounting\nnormal principal retirement balanced with collateral structuring principal and M-tranche net interest accrual\ncollateral cashflow conservation with residual\nutilization caps on principal and cashflows\nweighted average life lower and upper bounds on normal tranches\nsingle-active-tranche and upper-triangular tranche retirement sequencing\nminimum/maximum tranche sizing and minimum tranche count requirements"
+ },
+ "tags": [
+  "financial engineering",
+  "collateralized mortgage obligations",
+  "cashflow structuring",
+  "weighted average life",
+  "tranche sequencing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dahl, Meeraus & Zenios (1993) CMO bond-tranche structuring MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pe, tr, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"periods\", \"tranches\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    cg, nom, s, psa, d, minn, minm, ry, mmo, mpy, b0, rmp, sh_hi, sh_lo = [\n        par[k] for k in \"cg nom s psa d minn minm ry mmo mpy b0 rmp sh_hi sh_lo\".split()\n    ]\n    K = len(pe) - 1\n    T, exp = list(range(1, K + 1)), mpy / d\n    I, Ntr, Mtr, cpn, yld, wlo, wup = [], [], [], {}, {}, {}, {}\n    for i, isn, cp, yl, lo, up in tr:\n        I.append(i)\n        (Ntr if isn == \"1\" else Mtr).append(i)\n        cpn[i], yld[i] = (1 + float(cp) / mpy) ** exp - 1, (1 + float(yl) / mpy) ** exp - 1\n        wlo[i], wup[i] = float(lo) * d, float(up) * d\n\n    age = (mmo - K * exp) / mpy\n    cd, sd, yr = [(1 + u / mpy) ** exp - 1 for u in (cg, s, ry)]\n    cmax, den = max(cpn.values()), 1 - (1 + cd) ** (-K)\n    a, po = nom * cd / den, [nom * (1 - (1 + cd) ** (k - K)) / den for k in range(K + 1)]\n    bv = {K: 0.0}\n    for k in range(K - 1, -1, -1):\n        bv[k] = (bv[k + 1] + a - sd * po[k]) / (1 + cmax)\n    bvf = [1.0 if k == K or po[k] == 0 else min(bv[k] / po[k], 1.0) for k in range(K + 1)]\n    pe_v, cf, prn, walp, psc, tpsc = [nom], {}, {}, {0: 0.0}, 0.0, 0.0\n    for k in T:\n        bk = b0 * (psa / 100) * min((k + age * d) / (d * rmp), 1.0)\n        pe_v.append(pe_v[k - 1] * ((1 - bk) ** (1 / d)) * po[k] / po[k - 1])\n        cf[k], prn[k] = (1 + cd - sd) * pe_v[k - 1] - pe_v[k], pe_v[k - 1] * bvf[k - 1] - pe_v[k] * bvf[k]\n        psc, tpsc = psc + prn[k], tpsc + k * prn[k]\n        walp[k] = tpsc / psc\n\n    ZP = set((i, k) for i in I for k in range(K + 1) if not (i in Ntr and walp[k] > wup[i]))\n    ZPT = [(i, k) for i in I for k in T if (i, k) in ZP]\n    sump = sum(prn.values())\n    bign, smalln, CT, BN = sh_hi * sump, sh_lo * sump, \"continuous\", \"binary\"\n    sp = [((\"x\", i, k), CT, 0, 0 if (k == K or (k in T and (i, k + 1) not in ZP)) else None) for i in I for k in range(K + 1)]\n    sp += [((\"p\", i, k), CT, 0 if i in Ntr else None, None) for i, k in ZPT] + [((\"c\", i, k), CT, 0, None) for i, k in ZPT]\n    sp += [((\"r\", k), CT, 0, None) for k in T] + [((\"y\", i, k), CT, 0, None) for i in I for k in T]\n    sp += [((\"z\", i, k), BN, 0, 1) for i, k in ZPT] + [((\"tin\", i), BN, 0, 1) for i in I]\n    N = {v: str(v) for v, *_ in sp}\n    V = [{\"name\": N[v], \"type\": tp, \"lb\": lo, \"ub\": hi} for v, tp, lo, hi in sp]\n    obj = {**{N[\"c\", i, k]: (1 + yld[i]) ** (-k) for i, k in ZPT}, **{N[\"r\", k]: (1 + yr) ** (-k) for k in T}}\n    rows = []\n    for i, k in ZPT:\n        rows += [({N[\"p\", i, k]: 1, N[\"x\", i, k - 1]: -1, N[\"x\", i, k]: 1}, \"=\", 0), ({N[\"c\", i, k]: 1, N[\"x\", i, k - 1]: -cpn[i], N[\"p\", i, k]: -1}, \"=\", 0)]\n        rows += [({N[\"p\", i, k]: 1, N[\"z\", i, k]: -cf[k]}, \"<=\", 0)] * (i in Ntr) + [({N[\"y\", i, k]: 1, **({N[\"y\", i, k + 1]: -1} if k < K else {})}, \">=\", 0)]\n    for q, i in enumerate(I):\n        rows += [({N[\"y\", i, k]: 1, N[\"z\", i, k]: -1, **({N[\"y\", I[q - 1], k]: -1} if q else {})}, \"=\", 0) for k in T if (i, k) in ZP]\n        rows += [({N[\"x\", i, 0]: 1, N[\"tin\", i]: -bign}, \"<=\", 0), ({N[\"x\", i, 0]: 1, N[\"tin\", i]: -smalln}, \">=\", 0)]\n    for k in T:\n        rows.append(({**{N[\"p\", n, k]: 1 for n in Ntr if (n, k) in ZP}, **{N[\"x\", m, k - 1]: -cpn[m] for m in Mtr}, **{N[\"c\", m, k]: 1 for m in Mtr}}, \"=\", prn[k]))\n        rows += [({**{N[\"c\", i, k]: 1 for i in I if (i, k) in ZP}, N[\"r\", k]: 1}, \"=\", cf[k]), ({N[\"z\", i, k]: 1 for i in I if (i, k) in ZP}, \"=\", 1)]\n        for m in Mtr:\n            rows += [({N[\"c\", m, k]: 1, N[\"z\", m, k]: -cf[k]}, \"<=\", 0), ({N[\"p\", m, k]: 1, N[\"z\", m, k]: -prn[k]}, \"<=\", 0)]\n            rows += [({N[\"z\", m, k]: 1}, \"=\", 1)] * (not any((n, k) in ZP for n in Ntr))\n    for n in Ntr:\n        tco = {N[\"p\", n, k]: -k for k in T if (n, k) in ZP}\n        rows += [({N[\"x\", n, 0]: wlo[n], **tco}, \"<=\", 0), ({N[\"x\", n, 0]: wup[n], **tco}, \">=\", 0)]\n    rows += [({N[\"tin\", n]: 1 for n in Ntr}, \">=\", minn), ({N[\"tin\", m]: 1 for m in Mtr}, \">=\", minm)]\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for i, (c, s, r) in enumerate(rows)]}\n",
+ "description": "A financial engineer structures a collateralized mortgage obligation (CMO) over ordered periods TP = (t_0, …, t_K): settlement t_0 followed by K payment periods ending at maturity t_K. Ordered tranches I split into normal tranches N and accrual tranches M. Monthly-compounded annual rates (collateral gross coupon, servicing rate, tranche coupons/yields, residual yield) convert to periodic rates via periodicity and months per year.\n\nTerm K sets pool age from mortgage term in months, and prepayment rates follow the PSA ramp up to cap. Zero-prepayment annuity and scheduled balances combine with backward-discounted bond-value factors (zero at t_K, discounted by max periodic tranche coupon, capped at par) and prepayment-adjusted expected balances to yield periodic collateral cashflows, structuring principal, cumulative principal-weighted average life (WAL), and active pairs (all periods for M; periods with collateral WAL at most periodic upper WAL for N).\n\nOn active payment pairs, tranche principal payment equals prior minus current principal, and cashflow equals periodic coupon on prior principal plus principal payment. Principal is zero at t_K and at any payment period with an inactive successor for that tranche. Normal tranches have nonnegative principal payments, satisfy periodic lower/upper WAL bounds on time-weighted principal relative to settlement principal, and retire structuring principal adjusted by M-tranche net accrual. Active tranche cashflows plus nonnegative residual equal collateral cashflow each period. Binary utilization variables pick one active tranche per period, cap normal principal and M-tranche cashflow/principal retirements, and enforce nonincreasing cumulative sequencing across tranches and periods. Binary inclusion variables enforce minimum N and M counts and bound settlement principal between minimum and maximum shares of total structuring principal. Maximize present value of active tranche and residual cashflows discounted at periodic yields.\n\nAvailable input files:\n- data/periods.csv (period); data/tranches.csv (tranche, is_normal, coupon, yield, low_wal, up_wal).\n- data/parameters.csv (parameter, value: cg, nom, s, psa, d, minn, minm, ry, mmo, mpy, b0, rmp, sh_hi, sh_lo).\n",
+ "mathematical_model": "Sets\n- TP = (t_0,…,t_K) ordered periods (periods.csv: period): settlement 0, payment indices T = {1,…,K} (p = k−1), maturity K\n- I ordered tranches (tranches.csv: tranche, j = predecessor of i): N (is_normal=1), M (is_normal=0)\n\nParameters\n- cg, nom, s, psa, d, minn, minm, ry, mmo, mpy, b0, rmp, sh_hi, sh_lo (parameters.csv)\n- cp0_i, yl0_i, wlo0_i, wup0_i (tranches.csv: coupon, yield, low_wal, up_wal)\n- rt(u) = (1 + u/mpy)^{mpy/d} − 1: cd = rt(cg), sd = rt(s), yr = rt(ry), cp_i = rt(cp0_i), yl_i = rt(yl0_i), cmax = max_i cp_i\n- wlo_i = d·wlo0_i, wup_i = d·wup0_i (i ∈ N); age = (mmo − K·mpy/d)/mpy; b_k = b0(psa/100)min((k+age·d)/(d·rmp), 1) (k ∈ T)\n- a = nom·cd/(1−(1+cd)^{−K}); po_k = nom(1−(1+cd)^{k−K})/(1−(1+cd)^{−K}) (0 ≤ k ≤ K)\n- bv_K = 0, bv_k = (bv_{k+1} + a − sd·po_k)/(1+cmax) (k < K); bvf_k = 1 if k=K or po_k=0 else min(bv_k/po_k, 1)\n- pe_0 = nom, pe_k = pe_p(1−b_k)^{1/d}po_k/po_p; cf_k = (1+cd−sd)pe_p − pe_k; pr_k = pe_p·bvf_p − pe_k·bvf_k (k ∈ T)\n- Sp = Σ_T pr_k, B = sh_hi·Sp, S = sh_lo·Sp; walp_0 = 0, walp_k = (Σ_{q≤k} q·pr_q)/(Σ_{q≤k} pr_q) (k ∈ T)\n- ZP = {(i,k) : i ∈ M or walp_k ≤ wup_i}; ZPT = {(i,k) ∈ ZP : k ∈ T}\n\nVariables\n- x_ik ≥ 0 (I×{0,…,K}), fixed x_ik = 0 if k = K or (k ∈ T and (i,k+1) ∉ ZP)\n- p_ik ≥ 0 (i ∈ N, (i,k) ∈ ZPT), p_mk free (M×T); c_ik ≥ 0 (ZPT); r_k ≥ 0 (T); y_ik ≥ 0 (I×T); z_ik ∈ {0,1} (ZPT); tin_i ∈ {0,1} (I)\n\nObjective\n- max Σ_{(i,k)∈ZPT} (1+yl_i)^{−k} c_ik + Σ_{k∈T} (1+yr)^{−k} r_k\n\nConstraints\n- p_ik = x_ip − x_ik, c_ik = cp_i x_ip + p_ik ∀ (i,k) ∈ ZPT\n- Σ_{n:(n,k)∈ZPT} p_nk − Σ_M (cp_m x_mp − c_mk) = pr_k, Σ_{i:(i,k)∈ZPT} c_ik + r_k = cf_k ∀ k ∈ T\n- p_nk ≤ cf_k z_nk ∀ n ∈ N, (n,k) ∈ ZPT; c_mk ≤ cf_k z_mk, p_mk ≤ pr_k z_mk ∀ m ∈ M, k ∈ T; z_mk = 1 if ¬∃ n ∈ N : (n,k) ∈ ZP\n- wlo_n x_n0 ≤ Σ_{k:(n,k)∈ZPT} k·p_nk ≤ wup_n x_n0 ∀ n ∈ N\n- Σ_{i:(i,k)∈ZPT} z_ik = 1 ∀ k ∈ T; y_ik − y_{i,k+1} ≥ 0 (k<K; y_iK ≥ 0), y_ik = y_jk + z_ik (no y_jk on first i) ∀ (i,k) ∈ ZPT\n- S·tin_i ≤ x_i0 ≤ B·tin_i ∀ i ∈ I; Σ_N tin_n ≥ minn; Σ_M tin_m ≥ minm\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 311,
+    "num_constraints": 313,
+    "num_integer": 56
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 97.34506842155866,
+    "elapsed_seconds": 0.08,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 97.34506842155866,
+    "original": 97.34506842155865,
+    "abs_diff": 1.4210854715202004e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 586,
+    "model": 1247,
+    "code": 2159,
+    "total": 3992
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "57a2f3db476b90ae485a7cf98e3a3f917e420feea3bdc4b08bde3699e14f9dd9",
+   "data/periods.csv": "aa22d04e4be2a62a0dd7312787b2686cb50a25dd6ba467da8ee438eb5783d021",
+   "data/tranches.csv": "316d9074ec1f954b192824aae5094968430f5ef923b117cf7a066cf1103a8465"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

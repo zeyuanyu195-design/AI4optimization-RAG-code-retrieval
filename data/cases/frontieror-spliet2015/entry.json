@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-spliet2015",
+ "source_dataset": "FrontierOR",
+ "source_id": "spliet2015",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/spliet2015",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 17.153333333333332,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V' = {1..n}: customers; V = {0} U V' U {n+1}: locations with starting depot 0 and ending depot n+1\nA = {(0,j) : j in V'} U {(i,j) : i != j in V'} U {(i,n+1) : i in V'}: directed routing arcs\nOmega = {0..|Omega|-1}: demand scenarios",
+  "parameters": "Q: homogeneous vehicle cargo capacity\np_omega: probability of scenario omega in Omega; d_v^omega: demand of customer v in V' under scenario omega\n[s_v, e_v]: exogenous time window at location v in V; w_v: prescribed endogenous time window width of customer v in V'\nc_{i,j} = t_{i,j}: travel cost and travel time on arc (i,j) in A\nM_{i,j} = max(0, e_i + t_{i,j} - s_j): big-M time-precedence constant on arc (i,j) in A",
+  "variables": "y_v in [s_v, e_v - w_v]: continuous first-stage endogenous time window start time for customer v in V'\nz_{i,j}^omega in {0,1}: binary second-stage arc traversal indicator on (i,j) in A in scenario omega in Omega\nt_v^omega in [s_v, e_v]: continuous service/arrival time at location v in V in scenario omega in Omega\nu_v^omega in [d_v^omega, Q]: continuous cumulative load upon serving customer v in V' in scenario omega in Omega",
+  "objective": "minimize sum_{omega in Omega} p_omega * sum_{(i,j) in A} c_{i,j} * z_{i,j}^omega: expected second-stage vehicle routing cost across demand scenarios",
+  "constraints": "sum_{(i,v) in A} z_{i,v}^omega = 1 and sum_{(v,j) in A} z_{v,j}^omega = 1 for all v in V', omega in Omega: exact single visit per customer in each scenario\nsum_{j in V'} z_{0,j}^omega = sum_{i in V'} z_{i,n+1}^omega for all omega in Omega: depot departure-return balance\nt_j^omega >= t_i^omega + t_{i,j} - M_{i,j}*(1 - z_{i,j}^omega) for all (i,j) in A, omega in Omega: travel-time precedence with waiting\nu_j^omega >= u_i^omega + d_j^omega - Q*(1 - z_{i,j}^omega) for all i != j in V', omega in Omega: vehicle capacity and subtour elimination\ny_v <= t_v^omega <= y_v + w_v for all v in V', omega in Omega: second-stage service times restricted to first-stage endogenous time windows"
+ },
+ "tags": [
+  "two-stage stochastic programming",
+  "time window assignment",
+  "vehicle routing with time windows",
+  "scenario recourse",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Spliet & Gabor 2015, Transportation Science)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n, Q, dist = int(d[\"num_customers\"]), float(d[\"vehicle_capacity\"]), d[\"distance_matrix\"]\n    custs, scens, dtw = d[\"customers\"], d[\"scenarios\"], d[\"depot\"][\"exogenous_time_window\"]\n    VP, end_d = list(range(1, n + 1)), n + 1\n    V, OM = [0] + VP + [end_d], list(range(len(scens)))\n    tw = {0: (float(dtw[0]), float(dtw[1])), end_d: (float(dtw[0]), float(dtw[1]))}\n    w, dem = {}, {}\n    for idx, c in enumerate(custs):\n        cid = int(c[\"id\"])\n        tw[cid] = (float(c[\"exogenous_time_window\"][0]), float(c[\"exogenous_time_window\"][1]))\n        w[cid] = float(c[\"endogenous_time_window_width\"])\n        for om, sc in enumerate(scens):\n            dem[cid, om] = float(sc[\"demands\"][idx])\n    pr = [float(sc[\"probability\"]) for sc in scens]\n    A = [(0, j) for j in VP] + [(i, j) for i in VP for j in VP if i != j] + [(i, end_d) for i in VP]\n    z = {(i, j, om): f\"z_{i}_{j}_{om}\" for om in OM for i, j in A}\n    tv = {(v, om): f\"t_{v}_{om}\" for om in OM for v in V}\n    y = {v: f\"y_{v}\" for v in VP}\n    u = {(v, om): f\"u_{v}_{om}\" for om in OM for v in VP}\n    vars_list = [{\"name\": z[i, j, om], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for om in OM for i, j in A]\n    vars_list += [{\"name\": tv[v, om], \"type\": \"continuous\", \"lb\": tw[v][0], \"ub\": tw[v][1]} for om in OM for v in V]\n    vars_list += [{\"name\": y[v], \"type\": \"continuous\", \"lb\": tw[v][0], \"ub\": tw[v][1] - w[v]} for v in VP]\n    vars_list += [{\"name\": u[v, om], \"type\": \"continuous\", \"lb\": dem[v, om], \"ub\": Q} for om in OM for v in VP]\n    obj = {z[i, j, om]: pr[om] * float(dist[i][j]) for om in OM for i, j in A if pr[om] * float(dist[i][j])}\n    rows = []\n    for om in OM:\n        for v in VP:\n            rows.append(({z[i, v, om]: 1 for i, j in A if j == v}, \"=\", 1))\n            rows.append(({z[v, j, om]: 1 for i, j in A if i == v}, \"=\", 1))\n        rows.append(({**{z[0, j, om]: 1 for j in VP}, **{z[i, end_d, om]: -1 for i in VP}}, \"=\", 0))\n        for i, j in A:\n            tij = float(dist[i][j])\n            mij = max(0.0, tw[i][1] + tij - tw[j][0])\n            rows.append(({tv[i, om]: 1, tv[j, om]: -1, z[i, j, om]: mij}, \"<=\", mij - tij))\n            if i in VP and j in VP:\n                rows.append(({u[i, om]: 1, u[j, om]: -1, z[i, j, om]: Q}, \"<=\", Q - dem[j, om]))\n        for v in VP:\n            rows.append(({y[v]: 1, tv[v, om]: -1}, \"<=\", 0))\n            rows.append(({tv[v, om]: 1, y[v]: -1}, \"<=\", w[v]))\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A distribution company dispatches an unlimited fleet of identical vehicles with cargo capacity `vehicle_capacity` from a central depot to `num_customers` customers (`V' = {1, ..., n}`). Locations are represented on `V = {0, 1, ..., n, n + 1}`, where `0` is the starting depot and `n + 1` is the ending depot; pairwise travel costs and travel times are both given by the `(n + 2) x (n + 2)` `distance_matrix` (zero service duration at nodes). Each customer `v` has a broad permitted `exogenous_time_window` `[s_v, e_v]` and a prescribed `endogenous_time_window_width` `w_v` (`s_v <= e_v - w_v`); both depot endpoints share `depot.exogenous_time_window`.\n\nCustomer demand is uncertain at the time customer time windows are committed and is modeled by a finite set of `scenarios`, each with occurrence `probability` and positive customer `demands` not exceeding `vehicle_capacity`. In the first stage (before demand is revealed), the company assigns each customer `v` a scenario-independent endogenous time window `[y_v, y_v + w_v]` contained within `[s_v, e_v]`. In the second stage (for each realized scenario), vehicles depart from `0`, visit every customer exactly once on elementary routes whose total customer demand does not exceed `vehicle_capacity`, and return to `n + 1`, such that service times respect all exogenous windows, travel-time precedence (allowing waiting), and each customer's assigned first-stage window `[y_v, y_v + w_v]`.\n\nDetermine the first-stage endogenous time window start times and second-stage scenario routes and service times that minimize expected total travel cost across scenarios.\n\nAvailable input files:\n- data/instance.json: `num_customers`, `vehicle_capacity`, `depot` (`id`, `x`, `y`, `exogenous_time_window`), `customers` (list of `{id, x, y, exogenous_time_window, endogenous_time_window_width, base_demand}`), `scenarios` (list of `{scenario_id, probability, demands}` aligned with `customers`), and `(n + 2) x (n + 2)` `distance_matrix` over `{0, 1, ..., n + 1}`.\n",
+ "mathematical_model": "Sets\n- V' = {1, ..., n}: customers (instance.json: num_customers, customers[].id)\n- V = {0} U V' U {n+1}: locations with starting depot 0 and ending depot n+1\n- A = {(0, j) : j in V'} U {(i, j) : i, j in V', i != j} U {(i, n+1) : i in V'}: directed routing arcs\n- Omega = {0, ..., |Omega|-1}: demand scenarios (scenarios)\n\nParameters (from data/instance.json)\n- Q: vehicle capacity (vehicle_capacity)\n- p_omega: occurrence probability of scenario omega in Omega (scenarios[].probability)\n- d_v^omega: demand of customer v in V' in scenario omega in Omega (scenarios[omega].demands)\n- [s_v, e_v]: exogenous_time_window of v in V (with [s_{n+1}, e_{n+1}] = [s_0, e_0])\n- w_v: endogenous_time_window_width of customer v in V'\n- c_{ij} = t_{ij}: travel cost and travel time on arc (i, j) in A (distance_matrix[i][j])\n- M_{ij} = max(0, e_i + t_{ij} - s_j): big-M time-propagation constant for arc (i, j) in A\n\nVariables\n- y_v continuous, s_v <= y_v <= e_v - w_v: first-stage endogenous time window start for customer v in V'\n- z_{ij}^omega in {0, 1}: 1 if arc (i, j) in A is traversed in scenario omega in Omega\n- t_v^omega continuous, s_v <= t_v^omega <= e_v: service/arrival time at location v in V in scenario omega in Omega\n- u_v^omega continuous, d_v^omega <= u_v^omega <= Q: cumulative route load upon serving customer v in V' in scenario omega in Omega\n\nObjective\n- Minimize expected total routing cost across scenarios:\n  min sum_{omega in Omega} p_omega * sum_{(i,j) in A} c_{ij} * z_{ij}^omega\n\nConstraints\n- Customer visit degree: sum_{(i,v) in A} z_{iv}^omega = 1 and sum_{(v,j) in A} z_{vj}^omega = 1, for all v in V', omega in Omega\n- Depot vehicle balance: sum_{j in V'} z_{0j}^omega - sum_{i in V'} z_{i,n+1}^omega = 0, for all omega in Omega\n- Travel-time precedence: t_i^omega - t_j^omega + M_{ij} * z_{ij}^omega <= M_{ij} - t_{ij}, for all (i, j) in A, omega in Omega\n- Capacity and subtour propagation: u_i^omega - u_j^omega + Q * z_{ij}^omega <= Q - d_j^omega, for all i, j in V' (i != j), omega in Omega\n- Endogenous time window coupling: y_v - t_v^omega <= 0 and t_v^omega - y_v <= w_v, for all v in V', omega in Omega\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 223,
+    "num_constraints": 381,
+    "num_integer": 168
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 17.153333333333332,
+    "elapsed_seconds": 18.47,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 17.153333333333332,
+    "original": 17.153333333333332,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 650,
+    "model": 885,
+    "code": 1278,
+    "total": 2813
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "fba9c9ea17860e75598e65016a700e162b4886cbaa14df7e5dd5ab5e447f0305"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

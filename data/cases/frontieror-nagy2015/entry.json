@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-nagy2015",
+ "source_dataset": "FrontierOR",
+ "source_id": "nagy2015",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/nagy2015",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 948.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "D = {0}: single depot; L = {1..n}: linehaul (delivery) customer nodes; B = {n+1..2n}: co-located backhaul (pickup) customer nodes where n+i pairs with i in L\nLB = L U B: all expanded customer nodes; V = D U LB: all expanded vertices",
+  "parameters": "C: homogeneous vehicle capacity\nq_j: delivery demand for j in L and pickup demand for j in B (with q_0 = 0)\nd_{i,j}: expanded travel distance between i, j in V (zero between co-located pair i and n+i)\nK_L = ceil(sum_{j in L} q_j / C), K_B = ceil(sum_{j in B} q_j / C): minimum required vehicle departures for delivery and pickup",
+  "variables": "x_{i,j} in {0,1}: binary arc traversal indicator from vertex i to vertex j in V\nR_{i,j} >= 0: continuous delivery commodity load carried on arc (i,j) for i, j in V\nP_{i,j} >= 0: continuous pickup commodity load carried on arc (i,j) for i, j in V",
+  "objective": "minimize sum_{i in V} sum_{j in V} d_{i,j} * x_{i,j}: total vehicle travel distance across all routes",
+  "constraints": "sum_{i in V} x_{i,j} = 1 and sum_{i in V} x_{j,i} = 1 for all j in LB: single visit per expanded delivery or pickup request\nsum_{i in V} R_{i,j} - sum_{i in V} R_{j,i} = q_j for all j in L and = 0 for all j in B: delivery commodity flow conservation\nsum_{i in V} P_{i,j} - sum_{i in V} P_{j,i} = 0 for all j in L and = -q_j for all j in B: pickup commodity flow conservation\nsum_{j in LB} P_{0,j} = 0 and sum_{i in LB} R_{i,0} = 0: zero initial pickup load leaving depot and zero final delivery load returning to depot\nR_{i,j} + P_{i,j} <= C * x_{i,j} for all i, j in V: combined delivery and pickup load bounded by vehicle capacity on traversed arcs\nx_{i,i} = 0 for all i in V, x_{n+i,i} = 0 for all i in L, x_{i,j} + x_{j,i} <= 1 for all i < j in LB, sum_{j in LB} x_{0,j} >= max(K_L, K_B), and sum_{j in LB} x_{0,j} = sum_{j in LB} x_{j,0}: loop elimination, co-located ordering, two-node subtour cuts, fleet lower bounds, and depot vehicle balance"
+ },
+ "tags": [
+  "vehicle routing",
+  "divisible deliveries and pickups",
+  "two-commodity flow",
+  "linehaul-backhaul expansion",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Nagy, Wassan, Speranza & Archetti 2015, Transportation Science)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n, C, od = int(d[\"num_customers\"]), float(d[\"vehicle_capacity\"]), d[\"distance_matrix\"]\n    L, B = list(range(1, n + 1)), list(range(n + 1, 2 * n + 1))\n    LB = L + B\n    V = [0] + LB\n    q = {0: 0.0}\n    for c in d[\"customers\"]:\n        cid = int(c[\"id\"])\n        q[cid], q[n + cid] = float(c[\"delivery_demand\"]), float(c[\"pickup_demand\"])\n    dist = {(i, j): float(od[i if i <= n else i - n][j if j <= n else j - n]) for i in V for j in V}\n    for i in L:\n        dist[i, n + i] = dist[n + i, i] = 0.0\n    x = {(i, j): f\"x_{i}_{j}\" for i in V for j in V}\n    R = {(i, j): f\"R_{i}_{j}\" for i in V for j in V}\n    P = {(i, j): f\"P_{i}_{j}\" for i in V for j in V}\n    vars_list = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in V for j in V]\n    vars_list += [{\"name\": R[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in V for j in V]\n    vars_list += [{\"name\": P[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in V for j in V]\n    obj = {x[i, j]: dist[i, j] for i in V for j in V if dist[i, j]}\n    rows = []\n    for j in LB:\n        rows.append(({x[i, j]: 1 for i in V}, \"=\", 1))\n        rows.append(({x[j, i]: 1 for i in V}, \"=\", 1))\n    for j in L:\n        rows.append(({**{R[i, j]: 1 for i in V if i != j}, **{R[j, i]: -1 for i in V if i != j}}, \"=\", q[j]))\n        rows.append(({**{P[i, j]: 1 for i in V if i != j}, **{P[j, i]: -1 for i in V if i != j}}, \"=\", 0))\n    for j in B:\n        rows.append(({**{R[i, j]: 1 for i in V if i != j}, **{R[j, i]: -1 for i in V if i != j}}, \"=\", 0))\n        rows.append(({**{P[i, j]: 1 for i in V if i != j}, **{P[j, i]: -1 for i in V if i != j}}, \"=\", -q[j]))\n    rows.append(({P[0, i]: 1 for i in LB}, \"=\", 0))\n    rows.append(({R[i, 0]: 1 for i in LB}, \"=\", 0))\n    for i in V:\n        for j in V:\n            rows.append(({R[i, j]: 1, P[i, j]: 1, x[i, j]: -C}, \"<=\", 0))\n        rows.append(({x[i, i]: 1}, \"=\", 0))\n    for i in L:\n        rows.append(({x[n + i, i]: 1}, \"=\", 0))\n    td, tp = sum(q[i] for i in L) / C, sum(q[i] for i in B) / C\n    rows.append(({x[0, i]: 1 for i in LB}, \">=\", int(td) + (1 if td > int(td) else 0)))\n    rows.append(({x[0, i]: 1 for i in LB}, \">=\", int(tp) + (1 if tp > int(tp) else 0)))\n    for i in LB:\n        for j in LB:\n            if i < j:\n                rows.append(({x[i, j]: 1, x[j, i]: 1}, \"<=\", 1))\n    rows.append(({**{x[0, j]: 1 for j in LB}, **{x[j, 0]: -1 for j in LB}}, \"=\", 0))\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A logistics operator dispatches an unlimited fleet of identical vehicles with capacity `vehicle_capacity` from a single depot (`0`) to serve `num_customers` customers (`1, ..., n`). Each customer has both a `delivery_demand` originating at the depot and a `pickup_demand` to be returned to the depot; goods cannot be transferred directly between customers.\n\nDeliveries and pickups are divisible across visits: a customer's delivery request and pickup request may be served on the same vehicle trip or on separate trips by different vehicles, provided each individual delivery request is fulfilled in a single visit and each individual pickup request is fulfilled in a single visit. Every active vehicle starts and ends at the depot, leaves the depot carrying only delivery goods, returns to the depot carrying only pickup goods, and never carries a combined delivery-plus-pickup load exceeding `vehicle_capacity` on any traversed leg. Symmetrically rounded Euclidean travel distances between the depot and customers are given in `distance_matrix` (co-located delivery and pickup visits at the same customer have zero distance between them).\n\nDetermine the vehicle routes and arc commodity loads that satisfy all delivery and pickup demands while minimizing total travel distance.\n\nAvailable input files:\n- data/instance.json: `num_customers`, `vehicle_capacity`, `depot` (`id`, `x`, `y`), `customers` (list of `{id, x, y, delivery_demand, pickup_demand}`), and `(num_customers + 1) x (num_customers + 1)` symmetric `distance_matrix` over `{0, 1, ..., num_customers}`.\n",
+ "mathematical_model": "Sets\n- D = {0}: single depot (instance.json: depot.id)\n- L = {1, ..., n}: linehaul (delivery) customer nodes (num_customers, customers[].id)\n- B = {n+1, ..., 2n}: co-located backhaul (pickup) customer nodes, where n+i corresponds to i in L\n- LB = L U B: all expanded customer nodes; V = D U LB: all expanded vertices\n\nParameters (from data/instance.json)\n- C: vehicle capacity (vehicle_capacity)\n- q_j: delivery_demand of customer j for j in L, pickup_demand of customer j-n for j in B, and q_0 = 0 (customers)\n- d_{ij}: expanded travel distance for i, j in V, inherited from distance_matrix by mapping each node in B to its original customer in L, except d_{i,n+i} = d_{n+i,i} = 0 for all i in L\n- K_L = ceil((sum_{j in L} q_j) / C), K_B = ceil((sum_{j in B} q_j) / C): minimum fleet bounds from total delivery and pickup demands\n\nVariables\n- x_{ij} in {0, 1}: 1 if a vehicle traverses arc (i, j), for all i, j in V\n- R_{ij} >= 0, continuous: delivery load carried on arc (i, j), for all i, j in V\n- P_{ij} >= 0, continuous: pickup load carried on arc (i, j), for all i, j in V\n\nObjective\n- Minimize total travel distance:\n  min sum_{i in V} sum_{j in V} d_{ij} * x_{ij}\n\nConstraints\n- Customer in-degree and out-degree: sum_{i in V} x_{ij} = 1 and sum_{i in V} x_{ji} = 1, for all j in LB\n- Delivery flow conservation: sum_{i in V} R_{ij} - sum_{i in V} R_{ji} = q_j for all j in L, and sum_{i in V} R_{ij} - sum_{i in V} R_{ji} = 0 for all j in B\n- Pickup flow conservation: sum_{i in V} P_{ij} - sum_{i in V} P_{ji} = 0 for all j in L, and sum_{i in V} P_{ij} - sum_{i in V} P_{ji} = -q_j for all j in B\n- Depot boundary loads: sum_{j in LB} P_{0j} = 0 and sum_{i in LB} R_{i0} = 0\n- Arc capacity: R_{ij} + P_{ij} - C * x_{ij} <= 0, for all i, j in V\n- Valid cuts and depot balance: x_{ii} = 0 for all i in V; x_{n+i,i} = 0 for all i in L; sum_{j in LB} x_{0j} >= K_L; sum_{j in LB} x_{0j} >= K_B; x_{ij} + x_{ji} <= 1 for all i, j in LB with i < j; sum_{j in LB} x_{0j} - sum_{j in LB} x_{j0} = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1323,
+    "num_constraints": 747,
+    "num_integer": 441
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 948.0,
+    "elapsed_seconds": 0.9,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 948.0,
+    "original": 948.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 437,
+    "model": 868,
+    "code": 1338,
+    "total": 2643
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "ded205b0a721dc2979bd354430dc2a015753ad8b1fe398c81393bf220dd8ffcc"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-lands",
+ "source_dataset": "gamslib",
+ "source_id": "lands (SEQ=188)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_lands.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Louveaux & Smeers (1988), Optimal Investments for Electricity Generation: A Stochastic Model and a Test Problem",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); final solve: two-stage stochastic LP model stoc minimizing expected total cost (preceded by three single-scenario deterministic solves of model det). Defining variable cost is substituted into the objective.",
+  "objective": 381.8533333333334,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: four power plant types\nJ: three operating modes\nS: three demand scenarios",
+  "parameters": "unit plant capacity investment costs c_i\nplant-mode unit operating costs f_ij\nscenario probabilities prob_s\nfixed mode demands and scenario-specific uncertain mode-1 demands forming ds_js\nminimum total installed capacity m\ntotal investment budget limit b",
+  "variables": "x_i >= 0 continuous first-stage installed capacity per plant type\nys_ijs >= 0 continuous second-stage dispatch of plant i in mode j under scenario s",
+  "objective": "minimize first-stage capacity investment cost plus probability-weighted expected second-stage operating cost across scenarios",
+  "constraints": "minimum aggregate installed capacity\nfirst-stage investment budget cap\nper-plant per-scenario capacity bound over operating modes\nper-mode per-scenario electricity demand satisfaction"
+ },
+ "tags": [
+  "two-stage stochastic programming",
+  "capacity expansion",
+  "electricity generation",
+  "investment planning",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Louveaux & Smeers (1988) two-stage stochastic power capacity investment test LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    plants = read_csv(\"data/plants.csv\")\n    modes = read_csv(\"data/modes.csv\")\n    scenarios = read_csv(\"data/scenarios.csv\")\n    op_rows = read_csv(\"data/operating_costs.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    I = [r[\"plant\"] for r in plants]\n    c_inv = {r[\"plant\"]: float(r[\"investment_cost\"]) for r in plants}\n\n    J = [r[\"mode\"] for r in modes]\n    is_unc = {r[\"mode\"]: int(r[\"is_uncertain\"]) for r in modes}\n    base_dem = {r[\"mode\"]: float(r[\"base_demand\"]) for r in modes}\n\n    S = [r[\"scenario\"] for r in scenarios]\n    prob = {r[\"scenario\"]: float(r[\"probability\"]) for r in scenarios}\n    unc_dem = {r[\"scenario\"]: float(r[\"uncertain_demand\"]) for r in scenarios}\n\n    f_op = {(r[\"plant\"], r[\"mode\"]): float(r[\"operating_cost\"]) for r in op_rows}\n    ds = {(j, s): (unc_dem[s] if is_unc[j] == 1 else base_dem[j]) for j in J for s in S}\n\n    min_cap = params[\"min_installed_capacity\"]\n    budget = params[\"budget_limit\"]\n\n    x = {i: f\"x[{i}]\" for i in I}\n    ys = {(i, j, s): f\"ys[{i},{j},{s}]\" for i in I for j in J for s in S}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    for i in I:\n        for j in J:\n            for s in S:\n                variables.append({\"name\": ys[i, j, s], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    obj_coeff = {x[i]: c_inv[i] for i in I}\n    for i in I:\n        for j in J:\n            for s in S:\n                obj_coeff[ys[i, j, s]] = prob[s] * f_op[i, j]\n\n    constraints = [\n        {\"name\": \"mincap\", \"coefficients\": {x[i]: 1.0 for i in I}, \"sense\": \">=\", \"rhs\": min_cap},\n        {\"name\": \"bbal\", \"coefficients\": {x[i]: c_inv[i] for i in I}, \"sense\": \"<=\", \"rhs\": budget},\n    ]\n    for i in I:\n        for s in S:\n            coeffs = {ys[i, j, s]: 1.0 for j in J}\n            coeffs[x[i]] = -1.0\n            constraints.append({\"name\": f\"powbals[{i},{s}]\", \"coefficients\": coeffs, \"sense\": \"<=\", \"rhs\": 0.0})\n    for j in J:\n        for s in S:\n            coeffs = {ys[i, j, s]: 1.0 for i in I}\n            constraints.append({\"name\": f\"dembals[{j},{s}]\", \"coefficients\": coeffs, \"sense\": \">=\", \"rhs\": ds[j, s]})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj_coeff, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An electric utility plans first-stage capacity investments across several power plant types to serve next-period electricity demands across multiple operating modes under demand uncertainty.\n\nFirst-stage installed capacities are chosen before the demand scenario is realized. Total installed capacity across all plant types must be at least a required minimum total capacity, and total first-stage investment expenditure cannot exceed an available investment budget.\n\nUncertainty is represented by a finite set of scenarios, each with a known probability. Operating modes flagged as uncertain take their scenario-specific demand in each scenario, while deterministic operating modes keep their fixed base demand across all scenarios. In each scenario, each plant can be dispatched across the operating modes: for every plant and scenario, the sum of its operating levels across all modes cannot exceed its installed capacity, and for every mode and scenario, total dispatch across all plants must meet or exceed that mode's demand in that scenario. Installed capacities and scenario operating levels are nonnegative continuous quantities.\n\nChoose the installed capacity of each plant type and the scenario-dependent operating levels to minimize total expected cost, defined as first-stage capacity investment cost plus probability-weighted expected second-stage operating cost across all scenarios.\n\nAvailable input files (paths relative to working directory):\n- data/plants.csv — power plant types and unit capacity investment costs. Columns: plant, investment_cost.\n- data/modes.csv — operating modes, uncertainty indicator (1 if scenario-dependent, 0 if fixed), and fixed base demand. Columns: mode, is_uncertain, base_demand.\n- data/scenarios.csv — demand scenarios, scenario probabilities, and demand for uncertain modes. Columns: scenario, probability, uncertain_demand.\n- data/operating_costs.csv — unit operating costs by plant type and operating mode. Columns: plant, mode, operating_cost.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains min_installed_capacity and budget_limit.\n",
+ "mathematical_model": "Sets\n- I: power plant types (data/plants.csv: plant)\n- J: operating modes (data/modes.csv: mode)\n- S: demand scenarios (data/scenarios.csv: scenario)\n\nParameters\n- c_i: unit capacity investment cost of plant i (plants.csv: investment_cost)\n- u_j ∈ {0,1}: uncertainty indicator for mode j (modes.csv: is_uncertain)\n- d^0_j: base demand for deterministic mode j (modes.csv: base_demand)\n- π_s: probability of scenario s (scenarios.csv: probability)\n- d^{unc}_s: uncertain-mode demand in scenario s (scenarios.csv: uncertain_demand)\n- ds_{j,s} = d^{unc}_s if u_j = 1 else d^0_j: electricity demand in mode j under scenario s, ∀ j ∈ J, s ∈ S\n- f_{i,j}: unit operating cost of plant i in mode j (operating_costs.csv: operating_cost)\n- m: minimum required total installed capacity (parameters.csv: min_installed_capacity)\n- b: investment budget limit (parameters.csv: budget_limit)\n\nVariables\n- x_i ≥ 0, continuous: installed capacity of plant i, ∀ i ∈ I\n- ys_{i,j,s} ≥ 0, continuous: operating level of plant i in mode j under scenario s, ∀ i ∈ I, j ∈ J, s ∈ S\n\nObjective\n- min Σ_{i∈I} c_i x_i + Σ_{i∈I} Σ_{j∈J} Σ_{s∈S} π_s f_{i,j} ys_{i,j,s}\n\nConstraints\n- Minimum installed capacity: Σ_{i∈I} x_i ≥ m\n- Investment budget: Σ_{i∈I} c_i x_i ≤ b\n- Plant capacity per scenario: Σ_{j∈J} ys_{i,j,s} − x_i ≤ 0, ∀ i ∈ I, s ∈ S\n- Mode demand per scenario: Σ_{i∈I} ys_{i,j,s} ≥ ds_{j,s}, ∀ j ∈ J, s ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 40,
+    "num_constraints": 23,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 381.85333333333335,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 381.85333333333335,
+    "original": 381.8533333333334,
+    "abs_diff": 5.684341886080802e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 487,
+    "model": 582,
+    "code": 1023,
+    "total": 2092
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/modes.csv": "dafeb082c8dac4992b95530697f4f05766a18c87f974a81c3a4d3b373d90adb2",
+   "data/operating_costs.csv": "80aaefadc93d2e57282cb7bc5931a4756a740caf072ec1ef51be40aa3166765e",
+   "data/parameters.csv": "7d6aecba9ddaad59296d5c02ab745cb8bfee660c9365afddf9e473e46736bb91",
+   "data/plants.csv": "3df53cd8c227a91f4337dd279859a3a8078ff64ba6a40452580415d6ce4d7b80",
+   "data/scenarios.csv": "e67856ff0f6a0de32476cab9dd9e922ee599c12bfea56dc0aad3c43310dc98bb"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,9 @@
+A Johansen-linearized multisector model determines percentage changes in prices, outputs, factor demands, consumption, and trade across commodities, domestic/imported sources, industries, and labor/capital factors, minimizing the consumer price index percentage change (pc).
+
+Base-period accounts specify intermediate industry inputs, household consumption ("families"), exports, and negative import duties per (commodity, source), plus industry labor/capital payments and multi-product industry outputs. Industry total cost sums intermediate and factor inputs; each (commodity, source) total sums intermediate uses, families, exports, and duty, and subtracting duty gives pre-duty absorption. These flows determine source shares, factor shares, household budget shares (= CPI weights), Slutsky uncompensated price elasticities (from income elasticities and compensated elasticities: own-source share minus 1, same-commodity cross-source share, 0 across commodities), base export/import totals, market shares, revenue and cost shares, import/export shares, and domestic/absorption demand shares.
+
+All variables are free continuous percentage changes (trade balance b is scaled by base export/import totals over 100), subject to fixed shocks in exogenous.csv and pc ≤ pc_upper, enforcing demand, supply, pricing, trade parity, market clearing, trade balance, CPI, wage indexation (theta), and real consumption equations.
+
+Available input files:
+- data/commodities.csv (commodity, gamma); data/industries.csv (industry, employment_share, labor, capital); data/demands.csv (commodity, source, families, exports, duty, epsilon).
+- data/io_flows.csv (commodity, source, industry, value); data/outputs.csv (commodity, industry, value); data/exogenous.csv (var_group, index, value); data/parameters.csv (parameter, value: theta, pc_upper).

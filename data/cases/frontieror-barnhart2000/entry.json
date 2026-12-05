@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-barnhart2000",
+ "source_dataset": "FrontierOR",
+ "source_id": "barnhart2000",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/barnhart2000",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 64.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: directed network nodes indexed by i\nA: capacitated physical directed arcs a = (u_a, v_a)\nK: origin-destination commodities indexed by k, each augmented with an uncapacitated artificial rejection arc (o_k, t_k)",
+  "parameters": "d_a: bandwidth capacity of physical arc a in A\nc_a: per-unit flow cost on physical arc a in A\no_k, t_k: origin and destination nodes of commodity k in K\nq_k: unsplittable bandwidth demand of commodity k in K\nc^{art}_k: per-unit rejection cost on commodity k's artificial arc\nb_{k,i}: net supply indicator (+1 at o_k, -1 at t_k, 0 otherwise)",
+  "variables": "x_{k,a} in {0, 1} binary: 1 if commodity k in K routes its entire demand q_k across physical arc a in A\nx^{art}_k in {0, 1} binary: 1 if commodity k in K is rejected via its artificial origin-destination arc",
+  "objective": "min sum_{k in K} (sum_{a in A} c_a * q_k * x_{k,a} + c^{art}_k * q_k * x^{art}_k): minimize total demand-weighted routing and commodity rejection cost",
+  "constraints": "sum_{k in K} q_k * x_{k,a} <= d_a for all a in A: aggregate bandwidth of commodities traversing each physical arc within arc capacity\nsum_{a in A : u_a = i} x_{k,a} - sum_{a in A : v_a = i} x_{k,a} + (1_{i = o_k} - 1_{i = t_k}) * x^{art}_k = b_{k,i} for all k in K, i in N: binary single-path flow conservation at every node"
+ },
+ "tags": [
+  "unsplittable multicommodity flow",
+  "origin-destination routing",
+  "telecommunications network",
+  "call admission control",
+  "node-arc formulation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Barnhart, Hane, and Vance 2000, Operations Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    nodes = data[\"network\"][\"nodes\"]\n    arcs = data[\"network\"][\"arcs\"]\n    comms = data[\"commodities\"][\"commodity_list\"]\n    nA, nK = len(arcs), len(comms)\n\n    variables = []\n    obj = {}\n    for k, comm in enumerate(comms):\n        qk = float(comm[\"demand\"])\n        for a, arc in enumerate(arcs):\n            xn = f\"x_{k}_{a}\"\n            variables.append({\"name\": xn, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            c_val = float(arc[\"cost\"]) * qk\n            if c_val:\n                obj[xn] = c_val\n    for k, comm in enumerate(comms):\n        an = f\"x_art_{k}\"\n        variables.append({\"name\": an, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n        c_art = float(comm[\"artificial_arc_cost\"]) * float(comm[\"demand\"])\n        if c_art:\n            obj[an] = c_art\n\n    constraints = []\n    for a, arc in enumerate(arcs):\n        constraints.append({\n            \"name\": f\"cap_{a}\",\n            \"coefficients\": {f\"x_{k}_{a}\": float(comms[k][\"demand\"]) for k in range(nK)},\n            \"sense\": \"<=\",\n            \"rhs\": float(arc[\"capacity\"]),\n        })\n\n    out_arcs = {node: [] for node in nodes}\n    in_arcs = {node: [] for node in nodes}\n    for a, arc in enumerate(arcs):\n        out_arcs[arc[\"from_node\"]].append(a)\n        in_arcs[arc[\"to_node\"]].append(a)\n\n    for k, comm in enumerate(comms):\n        orig, dest = comm[\"origin\"], comm[\"destination\"]\n        for node in nodes:\n            co = {}\n            for a in out_arcs[node]:\n                xn = f\"x_{k}_{a}\"\n                co[xn] = co.get(xn, 0.0) + 1.0\n            for a in in_arcs[node]:\n                xn = f\"x_{k}_{a}\"\n                co[xn] = co.get(xn, 0.0) - 1.0\n            art_c = (1.0 if node == orig else 0.0) - (1.0 if node == dest else 0.0)\n            if art_c:\n                co[f\"x_art_{k}\"] = art_c\n            rhs = 1.0 if node == orig else (-1.0 if node == dest else 0.0)\n            constraints.append({\n                \"name\": f\"flow_{k}_{node}\",\n                \"coefficients\": {vn: val for vn, val in co.items() if val},\n                \"sense\": \"=\",\n                \"rhs\": rhs,\n            })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A telecommunications operator routes origin-destination commodities over a directed network of nodes and capacitated physical arcs. Each physical arc has a bandwidth capacity and a per-unit flow cost. Each commodity specifies an origin node, a destination node, a bandwidth demand quantity, and a per-unit artificial-arc rejection cost.\n\nEvery commodity is unsplittable: its entire demand must either traverse a single directed path of physical arcs from its origin to its destination or take its dedicated uncapacitated artificial arc directly from origin to destination (representing rejection). Total bandwidth demand of commodities routed over any physical arc cannot exceed that arc's capacity. Binary flow conservation holds for every commodity at every node (net outflow equals `1` at the commodity's origin, `-1` at its destination, and `0` at intermediate nodes, counting both physical arcs and the commodity's artificial origin-to-destination arc). Assigning commodity `k` with demand `q_k` to an arc with unit cost `c` contributes `c * q_k` to total cost. Choose binary physical-arc and artificial-arc routing decisions for all commodities to minimize total routing and rejection cost.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing:\n  - `network`: dict with `nodes` (list of node IDs) and `arcs` (list of physical arc dicts with `arc_id`, `from_node`, `to_node`, `capacity`, `cost`).\n  - `commodities`: dict with `commodity_list` (list of commodity dicts with `commodity_id`, `origin`, `destination`, `demand`, `revenue`, `artificial_arc_cost`).\n",
+ "mathematical_model": "Sets\n- `N`: directed network nodes (`data/instance.json: network.nodes`), indexed by `i`.\n- `A = {0, ..., |arcs| - 1}`: physical directed arcs (`network.arcs`), indexed by `a` with tail `u_a = from_node` and head `v_a = to_node`.\n- `K = {0, ..., |commodity_list| - 1}`: origin-destination commodities (`commodities.commodity_list`), indexed by `k`.\n\nParameters\n- `d_a`: bandwidth capacity of physical arc `a in A` (`network.arcs[a].capacity`).\n- `c_a`: unit flow cost on physical arc `a in A` (`network.arcs[a].cost`).\n- `o_k, t_k`: origin and destination nodes of commodity `k in K` (`origin`, `destination`).\n- `q_k`: bandwidth demand of commodity `k in K` (`demand`).\n- `c^{art}_k`: unit rejection cost on commodity `k`'s artificial arc `(o_k, t_k)` (`artificial_arc_cost`).\n- `b_{k,i}`: `1` if `i = o_k`, `-1` if `i = t_k`, `0` otherwise, for all `k in K`, `i in N`.\n\nVariables\n- `x_{k,a} in {0, 1}` (binary): `1` if commodity `k in K` routes its full demand `q_k` on physical arc `a in A`, `0` otherwise.\n- `x^{art}_k in {0, 1}` (binary): `1` if commodity `k in K` is rejected via its artificial arc `(o_k, t_k)`, `0` otherwise.\n\nObjective\n- Minimize total demand-weighted routing and rejection cost:\n  `min sum_{k in K} (sum_{a in A} c_a * q_k * x_{k,a} + c^{art}_k * q_k * x^{art}_k)`\n\nConstraints\n- Physical arc capacities:\n  `sum_{k in K} q_k * x_{k,a} <= d_a`, for all `a in A`\n- Node-commodity unsplittable flow conservation:\n  `sum_{a in A : u_a = i} x_{k,a} - sum_{a in A : v_a = i} x_{k,a} + (1_{i = o_k} - 1_{i = t_k}) * x^{art}_k = b_{k,i}`, for all `k in K`, `i in N`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 391,
+    "num_constraints": 338,
+    "num_integer": 391
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 64.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 64.0,
+    "original": 64.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 452,
+    "model": 721,
+    "code": 865,
+    "total": 2038
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "483f7ac69127be4feb8faad5ffa5f63d3687d3480c392a33f36b6f11e0600835"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

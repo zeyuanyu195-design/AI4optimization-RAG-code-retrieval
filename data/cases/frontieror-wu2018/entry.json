@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-wu2018",
+ "source_dataset": "FrontierOR",
+ "source_id": "wu2018",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/wu2018",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 3363.072340805872,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "J: items indexed by j\nT: discrete planning periods indexed by t, q\nM: nonidentical parallel machines indexed by m\nM_j subseteq M: machines capable of producing item j\nF_m = {j in J : m in M_j}: items producible on machine m",
+  "parameters": "d_{j,t}: demand of item j in period t\nI0_j >= 0: initial inventory of item j before period 0\nhc_j: per-unit holding cost of item j per period\nmm_j: maximum simultaneous machines allowed to produce item j in a period\nC_{m,t}: available time capacity of machine m in period t\npt_{j,m}, st_{j,m}: unit processing time and lot setup time for item j on machine m in M_j\nsc_{j,m}, pc_{j,m}: lot setup cost and unit variable production cost for item j on machine m in M_j\nBM_{j,m,t} = min(sum_{q=t..|T|-1} d_{j,q}, max(0, (C_{m,t} - st_{j,m}) / pt_{j,m})): tightened lot-size upper bound",
+  "variables": "X_{j,m,t} >= 0 continuous: quantity of item j produced on capable machine m in M_j in period t in T\nI_{j,t} >= 0 continuous: ending inventory of item j in period t in T\nY_{j,m,t} in {0, 1} binary: setup indicator equal to 1 if item j is set up on machine m in M_j in period t in T",
+  "objective": "min sum_{j in J} sum_{t in T} (sum_{m in M_j} (sc_{j,m} * Y_{j,m,t} + pc_{j,m} * X_{j,m,t}) + hc_j * I_{j,t}): minimize total setup, variable production, and inventory holding costs",
+  "constraints": "sum_{m in M_j} X_{j,m,t} + I_{j,t-1} - I_{j,t} = d_{j,t} for all j in J, t in T (with I_{j,-1} = I0_j): multi-period inventory flow conservation without backlogging\nsum_{j in F_m} (pt_{j,m} * X_{j,m,t} + st_{j,m} * Y_{j,m,t}) <= C_{m,t} for all m in M, t in T: shared machine time capacity across processing and setups\nX_{j,m,t} <= BM_{j,m,t} * Y_{j,m,t} for all j in J, m in M_j, t in T: big-M setup forcing with demand-and-capacity tightened upper bound\nsum_{m in M_j} Y_{j,m,t} <= mm_j for all j in J, t in T: per-period cap on simultaneous machines producing item j"
+ },
+ "tags": [
+  "capacitated lot sizing",
+  "nonidentical parallel machines",
+  "setup times and costs",
+  "machine eligibility",
+  "inventory balance",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Wu, Liang, and Zhang 2018, INFORMS J. Comput.)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    nJ, nT, nM = data[\"num_items\"], data[\"num_periods\"], data[\"num_machines\"]\n    J, T, M = list(range(nJ)), list(range(nT)), list(range(nM))\n    M_j = {j: [m - 1 for m in data[\"machine_capabilities\"][j]] for j in J}\n    F_m = {m: [j for j in J if m in M_j[j]] for m in M}\n    mm_j = {j: float(data[\"max_machines_per_item_per_period\"][j]) for j in J}\n    d = {(j, t): float(data[\"demand\"][j][t]) for j in J for t in T}\n    hc = {j: float(data[\"holding_cost\"][j]) for j in J}\n    C = {(m, t): float(data[\"capacity\"][m][t]) for m in M for t in T}\n    init_inv = data.get(\"initial_inventory\", [0.0] * nJ)\n    I0 = {j: float(init_inv[j]) for j in J}\n    pt, sc, st, pc = {}, {}, {}, {}\n    for j in J:\n        for m in M_j[j]:\n            k = f\"item_{j+1}_machine_{m+1}\"\n            pt[j, m] = float(data[\"production_time\"][k])\n            sc[j, m] = float(data[\"setup_cost\"][k])\n            st[j, m] = float(data[\"setup_time\"][k])\n            pc[j, m] = float(data[\"production_cost\"][k])\n\n    variables = []\n    obj = {}\n    for j in J:\n        for m in M_j[j]:\n            for t in T:\n                xn, yn = f\"X_{j}_{m}_{t}\", f\"Y_{j}_{m}_{t}\"\n                variables.append({\"name\": xn, \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n                variables.append({\"name\": yn, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n                if pc[j, m]:\n                    obj[xn] = pc[j, m]\n                if sc[j, m]:\n                    obj[yn] = sc[j, m]\n        for t in T:\n            in_name = f\"I_{j}_{t}\"\n            variables.append({\"name\": in_name, \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n            if hc[j]:\n                obj[in_name] = hc[j]\n\n    constraints = []\n    for j in J:\n        for t in T:\n            co = {f\"X_{j}_{m}_{t}\": 1.0 for m in M_j[j]}\n            co[f\"I_{j}_{t}\"] = -1.0\n            rhs = d[j, t]\n            if t > 0:\n                co[f\"I_{j}_{t-1}\"] = 1.0\n            else:\n                rhs -= I0[j]\n            constraints.append({\"name\": f\"demand_{j}_{t}\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": rhs})\n\n    for m in M:\n        for t in T:\n            co = {}\n            for j in F_m[m]:\n                co[f\"X_{j}_{m}_{t}\"] = pt[j, m]\n                co[f\"Y_{j}_{m}_{t}\"] = st[j, m]\n            constraints.append({\"name\": f\"capacity_{m}_{t}\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": C[m, t]})\n\n    for j in J:\n        for m in M_j[j]:\n            for t in T:\n                cum_d = sum(d[j, q] for q in range(t, nT))\n                cap_b = max((C[m, t] - st[j, m]) / pt[j, m] if pt[j, m] > 0 else cum_d, 0.0)\n                bm = min(cum_d, cap_b)\n                xn, yn = f\"X_{j}_{m}_{t}\", f\"Y_{j}_{m}_{t}\"\n                if bm <= 1e-10:\n                    constraints.append({\"name\": f\"bigM_zero_X_{j}_{m}_{t}\", \"coefficients\": {xn: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n                    constraints.append({\"name\": f\"bigM_zero_Y_{j}_{m}_{t}\", \"coefficients\": {yn: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n                else:\n                    constraints.append({\"name\": f\"bigM_{j}_{m}_{t}\", \"coefficients\": {xn: 1.0, yn: -bm}, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    for j in J:\n        for t in T:\n            constraints.append({\n                \"name\": f\"max_machines_{j}_{t}\",\n                \"coefficients\": {f\"Y_{j}_{m}_{t}\": 1.0 for m in M_j[j]},\n                \"sense\": \"<=\",\n                \"rhs\": mm_j[j],\n            })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A manufacturer plans production of multiple items over a discrete multi-period planning horizon using several nonidentical parallel machines. Each item can only be produced on a designated subset of capable machines, and each machine can process only its compatible items. Every item's period demand must be met on time without backlogging, using current-period production across capable machines plus inventory carried over from the preceding period (starting from a given initial inventory, zero if omitted).\n\nProducing any positive quantity of an item on a capable machine in a period requires a setup on that machine in that period, incurring a machine-item setup cost and consuming machine setup time, in addition to per-unit production cost and per-unit processing time. When a setup occurs, the lot size on that machine in that period cannot exceed the smaller of the item's cumulative demand from that period through the end of the horizon and the units producible within the machine's remaining period capacity after deducting setup time. In every period, total processing and setup time on each machine cannot exceed its available time capacity, and the number of machines set up for any single item cannot exceed that item's per-period machine limit. Inventory held at the end of each period incurs a per-unit holding cost. Production and inventory quantities are continuous nonnegative values, while setup choices are binary.\n\nDetermine period-by-period machine setups, production quantities, and ending inventories to minimize the sum of setup, variable production, and inventory holding costs over the horizon.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing:\n  - `num_items`, `num_periods`, `num_machines`: integer counts of items, periods, and machines.\n  - `machine_capabilities`: list (by 0-based item index `j`) of 1-based capable machine indices.\n  - `max_machines_per_item_per_period`: list (by item `j`) of maximum simultaneous machines allowed per period.\n  - `demand`: 2D list `demand[j][t]` of item `j` demand in period `t`.\n  - `holding_cost`: list `holding_cost[j]` of unit period-end holding cost for item `j`.\n  - `capacity`: 2D list `capacity[m][t]` of available time capacity on machine `m` in period `t`.\n  - `production_time`, `setup_time`, `setup_cost`, `production_cost`: dicts keyed by `\"item_{j+1}_machine_{m+1}\"` giving unit processing time, setup time, setup cost, and unit production cost for capable pairs.\n  - `initial_inventory` (optional): list of initial inventories by item `j` before the first period (defaults to `0.0`).\n",
+ "mathematical_model": "Sets\n- `J = {0, ..., num_items - 1}`: items (`data/instance.json: num_items`), indexed by `j`.\n- `T = {0, ..., num_periods - 1}`: planning periods (`data/instance.json: num_periods`), indexed by `t, q`.\n- `M = {0, ..., num_machines - 1}`: nonidentical machines (`data/instance.json: num_machines`), indexed by `m`.\n- `M_j subseteq M`: capable 0-based machines for item `j` (`m - 1` for `m` in `machine_capabilities[j]`).\n- `F_m = {j in J : m in M_j}`: items producible on machine `m`.\n\nParameters\n- `d_{j,t}`: demand of item `j` in period `t` (`demand[j][t]`).\n- `I0_j`: initial inventory of item `j` (`initial_inventory[j]`, default `0`).\n- `hc_j`: unit holding cost of item `j` per period (`holding_cost[j]`).\n- `mm_j`: maximum machines allowed to set up item `j` per period (`max_machines_per_item_per_period[j]`).\n- `C_{m,t}`: time capacity of machine `m` in period `t` (`capacity[m][t]`).\n- `pt_{j,m}, st_{j,m}, sc_{j,m}, pc_{j,m}`: unit production time, setup time, setup cost, and unit production cost for item `j` on machine `m in M_j` (`production_time`, `setup_time`, `setup_cost`, `production_cost` at key `\"item_{j+1}_machine_{m+1}\"`).\n- `BM_{j,m,t} = min(sum_{q=t..|T|-1} d_{j,q}, max(0, (C_{m,t} - st_{j,m}) / pt_{j,m}))` (using cumulative demand if `pt_{j,m} <= 0`): tight lot-size upper bound for item `j` on machine `m` in period `t`.\n\nVariables\n- `X_{j,m,t} >= 0` (continuous): production quantity of item `j` on machine `m in M_j` in period `t in T`.\n- `I_{j,t} >= 0` (continuous): inventory of item `j` at the end of period `t in T`.\n- `Y_{j,m,t} in {0, 1}` (binary): `1` if machine `m in M_j` is set up for item `j` in period `t in T`, `0` otherwise.\n\nObjective\n- Minimize total setup, production, and holding cost:\n  `min sum_{j in J} sum_{t in T} (sum_{m in M_j} (sc_{j,m} * Y_{j,m,t} + pc_{j,m} * X_{j,m,t}) + hc_j * I_{j,t})`\n\nConstraints\n- Inventory flow balance:\n  `sum_{m in M_j} X_{j,m,0} + I0_j - I_{j,0} = d_{j,0}`, for all `j in J`\n  `sum_{m in M_j} X_{j,m,t} + I_{j,t-1} - I_{j,t} = d_{j,t}`, for all `j in J`, `t in T \\ {0}`\n- Machine time capacity:\n  `sum_{j in F_m} (pt_{j,m} * X_{j,m,t} + st_{j,m} * Y_{j,m,t}) <= C_{m,t}`, for all `m in M`, `t in T`\n- Setup forcing:\n  if `BM_{j,m,t} > 1e-10`: `X_{j,m,t} - BM_{j,m,t} * Y_{j,m,t} <= 0`, else `X_{j,m,t} = 0` and `Y_{j,m,t} = 0`, for all `j in J`, `m in M_j`, `t in T`\n- Maximum parallel machines per item-period:\n  `sum_{m in M_j} Y_{j,m,t} <= mm_j`, for all `j in J`, `t in T`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 120,
+    "num_constraints": 112,
+    "num_integer": 48
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3363.072340805869,
+    "elapsed_seconds": 0.31,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3363.072340805869,
+    "original": 3363.072340805872,
+    "abs_diff": 3.183231456205249e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 678,
+    "model": 1191,
+    "code": 1515,
+    "total": 3384
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "021fc3712fe6aa0153eb5b53ae7914b4bdcc165388e939ca320d21a54ab80aa4"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

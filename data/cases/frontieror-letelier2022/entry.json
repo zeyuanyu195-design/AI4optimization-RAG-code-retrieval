@@ -1,0 +1,88 @@
+{
+ "case_id": "frontieror-letelier2022",
+ "source_dataset": "FrontierOR",
+ "source_id": "letelier2022",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/letelier2022",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 8.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V: real treatment items (subset of all graph nodes V_all including source src and sink snk)\nP = {1..T}: discrete planning periods, with longest-path feasible period window P_i subseteq P for each item i in V\nB: identical bins available per period\nA_V: directed time-lag arcs (i, j) between real items",
+  "parameters": "W: weight capacity of each bin in each period\nw_i: weight of real item i in V\nl_{u,v}: signed integer minimum time lag on directed arc (u, v) in A\nes_i = max(1, d(src, i)), ls_i = min(T, T + 1 - d(i, snk)): earliest and latest feasible periods for item i from all-pairs longest paths",
+  "variables": "x_{i,b,p} in {0,1}: binary indicator that item i is assigned to bin b in period p for all i in V, b in B, p in P_i\nu_{b,p} in {0,1}: binary indicator that bin b is opened in period p for all b in B, p in P",
+  "objective": "minimize total active bin-period pairs sum_{b in B, p in P} u_{b,p}",
+  "constraints": "unique item assignment: sum_{b in B, p in P_i} x_{i,b,p} = 1 for all i in V\nbin-period weight capacity: sum_{i in V : p in P_i} w_i x_{i,b,p} <= W u_{b,p} for all b in B, p in P with eligible items\ninter-item time lags: l_{i,j} + sum_{p in P_i, b in B} p x_{i,b,p} <= sum_{p in P_j, b in B} p x_{j,b,p} for all (i, j) in A_V\nwithin-period bin symmetry breaking: u_{b,p} >= u_{b+1,p} for all p in P, b < |B| - 1"
+ },
+ "tags": [
+  "bin packing",
+  "time lags",
+  "precedence constraints",
+  "multi-period scheduling",
+  "phytosanitary treatment",
+  "symmetry breaking",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Letelier et al., 2022)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    inst = read_json(\"data/instance.json\")\n    par = inst[\"parameters\"]\n    T, W, L_par = int(par[\"T\"]), float(par[\"W\"]), par[\"L\"]\n    src, snk = inst[\"source_item_id\"], inst[\"sink_item_id\"]\n    real = [it for it in inst[\"items\"] if it[\"type\"] == \"treatment\"]\n    V = [it[\"item_id\"] for it in real]\n    V_set = set(V)\n    wt = {it[\"item_id\"]: float(it[\"weight\"]) for it in real}\n    nb = len(V) if L_par == \"infinity\" else int(L_par)\n    P = list(range(1, T + 1))\n    B = list(range(nb))\n    nodes = [it[\"item_id\"] for it in inst[\"items\"]]\n\n    dist = {(i, i): 0 for i in nodes}\n    for a in inst[\"arcs\"]:\n        u0, v0, lg = a[\"from\"], a[\"to\"], a[\"lag\"]\n        if (u0, v0) not in dist or lg > dist[u0, v0]:\n            dist[u0, v0] = lg\n    for k in nodes:\n        for i in nodes:\n            if (i, k) in dist:\n                dik = dist[i, k]\n                for j in nodes:\n                    if (k, j) in dist:\n                        cand = dik + dist[k, j]\n                        if (i, j) not in dist or cand > dist[i, j]:\n                            dist[i, j] = cand\n\n    fp = {}\n    for i in V:\n        es = max(1, dist[src, i]) if (src, i) in dist else 1\n        ls = min(T, T + 1 - dist[i, snk]) if (i, snk) in dist else T\n        fp[i] = [p for p in P if es <= p <= ls]\n\n    x = {(i, b, p): f\"x_{i}_{b}_{p}\" for i in V for b in B for p in fp[i]}\n    u = {(b, p): f\"u_{b}_{p}\" for b in B for p in P}\n    names = [x[i, b, p] for i in V for b in B for p in fp[i]] + [u[b, p] for b in B for p in P]\n    variables = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in names]\n    obj = {u[b, p]: 1.0 for b in B for p in P}\n\n    rows = []\n    for i in V:\n        rows.append(({x[i, b, p]: 1.0 for b in B for p in fp[i]}, \"=\", 1.0))\n    for b in B:\n        for p in P:\n            ip = [i for i in V if p in fp[i]]\n            if ip:\n                co = {x[i, b, p]: wt[i] for i in ip}\n                co[u[b, p]] = -W\n                rows.append((co, \"<=\", 0.0))\n    for a in inst[\"arcs\"]:\n        ia, ja, lg = a[\"from\"], a[\"to\"], a[\"lag\"]\n        if ia in V_set and ja in V_set:\n            co = {}\n            for p in fp[ia]:\n                for b in B:\n                    co[x[ia, b, p]] = co.get(x[ia, b, p], 0.0) + float(p)\n            for p in fp[ja]:\n                for b in B:\n                    co[x[ja, b, p]] = co.get(x[ja, b, p], 0.0) - float(p)\n            rows.append((co, \"<=\", float(-lg)))\n    for p in P:\n        for b in range(nb - 1):\n            rows.append(({u[b, p]: 1.0, u[b + 1, p]: -1.0}, \">=\", 0.0))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for k, (c, s, r) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A phytosanitary treatment facility schedules real treatment items across a discrete planning horizon of periods `1..T` using identical capacitated bins of capacity `W`. Up to `L` bins may be opened in each period (when `L` is `\"infinity\"`, up to `n` bins per period, where `n` is the number of real treatment items). Each real item has a positive weight not exceeding `W`.\n\nPairwise timing relationships over real items and two auxiliary timing anchors — a source fixed at period `0` and a sink fixed at period `T + 1` — are given by directed arcs `(u, v)` with integer lags (positive, zero, or negative). All-pairs longest paths on the directed graph determine each real item's earliest feasible period `es(i) = max(1, d(source, i))` (or `1` if unreachable) and latest feasible period `ls(i) = min(T, T + 1 - d(i, sink))` (or `T` if unreachable), restricting item `i`'s assignment variables to `es(i) <= p <= ls(i)`.\n\nEvery real item must be assigned to exactly one bin in one feasible period. In any period that has at least one candidate item, total weight assigned to each bin cannot exceed `W` if the bin-period is opened (and zero otherwise). For every directed arc `(i, j)` between two real items, `lag(i, j)` plus item `i`'s assigned period cannot exceed item `j`'s assigned period. Within each period, identical bins are ordered by non-increasing opening indicators to break symmetry. Minimize the total number of opened bin-period pairs across the horizon.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `parameters` (`T`, `W`, `L`, plus request metadata `Q, N, U`), `source_item_id`, `sink_item_id`, `items` (`item_id`, `weight`, `type` in `{\"treatment\", \"source\", \"sink\"}`), `requests`, and `arcs` (`from`, `to`, `lag`).\n",
+ "mathematical_model": "Sets\n- `V_all`: all nodes (`instance.json: items[].item_id`), including `src` (`source_item_id`), `snk` (`sink_item_id`), and real items `V = {i in V_all : type = \"treatment\"}` (`n = |V|`)\n- `P = {1, ..., T}`: periods (`parameters.T`); `B = {0, ..., L_max - 1}`: bin indices, where `L_max = n` if `parameters.L == \"infinity\"` else `int(parameters.L)`\n- `A`: directed lag arcs `(u, v)` (`instance.json: arcs`), with real-item subset `A_V = {(i, j) in A : i in V, j in V}`\n- `P_i = {p in P : es_i <= p <= ls_i}`: feasible periods for item `i in V` from longest-path distances `d(u, v)` on `(V_all, A)`\n\nParameters\n- `W`: bin capacity (`parameters.W`); `w_i`: item weight (`items[].weight`)\n- `l_{u,v}`: integer time lag on arc `(u, v) in A` (`arcs[].lag`)\n- `es_i = max(1, d(src, i))` (`1` if no `src -> i` path), `ls_i = min(T, T + 1 - d(i, snk))` (`T` if no `i -> snk` path), `for all i in V`\n\nVariables\n- `x_{i,b,p} in {0, 1}`: 1 if item `i` is packed into bin `b` in period `p`, `for all i in V, b in B, p in P_i`\n- `u_{b,p} in {0, 1}`: 1 if bin `b` is used in period `p`, `for all b in B, p in P`\n\nObjective\n- `min sum_{b in B, p in P} u_{b,p}`\n\nConstraints\n- Single assignment: `sum_{b in B, p in P_i} x_{i,b,p} = 1, for all i in V`\n- Bin-period capacity: `sum_{i in V : p in P_i} w_i x_{i,b,p} <= W u_{b,p}, for all b in B, p in P` with `{i in V : p in P_i} != empty`\n- Inter-item time lags: `l_{i,j} + sum_{p in P_i, b in B} p x_{i,b,p} <= sum_{p in P_j, b in B} p x_{j,b,p}, for all (i, j) in A_V`\n- Bin symmetry breaking: `u_{b,p} >= u_{b+1,p}, for all p in P, b in {0, ..., L_max - 2}`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 814,
+    "num_constraints": 447,
+    "num_integer": 814
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 8.0,
+    "elapsed_seconds": 0.69,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 8.0,
+    "original": 8.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 574,
+    "model": 801,
+    "code": 1169,
+    "total": 2544
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "a35eba54af746507ec6c23584ea1d6ebf152cdf6a6d6838d3b9c5dec10a787da"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

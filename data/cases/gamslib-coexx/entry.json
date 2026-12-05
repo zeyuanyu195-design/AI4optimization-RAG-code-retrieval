@@ -1,0 +1,88 @@
+{
+ "case_id": "gamslib-coexx",
+ "source_dataset": "gamslib",
+ "source_id": "coexx (SEQ=218)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_coexx.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Bosch, Mind Sharpener, OPTIMA MPS Newsletter (2000)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single solve 'army' (MIP). Out-of-board diagonal lag rows in cw/dw/cb/db reduce to trivial 0 <= wc_s, wd_s <= 1 bounds already implied by binary domains and are omitted; fixed bound xb.fx('1','1')=1 is represented as an equality constraint on binary xb[1,1].",
+  "objective": 4.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: ordered chessboard rows and columns\nS: ordered interior diagonals of length at least two (|S| = 2|I| - 3)\nF: pre-assigned queen placements",
+  "parameters": "derived diagonal shifts sh_s = ord(s) - |I| + 1 defining squares on interior forward diagonals (ord(j) - ord(i) = sh_s) and interior backward diagonals (ord(i) + ord(j) = |I| + 1 + sh_s)",
+  "variables": "xw_ij, xb_ij binary placement of white and black queens on square (i,j)\nwa_i, wb_j, wc_s, wd_s binary white-allowance indicators for rows, columns, forward diagonals, and backward diagonals\ntot continuous army size",
+  "objective": "maximize common army size tot of peacefully coexisting white and black queen armies",
+  "constraints": "row, column, forward-diagonal, and backward-diagonal binary separation linking xw_ij <= line_indicator and xb_ij <= 1 - line_indicator\nequal white and black queen totals matching tot\nfixed symmetry-breaking queen position"
+ },
+ "tags": [
+  "combinatorial optimization",
+  "chessboard placement",
+  "peaceably coexisting queens",
+  "binary indicator tightening",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Bosch (2000) peacefully coexisting armies of queens MIP on a 5x5 board; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    I = [r[\"index\"] for r in read_csv(\"data/board_lines.csv\")]\n    S = [r[\"diagonal\"] for r in read_csv(\"data/diagonals.csv\")]\n    fixed = read_csv(\"data/fixed_queens.csv\")\n    n = len(I)\n    ord_i = {v: k + 1 for k, v in enumerate(I)}\n    sh = {s: k + 1 - n + 1 for k, s in enumerate(S)}\n\n    xw = {(i, j): f\"xw[{i},{j}]\" for i in I for j in I}\n    xb = {(i, j): f\"xb[{i},{j}]\" for i in I for j in I}\n    wa = {i: f\"wa[{i}]\" for i in I}\n    wb = {j: f\"wb[{j}]\" for j in I}\n    wc = {s: f\"wc[{s}]\" for s in S}\n    wd = {s: f\"wd[{s}]\" for s in S}\n\n    variables = [{\"name\": xw[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n    variables += [{\"name\": xb[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n    variables += [{\"name\": wa[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I]\n    variables += [{\"name\": wb[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in I]\n    variables += [{\"name\": wc[s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for s in S]\n    variables += [{\"name\": wd[s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for s in S]\n    variables.append({\"name\": \"tot\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n\n    constraints = []\n    for i in I:\n        for j in I:\n            constraints.append({\"name\": f\"aw[{i},{j}]\", \"coefficients\": {wa[i]: 1, xw[i, j]: -1}, \"sense\": \">=\", \"rhs\": 0})\n            constraints.append({\"name\": f\"ab[{i},{j}]\", \"coefficients\": {wa[i]: 1, xb[i, j]: 1}, \"sense\": \"<=\", \"rhs\": 1})\n            constraints.append({\"name\": f\"bw[{j},{i}]\", \"coefficients\": {wb[j]: 1, xw[i, j]: -1}, \"sense\": \">=\", \"rhs\": 0})\n            constraints.append({\"name\": f\"bb[{j},{i}]\", \"coefficients\": {wb[j]: 1, xb[i, j]: 1}, \"sense\": \"<=\", \"rhs\": 1})\n\n    for s in S:\n        for i in I:\n            for j in I:\n                if ord_i[j] - ord_i[i] == sh[s]:\n                    constraints.append({\"name\": f\"cw[{s},{i}]\", \"coefficients\": {wc[s]: 1, xw[i, j]: -1}, \"sense\": \">=\", \"rhs\": 0})\n                    constraints.append({\"name\": f\"cb[{s},{i}]\", \"coefficients\": {wc[s]: 1, xb[i, j]: 1}, \"sense\": \"<=\", \"rhs\": 1})\n                if ord_i[i] + ord_i[j] == n + 1 + sh[s]:\n                    constraints.append({\"name\": f\"dw[{s},{i}]\", \"coefficients\": {wd[s]: 1, xw[i, j]: -1}, \"sense\": \">=\", \"rhs\": 0})\n                    constraints.append({\"name\": f\"db[{s},{i}]\", \"coefficients\": {wd[s]: 1, xb[i, j]: 1}, \"sense\": \"<=\", \"rhs\": 1})\n\n    ew_coef = {xw[i, j]: -1 for i in I for j in I}\n    ew_coef[\"tot\"] = 1\n    constraints.append({\"name\": \"ew\", \"coefficients\": ew_coef, \"sense\": \"=\", \"rhs\": 0})\n\n    eb_coef = {xb[i, j]: -1 for i in I for j in I}\n    eb_coef[\"tot\"] = 1\n    constraints.append({\"name\": \"eb\", \"coefficients\": eb_coef, \"sense\": \"=\", \"rhs\": 0})\n\n    for r in fixed:\n        vname = xw[r[\"row\"], r[\"col\"]] if r[\"army\"] == \"white\" else xb[r[\"row\"], r[\"col\"]]\n        constraints.append({\"name\": f\"fix[{r['army']},{r['row']},{r['col']}]\", \"coefficients\": {vname: 1}, \"sense\": \"=\", \"rhs\": 1})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": {\"tot\": 1}, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "Two equal-sized armies of queens — one white and one black — are to be placed on a square chessboard so that they peacefully coexist: no queen from one army may attack any queen from the opposing army. Two opposing queens attack each other whenever they share the same row, the same column, the same forward diagonal, or the same backward diagonal. Queens belonging to the same army do not attack or obstruct one another, and row/column separation automatically prevents two opposing queens from occupying the same square.\n\nTo formulate the non-attack condition tightly, binary line-ownership indicators are introduced for every row, every column, every interior forward diagonal, and every interior backward diagonal (corner diagonals of length one contain only a single square, which is already governed by its row and column). With board lines ordered from 1 to |I| and interior diagonals ordered from 1 to |S| = 2|I| − 3, the k-th interior diagonal has shift sh_s = ord(s) − |I| + 1:\n- interior forward diagonal s consists of all squares (i, j) whose 1-based ordinals satisfy ord(j) − ord(i) = sh_s;\n- interior backward diagonal s consists of all squares (i, j) whose 1-based ordinals satisfy ord(i) + ord(j) = |I| + 1 + sh_s.\n\nWhenever a line indicator equals 1, white queens may occupy squares on that line while black queens are forbidden from it; whenever the indicator equals 0, black queens may occupy squares on that line while white queens are forbidden from it. In addition, certain squares are pre-assigned a queen of a specified army to break board symmetry.\n\nDecide where to place the white and black queens so that both armies have the same number of queens, all pre-assigned queen placements and line-separation rules are respected, and the common size of the two armies is maximized.\n\nAvailable input files (paths relative to working directory):\n- data/board_lines.csv — ordered board row/column labels. Columns: index.\n- data/diagonals.csv — ordered interior diagonal labels (count 2|I| − 3). Columns: diagonal.\n- data/fixed_queens.csv — pre-assigned queen positions. Columns: army (white or black), row, col.\n",
+ "mathematical_model": "Sets\n- I: ordered board row and column indices, ord(i) ∈ {1, …, |I|} (data/board_lines.csv: index)\n- S: ordered interior diagonal indices, ord(s) ∈ {1, …, |S|} with |S| = 2|I| − 3 (data/diagonals.csv: diagonal)\n- F: pre-assigned queen triples (a, i, j) with a ∈ {white, black}, i, j ∈ I (data/fixed_queens.csv: army, row, col)\n\nParameters\n- sh_s = ord(s) − |I| + 1: shift of interior diagonal s, ∀ s ∈ S (derived)\n- D^+_s = {(i, j) ∈ I × I : ord(j) − ord(i) = sh_s}: squares on interior forward diagonal s, ∀ s ∈ S (derived)\n- D^-_s = {(i, j) ∈ I × I : ord(i) + ord(j) = |I| + 1 + sh_s}: squares on interior backward diagonal s, ∀ s ∈ S (derived)\n\nVariables\n- xw_ij ∈ {0, 1}: 1 if a white queen is placed on square (i, j), ∀ i ∈ I, j ∈ I\n- xb_ij ∈ {0, 1}: 1 if a black queen is placed on square (i, j), ∀ i ∈ I, j ∈ I\n- wa_i ∈ {0, 1}: 1 if row i is available to white queens (0 if available to black), ∀ i ∈ I\n- wb_j ∈ {0, 1}: 1 if column j is available to white queens (0 if available to black), ∀ j ∈ I\n- wc_s ∈ {0, 1}: 1 if interior forward diagonal s is available to white queens, ∀ s ∈ S\n- wd_s ∈ {0, 1}: 1 if interior backward diagonal s is available to white queens, ∀ s ∈ S\n- tot free, continuous: common number of queens in each army\n\nObjective\n- max tot\n\nConstraints\n- White row allowance: wa_i − xw_ij ≥ 0, ∀ i ∈ I, j ∈ I\n- Black row allowance: wa_i + xb_ij ≤ 1, ∀ i ∈ I, j ∈ I\n- White column allowance: wb_j − xw_ij ≥ 0, ∀ i ∈ I, j ∈ I\n- Black column allowance: wb_j + xb_ij ≤ 1, ∀ i ∈ I, j ∈ I\n- White forward diagonal allowance: wc_s − xw_ij ≥ 0, ∀ s ∈ S, (i, j) ∈ D^+_s\n- Black forward diagonal allowance: wc_s + xb_ij ≤ 1, ∀ s ∈ S, (i, j) ∈ D^+_s\n- White backward diagonal allowance: wd_s − xw_ij ≥ 0, ∀ s ∈ S, (i, j) ∈ D^-_s\n- Black backward diagonal allowance: wd_s + xb_ij ≤ 1, ∀ s ∈ S, (i, j) ∈ D^-_s\n- White army count: tot − Σ_{i∈I} Σ_{j∈I} xw_ij = 0\n- Black army count: tot − Σ_{i∈I} Σ_{j∈I} xb_ij = 0\n- Fixed queens: xw_ij = 1 ∀ (white, i, j) ∈ F, and xb_ij = 1 ∀ (black, i, j) ∈ F\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 75,
+    "num_constraints": 195,
+    "num_integer": 74
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3.9999999999896265,
+    "elapsed_seconds": 0.1,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3.9999999999896265,
+    "original": 4.0,
+    "abs_diff": 1.0373479852887613e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 608,
+    "model": 926,
+    "code": 1553,
+    "total": 3087
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/board_lines.csv": "544ad0eb82003400fa49e6917f1cad87953a2d1bf8dc91cc23fe9d320007d3be",
+   "data/diagonals.csv": "db150d5dea5bb8db0250fcb9ab140f7c6f3fc28c68b139afe06016991cdeac01",
+   "data/fixed_queens.csv": "dafb13e183aeff76531f557d59b081c6cfae14f67a0b275114e7759202128498"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

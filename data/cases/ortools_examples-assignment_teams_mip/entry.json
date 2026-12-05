@@ -1,0 +1,91 @@
+{
+ "case_id": "ortools_examples-assignment_teams_mip",
+ "source_dataset": "ortools_examples",
+ "source_id": "ortools/linear_solver/samples/assignment_teams_mip.py",
+ "source_url": "https://github.com/google/or-tools/blob/9c35065ebccecaebfa80bacc171439dbcb7f68e5/ortools/linear_solver/samples/assignment_teams_mip.py",
+ "source_revision": "9c35065ebccecaebfa80bacc171439dbcb7f68e5",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "Google OR-Tools 9.15.6755 pywraplp + SCIP 10.0.0 [LP: SoPlex 8.0.0]",
+  "objective": 250.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "W: workers\nT: tasks to be assigned\nK: worker teams with disjoint member subsets W_k subseteq W",
+  "parameters": "c_{w,t}: assignment cost for worker w on task t\nM_team: maximum total number of tasks assignable to any team k in K",
+  "variables": "x_{w,t} in {0,1}: binary assignment equal to 1 if worker w performs task t, for all w in W, t in T",
+  "objective": "minimize total worker-task assignment cost sum_{w in W} sum_{t in T} c_{w,t} x_{w,t}",
+  "constraints": "individual worker limit: sum_{t in T} x_{w,t} <= 1 for all w in W\nexact task coverage: sum_{w in W} x_{w,t} = 1 for all t in T\nteam workload cap: sum_{w in W_k} sum_{t in T} x_{w,t} <= M_team for all k in K"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "assignment",
+  "team capacity constraints",
+  "workload balancing",
+  "staffing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign"
+  ],
+  "verdict": "clear",
+  "note": "Small 6-worker, 4-task team-capped assignment tutorial from Google OR-Tools; shares only assignment mechanism with MIPLIB-NL assign family."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    worker_rows = read_csv(\"data/workers.csv\")\n    W = [r[\"worker\"] for r in worker_rows]\n    teams = {}\n    for r in worker_rows:\n        k = r[\"team\"]\n        if k not in teams:\n            teams[k] = []\n        teams[k].append(r[\"worker\"])\n    T = [r[\"task\"] for r in read_csv(\"data/tasks.csv\")]\n    cost = {(r[\"worker\"], r[\"task\"]): float(r[\"cost\"]) for r in read_csv(\"data/costs.csv\")}\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    team_max = params[\"team_max\"]\n\n    x = {(w, t): f\"x[{w},{t}]\" for w in W for t in T}\n    variables = [{\"name\": x[w, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for w in W for t in T]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[w, t]: cost[w, t] for w in W for t in T}, \"constant\": 0}\n    constraints = []\n    for w in W:\n        constraints.append({\"name\": f\"worker_cap[{w}]\", \"coefficients\": {x[w, t]: 1 for t in T}, \"sense\": \"<=\", \"rhs\": 1})\n    for t in T:\n        constraints.append({\"name\": f\"task_cover[{t}]\", \"coefficients\": {x[w, t]: 1 for w in W}, \"sense\": \"=\", \"rhs\": 1})\n    for k, members in teams.items():\n        constraints.append({\"name\": f\"team_cap[{k}]\", \"coefficients\": {x[w, t]: 1 for w in members for t in T}, \"sense\": \"<=\", \"rhs\": team_max})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A coordinator assigns tasks to workers partitioned into teams so as to minimize total assignment cost. Each worker belongs to a designated team and can be assigned at most one task, while every task must be assigned to exactly one worker. In addition, to balance work across teams, the total number of tasks assigned to all members of any team cannot exceed a shared per-team task limit.\n\nFind a binary worker-to-task assignment satisfying individual worker capacities, exact task coverage, and team-level task caps at minimum total assignment cost.\n\nAvailable input files:\n- data/workers.csv — one row per worker and their team membership. Columns: worker, team.\n- data/tasks.csv — one row per task. Columns: task.\n- data/costs.csv — assignment cost for each worker–task pair. Columns: worker, task, cost.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (contains team_max).\n",
+ "mathematical_model": "Sets\n- W: workers (data/workers.csv: worker)\n- T: tasks (data/tasks.csv: task)\n- K: worker teams (distinct team values in data/workers.csv: team)\n- W_k ⊆ W: subset of workers belonging to team k ∈ K (data/workers.csv: worker where team = k)\n\nParameters\n- c_{w,t}: cost of assigning worker w ∈ W to task t ∈ T (data/costs.csv: cost)\n- M_team: maximum total number of tasks assigned to any team (data/parameters.csv: team_max)\n\nVariables\n- x_{w,t} ∈ {0, 1}: 1 if worker w is assigned to task t, ∀ w ∈ W, t ∈ T\n\nObjective\n- min Σ_{w∈W} Σ_{t∈T} c_{w,t} · x_{w,t}\n\nConstraints\n- Worker capacity: Σ_{t∈T} x_{w,t} ≤ 1, ∀ w ∈ W\n- Task coverage: Σ_{w∈W} x_{w,t} = 1, ∀ t ∈ T\n- Team task limit: Σ_{w∈W_k} Σ_{t∈T} x_{w,t} ≤ M_team, ∀ k ∈ K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 24,
+    "num_constraints": 12,
+    "num_integer": 24
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 250.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 250.0,
+    "original": 250.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 242,
+    "model": 338,
+    "code": 605,
+    "total": 1185
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/costs.csv": "7bb5ec5c4bdcda8bb30e4cbcddc2a0746a7ef73984f102f711d120ac94bae2bf",
+   "data/parameters.csv": "6d78671a0d0908009ec1ef97e3efbb0d75e4217114472a293b997415d6d380bb",
+   "data/tasks.csv": "b841dab3888fd14cbd13bcc979ec521df70049b0b2106ad42439319001dd93b2",
+   "data/workers.csv": "4d1aab5de412a71b0acca60753bd99cfcebea24bd469490099a29238684b0dcd"
+  }
+ }
+}

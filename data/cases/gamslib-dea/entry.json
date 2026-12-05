@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-dea",
+ "source_dataset": "gamslib",
+ "source_id": "dea (SEQ=192)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_dea.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dyson, Thanassoulis & Boussofiane, A DEA Tutorial, Warwick Business School",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); primary primal CRS multiplier DEA LP 'deap' (with var.fx = 0 and defining objective variable eff substituted out) evaluated on selected unit 'Depot18' (solve 5 of 6 in the loop over ii = {Depot1, Depot2, Depot18}; matches final GDX objective 42.00714050179211, also verified by its CRS dual 'deadc' in solve 6).",
+  "objective": 42.00714050179211,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: organizational depots\nIS: singleton subset containing the target depot under evaluation\nJI: input metrics\nJO: output metrics",
+  "parameters": "d_{i,j}: observed input or output quantity j at depot i\nvlo: lower bound on input weights\nulo: lower bound on output weights\nnorm: weighted-input normalizing constant",
+  "variables": "v_j >= vlo continuous: multiplier weight for input j\nu_j >= ulo continuous: multiplier weight for output j",
+  "objective": "maximize target depot weighted output sum_{s in IS, j in JO} d_{s,j} u_j",
+  "constraints": "target depot weighted input normalization sum_{j in JI} d_{s,j} v_j = norm\nconstant-returns-to-scale efficiency bound sum_{j in JO} d_{i,j} u_j - sum_{j in JI} d_{i,j} v_j <= 0 for every depot i"
+ },
+ "tags": [
+  "data envelopment analysis",
+  "DEA",
+  "efficiency evaluation",
+  "fractional programming linearization",
+  "constant returns to scale",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic 20-depot Charnes-Cooper CRS Data Envelopment Analysis tutorial LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    depot_rows = read_csv(\"data/depots.csv\")\n    metric_rows = read_csv(\"data/metrics.csv\")\n    data_rows = read_csv(\"data/depot_data.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    I = [r[\"depot\"] for r in depot_rows]\n    IS = [r[\"depot\"] for r in depot_rows if r[\"is_target\"] == \"1\"]\n    JI = [r[\"metric\"] for r in metric_rows if r[\"category\"] == \"input\"]\n    JO = [r[\"metric\"] for r in metric_rows if r[\"category\"] == \"output\"]\n\n    d = {(r[\"depot\"], r[\"metric\"]): float(r[\"value\"]) for r in data_rows}\n    vlo = params[\"input_weight_lb\"]\n    ulo = params[\"output_weight_lb\"]\n    norm = params[\"normalizing_constant\"]\n\n    v = {j: f\"v[{j}]\" for j in JI}\n    u = {j: f\"u[{j}]\" for j in JO}\n\n    variables = [{\"name\": v[j], \"type\": \"continuous\", \"lb\": vlo, \"ub\": None} for j in JI]\n    variables.extend([{\"name\": u[j], \"type\": \"continuous\", \"lb\": ulo, \"ub\": None} for j in JO])\n\n    s = IS[0]\n    objective = {\n        \"sense\": \"max\",\n        \"coefficients\": {u[j]: d[s, j] for j in JO},\n        \"constant\": 0,\n    }\n\n    constraints = [\n        {\n            \"name\": f\"denom[{s}]\",\n            \"coefficients\": {v[j]: d[s, j] for j in JI},\n            \"sense\": \"=\",\n            \"rhs\": norm,\n        }\n    ]\n    for i in I:\n        coeffs = {u[j]: d[i, j] for j in JO}\n        coeffs.update({v[j]: -d[i, j] for j in JI})\n        constraints.append({\n            \"name\": f\"lime[{i}]\",\n            \"coefficients\": coeffs,\n            \"sense\": \"<=\",\n            \"rhs\": 0.0,\n        })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An organization evaluates the relative operational efficiency of a designated target depot against a peer group of depots using constant-returns-to-scale Data Envelopment Analysis (DEA). Each depot consumes multiple resource inputs and generates multiple service outputs, making single-ratio comparison inadequate.\n\nTo evaluate the designated target depot, continuous multiplier weights must be chosen for every input metric and every output metric. Each input weight must be at least the specified minimum input weight, and each output weight must be at least the specified minimum output weight. To linearize the fractional efficiency ratio, the weighted sum of inputs of the target depot is fixed equal to a normalizing constant. Under the chosen weights, no depot in the entire peer group (including the target depot itself) may have a weighted sum of outputs exceeding its weighted sum of inputs.\n\nDetermine the input and output weights that maximize the target depot's normalized efficiency score, measured by its weighted sum of outputs.\n\nAvailable input files (paths relative to working directory):\n- data/depots.csv — one row per organizational depot. Columns: depot, is_target (1 for the selected depot being evaluated, 0 otherwise).\n- data/metrics.csv — input and output performance metrics. Columns: metric, category ('input' or 'output').\n- data/depot_data.csv — observed input and output levels for each depot. Columns: depot, metric, value.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains input_weight_lb, output_weight_lb, normalizing_constant.\n",
+ "mathematical_model": "Sets\n- I: organizational depots (data/depots.csv: depot)\n- IS ⊆ I: singleton set containing the selected target depot, IS = {i ∈ I : is_target_i = 1} (data/depots.csv: is_target)\n- JI: input metrics, where category = 'input' (data/metrics.csv: metric, category)\n- JO: output metrics, where category = 'output' (data/metrics.csv: metric, category)\n\nParameters\n- d_{i,j}: observed level of metric j at depot i (depot_data.csv: value)\n- vlo: minimum permissible input weight (parameters.csv: input_weight_lb)\n- ulo: minimum permissible output weight (parameters.csv: output_weight_lb)\n- norm: normalizing constant for the target depot's weighted input (parameters.csv: normalizing_constant)\n\nVariables\n- v_j ≥ vlo, continuous: multiplier weight assigned to input metric j, ∀ j ∈ JI\n- u_j ≥ ulo, continuous: multiplier weight assigned to output metric j, ∀ j ∈ JO\n\nObjective\n- max Σ_{s∈IS} Σ_{j∈JO} d_{s,j} · u_j\n\nConstraints\n- Target input normalization: Σ_{j∈JI} d_{s,j} · v_j = norm, ∀ s ∈ IS\n- Peer efficiency bound (constant returns to scale): Σ_{j∈JO} d_{i,j} · u_j − Σ_{j∈JI} d_{i,j} · v_j ≤ 0, ∀ i ∈ I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 5,
+    "num_constraints": 21,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 42.007140501792115,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 42.007140501792115,
+    "original": 42.00714050179211,
+    "abs_diff": 7.105427357601002e-15
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 404,
+    "model": 422,
+    "code": 677,
+    "total": 1503
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/depot_data.csv": "6aa5716d5431bcd1d8c14b069a5c0506fd830c1e8d23150473d4299344818971",
+   "data/depots.csv": "91b86bc26aafad81c6ec845f20b1d8f5966031369dc4a1896cd495d8bb33d572",
+   "data/metrics.csv": "163d85ef8c5397c45eee8add837cf27d043bb81f1d42e22221b61a7c1dd26133",
+   "data/parameters.csv": "0fc9feed4a70c19b2e27fb184e9ed5eb782eb1bc6fd30c3d57b353a2dc75f07a"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

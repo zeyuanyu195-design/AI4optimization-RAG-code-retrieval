@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-CVaR",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/CVaR/CVaR.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/main/models/CVaR/CVaR.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license; LP model MinCVaR (Consiglio, Nielsen & Zenios 2008, Section 5.5, WorldIndices.gdx) with LossFlag=2 and TargetIndex_l=1.01, evaluated at midpoint frontier step 10 of 20 (MU_TARGET = MIN_MU + 10 * (MAX_MU - MIN_MU) / 20)",
+  "objective": 1.857521508217303,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: candidate world financial index assets\nL: discrete historical return scenarios",
+  "parameters": "B: nominal monetary investment budget\nalpha: tail confidence level in (0, 1)\nphi: loss definition selector (1 nominal budget, 2 target benchmark index, 3 portfolio mean)\nT_l: target benchmark gross return in scenario l\nr_{i,l}: scenario return rate of asset i in scenario l, giving gross payoff P_{i,l} = 1 + r_{i,l}, uniform probability p_l = 1/|L|, expected gross payoff EP_i = sum_{l in L} p_l P_{i,l}, and frontier target return mu_target",
+  "variables": "x_i >= 0 continuous: monetary holdings invested in asset i for all i in I\nVaRDev_l >= 0 continuous: excess portfolio loss above VaR in scenario l for all l in L\nVaR free continuous: Value-at-Risk threshold\nLosses_l free continuous: scenario portfolio shortfall loss for all l in L",
+  "objective": "minimize Conditional Value-at-Risk VaR + (1 / (1 - alpha)) * sum_{l in L} p_l * VaRDev_l",
+  "constraints": "budget balance: sum_{i in I} x_i = B\nexpected gross return floor: sum_{i in I} EP_i * x_i >= mu_target * B\nscenario benchmark shortfall loss definition: Losses_l + sum_{i in I} P_{i,l} * x_i = T_l * B (when phi = 2) for all l in L\ntail loss excess bound: VaRDev_l - Losses_l + VaR >= 0 for all l in L"
+ },
+ "tags": [
+  "portfolio optimization",
+  "conditional value at risk",
+  "CVaR",
+  "benchmark tracking",
+  "stochastic programming",
+  "finance",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) Rockafellar-Uryasev CVaR portfolio LP on WorldIndices.gdx; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    I = [r[\"asset\"] for r in read_csv(\"data/assets.csv\")]\n    sc_rows = read_csv(\"data/scenarios.csv\")\n    L = [r[\"scenario\"] for r in sc_rows]\n    t_idx = {r[\"scenario\"]: float(r[\"target_index\"]) for r in sc_rows}\n    ret = {(r[\"asset\"], r[\"scenario\"]): float(r[\"return_rate\"]) for r in read_csv(\"data/asset_returns.csv\")}\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    B, alpha = par[\"budget\"], par[\"alpha\"]\n    flag = int(round(par[\"loss_flag\"]))\n    pr = 1.0 / len(L)\n    P = {(i, l): 1.0 + ret.get((i, l), 0.0) for i in I for l in L}\n    EP = {i: sum(pr * P[i, l] for l in L) for i in I}\n    mu_min, mu_max = min(EP.values()), max(EP.values())\n    mu_target = mu_min + par[\"frontier_step\"] * (mu_max - mu_min) / par[\"frontier_intervals\"]\n\n    x = {i: f\"x[{i}]\" for i in I}\n    vd = {l: f\"VaRDev[{l}]\" for l in L}\n    ls = {l: f\"Losses[{l}]\" for l in L}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    variables += [{\"name\": vd[l], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for l in L]\n    variables.append({\"name\": \"VaR\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n    variables += [{\"name\": ls[l], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for l in L]\n\n    obj_coeff = {\"VaR\": 1.0}\n    scale = pr / (1.0 - alpha)\n    for l in L:\n        obj_coeff[vd[l]] = scale\n\n    constraints = [\n        {\"name\": \"BudgetCon\", \"coefficients\": {x[i]: 1.0 for i in I}, \"sense\": \"=\", \"rhs\": B},\n        {\"name\": \"ReturnCon\", \"coefficients\": {x[i]: EP[i] for i in I}, \"sense\": \">=\", \"rhs\": mu_target * B},\n    ]\n    for l in L:\n        if flag == 1:\n            co = {ls[l]: 1.0, **{x[i]: P[i, l] for i in I}}\n            rhs = B\n        elif flag == 2:\n            co = {ls[l]: 1.0, **{x[i]: P[i, l] for i in I}}\n            rhs = t_idx[l] * B\n        else:\n            co = {ls[l]: 1.0, **{x[i]: P[i, l] - EP[i] for i in I}}\n            rhs = 0.0\n        constraints.append({\"name\": f\"LossDef[{l}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": rhs})\n        constraints.append({\"name\": f\"VaRDevCon[{l}]\", \"coefficients\": {vd[l]: 1.0, ls[l]: -1.0, \"VaR\": 1.0}, \"sense\": \">=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj_coeff, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An asset manager constructs a single-period investment portfolio across a universe of financial indices evaluated over equally weighted discrete return scenarios. The total monetary holdings allocated across all assets (measured in monetary units rather than proportions, with no short selling) must equal the nominal investment budget, and the expected end-of-period portfolio value must reach at least the target portfolio gross return multiple of the budget.\n\nFor each asset and scenario, the gross payoff per monetary unit invested equals 1 plus the scenario return rate, and each scenario occurs with uniform probability equal to the reciprocal of the number of scenarios. An asset's expected gross payoff is the probability-weighted sum of its scenario gross payoffs. Across the asset universe, the minimum and maximum expected gross payoffs define the span of achievable expected returns; dividing this span by the configured number of frontier intervals yields the return step size, and the target gross return equals the minimum expected gross payoff plus the selected frontier step index multiplied by that step size.\n\nPortfolio loss in each scenario is determined according to the configured loss flag mode: mode 1 measures shortfall of end-of-period portfolio value below the nominal budget; mode 2 measures shortfall below the scenario target benchmark index multiplied by the budget; and mode 3 measures shortfall below the portfolio's own expected end-of-period value. Using the linear Rockafellar-Uryasev representation at the specified confidence level alpha, a free Value-at-Risk threshold variable and nonnegative scenario excess-loss deviation variables bound the tail losses above Value-at-Risk.\n\nDetermine the nonnegative monetary allocation to each asset that minimizes Conditional Value-at-Risk (VaR plus expected excess loss divided by one minus alpha).\n\nAvailable input files (paths relative to working directory):\n- data/assets.csv — candidate financial index assets. Columns: asset.\n- data/scenarios.csv — discrete historical return scenarios and benchmark gross return targets. Columns: scenario, target_index.\n- data/asset_returns.csv — scenario return rates for each asset. Columns: asset, scenario, return_rate.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains budget, alpha, loss_flag, frontier_intervals, frontier_step.\n",
+ "mathematical_model": "Sets\n- I: candidate financial assets (data/assets.csv: asset)\n- L: discrete return scenarios (data/scenarios.csv: scenario)\n\nParameters\n- B: nominal investment budget (data/parameters.csv: budget)\n- α: tail confidence level in (0, 1) (data/parameters.csv: alpha)\n- φ ∈ {1, 2, 3}: loss definition mode selector (data/parameters.csv: loss_flag)\n- K: number of efficient-frontier intervals (data/parameters.csv: frontier_intervals)\n- s: selected frontier step index (data/parameters.csv: frontier_step)\n- T_l: target benchmark gross return in scenario l (data/scenarios.csv: target_index)\n- r_{i,l}: net return rate of asset i in scenario l (data/asset_returns.csv: return_rate)\n- p_l = 1 / |L|: uniform probability of scenario l, ∀ l ∈ L\n- P_{i,l} = 1 + r_{i,l}: gross payoff per unit invested in asset i under scenario l, ∀ i ∈ I, l ∈ L\n- EP_i = Σ_{l∈L} p_l · P_{i,l}: expected gross payoff of asset i, ∀ i ∈ I\n- μ_min = min_{i∈I} EP_i, μ_max = max_{i∈I} EP_i, μ_target = μ_min + s · (μ_max − μ_min) / K: target portfolio gross return\n\nVariables\n- x_i ≥ 0, continuous: monetary amount invested in asset i, ∀ i ∈ I\n- VaRDev_l ≥ 0, continuous: excess loss above VaR in scenario l, ∀ l ∈ L\n- VaR ∈ ℝ, continuous: Value-at-Risk threshold\n- Losses_l ∈ ℝ, continuous: portfolio loss in scenario l, ∀ l ∈ L\n\nObjective\n- min VaR + (1 / (1 − α)) · Σ_{l∈L} p_l · VaRDev_l\n\nConstraints\n- Budget allocation (BudgetCon): Σ_{i∈I} x_i = B\n- Target expected return (ReturnCon): Σ_{i∈I} EP_i · x_i ≥ μ_target · B\n- Scenario loss definition (LossDef), ∀ l ∈ L:\n  - if φ = 1: Losses_l + Σ_{i∈I} P_{i,l} · x_i = B\n  - if φ = 2: Losses_l + Σ_{i∈I} P_{i,l} · x_i = T_l · B\n  - if φ = 3: Losses_l − Σ_{i∈I} (EP_i − P_{i,l}) · x_i = 0\n- VaR excess deviation bound (VaRDevCon): VaRDev_l − Losses_l + VaR ≥ 0, ∀ l ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 323,
+    "num_constraints": 310,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1.857521508216891,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1.857521508216891,
+    "original": 1.857521508217303,
+    "abs_diff": 4.121147867408581e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 565,
+    "model": 736,
+    "code": 1053,
+    "total": 2354
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/asset_returns.csv": "f138b73ceb9ca1399115fbe3f57bca76aab59accd27727e1973e71b3103fe221",
+   "data/assets.csv": "513c0ac90a0b488c58e5c0f8c61280c361485a70d12de0c5bb5bbdddf67d37d1",
+   "data/parameters.csv": "2841d92f148f69a9810dd5ee26ed30278c84cbe127d475344070d20e2d6fc673",
+   "data/scenarios.csv": "f5691c4c790051b3951ed9ef07f1bd882ed69992808527cdf26e5ab5538efb20"
+  }
+ }
+}

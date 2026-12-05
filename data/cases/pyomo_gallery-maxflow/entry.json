@@ -1,0 +1,87 @@
+{
+ "case_id": "pyomo_gallery-maxflow",
+ "source_dataset": "pyomo_gallery",
+ "source_id": "maxflow/maxflow.py + maxflow.dat",
+ "source_url": "https://github.com/Pyomo/PyomoGallery/tree/master/maxflow",
+ "source_revision": "git 0c00b58439b6465cb30b9bf806519b1ade228ecc",
+ "license": "BSD-3-Clause (PyomoGallery LICENSE.md, Copyright NTESS/Sandia); reference: Schrijver, Mathematical Programming 91(3), 2002",
+ "original": {
+  "tool": "pyomo AbstractModel + appsi_highs (original/run_original.py); matches gallery results.yml objective 14.0",
+  "objective": 14.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "LP",
+  "note": "7-node, 11-arc Zoo-to-Home maximum flow LP; arc capacity upper bounds are kept as explicit linear constraints matching maxflow.py"
+ },
+ "five_elements": {
+  "sets": "N: transit network nodes with designated source s (Zoo), sink t (Home), and intermediate transshipment subset N_T = N \\ {s, t}\nA: directed capacitated transit links (i, j)",
+  "parameters": "c_ij: maximum flow capacity on directed arc (i, j)",
+  "variables": "f_ij >= 0 continuous: flow routed over directed arc (i, j), for all (i, j) in A",
+  "objective": "maximize total flow arriving at the sink node sum_{(i,j) in A : j = t} f_ij",
+  "constraints": "arc capacity limits: f_ij <= c_ij for all (i, j) in A\nflow conservation at intermediate nodes: sum_{(i,k) in A} f_ik - sum_{(k,j) in A} f_kj = 0 for all k in N_T"
+ },
+ "tags": [
+  "maximum flow",
+  "network flow",
+  "public transit",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic 7-node 11-arc max-flow LP from PyomoGallery; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    node_rows = read_csv(\"data/nodes.csv\")\n    arc_rows = read_csv(\"data/arcs.csv\")\n\n    N = [r[\"node\"] for r in node_rows]\n    src = [r[\"node\"] for r in node_rows if r[\"role\"] == \"source\"][0]\n    snk = [r[\"node\"] for r in node_rows if r[\"role\"] == \"sink\"][0]\n    A = [(r[\"start_node\"], r[\"end_node\"]) for r in arc_rows]\n    cap = {(r[\"start_node\"], r[\"end_node\"]): float(r[\"capacity\"]) for r in arc_rows}\n    f = {e: f\"f[{e[0]},{e[1]}]\" for e in A}\n\n    variables = [{\"name\": f[e], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for e in A]\n    objective = {\"sense\": \"max\", \"coefficients\": {f[(i, j)]: 1 for (i, j) in A if j == snk}, \"constant\": 0}\n\n    constraints = []\n    for (i, j) in A:\n        constraints.append({\"name\": f\"limit[{i},{j}]\", \"coefficients\": {f[(i, j)]: 1}, \"sense\": \"<=\", \"rhs\": cap[(i, j)]})\n\n    for k in N:\n        if k != src and k != snk:\n            coefs = {}\n            for (i, j) in A:\n                if j == k:\n                    coefs[f[(i, j)]] = 1\n                elif i == k:\n                    coefs[f[(i, j)]] = -1\n            constraints.append({\"name\": f\"flow[{k}]\", \"coefficients\": coefs, \"sense\": \"=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A municipal transit planner wants to determine the maximum number of passenger groups that can travel through a directed public transit network from a designated origin station to a designated residential destination district during evening peak hours. Intermediate stations act purely as transfer points: every passenger group entering an intermediate station must also depart from it. Each directed transit link has a nonnegative upper capacity limiting the flow it can carry, and route flows may take nonnegative continuous values.\n\nChoose the nonnegative flow on every directed transit link so that no link exceeds its capacity, flow conservation holds at every intermediate transfer station, and the total flow arriving at the destination sink node is maximized.\n\nAvailable input files (paths relative to working directory):\n- data/nodes.csv — one row per transit node. Columns: node, role (source, sink, or transshipment).\n- data/arcs.csv — one row per directed transit link. Columns: start_node, end_node, capacity (maximum flow across the link).\n",
+ "mathematical_model": "Sets\n- N: network nodes (data/nodes.csv: node), containing a unique source s (role = source), sink t (role = sink), and intermediate transshipment subset N_T = N ∖ {s, t}\n- A ⊆ N × N: directed arcs (data/arcs.csv: start_node, end_node)\n\nParameters\n- c_ij: flow capacity of directed arc (i,j) (data/arcs.csv: capacity)\n\nVariables\n- f_ij ≥ 0, continuous: flow sent across directed arc (i,j), ∀ (i,j) ∈ A\n\nObjective\n- max Σ_{(i,j)∈A : j = t} f_ij\n\nConstraints\n- Arc capacity: f_ij ≤ c_ij, ∀ (i,j) ∈ A\n- Flow conservation: Σ_{(i,k)∈A} f_ik − Σ_{(k,j)∈A} f_kj = 0, ∀ k ∈ N_T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 11,
+    "num_constraints": 16,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 14.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 14.0,
+    "original": 14.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 247,
+    "model": 254,
+    "code": 568,
+    "total": 1069
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arcs.csv": "dac5e53eec303712d6fcaaf730d79f09d40612cc712e0352a84e17d0a8ddc8c5",
+   "data/nodes.csv": "3157360a9bde5aa5f0760e9a6066878114fbf6a482562a753a1403d9fd61d65e"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

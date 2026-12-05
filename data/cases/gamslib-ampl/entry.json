@@ -1,0 +1,91 @@
+{
+ "case_id": "gamslib-ampl",
+ "source_dataset": "gamslib",
+ "source_id": "ampl (SEQ=74)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_ampl.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Fourer, Gay & Kernighan (1987)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model 'ampl' (with defining objective variable profit substituted out and inactive terminal x(p,'5') omitted as in GAMS generation).",
+  "objective": 79.34129244444443,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "P: metal fastener products\nR: raw materials\nTL: extended horizon periods with active production subset T and terminal period",
+  "parameters": "b_r: upper bound on initial raw-material stock\nd_r: per-period raw-material storage cost\nf_r: terminal raw-material residual value\na_{r,p}: raw material r consumed per unit of product p\nc_{p,t}: unit profit of product p in period t\nm: per-period total production capacity",
+  "variables": "x_{p,t} >= 0 continuous: production of product p in active period t\ns_{r,tau} >= 0 continuous (bounded above by b_r at the first period): beginning-of-period stock of raw material r",
+  "objective": "maximize total production profit minus active-period raw-material storage costs plus terminal residual value sum_{p,t} c_{p,t} x_{p,t} - sum_{r,t in T} d_r s_{r,t} + sum_r f_r s_{r,last}",
+  "constraints": "per-period total production capacity sum_p x_{p,t} <= m\nintertemporal raw-material depletion balance s_{r,t+1} = s_{r,t} - sum_p a_{r,p} x_{p,t}"
+ },
+ "tags": [
+  "multi-period production planning",
+  "raw material depletion",
+  "inventory storage",
+  "salvage value",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Fourer, Gay & Kernighan (1987) 4-period fastener production and raw-material inventory LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    prod_rows = read_csv(\"data/products.csv\")\n    raw_rows = read_csv(\"data/raw_materials.csv\")\n    per_rows = read_csv(\"data/periods.csv\")\n    inp_rows = read_csv(\"data/material_inputs.csv\")\n    prof_rows = read_csv(\"data/unit_profits.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    P = [r[\"product\"] for r in prod_rows]\n    R = [r[\"raw_material\"] for r in raw_rows]\n    TL = [r[\"period\"] for r in per_rows]\n    T = [r[\"period\"] for r in per_rows if r[\"is_production_period\"] == \"1\"]\n\n    b = {r[\"raw_material\"]: float(r[\"initial_stock\"]) for r in raw_rows}\n    d = {r[\"raw_material\"]: float(r[\"storage_cost\"]) for r in raw_rows}\n    f = {r[\"raw_material\"]: float(r[\"residual_value\"]) for r in raw_rows}\n    a = {(r[\"raw_material\"], r[\"product\"]): float(r[\"input_per_unit\"]) for r in inp_rows}\n    c = {(r[\"product\"], r[\"period\"]): float(r[\"unit_profit\"]) for r in prof_rows}\n    m = params[\"max_production\"]\n\n    t_first = TL[0]\n    t_last = TL[-1]\n\n    x = {(p, t): f\"x[{p},{t}]\" for p in P for t in T}\n    s = {(r, tau): f\"s[{r},{tau}]\" for r in R for tau in TL}\n\n    variables = [{\"name\": x[p, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P for t in T]\n    for r in R:\n        for tau in TL:\n            ub = b[r] if tau == t_first else None\n            variables.append({\"name\": s[r, tau], \"type\": \"continuous\", \"lb\": 0, \"ub\": ub})\n\n    obj_coeffs = {x[p, t]: c[p, t] for p in P for t in T}\n    for r in R:\n        for t in T:\n            obj_coeffs[s[r, t]] = -d[r]\n        obj_coeffs[s[r, t_last]] = f[r]\n\n    objective = {\"sense\": \"max\", \"coefficients\": obj_coeffs, \"constant\": 0}\n\n    constraints = []\n    for t in T:\n        constraints.append({\n            \"name\": f\"limit[{t}]\",\n            \"coefficients\": {x[p, t]: 1.0 for p in P},\n            \"sense\": \"<=\",\n            \"rhs\": m,\n        })\n    for r in R:\n        for t, next_t in zip(TL[:-1], TL[1:]):\n            coeffs = {x[p, t]: a[r, p] for p in P}\n            coeffs[s[r, t]] = -1.0\n            coeffs[s[r, next_t]] = 1.0\n            constraints.append({\n                \"name\": f\"balance[{r},{next_t}]\",\n                \"coefficients\": coeffs,\n                \"sense\": \"=\",\n                \"rhs\": 0.0,\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A hardware manufacturer produces several types of metal fasteners from stocked raw materials over an extended multi-period horizon consisting of active production periods followed by a terminal post-production period. No external raw-material deliveries occur during the horizon; instead, the beginning-of-period storage of each raw material in the first period may be set to any nonnegative amount up to its available initial stock limit.\n\nIn each active production period, the total quantity of all products manufactured combined cannot exceed a per-period maximum production capacity. Producing one unit of a product consumes fixed amounts of each raw material, so the beginning-of-period raw-material stock in the next period equals the beginning-of-period stock in the current period minus total raw-material consumption across all products manufactured in the current period. Raw-material stocks carried at the beginning of every active production period incur a per-unit storage cost, whereas leftover raw-material stocks at the beginning of the terminal period earn (or incur, if negative) a per-unit residual value. All production and storage levels are nonnegative continuous decisions.\n\nChoose period production levels and beginning-of-period raw-material stocks to maximize total net profit (production profit minus active-period storage costs plus terminal-period residual value).\n\nAvailable input files (paths relative to working directory):\n- data/products.csv — one row per manufactured product. Columns: product.\n- data/raw_materials.csv — raw-material stock limits, per-period storage costs, and terminal residual values. Columns: raw_material, initial_stock, storage_cost, residual_value.\n- data/periods.csv — ordered extended horizon periods. Columns: period, is_production_period (1 for active production periods, 0 for the terminal period).\n- data/material_inputs.csv — raw-material consumption per unit of product manufactured. Columns: raw_material, product, input_per_unit.\n- data/unit_profits.csv — unit profit earned per product in each active production period. Columns: product, period, unit_profit.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_production.\n",
+ "mathematical_model": "Sets\n- P: manufactured products (data/products.csv: product)\n- R: raw materials (data/raw_materials.csv: raw_material)\n- TL = {τ_1, …, τ_{|TL|}}: ordered extended periods, with τ_first = τ_1, τ_last = τ_{|TL|}, and succ(τ) denoting the immediate successor of τ (data/periods.csv: period)\n- T ⊂ TL: active production periods, where is_production_period = 1 (data/periods.csv: period, is_production_period)\n\nParameters\n- b_r: maximum initial stock of raw material r at the beginning of τ_first (raw_materials.csv: initial_stock)\n- d_r: storage cost per unit of raw material r at the beginning of each active period t ∈ T (raw_materials.csv: storage_cost)\n- f_r: terminal residual value per unit of raw material r at τ_last (raw_materials.csv: residual_value)\n- a_{r,p}: units of raw material r required per unit of product p (material_inputs.csv: input_per_unit)\n- c_{p,t}: unit profit from producing product p in period t ∈ T (unit_profits.csv: unit_profit)\n- m: maximum total production per active period (parameters.csv: max_production)\n\nVariables\n- x_{p,t} ≥ 0, continuous: production quantity of product p in active period t, ∀ p ∈ P, t ∈ T\n- 0 ≤ s_{r,τ_first} ≤ b_r, continuous: initial stock of raw material r placed in storage at the start of τ_first, ∀ r ∈ R\n- s_{r,τ} ≥ 0, continuous: stock of raw material r in storage at the start of period τ, ∀ r ∈ R, τ ∈ TL \\ {τ_first}\n\nObjective\n- max Σ_{p∈P} Σ_{t∈T} c_{p,t} · x_{p,t} − Σ_{r∈R} Σ_{t∈T} d_r · s_{r,t} + Σ_{r∈R} f_r · s_{r,τ_last}\n\nConstraints\n- Production capacity: Σ_{p∈P} x_{p,t} ≤ m, ∀ t ∈ T\n- Raw-material inventory balance: s_{r,succ(t)} − s_{r,t} + Σ_{p∈P} a_{r,p} · x_{p,t} = 0, ∀ r ∈ R, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 22,
+    "num_constraints": 12,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 79.34129244444443,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 79.34129244444443,
+    "original": 79.34129244444443,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 523,
+    "model": 663,
+    "code": 978,
+    "total": 2164
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/material_inputs.csv": "fb81484c2e95c4430520d941f25894562d143357047ca295a22411234af4c07f",
+   "data/parameters.csv": "b64b02dfe690c3880f4c3e2d3c7ce32f023265c9241b27750028c95fb49b98f4",
+   "data/periods.csv": "dc6b5dec01f2076e86678ef8caea23ac3f0e86f909c02511a42ca7afee6dbd9f",
+   "data/products.csv": "c9b636d9a5e4cd69578a17e5082f8581b4865c74ba9639d1efd0837a06c99f77",
+   "data/raw_materials.csv": "17c9ea61250695679b868a46f99e3b37237501f290f005f2bb9c380dd929c45d",
+   "data/unit_profits.csv": "4a0bd60cad133176518bc03731f0579c85b8551181e0f14393d6bc00d43467bb"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -9,7 +9,7 @@ from elements import FIELDS, WEIGHTS, VERSION, normalized_elements
 from family_view import GRANULARITY_VERSION
 from embeddings import CHUNK_TOKENS, encode_fields
 
-INDEX = rt.ROOT / 'index_five_elements'
+INDEX = rt.ROOT.parent / 'data/index_five_elements'
 STOP = set('the a an of to in and or is are be for with this that as by from on it its at which should can each all num'.split())
 
 

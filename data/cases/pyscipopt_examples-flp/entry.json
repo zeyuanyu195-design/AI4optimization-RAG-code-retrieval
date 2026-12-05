@@ -1,0 +1,90 @@
+{
+ "case_id": "pyscipopt_examples-flp",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/flp.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/flp.py",
+ "source_revision": "git 0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP), example script run unchanged",
+  "objective": 5610.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: customer demand points\nJ: candidate facility locations",
+  "parameters": "d_i: demand of customer i for all i in I\nM_j: supply capacity of candidate facility j for all j in J\nf_j: fixed cost of opening facility j for all j in J\nc_ij: unit transportation cost from facility j to customer i for all i in I, j in J",
+  "variables": "y_j in {0, 1} binary: 1 if candidate facility j is opened, for all j in J\nx_ij >= 0 continuous: shipment quantity from facility j to customer i, for all i in I, j in J",
+  "objective": "minimize total fixed facility opening and variable transportation cost sum_{j in J} f_j * y_j + sum_{i in I} sum_{j in J} c_ij * x_ij",
+  "constraints": "sum_{j in J} x_ij = d_i for all i in I: satisfy every customer's full demand\nsum_{i in I} x_ij <= M_j * y_j for all j in J: total outbound shipments from each facility cannot exceed opened capacity\nx_ij <= d_i * y_j for all i in I, j in J: tightened customer-demand upper bound when facility j is open"
+ },
+ "tags": [
+  "capacitated facility location",
+  "fixed-charge network design",
+  "supply chain",
+  "disaggregated linking constraints",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyc"
+  ],
+  "verdict": "clear",
+  "note": "Pedroso & Kubo (2012) 5-customer by 3-facility capacitated facility location tutorial; shares mechanism with Beasley CFLP instances (beasleyC*) but is not the origin of any MIPLIB-NL family"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    cust = read_csv(\"data/customers.csv\")\n    fac = read_csv(\"data/facilities.csv\")\n    sc = read_csv(\"data/shipping_costs.csv\")\n\n    I = [r[\"customer\"] for r in cust]\n    J = [r[\"facility\"] for r in fac]\n    d = {r[\"customer\"]: float(r[\"demand\"]) for r in cust}\n    M = {r[\"facility\"]: float(r[\"capacity\"]) for r in fac}\n    f = {r[\"facility\"]: float(r[\"fixed_cost\"]) for r in fac}\n    c = {(r[\"customer\"], r[\"facility\"]): float(r[\"unit_cost\"]) for r in sc}\n\n    y = {j: f\"y[{j}]\" for j in J}\n    x = {(i, j): f\"x[{i},{j}]\" for i in I for j in J}\n\n    variables = [{\"name\": y[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J]\n    variables += [{\"name\": x[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I for j in J]\n\n    obj = {y[j]: f[j] for j in J}\n    for i in I:\n        for j in J:\n            obj[x[i, j]] = c[i, j]\n    objective = {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}\n\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"dem[{i}]\", \"coefficients\": {x[i, j]: 1 for j in J}, \"sense\": \"=\", \"rhs\": d[i]})\n    for j in J:\n        co = {x[i, j]: 1 for i in I}\n        co[y[j]] = -M[j]\n        constraints.append({\"name\": f\"cap[{j}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0})\n    for i in I:\n        for j in J:\n            constraints.append({\"name\": f\"strong[{i},{j}]\", \"coefficients\": {x[i, j]: 1, y[j]: -d[i]}, \"sense\": \"<=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A distribution planner must select which candidate facilities to open and how much product to ship from each opened facility to a set of regional customer demand points. Each customer has a known demand that must be satisfied in full, and shipments from multiple opened facilities may be split continuously to serve a customer.\n\nOpening a candidate facility incurs a site-specific fixed operating cost and provides a finite supply capacity; an unopened facility cannot ship any quantity. Shipping each unit of product from a facility to a customer incurs a pair-specific unit transportation cost, and the total quantity shipped out of any opened facility cannot exceed its capacity.\n\nDetermine which facilities to open and the shipment quantities from each facility to each customer so that all customer demands and facility capacity limits are respected at minimum combined fixed facility and transportation cost.\n\nAvailable input files (paths relative to working directory):\n- data/customers.csv — customer demand points. Columns: customer, demand.\n- data/facilities.csv — candidate facilities with supply capacities and fixed opening costs. Columns: facility, capacity, fixed_cost.\n- data/shipping_costs.csv — unit transportation cost for each customer–facility pair. Columns: customer, facility, unit_cost.\n",
+ "mathematical_model": "Sets\n- I: customers (data/customers.csv: customer)\n- J: candidate facilities (data/facilities.csv: facility)\n\nParameters\n- d_i: demand of customer i, \\forall i \\in I (data/customers.csv: demand)\n- M_j: supply capacity of facility j, \\forall j \\in J (data/facilities.csv: capacity)\n- f_j: fixed cost of opening facility j, \\forall j \\in J (data/facilities.csv: fixed_cost)\n- c_{ij}: unit shipping cost from facility j to customer i, \\forall i \\in I,\\; j \\in J (data/shipping_costs.csv: unit_cost)\n\nVariables\n- y_j \\in \\{0, 1\\}, binary: 1 if facility j is opened, \\forall j \\in J\n- x_{ij} \\ge 0, continuous: quantity shipped from facility j to customer i, \\forall i \\in I,\\; j \\in J\n\nObjective\n- \\min \\sum_{j \\in J} f_j \\cdot y_j + \\sum_{i \\in I} \\sum_{j \\in J} c_{ij} \\cdot x_{ij}\n\nConstraints\n- Customer demand satisfaction: \\sum_{j \\in J} x_{ij} = d_i, \\forall i \\in I\n- Facility capacity limit: \\sum_{i \\in I} x_{ij} \\le M_j \\cdot y_j, \\forall j \\in J\n- Disaggregated customer–facility linking: x_{ij} \\le d_i \\cdot y_j, \\forall i \\in I,\\; j \\in J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 18,
+    "num_constraints": 23,
+    "num_integer": 3
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 5610.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 5610.0,
+    "original": 5610.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 282,
+    "model": 461,
+    "code": 693,
+    "total": 1436
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/customers.csv": "2c3ba29479ffc18f2f4f7adda0861e5e951a9adbb5213d3aeaa163da2d45bdd5",
+   "data/facilities.csv": "25f939120338a6e4453da9540688ff50b6e20b73d359d2b6990005563381c71d",
+   "data/shipping_costs.csv": "bc2ef97508a0b6bbe8dd8387b7a0d73adf0eeb1e02fc7cf4189a86e18896fa2c"
+  }
+ }
+}

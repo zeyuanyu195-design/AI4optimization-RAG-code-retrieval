@@ -1,0 +1,91 @@
+{
+ "case_id": "gamslib-turkpow",
+ "source_dataset": "gamslib",
+ "source_id": "turkpow (SEQ=54)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_turkpow.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Turvey & Anderson, Electricity Economics, Ch. 8, 1977",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single solve 'turkey' (LP)",
+  "objective": 12657.7708,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: planning years 1978-2005 (also capacity vintages)\nB: load blocks peak/high/medium/low ordered by load level\nMH: 13 hydro projects\nMT: thermal technologies gas turbine, oil, three lignite, nuclear\nallowed (plant, year) expansion pairs",
+  "parameters": "base-year block demand and hours, demand growth g (rounded projected demand D_bt)\ncumulative load duration fraction\nplant initial capacity, availability, hydro energy factor, operating and capital costs with annual cost decline for thermal vintages, life (capital recovery factor sigma), maximum new capacity\nexpansion bounds\ninterest rate (discount factor delta_t)\npeak reserve margin\nmaximum hydro share of peak",
+  "variables": "hh_mv, ht_mv bounded capacity additions of hydro project / thermal technology in year v\nzh_mbt >= 0 hydro output per load block and year\nzt_mvbt >= 0 output of thermal vintage v in block b and year t",
+  "objective": "minimize discounted sum over years of annualized capital charges (sigma times capital cost of cumulative additions) plus duration-weighted operating costs",
+  "constraints": "load-duration demand balance per block\npeak demand plus reserve covered by available capacity\nhydro and thermal-vintage output capacity limits\nhydro annual energy limits\ntotal hydro capacity <= share of peak demand\ncumulative new capacity limits per hydro project and per thermal technology"
+ },
+ "tags": [
+  "capacity expansion planning",
+  "power sector investment",
+  "load duration curve",
+  "vintage capacity",
+  "discounting",
+  "multi-period",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Turkish power-sector investment LP (World Bank case study); multi-period capacity expansion with load blocks, no MIPLIB-NL family derives from it (uccase is short-term unit commitment, different mechanism)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    rho = par[\"interest_rate\"]\n    blk = sorted([(int(r[\"rank\"]), r[\"block\"], float(r[\"hours_per_year\"]), float(r[\"base_year_demand_mw\"])) for r in read_csv(\"data/load_blocks.csv\")])\n    B = [b[1] for b in blk]\n    tau = {B[q]: sum(b[2] for b in blk[:q + 1]) / sum(b[2] for b in blk) for q in range(len(B))}\n    T = [r[\"year\"] for r in read_csv(\"data/periods.csv\")]\n    n = {t: float(t) - par[\"base_year\"] for t in T}\n    D = {(b[1], t): round(b[3] * (1 + par[\"annual_demand_growth\"]) ** n[t]) for b in blk for t in T}\n    upto = {T[q]: T[:q + 1] for q in range(len(T))}\n    P = {}\n    MH = [r[\"plant\"] for r in read_csv(\"data/hydro_plants.csv\")]\n    MT = [r[\"plant\"] for r in read_csv(\"data/thermal_plants.csv\")]\n    for r in read_csv(\"data/hydro_plants.csv\") + read_csv(\"data/thermal_plants.csv\"):\n        for c in r:\n            if c != \"plant\":\n                P[(r[\"plant\"], c)] = float(r[c])\n    sig = {m: rho / (1 - (1 + rho) ** (-P[(m, \"life_years\")])) for m in MH + MT}\n    opc = {(m, v): P[(m, \"op_cost\")] * (1 + P[(m, \"op_cost_growth\")]) ** n[v] for m in MT for v in T}\n    kit = {(m, v): P[(m, \"init_cap_mw\")] * (v == T[0]) for m in MT for v in T}\n    cost = {(m, v): (P[(m, \"cap_cost\")] if m in MH else P[(m, \"cap_cost\")] * (1 + P[(m, \"cap_cost_growth\")]) ** n[v]) for m in MH + MT for v in T}\n    X, V, obj, cons = {}, [], {}, []\n    for f in [\"hydro\", \"thermal\"]:\n        for r in read_csv(f\"data/{f}_expansion_bounds.csv\"):\n            m, v, ub = r[\"plant\"], r[\"year\"], float(r[\"max_addition_mw\"])\n            X[(m, v)] = f\"add[{m},{v}]\"\n            V.append({\"name\": X[(m, v)], \"type\": \"continuous\", \"lb\": float(r[\"min_addition_mw\"]), \"ub\": (ub if ub < 1e300 else None)})\n            obj[X[(m, v)]] = sum((1 + rho) ** (-n[t]) * sig[m] * cost[(m, v)] for t in T if v in upto[t])\n    Z = {}\n    for t in T:\n        for b in B:\n            for m in MH:\n                Z[(m, \"\", b, t)] = (P[(m, \"op_cost\")], f\"zh[{m},{b},{t}]\")\n            for m in MT:\n                for v in upto[t]:\n                    Z[(m, v, b, t)] = (opc[(m, v)], f\"zt[{m},{v},{b},{t}]\")\n    for (m, v, b, t), (oc, z) in Z.items():\n        V.append({\"name\": z, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        obj[z] = (1 + rho) ** (-n[t]) * oc * tau[b]\n    for t in T:\n        for q in range(len(B)):\n            cons.append({\"name\": f\"db[{B[q]},{t}]\", \"coefficients\": {z: 1 for (m, v, b, tt), (oc, z) in Z.items() if tt == t and b in B[q:]}, \"sense\": \">=\", \"rhs\": D[(B[q], t)]})\n        new = {(m, v): X[(m, v)] for (m, v) in X if v in upto[t]}\n        cons.append({\"name\": f\"pr[{t}]\", \"coefficients\": {x: P[(m, \"avail\")] for (m, v), x in new.items()}, \"sense\": \">=\",\n                     \"rhs\": (1 + par[\"peak_reserve_margin\"]) * D[(B[0], t)] - sum(P[(m, \"avail\")] * P[(m, \"init_cap_mw\")] for m in MH) - sum(P[(m, \"avail\")] * kit[(m, v)] for m in MT for v in upto[t])})\n        for m in MH:\n            cc = {Z[(m, \"\", b, t)][1]: 1 for b in B}\n            ec = {Z[(m, \"\", b, t)][1]: tau[b] for b in B}\n            for (mm, v), x in new.items():\n                if mm == m:\n                    cc[x] = -P[(m, \"avail\")]\n                    ec[x] = -P[(m, \"energy_factor\")]\n            cons.append({\"name\": f\"cch[{m},{t}]\", \"coefficients\": cc, \"sense\": \"<=\", \"rhs\": P[(m, \"avail\")] * P[(m, \"init_cap_mw\")]})\n            cons.append({\"name\": f\"ech[{m},{t}]\", \"coefficients\": ec, \"sense\": \"<=\", \"rhs\": P[(m, \"energy_factor\")] * P[(m, \"init_cap_mw\")]})\n        for m in MT:\n            for v in upto[t]:\n                cc = {Z[(m, v, b, t)][1]: 1 for b in B}\n                if (m, v) in X:\n                    cc[X[(m, v)]] = -P[(m, \"avail\")]\n                cons.append({\"name\": f\"cct[{m},{v},{t}]\", \"coefficients\": cc, \"sense\": \"<=\", \"rhs\": P[(m, \"avail\")] * kit[(m, v)]})\n        cons.append({\"name\": f\"hcc[{t}]\", \"coefficients\": {x: 1 for (m, v), x in new.items() if m in MH}, \"sense\": \"<=\",\n                     \"rhs\": par[\"max_hydro_share_of_peak\"] * D[(B[0], t)] - sum(P[(m, \"init_cap_mw\")] for m in MH)})\n    for m in MH + MT:\n        if P[(m, \"max_new_mw\")] < 1e300:\n            cons.append({\"name\": f\"maxnew[{m}]\", \"coefficients\": {x: 1 for (mm, v), x in X.items() if mm == m}, \"sense\": \"<=\", \"rhs\": P[(m, \"max_new_mw\")]})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": cons}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 914,
+    "num_constraints": 334,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 12657.770751906959,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 12657.770751906959,
+    "original": 12657.7708,
+    "abs_diff": 4.809304118680302e-05
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 833,
+    "model": 966,
+    "code": 2122,
+    "total": 3921
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/hydro_expansion_bounds.csv": "64ef2ff085bbf491a29f9c2900720c9c399ed4e41c4a33d938a3d38d1e3fd70b",
+   "data/hydro_plants.csv": "330225dc806c37bc1260e604b5c01101af0df6db827c66641a5bd97351b1b435",
+   "data/load_blocks.csv": "036809a8847f0f99f3a38a4d47fd534cd27314b5e5bf213c64766bbad8a776a0",
+   "data/parameters.csv": "7be259fab4f49f29b8c14c4cc85554b4951e55dd1f96a423a36f766295c9b4fd",
+   "data/periods.csv": "10d6dc7c17aa9d5e8e307ca440553a14327d1bdefd5abba9aa75251b3e8de114",
+   "data/thermal_expansion_bounds.csv": "e90666f52ac516fbaa7df0d4bfe161e7268b91f9116aeb1ff990d161b67b32fb",
+   "data/thermal_plants.csv": "5a310fc625d97a02475039ae20bfd83a902b06241a9e48092704630d559edf95"
+  }
+ },
+ "description": "A national power utility plans the least-cost expansion of its generating system over a set of milestone years after a base year. Capacity added in a milestone year (its \"vintage\") is available from that year on.\n\nDemand follows a load-duration curve with blocks ranked from peak to low. Each block has a base-year demand level (MW) and hours per year; a milestone year's demand is the base level grown at a constant annual rate over the years since the base year, rounded to the nearest MW. Output is scheduled as incremental block loads: a block's duration fraction is the cumulative hours of that block and all higher-load blocks divided by the hours of a year, and for every block the output assigned to it and all lower-load blocks must cover its demand level.\n\nHydro projects have an initial capacity, availability, an energy factor limiting duration-weighted output relative to installed capacity, operating and capital costs, a life and a maximum total new capacity. Thermal technologies have an initial capacity (belonging to the first milestone vintage), availability, operating and capital costs that change at annual rates according to the vintage year, a life and a maximum total new capacity (\"inf\" = unlimited). Additions are allowed only for the (plant, year) pairs in the expansion-bound files, within the given minimum and maximum (\"inf\" = no upper bound).\n\nIn every milestone year:\n- a hydro project's total block output is at most availability times installed capacity (initial plus additions so far), and its duration-weighted output at most energy factor times installed capacity;\n- a thermal vintage's total block output is at most availability times that vintage's capacity;\n- availability-weighted installed capacity of all plants must cover peak demand plus the reserve margin;\n- total installed hydro capacity may not exceed a given share of peak demand.\n\nA year's cost is the capital charge on all capacity added so far (capital cost times capital recovery factor ρ/(1−(1+ρ)^(−life))) plus operating cost times duration-weighted output. Costs are discounted by (1+ρ)^(−years since base year), ρ being the interest rate. Minimize total discounted cost.\n\nAvailable input files (paths relative to working directory):\n- data/load_blocks.csv — Columns: block, rank (1 = peak), hours_per_year, base_year_demand_mw.\n- data/periods.csv — milestone years in order. Columns: year.\n- data/hydro_plants.csv — Columns: plant, init_cap_mw, avail, energy_factor, op_cost (per MW-year), cap_cost (per MW), life_years, max_new_mw.\n- data/thermal_plants.csv — Columns: plant, init_cap_mw, avail, op_cost, op_cost_growth, cap_cost, cap_cost_growth (annual rates), life_years, max_new_mw.\n- data/hydro_expansion_bounds.csv, data/thermal_expansion_bounds.csv — Columns: plant, year, min_addition_mw, max_addition_mw.\n- data/parameters.csv — Columns: parameter, value: base_year, interest_rate, peak_reserve_margin, max_hydro_share_of_peak, annual_demand_growth.\n",
+ "mathematical_model": "Sets\n- T: milestone years in order; v ≤ t: vintage v not later than t (periods.csv)\n- B: load blocks by rank; b1 = peak; b' ⪰ b: rank(b') ≥ rank(b) (load_blocks.csv)\n- MH, MT: hydro projects, thermal technologies (hydro_plants.csv, thermal_plants.csv: plant)\n- E ⊆ (MH∪MT)×T: allowed additions (*_expansion_bounds.csv: plant, year)\n\nParameters\n- y0, ρ, π, r, g: parameters.csv (base_year, interest_rate, peak_reserve_margin, max_hydro_share_of_peak, annual_demand_growth)\n- n_t = t − y0, δ_t = (1+ρ)^(−n_t)\n- D_bt = round(D0_b (1+g)^{n_t}) (base_year_demand_mw); τ_b = Σ_{b'⪯b} hrs_b' / Σ_{b'} hrs_b' (hours_per_year)\n- K0_m, α_m, e_m, o_m, k_m, U_m: init_cap_mw, avail, energy_factor, op_cost, cap_cost, max_new_mw\n- σ_m = ρ / (1 − (1+ρ)^(−life_m)) (life_years)\n- thermal vintages: o_mv = o_m (1+go_m)^{n_v}, k_mv = k_m (1+gk_m)^{n_v}; hydro k_mv = k_m\n- kit_mv = K0_m if v = first year else 0 (thermal)\n- L_mv, H_mv: min_addition_mw, max_addition_mw\n- C_mt = K0_m + Σ_{v≤t,(m,v)∈E} a_mv (hydro installed capacity)\n\nVariables\n- a_mv ∈ [L_mv, H_mv], ∀ (m,v) ∈ E: capacity added\n- zh_mbt ≥ 0, ∀ m ∈ MH, b, t; zt_mvbt ≥ 0, ∀ m ∈ MT, v ≤ t, b, t: block output\n\nObjective\n- min Σ_t δ_t [ Σ_{(m,v)∈E, v≤t} σ_m k_mv a_mv + Σ_{MH} o_m Σ_b τ_b zh_mbt + Σ_{MT} Σ_{v≤t} o_mv Σ_b τ_b zt_mvbt ]\n\nConstraints\n- Demand: Σ_{b'⪰b} (Σ_{MH} zh_mb't + Σ_{MT} Σ_{v≤t} zt_mvb't) ≥ D_bt, ∀ b, t\n- Reserve: Σ_{MH} α_m C_mt + Σ_{MT} α_m Σ_{v≤t} (kit_mv + a_mv) ≥ (1+π) D_{b1,t}, ∀ t\n- Hydro capacity: Σ_b zh_mbt ≤ α_m C_mt, ∀ m ∈ MH, t\n- Hydro energy: Σ_b τ_b zh_mbt ≤ e_m C_mt, ∀ m ∈ MH, t\n- Thermal capacity: Σ_b zt_mvbt ≤ α_m (kit_mv + a_mv), ∀ m ∈ MT, v ≤ t, t\n- Hydro share: Σ_{MH} C_mt ≤ r D_{b1,t}, ∀ t\n- New capacity: Σ_v a_mv ≤ U_m, ∀ m with finite U_m\n",
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

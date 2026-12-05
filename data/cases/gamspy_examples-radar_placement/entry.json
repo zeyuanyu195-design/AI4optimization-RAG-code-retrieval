@@ -1,0 +1,90 @@
+{
+ "case_id": "gamspy_examples-radar_placement",
+ "source_dataset": "gamspy_examples",
+ "source_id": "notebooks/radar_placement/radar_placement.ipynb",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/notebooks/radar_placement/radar_placement.ipynb",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license), relative_optimality_gap=0.0; first solve radar_model on the seeded canonical 25-airport x 60-tract terrain instance (np.random.seed(42) in Cell 2, model in Cell 10; invalid links fixed to 0 are omitted). The second statewide Texas instance radar_model_tx (210,454 variables, 217,161 equations) exceeds the 20,000-variable / 100,000-constraint evaluator limit.",
+  "objective": 2037662.3748685292,
+  "sense": "max",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "J: candidate airport locations for weather radars\nI: populated census tract centroids\nL subset of J x I: physically viable airport-to-tract radar coverage links",
+  "parameters": "P_i: population of census tract i\nQ_{j,i}: terrain- and beam-height-adjusted radar coverage quality score in [0,1] on link (j,i) in L\nK: exact number of weather radars to build",
+  "variables": "x_j in {0,1} binary decision to build a weather radar at candidate airport j for all j in J\nz_{j,i} in {0,1} binary assignment of census tract i to primary radar j for all (j,i) in L",
+  "objective": "maximize total quality-weighted population coverage sum_{(j,i) in L} P_i * Q_{j,i} * z_{j,i}",
+  "constraints": "radar_limit: sum_{j in J} x_j = K exact number of radars built\nsingle_source: sum_{j : (j,i) in L} z_{j,i} <= 1 each census tract assigned to at most one primary radar for all i in I\nlinkage: z_{j,i} <= x_j primary coverage assignment allowed only at built radar sites for all (j,i) in L"
+ },
+ "tags": [
+  "facility location",
+  "maximal covering location",
+  "location-allocation",
+  "weather radar network",
+  "quality-weighted coverage",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Physics-weighted weather radar maximal covering / location-allocation MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    airports = read_csv(\"data/airports.csv\")\n    pops = read_csv(\"data/population_centers.csv\")\n    links = read_csv(\"data/coverage_links.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    num_radars = params[\"num_radars\"]\n\n    J = [r[\"id\"] for r in airports]\n    I = [r[\"id\"] for r in pops]\n    pop = {r[\"id\"]: float(r[\"population\"]) for r in pops}\n\n    L = []\n    qual = {}\n    by_pop = {i: [] for i in I}\n    for r in links:\n        j, i, q = r[\"airport\"], r[\"pop_point\"], float(r[\"quality\"])\n        L.append((j, i))\n        qual[j, i] = q\n        by_pop[i].append(j)\n\n    x = {j: f\"x[{j}]\" for j in J}\n    z = {(j, i): f\"z[{j},{i}]\" for j, i in L}\n\n    variables = (\n        [{\"name\": x[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J]\n        + [{\"name\": z[j, i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j, i in L]\n    )\n    obj = {z[j, i]: pop[i] * qual[j, i] for j, i in L}\n\n    constraints = [\n        {\"name\": \"radar_limit\", \"coefficients\": {x[j]: 1.0 for j in J}, \"sense\": \"=\", \"rhs\": num_radars}\n    ]\n    for i in I:\n        if by_pop[i]:\n            constraints.append({\n                \"name\": f\"single_source[{i}]\",\n                \"coefficients\": {z[j, i]: 1.0 for j in by_pop[i]},\n                \"sense\": \"<=\",\n                \"rhs\": 1.0,\n            })\n    for j, i in L:\n        constraints.append({\n            \"name\": f\"linkage[{j},{i}]\",\n            \"coefficients\": {z[j, i]: 1.0, x[j]: -1.0},\n            \"sense\": \"<=\",\n            \"rhs\": 0.0,\n        })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A meteorological agency designs a weather radar network by selecting candidate airport sites to monitor severe low-altitude weather across populated census tracts. Because radar resolution degrades with distance, Earth-curvature beam rise above ground level, and terrain line-of-sight obstructions, only physically viable airport-to-tract pairs are eligible for coverage, each characterized by a precomputed coverage quality score between zero and one.\n\nExactly num_radars airport sites must be equipped with weather radars. To prevent artificially stacking weak overlapping signals, each census tract may be assigned to at most one primary radar site, and a tract can only be assigned to an airport site via a valid coverage link if a radar is built at that airport. Choose which candidate airports receive radars and how census tracts are assigned to built radars so as to maximize total quality-weighted population coverage across all census tracts.\n\nAvailable input files:\n- data/airports.csv — candidate airport radar sites with coordinates and ground elevation. Columns: id, x, y, elevation.\n- data/population_centers.csv — census tract centroids with population counts and ground elevation. Columns: id, x, y, population, elevation.\n- data/coverage_links.csv — physically viable airport–tract coverage pairs with terrain-adjusted coverage quality scores and Euclidean distances. Columns: airport, pop_point, quality, distance.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (contains num_radars).\n",
+ "mathematical_model": "Sets\n- J: candidate airport locations for weather radars (data/airports.csv: id)\n- I: population centers / census tracts (data/population_centers.csv: id)\n- L ⊆ J × I: valid airport–tract coverage links (data/coverage_links.csv: airport, pop_point)\n\nParameters\n- P_i: population of census tract i (data/population_centers.csv: population)\n- Q_{j,i}: terrain- and range-adjusted radar coverage quality score in [0, 1] for link (j, i) ∈ L (data/coverage_links.csv: quality)\n- K: number of weather radars to build (data/parameters.csv: num_radars)\n\nVariables\n- x_j ∈ {0, 1}, binary: 1 if a weather radar is built at candidate airport j, ∀ j ∈ J\n- z_{j,i} ∈ {0, 1}, binary: 1 if census tract i receives primary radar coverage from airport j, ∀ (j, i) ∈ L\n\nObjective\n- max Σ_{(j,i)∈L} P_i · Q_{j,i} · z_{j,i}\n\nConstraints\n- Radar budget: Σ_{j∈J} x_j = K\n- Single primary radar per tract: Σ_{j∈J : (j,i)∈L} z_{j,i} ≤ 1, ∀ i ∈ I\n- Facility opening linkage: z_{j,i} - x_j ≤ 0, ∀ (j, i) ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 497,
+    "num_constraints": 533,
+    "num_integer": 497
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2037662.3748685298,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2037662.3748685298,
+    "original": 2037662.3748685292,
+    "abs_diff": 6.984919309616089e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 377,
+    "model": 395,
+    "code": 699,
+    "total": 1471
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/airports.csv": "27119656ebe318dc96e2657370539452d08864d059342945dac6759671e9d382",
+   "data/coverage_links.csv": "f0ca22bf794fc46d5833aca469574bed82ae13d8dc3a2d06c36d72d2328be613",
+   "data/parameters.csv": "0c639206b8e33193768c3ff512a52684bab6c185c64dd14aa51982cfd79ca431",
+   "data/population_centers.csv": "5fdcabadff2409127c14a22dc498dff13a16602bef11872462f9dfad2fb2017b"
+  }
+ }
+}

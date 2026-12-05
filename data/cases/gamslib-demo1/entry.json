@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-demo1",
+ "source_dataset": "gamslib",
+ "source_id": "demo1 (SEQ=91)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_demo1.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kutcher, Meeraus & O'Mara, Agriculture Sector and Policy Models, The World Bank (1988)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model demo1 maximizing net farm income yfarm. Defining accounting variables revenue, mcost, labcost, labearn, and yfarm are substituted directly into the objective.",
+  "objective": 1898.52,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "C: seven principal farm crops\nT: twelve calendar months",
+  "parameters": "yld_c, pr_c, mc_c: crop yield (tons/ha), market price ($/ton), and miscellaneous cash cost ($/ha)\nlr_{t,c}: monthly land occupation per hectare of crop c\nlb_{t,c}: monthly labor requirement (man-days/ha) of crop c\nland: total farm area (ha)\nfamlab: monthly family labor availability (days)\nowage, twage: daily off-farm hire-out wage and temporary hired-labor wage",
+  "variables": "xcrop_c >= 0 continuous hectares planted to crop c\nflab_t >= 0 continuous monthly family labor used on farm\nfout_t >= 0 continuous monthly family labor hired out off-farm\ntlab_t >= 0 continuous monthly hired temporary labor",
+  "objective": "maximize annual net farm income: crop sales revenue plus off-farm family labor earnings minus hired temporary labor wages and miscellaneous crop cash costs",
+  "constraints": "monthly farm land occupation limits\nmonthly crop labor supply-demand balances using on-farm family labor and temporary labor\nmonthly family labor endowment split between on-farm work and off-farm hiring out"
+ },
+ "tags": [
+  "agricultural planning",
+  "crop mix",
+  "seasonal labor allocation",
+  "farm management",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank single-farm monthly crop and labor LP (Kutcher, Meeraus & O'Mara 1988); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    crops = read_csv(\"data/crops.csv\")\n    months = read_csv(\"data/months.csv\")\n    land_rows = read_csv(\"data/land_requirements.csv\")\n    lab_rows = read_csv(\"data/labor_requirements.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    C = [r[\"crop\"] for r in crops]\n    T = [r[\"month\"] for r in months]\n    yld = {r[\"crop\"]: float(r[\"yield_tons_per_ha\"]) for r in crops}\n    pr = {r[\"crop\"]: float(r[\"price_per_ton\"]) for r in crops}\n    mc = {r[\"crop\"]: float(r[\"misc_cost_per_ha\"]) for r in crops}\n    lr = {(r[\"month\"], r[\"crop\"]): float(r[\"land_req\"]) for r in land_rows}\n    lb = {(r[\"month\"], r[\"crop\"]): float(r[\"labor_req\"]) for r in lab_rows}\n\n    xcrop = {c: f\"xcrop[{c}]\" for c in C}\n    flab = {t: f\"flab[{t}]\" for t in T}\n    fout = {t: f\"fout[{t}]\" for t in T}\n    tlab = {t: f\"tlab[{t}]\" for t in T}\n\n    all_names = list(xcrop.values()) + list(flab.values()) + list(fout.values()) + list(tlab.values())\n    variables = [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for nm in all_names]\n\n    obj = {xcrop[c]: yld[c] * pr[c] - mc[c] for c in C}\n    for t in T:\n        obj[fout[t]] = params[\"owage\"]\n        obj[tlab[t]] = -params[\"twage\"]\n\n    constraints = []\n    for t in T:\n        co_land = {xcrop[c]: lr[t, c] for c in C if (t, c) in lr}\n        constraints.append({\"name\": f\"landbal[{t}]\", \"coefficients\": co_land, \"sense\": \"<=\", \"rhs\": params[\"land\"]})\n        co_lab = {xcrop[c]: lb[t, c] for c in C if (t, c) in lb}\n        co_lab[flab[t]] = -1.0\n        co_lab[tlab[t]] = -1.0\n        constraints.append({\"name\": f\"laborbal[{t}]\", \"coefficients\": co_lab, \"sense\": \"<=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"flabor[{t}]\", \"coefficients\": {flab[t]: 1.0, fout[t]: 1.0}, \"sense\": \"=\", \"rhs\": params[\"famlab\"]})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A smallholder farm plans annual crop areas (in hectares) across candidate crops and monthly labor allocations (in man-days) over the twelve months of the year to maximize net annual farm income (in dollars).\n\nEach hectare planted to a crop occupies a specified fraction of a hectare of farm land in each month of its growing cycle and requires a specified number of man-days of farm labor in each active month. In every month, total land occupied across all crops cannot exceed the farm's available land area, and total crop labor required cannot exceed on-farm family labor plus hired temporary labor for that month.\n\nEach month, the household has a fixed endowment of family labor days, which must be split completely between working on the farm and hiring out off-farm at a fixed daily hire-out wage rate. Additional temporary labor may be hired in any month without upper limit at a fixed daily temporary-labor wage rate. Each crop produces a given yield in tons per hectare, earns a selling price per ton (zero for unsold fodder crops), and incurs miscellaneous cash input costs per hectare. Net annual farm income equals crop production revenue plus off-farm family labor earnings minus temporary labor wage costs and miscellaneous crop cash costs. All decision quantities are continuous and nonnegative.\n\nAvailable input files (paths relative to working directory):\n- data/crops.csv — candidate crops. Columns: crop, yield_tons_per_ha, price_per_ton, misc_cost_per_ha.\n- data/months.csv — calendar months. Columns: month.\n- data/land_requirements.csv — monthly land occupation per hectare of crop. Columns: month, crop, land_req.\n- data/labor_requirements.csv — monthly labor requirement (man-days) per hectare of crop. Columns: month, crop, labor_req.\n- data/parameters.csv — scalar farm parameters. Columns: parameter, value (land, famlab, owage, twage).\n",
+ "mathematical_model": "Sets\n- C: candidate crops (data/crops.csv: crop)\n- T: calendar months (data/months.csv: month)\n\nParameters\n- yld_c, pr_c, mc_c: yield (tons/ha), selling price ($/ton), and miscellaneous cash cost ($/ha) of crop c (data/crops.csv: yield_tons_per_ha, price_per_ton, misc_cost_per_ha)\n- lr_{t,c}: land occupation (ha/ha) of crop c in month t, 0 if absent (data/land_requirements.csv: land_req)\n- lb_{t,c}: labor requirement (days/ha) of crop c in month t, 0 if absent (data/labor_requirements.csv: labor_req)\n- land, famlab, owage, twage: farm land area (ha), monthly family labor endowment (days), off-farm hire-out wage ($/day), and temporary labor wage ($/day) (data/parameters.csv: value)\n\nVariables\n- xcrop_c ≥ 0, continuous: area planted to crop c in hectares, ∀ c ∈ C\n- flab_t ≥ 0, continuous: family labor used on the farm in month t in days, ∀ t ∈ T\n- fout_t ≥ 0, continuous: family labor hired out off-farm in month t in days, ∀ t ∈ T\n- tlab_t ≥ 0, continuous: temporary labor hired in month t in days, ∀ t ∈ T\n\nObjective\n- max Σ_{c∈C} (yld_c · pr_c − mc_c) · xcrop_c + Σ_{t∈T} owage · fout_t − Σ_{t∈T} twage · tlab_t\n\nConstraints\n- Monthly land limit: Σ_{c∈C} lr_{t,c} · xcrop_c ≤ land, ∀ t ∈ T\n- Monthly labor requirement: Σ_{c∈C} lb_{t,c} · xcrop_c − flab_t − tlab_t ≤ 0, ∀ t ∈ T\n- Monthly family labor allocation: flab_t + fout_t = famlab, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 43,
+    "num_constraints": 36,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1898.5200000000002,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1898.5200000000002,
+    "original": 1898.52,
+    "abs_diff": 2.2737367544323206e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 502,
+    "model": 586,
+    "code": 929,
+    "total": 2017
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/crops.csv": "40c483bc5c6a0be647ba4e05071f548791a7f685730df3133d8351fd48bb63bd",
+   "data/labor_requirements.csv": "903446b08fb54b694ba10e27eeac7ea1a755913f40769a7fd1b7ee81ae9aee88",
+   "data/land_requirements.csv": "08f3ac02c0c0c5ba01fd030a04864576fa8f8a4c3dc4b418ec719f051700a803",
+   "data/months.csv": "aaada442059069982a75971b784ac98598315cbe622c64c90be503b51f6c4e89",
+   "data/parameters.csv": "8a3216baefc30b58baefc74bc5c0e8ccf327c820bd55afe3849581b53dd5ab7a"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

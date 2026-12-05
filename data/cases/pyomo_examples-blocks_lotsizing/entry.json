@@ -1,0 +1,91 @@
+{
+ "case_id": "pyomo_examples-blocks_lotsizing",
+ "source_dataset": "pyomo_examples",
+ "source_id": "examples/pyomobook/blocks-ch/lotsizing.py",
+ "source_url": "https://github.com/Pyomo/pyomo/tree/main/examples/pyomobook/blocks-ch",
+ "source_revision": "git 16958cd9f6f03fe02b643996333a1b503fcaf3b6",
+ "license": "BSD-3-Clause (Pyomo LICENSE.md, Copyright NTESS/Sandia); problem reference: Bynum et al., Pyomo — Optimization Modeling in Python, 3rd ed., Blocks chapter (lotsizing.py)",
+ "original": {
+  "tool": "pyomo + appsi_highs (original/run_original.py) executing lotsizing.py with SolverFactory redirected from glpk to appsi_highs; matches companion lotsizing.txt production schedule [3.0, 5.0, 5.0, 5.0, 0.0]",
+  "objective": 22.63,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: ordered discrete planning periods (with first period t_1 and predecessor p(t) for t > t_1)",
+  "parameters": "d_t >= 0: customer demand in period t for all t in T\ni_0: initial inventory entering period t_1\nc >= 0: fixed setup cost per active production period\nh^+ >= 0: holding cost per unit of ending on-hand surplus\nh^- >= 0: shortage penalty per unit of ending backlog\nP > 0: maximum single-period production capacity",
+  "variables": "y_t in {0, 1} binary: 1 if production is set up in period t for all t in T\nx_t >= 0 continuous: production quantity in period t for all t in T\ni_t free continuous: net inventory position at end of period t for all t in T\ni^+_t >= 0 continuous: on-hand inventory surplus at end of period t for all t in T\ni^-_t >= 0 continuous: backlogged demand shortage at end of period t for all t in T",
+  "objective": "minimize total setup, holding, and shortage cost sum_{t in T} (c * y_t + h^+ * i^+_t + h^- * i^-_t)",
+  "constraints": "initial inventory balance: i_{t_1} - x_{t_1} = i_0 - d_{t_1}\nintertemporal inventory balance: i_t - i_{p(t)} - x_t = -d_t for all t in T \\ {t_1}\nnet inventory surplus-shortage split: i_t - i^+_t + i^-_t = 0 for all t in T\nbig-M setup production limit: x_t - P * y_t <= 0 for all t in T"
+ },
+ "tags": [
+  "capacitated lot sizing",
+  "backlogging",
+  "fixed setup cost",
+  "inventory balance",
+  "multi-period",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod1",
+   "prod2"
+  ],
+  "verdict": "clear",
+  "note": "Textbook 5-period single-item capacitated lot-sizing MILP with backlogging from Pyomo Book (Blocks chapter); distinct from MIPLIB prod1/prod2"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    per = read_csv(\"data/periods.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    T = [r[\"period\"] for r in per]\n    d = {r[\"period\"]: float(r[\"demand\"]) for r in per}\n    i0 = par[\"initial_inventory\"]\n    c = par[\"setup_cost\"]\n    h_pos = par[\"holding_cost\"]\n    h_neg = par[\"shortage_cost\"]\n    P = par[\"max_production\"]\n\n    y = {t: f\"y[{t}]\" for t in T}\n    x = {t: f\"x[{t}]\" for t in T}\n    inv = {t: f\"i[{t}]\" for t in T}\n    ip = {t: f\"i_pos[{t}]\" for t in T}\n    im = {t: f\"i_neg[{t}]\" for t in T}\n\n    variables = [{\"name\": y[t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T]\n    variables += [{\"name\": x[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables += [{\"name\": inv[t], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for t in T]\n    variables += [{\"name\": ip[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables += [{\"name\": im[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n\n    objective = {\n        \"sense\": \"min\",\n        \"coefficients\": {**{y[t]: c for t in T}, **{ip[t]: h_pos for t in T}, **{im[t]: h_neg for t in T}},\n        \"constant\": 0,\n    }\n\n    constraints = []\n    for k, t in enumerate(T):\n        if k == 0:\n            constraints.append({\"name\": f\"inv[{t}]\", \"coefficients\": {inv[t]: 1, x[t]: -1}, \"sense\": \"=\", \"rhs\": i0 - d[t]})\n        else:\n            constraints.append({\"name\": f\"inv[{t}]\", \"coefficients\": {inv[t]: 1, inv[T[k - 1]]: -1, x[t]: -1}, \"sense\": \"=\", \"rhs\": -d[t]})\n        constraints.append({\"name\": f\"split[{t}]\", \"coefficients\": {inv[t]: 1, ip[t]: -1, im[t]: 1}, \"sense\": \"=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"cap[{t}]\", \"coefficients\": {x[t]: 1, y[t]: -P}, \"sense\": \"<=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A manufacturer plans single-item production across an ordered horizon of discrete time periods to meet known per-period customer demands while allowing both inventory carry-over and backlogged shortages. The system begins before the first period with a given initial inventory level.\n\nIn each period, producing any positive quantity requires paying a fixed setup cost and is capped at a maximum single-period production capacity; if no setup occurs in a period, production in that period must be zero. Net ending inventory in the first period equals initial inventory plus production minus first-period demand, and in each subsequent period equals the previous period's net ending inventory plus current production minus current demand. Net ending inventory in each period is decomposed as nonnegative on-hand surplus minus nonnegative backlogged shortage, incurring a per-unit holding cost on surplus and a per-unit shortage penalty on backlog. Minimize the total setup, inventory holding, and shortage cost across all periods.\n\nAvailable input files (paths relative to working directory):\n- data/periods.csv — ordered planning periods and period demands. Columns: period, demand.\n- data/parameters.csv — scalar cost, inventory, and capacity parameters (initial_inventory, setup_cost, holding_cost, shortage_cost, max_production). Columns: parameter, value.\n",
+ "mathematical_model": "Sets\n- T: ordered planning time periods (data/periods.csv: period), with first period t_1 and predecessor p(t) for t ∈ T ∖ {t_1}\n\nParameters\n- d_t ≥ 0: customer demand in period t (data/periods.csv: demand), ∀ t ∈ T\n- i_0: initial inventory before period t_1 (data/parameters.csv: initial_inventory)\n- c ≥ 0: fixed setup cost per active production period (data/parameters.csv: setup_cost)\n- h^+ ≥ 0: holding cost per unit of end-of-period on-hand inventory (data/parameters.csv: holding_cost)\n- h^− ≥ 0: shortage cost per unit of end-of-period backlogged demand (data/parameters.csv: shortage_cost)\n- P > 0: maximum production quantity per period (data/parameters.csv: max_production)\n\nVariables\n- y_t ∈ {0,1}, binary: 1 if production is set up in period t (0 otherwise), ∀ t ∈ T\n- x_t ≥ 0, continuous: production quantity in period t, ∀ t ∈ T\n- i_t ∈ ℝ, continuous (free): net inventory level at the end of period t, ∀ t ∈ T\n- i^+_t ≥ 0, continuous: on-hand inventory surplus at the end of period t, ∀ t ∈ T\n- i^−_t ≥ 0, continuous: backlogged shortage quantity at the end of period t, ∀ t ∈ T\n\nObjective\n- min Σ_{t ∈ T} (c · y_t + h^+ · i^+_t + h^− · i^−_t)\n\nConstraints\n- Initial period inventory balance: i_{t_1} − x_{t_1} = i_0 − d_{t_1}\n- Intertemporal inventory balance: i_t − i_{p(t)} − x_t = −d_t, ∀ t ∈ T ∖ {t_1}\n- Surplus–shortage split: i_t − i^+_t + i^−_t = 0, ∀ t ∈ T\n- Setup-linked production capacity: x_t − P · y_t ≤ 0, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 25,
+    "num_constraints": 15,
+    "num_integer": 5
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 22.63,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 22.63,
+    "original": 22.63,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 322,
+    "model": 572,
+    "code": 888,
+    "total": 1782
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "b56b2a6d12165357e8db83c6b185b55940400dac42d1f561b7b701b58854c786",
+   "data/periods.csv": "07c13ea359e1e0fc248f0200b49a97b6a514e443195b85a482ae8817f3308558"
+  }
+ }
+}

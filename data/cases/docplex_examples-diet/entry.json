@@ -1,0 +1,89 @@
+{
+ "case_id": "docplex_examples-diet",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/modeling/diet.py",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/master/examples/mp/modeling/diet.py",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex model.export_as_lp + HiGHS (highspy, mip_rel_gap=0); __main__ configuration build_diet_model(mdl, ints=True) with integer food quantities",
+  "objective": 2.87,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "F: candidate foods\nN: tracked daily nutrients",
+  "parameters": "c_f: unit cost per serving of food f\nl^F_f, u^F_f: lower and upper bounds on daily servings of food f\nl^N_n, u^N_n: minimum and maximum allowable daily intake of nutrient n\na_{f,n}: quantity of nutrient n provided per serving of food f",
+  "variables": "q_f in {l^F_f, ..., u^F_f} integer: number of daily servings selected for food f, for all f in F",
+  "objective": "minimize total daily food purchase cost sum_{f in F} c_f q_f",
+  "constraints": "minimum daily nutrient intake: sum_{f in F} a_{f,n} q_f >= l^N_n for all n in N\nmaximum daily nutrient intake: sum_{f in F} a_{f,n} q_f <= u^N_n for all n in N"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "diet problem",
+  "blending",
+  "nutrition planning",
+  "ranged constraints",
+  "integer programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic 9-food 7-nutrient NEOS Guide integer diet example from IBM DOcplex; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    frows = read_csv(\"data/foods.csv\")\n    nrows = read_csv(\"data/nutrients.csv\")\n    fnrows = read_csv(\"data/food_nutrients.csv\")\n    F = [r[\"food\"] for r in frows]\n    N = [r[\"nutrient\"] for r in nrows]\n    cost = {r[\"food\"]: float(r[\"unit_cost\"]) for r in frows}\n    flb = {r[\"food\"]: float(r[\"qmin\"]) for r in frows}\n    fub = {r[\"food\"]: float(r[\"qmax\"]) for r in frows}\n    nlb = {r[\"nutrient\"]: float(r[\"qmin\"]) for r in nrows}\n    nub = {r[\"nutrient\"]: float(r[\"qmax\"]) for r in nrows}\n    amt = {(r[\"food\"], r[\"nutrient\"]): float(r[\"amount\"]) for r in fnrows}\n\n    q = {f: f\"q[{f}]\" for f in F}\n    V = [{\"name\": q[f], \"type\": \"integer\", \"lb\": flb[f], \"ub\": fub[f]} for f in F]\n    obj = {q[f]: cost[f] for f in F}\n    C = []\n    for n in N:\n        co = {q[f]: amt[f, n] for f in F if amt.get((f, n), 0.0) != 0.0}\n        C.append({\"name\": f\"nut_min[{n}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": nlb[n]})\n        C.append({\"name\": f\"nut_max[{n}]\", \"coefficients\": co.copy(), \"sense\": \"<=\", \"rhs\": nub[n]})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "A diet planner selects integer numbers of servings from a catalog of candidate foods to satisfy daily nutritional intake bounds at minimum total cost.\n\nEach candidate food has a unit cost per serving and lower and upper bounds on the integer number of servings that may be purchased per day. Each tracked nutrient has a required minimum daily intake and an allowable maximum daily intake, and each serving of a food supplies a known amount of every nutrient.\n\nChoose an integer serving quantity for every food within its individual serving bounds so that total daily intake of every nutrient lies between that nutrient's minimum and maximum bounds, while minimizing total daily expenditure across all selected foods.\n\nAvailable input files:\n- data/foods.csv — food catalog, unit prices, and serving bounds. Columns: food, unit_cost, qmin, qmax.\n- data/nutrients.csv — daily lower and upper intake limits per nutrient. Columns: nutrient, qmin, qmax.\n- data/food_nutrients.csv — nutrient content per serving of each food. Columns: food, nutrient, amount.\n",
+ "mathematical_model": "Sets\n- F: candidate foods (data/foods.csv: food)\n- N: tracked nutrients (data/nutrients.csv: nutrient)\n\nParameters\n- c_f: cost per serving of food f (foods.csv: unit_cost)\n- l^F_f, u^F_f: minimum and maximum daily servings of food f (foods.csv: qmin, qmax)\n- l^N_n, u^N_n: minimum and maximum daily intake of nutrient n (nutrients.csv: qmin, qmax)\n- a_{f,n}: amount of nutrient n in one serving of food f (food_nutrients.csv: amount)\n\nVariables\n- l^F_f ≤ q_f ≤ u^F_f, integer: daily servings of food f purchased, ∀ f ∈ F\n\nObjective\n- min Σ_{f∈F} c_f · q_f\n\nConstraints\n- Nutrient lower bound: Σ_{f∈F} a_{f,n} · q_f ≥ l^N_n, ∀ n ∈ N\n- Nutrient upper bound: Σ_{f∈F} a_{f,n} · q_f ≤ u^N_n, ∀ n ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 9,
+    "num_constraints": 14,
+    "num_integer": 9
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2.87,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2.87,
+    "original": 2.87,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 278,
+    "model": 312,
+    "code": 563,
+    "total": 1153
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/food_nutrients.csv": "8654dbc10b1cdec81a51e7a4e924d4e24a9575e91773507a04999bcc05668397",
+   "data/foods.csv": "9f570f53162848107a296227e1d810925d5b096213a756a6d340c570d1da7a2e",
+   "data/nutrients.csv": "f8c0906e35d7263d211f6c9409bbb16d2b2219d138fd3715df25a6e968895042"
+  }
+ }
+}

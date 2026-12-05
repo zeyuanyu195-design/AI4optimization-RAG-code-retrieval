@@ -1,0 +1,9 @@
+An air traffic authority coordinates strategic flight scheduling and stochastic ground-holding across an airport network over discrete daily periods. Each flight specifies departure/arrival airports, requested departure/arrival periods, scheduled/min/max en-route durations, maximum departure/arrival delays, and unit delay costs. Aircraft turnaround and passenger transfer connections require minimum separation periods between arrival of the first flight and departure of the second. Each airport has piecewise-linear departure-arrival capacity envelopes under visual (VMC) and instrument (IMC) conditions across weighted weather scenarios.
+
+First-stage decisions set scheduled departure/arrival periods within a symmetric displacement window via non-increasing binary step indicators (1 up to the scheduled period, 0 after; fixed to 1 before window and 0 after). Scheduled block time equals scheduled en-route duration, and all connections hold.
+
+Second-stage recourse decisions per scenario set non-increasing operated departure/arrival step indicators and nonnegative delays satisfying delay definitions and caps, aircraft turnarounds, en-route bounds, airport VMC/IMC capacity segments on period indicator drops, and dominance links preventing early departures or arrivals faster than minimum en-route savings relative to schedule. Minimize rho-weighted schedule displacement cost plus (1 - rho)-weighted expected delay cost.
+
+Available input files:
+- data/instance.json: num_time_periods, maximum_displacement_delta, airports, flights (id, dep_airport, arr_airport, dep_period, arr_period, delta_sch, delta_min, delta_max, max_dep_delay, max_arr_delay, cost_dep_delay, cost_arr_delay), aircraft_connections and passenger_connections (flight_i, flight_j, min_connection_time), capacity_envelopes (VMC/IMC {a, b, Q} segments), scenarios (id, probability, operating_conditions).
+- data/parameters.csv: parameter, value (rho).

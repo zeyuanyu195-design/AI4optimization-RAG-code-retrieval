@@ -1,0 +1,89 @@
+{
+ "case_id": "gamspy_examples-Horizon",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/Horizon/Horizon.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/Horizon/Horizon.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license); primary solve of LP model HorizonMod at canonical initial Budget = 803021.814 (lines 172-248, preceding the post-solve budget sensitivity simulation loop). Unused terminal-period reinvestment and borrowing variables masked out by tau[t] < Horizon are omitted.",
+  "objective": 6594.69408943571,
+  "sense": "max",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: ordered annual planning periods from initial year t_0 to terminal horizon year t_H, with active reinvestment/borrowing subset T_active = T \\ {t_H}\nI: universe of fixed-rate candidate bonds",
+  "parameters": "y_0: initial planning year\ns: annual borrowing spread above the reinvestment rate\nB: initial available cash budget\ntau_t = ord(t) - 1: elapsed years from initial period, with horizon length H = |T| - 1\np_i = price_i / 100, c_i = coupon_i / 100, m_i = maturity_year_i - y_0: unit clean price, unit annual coupon, and years to maturity for bond i\nF_{t,i}: ex-coupon bond cashflow per unit face value (c_i for 0 < tau_t <= m_i plus 1 at tau_t = m_i)\nL_t: scheduled liability payment in period t\nr_t: one-year reinvestment rate in period t",
+  "variables": "x_i >= 0 continuous: face value of bond i purchased at the initial period, for all i in I\nsurplus_t >= 0 continuous: one-year cash reinvested in period t, for all t in T_active\nborrow_t >= 0 continuous: one-year cash borrowed in period t, for all t in T_active\nHorizonRet free continuous: net terminal wealth at the end of horizon period t_H",
+  "objective": "maximize terminal horizon return HorizonRet at the final planning year",
+  "constraints": "initial cashflow balance (tau_t = 0): sum_{i in I} (F_{t_0,i} - p_i) * x_i + borrow_{t_0} - surplus_{t_0} = -B\nintermediate annual cashflow balance (0 < tau_t < H): sum_{i in I} F_{t,i} * x_i + borrow_t + (1 + r_{t-1}) * surplus_{t-1} - surplus_t - (1 + r_{t-1} + s) * borrow_{t-1} = L_t for all intermediate periods t\nterminal horizon cashflow balance (tau_t = H): sum_{i in I} F_{t_H,i} * x_i + (1 + r_{t_H-1}) * surplus_{t_H-1} - HorizonRet - (1 + r_{t_H-1} + s) * borrow_{t_H-1} = L_{t_H}"
+ },
+ "tags": [
+  "finance",
+  "bond portfolio",
+  "cash flow matching",
+  "asset-liability management",
+  "multi-period",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) 10-bond 11-year Danish bond horizon-return LP; no MIPLIB-NL test family derives from it"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "status": "admitted",
+ "code": "def build_model():\n    bonds = read_csv(\"data/bonds.csv\")\n    periods = read_csv(\"data/periods.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    now, spread, budget = par[\"current_year\"], par[\"borrowing_spread\"], par[\"initial_budget\"]\n\n    I = [r[\"bond\"] for r in bonds]\n    price = {r[\"bond\"]: float(r[\"price\"]) / 100.0 for r in bonds}\n    coupon = {r[\"bond\"]: float(r[\"coupon\"]) / 100.0 for r in bonds}\n    mat = {r[\"bond\"]: float(r[\"maturity_year\"]) - now for r in bonds}\n\n    T = [r[\"year\"] for r in periods]\n    liab = {r[\"year\"]: float(r[\"liability\"]) for r in periods}\n    rf = {r[\"year\"]: float(r[\"reinvestment_rate\"]) for r in periods}\n    tau = {t: h for h, t in enumerate(T)}\n    H = len(T) - 1\n    TA = T[:-1]\n\n    F = {(t, i): (1.0 if tau[t] == mat[i] else 0.0) + (coupon[i] if 0 < tau[t] <= mat[i] else 0.0) for t in T for i in I}\n\n    x = {i: f\"x[{i}]\" for i in I}\n    u = {t: f\"surplus[{t}]\" for t in TA}\n    v = {t: f\"borrow[{t}]\" for t in TA}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    variables += [{\"name\": u[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in TA]\n    variables += [{\"name\": v[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in TA]\n    variables.append({\"name\": \"HorizonRet\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n\n    constraints = []\n    for h, t in enumerate(T):\n        c = {}\n        for i in I:\n            val = F[t, i] - (price[i] if h == 0 else 0.0)\n            if val != 0.0:\n                c[x[i]] = val\n        if h < H:\n            c[v[t]] = 1.0\n            c[u[t]] = -1.0\n        if h > 0:\n            tp = T[h - 1]\n            c[u[tp]] = 1.0 + rf[tp]\n            c[v[tp]] = -(1.0 + rf[tp] + spread)\n        if h == H:\n            c[\"HorizonRet\"] = -1.0\n        rhs = -budget if h == 0 else liab[t]\n        constraints.append({\"name\": f\"CashFlowCon[{t}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": rhs})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": {\"HorizonRet\": 1.0}, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A fixed-income portfolio manager constructs a dedicated bond portfolio at the initial planning year to fund a known stream of annual liabilities over a multi-year horizon while maximizing terminal wealth (horizon return) at the end of the final year.\n\nEach candidate bond is quoted by its clean price and annual coupon rate as percentages of par (divided by 100 per unit of face value) and has a known calendar maturity year. Let elapsed time in years be measured from zero at the current year up to the final horizon year. Per unit of face value purchased at time zero, a bond generates an ex-coupon cash inflow equal to its unit coupon rate in every positive year up to and including its maturity year, plus unit principal redemption in its maturity year. Fractional face-value purchases are allowed, and short selling is prohibited.\n\nCash flows must balance in every year of the horizon:\n- In the initial year (elapsed time zero), the initial budget plus any time-zero bond cash inflows and any one-year borrowing equals the total purchase cost of the bond portfolio plus any one-year surplus cash reinvested.\n- In each intermediate year after the initial year and before the final horizon year, bond coupon and principal inflows, plus matured one-year reinvestment from the previous year (earning the previous year's reinvestment rate), plus new one-year borrowing must equal that year's scheduled liability obligation, plus repayment of the previous year's one-year borrowing (charged at the previous year's reinvestment rate plus a fixed borrowing spread), plus new one-year surplus reinvestment.\n- In the final horizon year, no new borrowing or reinvestment occurs; bond cash inflows plus matured reinvestment from the penultimate year must cover the final year's liability, repay any penultimate-year borrowing with interest and spread, and leave the net terminal horizon return (which is unconstrained in sign).\n\nDetermine the face value of each bond to purchase and the annual reinvestment and borrowing amounts to maximize the terminal horizon return.\n\nAvailable input files:\n- data/bonds.csv — candidate bonds. Columns: bond, price (quoted percentage of par), maturity_year, coupon (annual coupon percentage of par).\n- data/periods.csv — ordered planning years. Columns: year, liability, reinvestment_rate.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (current_year, borrowing_spread, initial_budget).\n",
+ "mathematical_model": "Sets\n- T: ordered planning years (data/periods.csv: year), with initial period t_0 (first) and terminal period t_H (last); T_active = T \\setminus \\{t_H\\}\n- I: candidate bonds (data/bonds.csv: bond)\n\nParameters\n- y_0: initial calendar year (data/parameters.csv: current_year)\n- s: borrowing spread over the reinvestment rate (data/parameters.csv: borrowing_spread)\n- B: initial investment budget (data/parameters.csv: initial_budget)\n- \\tau_t = \\text{ord}(t) - 1: elapsed time in years for period t \\in T, with H = |T| - 1\n- p_i = \\text{price}_i / 100: unit purchase price per unit face value of bond i (data/bonds.csv: price)\n- c_i = \\text{coupon}_i / 100: annual coupon per unit face value of bond i (data/bonds.csv: coupon)\n- m_i = \\text{maturity\\_year}_i - y_0: years to maturity of bond i (data/bonds.csv: maturity_year)\n- F_{t,i} = \\mathbb{I}(\\tau_t = m_i) + c_i \\cdot \\mathbb{I}(0 < \\tau_t \\le m_i): cash inflow per unit face value of bond i in period t\n- L_t: liability due in period t (data/periods.csv: liability)\n- r_t: one-period reinvestment rate in period t (data/periods.csv: reinvestment_rate)\n\nVariables\n- x_i \\ge 0, continuous: face value of bond i purchased initially, \\forall i \\in I\n- u_t \\ge 0, continuous: surplus cash reinvested for one year in period t, \\forall t \\in T_active\n- v_t \\ge 0, continuous: cash borrowed for one year in period t, \\forall t \\in T_active\n- R \\in (-\\infty, +\\infty), continuous: terminal horizon return at t_H\n\nObjective\n- \\max R\n\nConstraints\n- Initial cash balance (t = t_0, \\tau_t = 0):\n  \\sum_{i \\in I} (F_{t_0,i} - p_i) x_i + v_{t_0} - u_{t_0} = -B\n- Intermediate cash balances (\\forall t \\in T, 0 < \\tau_t < H, with predecessor t-1):\n  \\sum_{i \\in I} F_{t,i} x_i + v_t + (1 + r_{t-1}) u_{t-1} - u_t - (1 + r_{t-1} + s) v_{t-1} = L_t\n- Terminal cash balance (t = t_H, \\tau_t = H, with predecessor t_H - 1):\n  \\sum_{i \\in I} F_{t_H,i} x_i + (1 + r_{t_H-1}) u_{t_H-1} - R - (1 + r_{t_H-1} + s) v_{t_H-1} = L_{t_H}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 31,
+    "num_constraints": 11,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6594.694089435521,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6594.694089435521,
+    "original": 6594.69408943571,
+    "abs_diff": 1.8917489796876907e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 607,
+    "model": 852,
+    "code": 899,
+    "total": 2358
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bonds.csv": "84f0663254ab99593f22a4e26c7ad70d024242ec3bb96f3b38d3ad0a5fe43c22",
+   "data/parameters.csv": "6798d16398763cfd433758310b7ffadae654d093c46814812e0d687706ba4c87",
+   "data/periods.csv": "e24cfc8200d9dd852573cd3f6514033159d23a9ee839e06af4b3be9997135305"
+  }
+ }
+}

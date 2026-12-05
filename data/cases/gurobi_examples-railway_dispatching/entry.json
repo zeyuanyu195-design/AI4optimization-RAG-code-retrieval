@@ -1,0 +1,92 @@
+{
+ "case_id": "gurobi_examples-railway_dispatching",
+ "source_dataset": "gurobi_examples",
+ "source_id": "railway_dispatching/railway_dispatching.ipynb with dataset='xshape' (notebook default is 'linear'; xshape is the largest bundled network)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/railway_dispatching",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run with dataset='xshape' and MIPGap=0 -> 25.0; highspy on the written MPS -> 25.0 (other bundled datasets: linear 47, yshape 153). Note: the source computes big-M as sum(duration) over a dict, i.e. the sum of resource ids x trains (1360); the DSL uses the intended sum of occupation times x trains (610), both are valid big-Ms and give the same optimum",
+  "objective": 25.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "R: railway resources (9 stations and 8 single-track sections of an X-shaped network)\nK: 10 trains with routes truncated at their current positions\npairs of trains sharing a resource",
+  "parameters": "occupation (running/dwell) time and capacity per resource\nroute resource sequences\nstart resource per train\nbig-M = trains x total occupation time\nminimum running time per train",
+  "variables": "t_kr continuous entry time of train k into resource r (0 at start resource)\ntf_k continuous exit time\ny_rij binary i-before-j ordering on r (both directions)\nx_rij binary trains overlap on r",
+  "objective": "minimize total delay = sum of exit times minus minimum running times",
+  "constraints": "minimum occupation time between consecutive entries\nexit time = last entry + occupation time\nbig-M disjunction per resource and train pair: i before j, j before i, or overlap (exactly one)\noverlap forbidden on capacity-1 resources\nhotspot clique cuts: among any capacity+1 trains not all pairs overlap"
+ },
+ "tags": [
+  "train dispatching",
+  "scheduling",
+  "disjunctive constraints",
+  "big-M",
+  "resource capacity",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "timtab1",
+   "traininstance2",
+   "traininstance6",
+   "rail507"
+  ],
+  "verdict": "clear",
+  "note": "big-M disjunctive train rescheduling on a toy network; mechanism related to railway timetabling families but not their origin"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    stations = read_csv(\"data/stations.csv\")\n    tracks = read_csv(\"data/tracks.csv\")\n    routes = {r[\"id\"]: r[\"resources\"].split(\"-\") for r in read_csv(\"data/routes.csv\")}\n    train_rows = read_csv(\"data/trains.csv\")\n    dur = {r[\"id\"]: float(r[\"duration\"]) for r in stations + tracks}\n    cap = {r[\"id\"]: int(r[\"capacity\"]) for r in stations + tracks}\n    resources = [r[\"id\"] for r in stations + tracks]\n    trains = [r[\"id\"] for r in train_rows]\n    path = {}\n    for r in train_rows:\n        full = routes[r[\"route\"]]\n        first = [k for k in range(len(full)) if full[k] == r[\"start\"]][0]\n        path[r[\"id\"]] = full[first:]\n    M = sum(dur.values()) * len(trains)\n\n    def_t = {}\n    variables = []\n    for tr in trains:\n        p = path[tr]\n        for k in range(len(p)):\n            def_t[(tr, p[k])] = f\"t[{tr},{p[k]}]\"\n            variables.append({\"name\": f\"t[{tr},{p[k]}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": 0 if k == 0 else None})\n        variables.append({\"name\": f\"tf[{tr}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    nxt = {}\n    for tr in trains:\n        p = path[tr]\n        for k in range(len(p)):\n            nxt[(tr, p[k])] = def_t[(tr, p[k + 1])] if k < len(p) - 1 else f\"tf[{tr}]\"\n    cons = []\n    for tr in trains:\n        p = path[tr]\n        for k in range(len(p) - 1):\n            cons.append({\"name\": f\"prec[{tr},{p[k]}]\", \"coefficients\": {def_t[(tr, p[k + 1])]: 1, def_t[(tr, p[k])]: -1}, \"sense\": \">=\", \"rhs\": dur[p[k]]})\n        cons.append({\"name\": f\"finish[{tr}]\", \"coefficients\": {f\"tf[{tr}]\": 1, def_t[(tr, p[-1])]: -1}, \"sense\": \"=\", \"rhs\": dur[p[-1]]})\n\n    for r in resources:\n        users = [tr for tr in trains if (tr, r) in def_t]\n        n = len(users)\n        xname = {}\n        for a in range(n):\n            for b in range(a + 1, n):\n                i = users[a]\n                j = users[b]\n                tir = def_t[(i, r)]\n                tjr = def_t[(j, r)]\n                tiu = nxt[(i, r)]\n                tjv = nxt[(j, r)]\n                yab = f\"y[{r},{i},{j}]\"\n                yba = f\"y[{r},{j},{i}]\"\n                x = f\"x[{r},{i},{j}]\"\n                xname[(i, j)] = x\n                no_meet = n > cap[r] and cap[r] <= 1\n                variables.append({\"name\": yab, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n                variables.append({\"name\": yba, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n                variables.append({\"name\": x, \"type\": \"integer\" if no_meet else \"binary\", \"lb\": 0, \"ub\": 0 if no_meet else 1})\n                cons.append({\"name\": f\"before[{r},{i},{j}]\", \"coefficients\": {tjr: 1, tiu: -1, yab: -M}, \"sense\": \">=\", \"rhs\": -M})\n                cons.append({\"name\": f\"before[{r},{j},{i}]\", \"coefficients\": {tir: 1, tjv: -1, yba: -M}, \"sense\": \">=\", \"rhs\": -M})\n                cons.append({\"name\": f\"meet1[{r},{i},{j}]\", \"coefficients\": {tjv: 1, tir: -1, x: -M}, \"sense\": \">=\", \"rhs\": -M})\n                cons.append({\"name\": f\"meet2[{r},{i},{j}]\", \"coefficients\": {tiu: 1, tjr: -1, x: -M}, \"sense\": \">=\", \"rhs\": -M})\n                cons.append({\"name\": f\"one_of[{r},{i},{j}]\", \"coefficients\": {yab: 1, yba: 1, x: 1}, \"sense\": \"=\", \"rhs\": 1})\n        if n > cap[r] and cap[r] > 1:\n            k = cap[r] + 1\n            for mask in range(2 ** n):\n                members = [q for q in range(n) if (mask // (2 ** q)) % 2 == 1]\n                if len(members) == k:\n                    coef = {xname[(users[members[a]], users[members[b]])]: 1 for a in range(k) for b in range(a + 1, k)}\n                    label = str([users[q] for q in members]).replace(\"'\", \"\").replace(\" \", \"\")\n                    cons.append({\"name\": f\"hotspot[{r},{label}]\", \"coefficients\": coef, \"sense\": \"<=\", \"rhs\": k * (k - 1) / 2 - 1})\n\n    min_total = sum(dur[res] for tr in trains for res in path[tr])\n    objective = {\"sense\": \"min\", \"coefficients\": {f\"tf[{tr}]\": 1 for tr in trains}, \"constant\": -min_total}\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": cons}\n",
+ "description": "A railway dispatcher must reschedule the trains currently in a small railway network after a disruption. The network consists of resources: stations and the tracks connecting them. Each resource has a minimum occupation time (the time a train needs to traverse the track or to dwell in the station) and a capacity (the number of trains that may occupy it at the same time); tracks are single-track sections with capacity one, stations may hold one or more trains. Each route is a fixed sequence of resources from one end of the network to another. Every train follows a given route but is currently located on a given resource of that route (its starting position); it is present in the network from time zero and must traverse the remaining resources of its route, from its starting position to the end.\n\nFor every train and every remaining resource on its path, the dispatcher decides the time at which the train enters that resource; the train is already on its starting resource at time zero. A train may enter the next resource only after spending at least the occupation time on the current resource (waiting longer is allowed), and it leaves the network exactly the occupation time after entering the last resource of its route. Leaving a resource coincides with entering the next one (or leaving the network).\n\nFor every resource and every pair of trains that both use it, exactly one of three situations holds: the first train leaves the resource before the second enters it, the second leaves before the first enters, or the two trains are on the resource at overlapping times. Overlapping is impossible on a resource with capacity one when more trains use it than its capacity; on a resource with larger capacity, among any group of trains one more than the capacity, not all pairs may overlap (so that the capacity is never exceeded).\n\nThe delay of a train is its exit time minus the sum of the occupation times of the resources on its remaining path. Decide the entry times so as to minimize the total delay of all trains.\n\nAvailable input files (paths relative to working directory):\n- data/stations.csv — one row per station. Columns: id (resource id), duration (minimum dwell time), capacity (trains at a time), y (drawing coordinate, not needed for the schedule).\n- data/tracks.csv — one row per track. Columns: id (resource id), duration (traversal time), capacity, start, end (ids of the stations at both ends).\n- data/routes.csv — one row per route. Columns: id, resources (resource ids in travel order, separated by \"-\").\n- data/trains.csv — one row per train. Columns: id, start (resource id of the train's current position), route (route id).\n",
+ "mathematical_model": "Sets\n- R: resources = stations ∪ tracks (stations.csv: id, tracks.csv: id)\n- K: trains (trains.csv: id); path_k = (r_k1, …, r_kn): the train's route (routes.csv: resources) from its start resource (trains.csv: start) to the end\n- next_k(r): resource after r on path_k, or \"exit\" for the last one; t_{k,exit} ≡ tf_k\n- K_r = {k : r ∈ path_k}: trains using resource r; pairs (i,j) ∈ K_r with i before j in file order\n\nParameters\n- d_r: occupation time of resource r (duration); c_r: capacity of r (capacity)\n- M = |K| · Σ_{r∈R} d_r: big-M constant\n- D_k = Σ_{r∈path_k} d_r: minimum running time of train k\n\nVariables\n- t_kr ≥ 0, ∀ k∈K, r∈path_k: entry time of train k into r; t_{k,r_k1} = 0 (fixed)\n- tf_k ≥ 0: exit time of train k from the network\n- y_rij, y_rji ∈ {0,1}: i leaves r before j enters / j leaves r before i enters, ∀ r∈R, (i,j) ∈ K_r\n- x_rij ∈ {0,1}: i and j overlap on r; x_rij = 0 if c_r = 1 and |K_r| > c_r\n\nObjective\n- min Σ_{k∈K} (tf_k − D_k)\n\nConstraints\n- Running time: t_{k,next_k(r)} − t_kr ≥ d_r, ∀ k∈K, r∈path_k not last\n- Exit: tf_k − t_{k,r_kn} = d_{r_kn}, ∀ k∈K\n- With u = next_i(r), v = next_j(r), ∀ r∈R, (i,j) ∈ K_r:\n  - t_jr − t_iu ≥ −M (1 − y_rij);  t_ir − t_jv ≥ −M (1 − y_rji)\n  - t_jv − t_ir ≥ −M (1 − x_rij);  t_iu − t_jr ≥ −M (1 − x_rij)\n  - y_rij + y_rji + x_rij = 1\n- Capacity (hotspot): Σ_{(i,j) ⊆ S, i before j} x_rij ≤ (c_r+1)c_r/2 − 1, ∀ r∈R with c_r > 1 and |K_r| > c_r, ∀ S ⊆ K_r with |S| = c_r + 1\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 519,
+    "num_constraints": 1028,
+    "num_integer": 435
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 25.000000000000057,
+    "elapsed_seconds": 1.27,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 25.000000000000057,
+    "original": 25.0,
+    "abs_diff": 5.684341886080802e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 645,
+    "model": 710,
+    "code": 1718,
+    "total": 3073
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/routes.csv": "6729a73e0f0a7be50d8b29c5ab8b21ad48360ef4a04bf3c433fa64274501ad7b",
+   "data/stations.csv": "f86246a6b8ef811886ab032f97af03482c8abbdc63e6c217a8df421217743232",
+   "data/tracks.csv": "688d220f65d9c8d0a93a22558670bc290be6da1f00137e9e0f3fba64f9eca80a",
+   "data/trains.csv": "f9dfbc19c869aaba875c41a023c98c0b6e8b64674f09c9792e12b3dc0cf53ddd"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

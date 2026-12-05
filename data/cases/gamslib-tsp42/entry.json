@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-tsp42",
+ "source_dataset": "gamslib",
+ "source_id": "tsp42 (SEQ=213)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_tsp42.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig, Fulkerson & Johnson, Operations Research 2 (1954), 393-410",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; iterative subtour-elimination cut loop over MIP model tsp (13 solves converging from 2-matching relaxation 646.0 to optimal tour length 699.0). Dynamic post-solve subtour cuts are replaced in build_model.py by an equivalent static Gavish-Graves single-commodity flow MILP over the same lower-triangular binary edge variables and 2-matching degree constraints.",
+  "objective": 699.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: ordered set of 42 US cities with origin city r\nLT: lower-triangular unordered city pairs (i,j)\nA: directed inter-city arcs excluding return arcs into r",
+  "parameters": "d_ij: symmetric inter-city travel distance on each lower-triangular pair (i,j) in LT\nn = |I| total cities",
+  "variables": "x_ij binary: undirected tour link selection on (i,j) in LT\nf_uv >= 0 continuous: single-commodity connectivity flow on directed arc (u,v) in A",
+  "objective": "minimize total tour travel distance sum_{(i,j) in LT} d_ij x_ij",
+  "constraints": "two-matching degree equals 2 at every city\norigin dispatches n-1 units of flow\neach non-origin city absorbs 1 net unit of flow\ndirected flows along each undirected link are bounded by link selection capacity"
+ },
+ "tags": [
+  "traveling salesman problem",
+  "routing",
+  "network design",
+  "single-commodity flow",
+  "subtour elimination",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "eil",
+   "eila",
+   "eilc"
+  ],
+  "verdict": "clear",
+  "note": "Classic Dantzig-Fulkerson-Johnson 42-city symmetric TSP (dantzig42); MIPLIB-NL test set contains CVRP instances (eil33-2, eilA101-2, eilC76-2) but no dantzig42 or TSP family derived from this instance"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cities = read_csv(\"data/cities.csv\")\n    dist_rows = read_csv(\"data/distances.csv\")\n    I = [r[\"city\"] for r in cities]\n    n = len(I)\n    r0 = I[0]\n    V_nonroot = I[1:]\n    LT = [(r[\"city_i\"], r[\"city_j\"]) for r in dist_rows]\n    d = {(r[\"city_i\"], r[\"city_j\"]): float(r[\"distance\"]) for r in dist_rows}\n    A = [(u, v) for u in I for v in V_nonroot if u != v]\n\n    x = {(i, j): f\"x[{i},{j}]\" for i, j in LT}\n    f = {(u, v): f\"f[{u},{v}]\" for u, v in A}\n\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i, j in LT]\n    variables.extend([{\"name\": f[u, v], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for u, v in A])\n\n    objective = {\"sense\": \"min\", \"coefficients\": {x[i, j]: d[i, j] for i, j in LT}, \"constant\": 0}\n\n    constraints = []\n    lt_set = set(LT)\n    for k in I:\n        coeffs = {}\n        for m in I:\n            if (m, k) in lt_set:\n                coeffs[x[m, k]] = 1\n            elif (k, m) in lt_set:\n                coeffs[x[k, m]] = 1\n        constraints.append({\"name\": f\"twomatch[{k}]\", \"coefficients\": coeffs, \"sense\": \"=\", \"rhs\": 2})\n\n    constraints.append({\n        \"name\": \"origin_dispatch\",\n        \"coefficients\": {f[r0, v]: 1 for v in V_nonroot},\n        \"sense\": \"=\",\n        \"rhs\": n - 1,\n    })\n\n    for k in V_nonroot:\n        coeffs = {f[u, k]: 1 for u in I if u != k}\n        for v in V_nonroot:\n            if v != k:\n                coeffs[f[k, v]] = -1\n        constraints.append({\"name\": f\"flow_bal[{k}]\", \"coefficients\": coeffs, \"sense\": \"=\", \"rhs\": 1})\n\n    for i, j in LT:\n        if j == r0:\n            constraints.append({\n                \"name\": f\"cap[{i},{j}]\",\n                \"coefficients\": {f[r0, i]: 1, x[i, j]: -(n - 1)},\n                \"sense\": \"<=\",\n                \"rhs\": 0,\n            })\n        else:\n            constraints.append({\n                \"name\": f\"cap[{i},{j}]\",\n                \"coefficients\": {f[i, j]: 1, f[j, i]: 1, x[i, j]: -(n - 2)},\n                \"sense\": \"<=\",\n                \"rhs\": 0,\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A logistics planner must route a single vehicle on a closed tour across a set of regional US cities so that every city is visited once and the vehicle returns to its starting city. Travel is symmetric along undirected inter-city links, and the distance of each unordered city pair is given for lower-triangular pairs in the city ordering.\n\nSelect the undirected inter-city links forming a single connected Hamiltonian tour—so every city has degree two and all disconnected subtours are eliminated—at minimum total tour distance.\n\nAvailable input files (paths relative to working directory):\n- data/cities.csv — ordered list of cities on the route. Columns: city, name.\n- data/distances.csv — symmetric travel distances for lower-triangular unordered city pairs. Columns: city_i, city_j, distance.\n",
+ "mathematical_model": "Sets\n- I: ordered set of cities (data/cities.csv: city), with cardinality n = |I| and origin city r = first element of I\n- LT ⊂ I × I: lower-triangular unordered city pairs (i, j) with ord(i) > ord(j) (data/distances.csv: city_i, city_j)\n- A = {(u, v) ∈ I × I : u ≠ v, v ≠ r}: directed arcs carrying connectivity flow from origin r to all other cities\n\nParameters\n- d_{ij}: symmetric travel distance between cities i and j, ∀ (i, j) ∈ LT (data/distances.csv: distance)\n\nVariables\n- x_{ij} ∈ {0, 1}, binary: 1 if undirected link {i, j} is included in the tour, ∀ (i, j) ∈ LT\n- f_{uv} ≥ 0, continuous: single-commodity connectivity flow on directed arc (u, v), ∀ (u, v) ∈ A (static Gavish-Graves reformulation replacing iterative subtour-elimination loop cuts)\n\nObjective\n- min Σ_{(i,j)∈LT} d_{ij} · x_{ij}\n\nConstraints\n- Two-matching degree: Σ_{i:(i,k)∈LT} x_{ik} + Σ_{j:(k,j)∈LT} x_{kj} = 2, ∀ k ∈ I\n- Origin flow dispatch: Σ_{v∈I∖{r}} f_{rv} = n − 1\n- Non-origin flow conservation: Σ_{u∈I∖{k}} f_{uk} − Σ_{v∈I∖{r,k}} f_{kv} = 1, ∀ k ∈ I ∖ {r}\n- Origin-edge flow capacity: f_{ri} ≤ (n − 1) · x_{ir}, ∀ (i, r) ∈ LT\n- Internal-edge flow capacity: f_{ij} + f_{ji} ≤ (n − 2) · x_{ij}, ∀ (i, j) ∈ LT with j ≠ r\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 2542,
+    "num_constraints": 945,
+    "num_integer": 861
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 699.0,
+    "elapsed_seconds": 1.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 699.0,
+    "original": 699.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 200,
+    "model": 537,
+    "code": 882,
+    "total": 1619
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cities.csv": "3338a7fdf2381a234ead02dd370689b9860fbbff20db102d7099b50b5e04b74d",
+   "data/distances.csv": "67769c75fdab861c13971b21d55fba51c9b41c69ddd51f5d2229a49aa29f1965"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

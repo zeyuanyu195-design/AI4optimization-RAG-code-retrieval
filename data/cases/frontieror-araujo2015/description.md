@@ -1,0 +1,8 @@
+A manufacturing facility produces multiple items on a single shared machine over a discrete multi-period planning horizon. In each period, the machine has a limited time capacity that is shared across item setups and unit production. Producing any positive amount of an item in a period requires performing a setup for that item in that period, consuming both a fixed setup cost and a fixed setup time, in addition to per-unit variable production time and per-unit variable production cost.
+
+Unmet demand is not allowed, though initial stock may be purchased before the first period at a high per-unit initial inventory cost without consuming machine capacity or setup time. Inventory carried at the end of each period incurs a per-unit holding cost and is available in the next period, while ending inventory after the final period must equal zero. In every period, each item's production when set up is bounded above by the tighter of the remaining single-item machine capacity after its setup time and its cumulative remaining demand through the end of the horizon.
+
+Determine initial inventory, period setup decisions, production quantities, and end-of-period inventories for all items to satisfy all period demands within machine time capacities at minimum total initial-inventory, setup, production, and holding cost.
+
+Available input files:
+- `data/instance.json`: JSON object with `num_items`, `num_periods`, `demand` (`num_items x num_periods` matrix `d[i][t]`), per-item arrays `setup_cost`, `holding_cost`, `variable_cost`, `setup_time`, `variable_time`, `initial_inventory_cost` (each of length `num_items`), and per-period array `capacity` (length `num_periods`).

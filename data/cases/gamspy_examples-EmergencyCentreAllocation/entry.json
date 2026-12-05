@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-EmergencyCentreAllocation",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/EmergencyCentreAllocation/EmergencyCentreAllocation.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/main/models/EmergencyCentreAllocation/EmergencyCentreAllocation.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license; MIP model emergency (Soroudi 2017, Chapter 2, Gcode2.5)",
+  "objective": 3.0,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "S: candidate emergency centre sites\nR: service regions requiring emergency response coverage\nC subset of R x S: region-site pairs (r, s) within admissible emergency response range",
+  "parameters": "b_r: minimum number of covering emergency centres required for region r",
+  "variables": "x_s binary in {0, 1}: 1 if an emergency centre is installed at candidate site s for all s in S",
+  "objective": "minimize total number of constructed emergency centres sum_{s in S} x_s",
+  "constraints": "regional set-covering requirement: sum_{s in S : (r, s) in C} x_s >= b_r for all r in R"
+ },
+ "tags": [
+  "set covering",
+  "facility location",
+  "emergency centre allocation",
+  "public service planning",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "iisglasscov",
+   "iishccov"
+  ],
+  "verdict": "clear",
+  "note": "Soroudi (2017) 6-site textbook emergency centre set-covering MIP; distinct from MIPLIB-NL set-covering instances"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    S = [r[\"site\"] for r in read_csv(\"data/sites.csv\")]\n    reg_rows = read_csv(\"data/regions.csv\")\n    R = [r[\"region\"] for r in reg_rows]\n    req = {r[\"region\"]: float(r[\"min_centres\"]) for r in reg_rows}\n    cov = {(r[\"region\"], r[\"site\"]) for r in read_csv(\"data/coverage.csv\")}\n\n    x = {s: f\"x[{s}]\" for s in S}\n    variables = [{\"name\": x[s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for s in S]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[s]: 1.0 for s in S}, \"constant\": 0.0}\n\n    constraints = []\n    for r in R:\n        constraints.append({\n            \"name\": f\"cover[{r}]\",\n            \"coefficients\": {x[s]: 1.0 for s in S if (r, s) in cov},\n            \"sense\": \">=\",\n            \"rhs\": req[r],\n        })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A regional planner selects candidate sites at which to build emergency response centres so that every service region is within response reach of at least its required minimum number of open emergency centres. Installing an emergency centre at a candidate site is a binary decision (either a centre is built at that site or not), and each open centre costs one unit toward the total facility count.\n\nA binary service-coverage relation specifies which candidate sites are able to respond to emergencies in each service region. For every region, the total number of open emergency centres across all candidate sites capable of serving that region must be at least the region's minimum required centre coverage.\n\nDetermine the subset of candidate sites at which to establish emergency centres so as to minimize the total number of emergency centres constructed while satisfying every region's coverage requirement.\n\nAvailable input files (paths relative to working directory):\n- data/sites.csv — candidate emergency centre locations. Columns: site.\n- data/regions.csv — service regions and their minimum required covering centres. Columns: region, min_centres.\n- data/coverage.csv — pairs of service regions and candidate sites within response range. Columns: region, site.\n",
+ "mathematical_model": "Sets\n- S: candidate emergency centre sites (data/sites.csv: site)\n- R: service regions requiring emergency coverage (data/regions.csv: region)\n- C ⊆ R × S: admissible coverage pairs (r, s) where a centre at site s can serve region r (data/coverage.csv: region, site)\n\nParameters\n- b_r: minimum number of covering emergency centres required for region r (data/regions.csv: min_centres)\n\nVariables\n- x_s ∈ {0, 1}, binary: 1 if an emergency centre is established at candidate site s, ∀ s ∈ S\n\nObjective\n- min Σ_{s∈S} x_s\n\nConstraints\n- Regional emergency coverage: Σ_{s∈S : (r,s)∈C} x_s ≥ b_r, ∀ r ∈ R\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6,
+    "num_constraints": 6,
+    "num_integer": 6
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3.0,
+    "original": 3.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 272,
+    "model": 205,
+    "code": 348,
+    "total": 825
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/coverage.csv": "00f4e8dc22e837d10603ebe91b3a225933d2e3529e0d23d91010da24fa9cf384",
+   "data/regions.csv": "b7b39c5c0a9e2a10af2e34b78b4487b39b08445d80cf4f5713ce5980f00b44e5",
+   "data/sites.csv": "73daec64513acaaa6c71341f9a08cea661156b3a6d744e62e5cf2ed2c0bdefc6"
+  }
+ }
+}

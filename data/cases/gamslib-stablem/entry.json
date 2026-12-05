@@ -1,0 +1,91 @@
+{
+ "case_id": "gamslib-stablem",
+ "source_dataset": "gamslib",
+ "source_id": "stablem (SEQ=389)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_stablem.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Gale & Shapley (1962), Sethuraman & Teo (1998)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), default dataset 'premer'; first solve: MIP model sm (woman-optimal stable matching minimizing total woman preference rank = 8.0, with defining variable rank substituted into objective; subsequent loop solves of model 'new' append no-good cuts only to enumerate alternative stable matchings with objectives 10.0 and 12.0)",
+  "objective": 8.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "M: men\nW: women",
+  "parameters": "wp_wm: woman w's ordinal preference rank for man m (1 = most preferred)\nmp_mw: man m's ordinal preference rank for woman w (1 = most preferred)",
+  "variables": "x_wm binary: 1 if woman w and man m are matched",
+  "objective": "minimize total woman preference rank sum_{w in W, m in M} wp_wm x_wm",
+  "constraints": "exact one-to-one bipartite assignment for every woman and every man\npairwise stability inequality forbidding any (w, m) pair where w is assigned a worse-ranked man and m is simultaneously assigned a worse-ranked woman"
+ },
+ "tags": [
+  "stable marriage",
+  "two-sided matching",
+  "assignment",
+  "blocking pairs",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign"
+  ],
+  "verdict": "clear",
+  "note": "Classic Gale-Shapley / Sethuraman-Teo 4x4 stable marriage matching MILP on the 'premer' dataset; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    M = [r[\"man\"] for r in read_csv(\"data/men.csv\")]\n    W = [r[\"woman\"] for r in read_csv(\"data/women.csv\")]\n    wp = {(r[\"woman\"], r[\"man\"]): float(r[\"rank\"]) for r in read_csv(\"data/woman_preferences.csv\")}\n    mp = {(r[\"man\"], r[\"woman\"]): float(r[\"rank\"]) for r in read_csv(\"data/man_preferences.csv\")}\n\n    x = {(w, m): f\"match[{w},{m}]\" for w in W for m in M}\n    variables = [{\"name\": x[w, m], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for w in W for m in M]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[w, m]: wp[w, m] for w in W for m in M}, \"constant\": 0.0}\n\n    constraints = []\n    for w in W:\n        constraints.append({\n            \"name\": f\"onem[{w}]\",\n            \"coefficients\": {x[w, m]: 1.0 for m in M},\n            \"sense\": \"=\",\n            \"rhs\": 1.0,\n        })\n    for m in M:\n        constraints.append({\n            \"name\": f\"onew[{m}]\",\n            \"coefficients\": {x[w, m]: 1.0 for w in W},\n            \"sense\": \"=\",\n            \"rhs\": 1.0,\n        })\n    for w in W:\n        for m in M:\n            coeff = {}\n            for mm in M:\n                if wp[w, mm] > wp[w, m]:\n                    coeff[x[w, mm]] = coeff.get(x[w, mm], 0.0) + 1.0\n            for ww in W:\n                if mp[m, ww] > mp[m, w]:\n                    coeff[x[ww, m]] = coeff.get(x[ww, m], 0.0) + 1.0\n            if coeff:\n                constraints.append({\n                    \"name\": f\"stable[{w},{m}]\",\n                    \"coefficients\": coeff,\n                    \"sense\": \"<=\",\n                    \"rhs\": 1.0,\n                })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "In a two-sided matching problem (stable marriage), an equal number of men and women must be paired into one-to-one marriages. Every woman ranks all men in strict order of preference using positive integers (where rank 1 denotes her most preferred partner and larger ranks denote less preferred partners), and every man similarly ranks all women in strict order of preference (rank 1 being most preferred).\n\nEach woman must be matched with exactly one man, and each man must be matched with exactly one woman. In addition, the matching must be stable: there may be no unmatched man–woman pair (m, w) in which woman w strictly prefers man m to her assigned partner (her assigned partner has a strictly larger numerical rank than m) and simultaneously man m strictly prefers woman w to his assigned partner (his assigned partner has a strictly larger numerical rank than w).\n\nAmong all stable one-to-one matchings, find one that minimizes the sum of the women's numerical preference ranks for their assigned partners (the woman-optimal stable matching).\n\nAvailable input files (paths relative to working directory):\n- data/men.csv — men to be matched. Columns: man.\n- data/women.csv — women to be matched. Columns: woman.\n- data/woman_preferences.csv — each woman's preference rank for each man (smaller rank is more preferred). Columns: woman, man, rank.\n- data/man_preferences.csv — each man's preference rank for each woman (smaller rank is more preferred). Columns: man, woman, rank.\n",
+ "mathematical_model": "Sets\n- M: men (data/men.csv: man)\n- W: women (data/women.csv: woman)\n\nParameters\n- wp_{w,m}: preference rank assigned by woman w to man m, smaller is better (data/woman_preferences.csv: rank)\n- mp_{m,w}: preference rank assigned by man m to woman w, smaller is better (data/man_preferences.csv: rank)\n\nVariables\n- x_{w,m} ∈ {0, 1}: 1 if woman w is matched with man m, ∀ w ∈ W, m ∈ M\n\nObjective\n- min Σ_{w∈W} Σ_{m∈M} wp_{w,m} · x_{w,m}\n\nConstraints\n- One partner per woman: Σ_{m∈M} x_{w,m} = 1, ∀ w ∈ W\n- One partner per man: Σ_{w∈W} x_{w,m} = 1, ∀ m ∈ M\n- Stability (no blocking pair): Σ_{m'∈M : wp_{w,m'} > wp_{w,m}} x_{w,m'} + Σ_{w'∈W : mp_{m,w'} > mp_{m,w}} x_{w',m} ≤ 1, ∀ w ∈ W, m ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 16,
+    "num_constraints": 23,
+    "num_integer": 16
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 8.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 8.0,
+    "original": 8.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 382,
+    "model": 334,
+    "code": 624,
+    "total": 1340
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/man_preferences.csv": "04fbb4e559762a8e847908cc5c01b9060714429b05a84d52b390fec0458d0699",
+   "data/men.csv": "20a51a38047c4dc3eab159e57e2a457a97e60d447d38aaab2e94bfc5ab1755c7",
+   "data/woman_preferences.csv": "f8eb7953d6b35a4eefba86ebad3842154c265427a768b75f59237c966bbf85a8",
+   "data/women.csv": "99202ee4b2b8e5f11e3db8c638843b01b152342c991e8b48d3eb198a35729dcd"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

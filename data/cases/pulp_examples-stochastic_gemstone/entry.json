@@ -1,0 +1,89 @@
+{
+ "case_id": "pulp_examples-stochastic_gemstone",
+ "source_dataset": "pulp_examples",
+ "source_id": "examples/Two_stage_Stochastic_GemstoneTools.py",
+ "source_url": "https://github.com/coin-or/pulp/blob/master/examples/Two_stage_Stochastic_GemstoneTools.py",
+ "source_revision": "15ceb811e9e013033c61240967fd408faae5c7f9",
+ "license": "MIT",
+ "original": {
+  "tool": "PuLP 4.3.1 + pulp.HiGHS(msg=False); unused script literals price=[130,100] and capsteel=27 are not part of gemstoneprob",
+  "objective": 863.25,
+  "sense": "max",
+  "model_status": "Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "P: manufactured hand-tool products (wrenches and pliers)\nS: second-stage market and assembly-capacity scenarios",
+  "parameters": "a^{steel}_i, a^{mold}_i, a^{asm}_i: unit steel, molding-hour, and assembly-hour requirements for product i\nU_i: per-scenario demand upper bound for product i\np_s: scenario probability and K^{asm}_s: assembly hour limit in scenario s\nr_{s,i}: unit revenue for product i in scenario s\nc^{steel}: first-stage steel unit cost and K^{mold}: fixed molding hour capacity",
+  "variables": "y >= 0 continuous: first-stage raw steel purchased before scenario realization\nx_{s,i} >= 0 continuous: second-stage production quantity of product i in scenario s for all s in S, i in P",
+  "objective": "maximize expected net profit sum_{s in S} sum_{i in P} p_s r_{s,i} x_{s,i} - c^{steel} y",
+  "constraints": "scenario steel consumption bound: sum_{i in P} a^{steel}_i x_{s,i} - y <= 0 for all s in S\nmolding hour capacity: sum_{i in P} a^{mold}_i x_{s,i} <= K^{mold} for all s in S\nscenario assembly hour capacity: sum_{i in P} a^{asm}_i x_{s,i} <= K^{asm}_s for all s in S\nproduct demand cap: x_{s,i} <= U_i for all s in S, i in P"
+ },
+ "tags": [
+  "two-stage stochastic programming",
+  "deterministic equivalent",
+  "production planning",
+  "raw material procurement",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Two-stage stochastic Gemstone Tool LP (Bertsimas & Freund DMD 7.2); no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    pr = read_csv(\"data/products.csv\")\n    sc = read_csv(\"data/scenarios.csv\")\n    se = read_csv(\"data/scenario_earnings.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    P = [r[\"product\"] for r in pr]\n    S = [r[\"scenario\"] for r in sc]\n    st = {r[\"product\"]: float(r[\"steel_per_unit\"]) for r in pr}\n    md = {r[\"product\"]: float(r[\"molding_per_unit\"]) for r in pr}\n    am = {r[\"product\"]: float(r[\"assembly_per_unit\"]) for r in pr}\n    ub = {r[\"product\"]: float(r[\"max_demand\"]) for r in pr}\n    pb = {r[\"scenario\"]: float(r[\"probability\"]) for r in sc}\n    ca = {r[\"scenario\"]: float(r[\"assembly_capacity\"]) for r in sc}\n    rv = {(r[\"scenario\"], r[\"product\"]): float(r[\"unit_earnings\"]) for r in se}\n    x = {(s, i): f\"x[{s},{i}]\" for s in S for i in P}\n\n    variables = [{\"name\": x[s, i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for s in S for i in P]\n    variables.append({\"name\": \"y\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    obj = {x[s, i]: pb[s] * rv[s, i] for s in S for i in P}\n    obj[\"y\"] = -par[\"steel_unit_cost\"]\n    constraints = []\n    for s in S:\n        co = {x[s, i]: st[i] for i in P}\n        co[\"y\"] = -1\n        constraints.append({\"name\": f\"steel[{s}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"mold[{s}]\", \"coefficients\": {x[s, i]: md[i] for i in P}, \"sense\": \"<=\", \"rhs\": par[\"molding_capacity\"]})\n        constraints.append({\"name\": f\"asm[{s}]\", \"coefficients\": {x[s, i]: am[i] for i in P}, \"sense\": \"<=\", \"rhs\": ca[s]})\n        for i in P:\n            constraints.append({\"name\": f\"dem[{s},{i}]\", \"coefficients\": {x[s, i]: 1}, \"sense\": \"<=\", \"rhs\": ub[i]})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A hand-tool manufacturer plans two-stage production under uncertain market earnings and assembly labor availability across a discrete set of scenarios. In the first stage (before uncertainty resolves), the firm decides how much raw steel to purchase upfront at a fixed per-unit steel cost.\n\nIn the second stage, once a scenario is realized with its known probability, product unit earnings, and available assembly hours, the firm chooses nonnegative continuous production quantities for each tool product. In every scenario, total steel consumed by production cannot exceed the first-stage steel purchased, total molding hours cannot exceed fixed molding capacity, total assembly hours cannot exceed that scenario's assembly capacity, and each product's output cannot exceed its maximum market demand.\n\nDetermine the first-stage steel purchase quantity and second-stage scenario production quantities that maximize expected second-stage product earnings minus first-stage steel purchase cost.\n\nAvailable input files:\n- data/products.csv — tool products with columns: product, steel_per_unit, molding_per_unit, assembly_per_unit, max_demand.\n- data/scenarios.csv — second-stage scenarios with columns: scenario, probability, assembly_capacity.\n- data/scenario_earnings.csv — scenario-specific unit revenues with columns: scenario, product, unit_earnings.\n- data/parameters.csv — scalar parameters with columns: parameter, value (contains steel_unit_cost and molding_capacity).\n",
+ "mathematical_model": "Sets\n- P: tool products (data/products.csv: product)\n- S: second-stage scenarios (data/scenarios.csv: scenario)\n\nParameters\n- a^{steel}_i, a^{mold}_i, a^{asm}_i: steel, molding hours, and assembly hours required per unit of product i ∈ P (data/products.csv: steel_per_unit, molding_per_unit, assembly_per_unit)\n- U_i: maximum market demand per scenario for product i ∈ P (data/products.csv: max_demand)\n- p_s: probability of scenario s ∈ S (data/scenarios.csv: probability)\n- K^{asm}_s: assembly hour capacity in scenario s ∈ S (data/scenarios.csv: assembly_capacity)\n- r_{s,i}: unit earnings of product i ∈ P in scenario s ∈ S (data/scenario_earnings.csv: unit_earnings)\n- c^{steel}: first-stage unit purchase cost of steel (data/parameters.csv: steel_unit_cost)\n- K^{mold}: molding hour capacity in every scenario (data/parameters.csv: molding_capacity)\n\nVariables\n- y ≥ 0, continuous: first-stage steel quantity purchased\n- x_{s,i} ≥ 0, continuous: second-stage quantity of product i produced in scenario s, ∀ s ∈ S, i ∈ P\n\nObjective\n- max Σ_{s∈S} Σ_{i∈P} p_s · r_{s,i} · x_{s,i} − c^{steel} · y\n\nConstraints\n- Steel availability: Σ_{i∈P} a^{steel}_i · x_{s,i} − y ≤ 0, ∀ s ∈ S\n- Molding capacity: Σ_{i∈P} a^{mold}_i · x_{s,i} ≤ K^{mold}, ∀ s ∈ S\n- Assembly capacity: Σ_{i∈P} a^{asm}_i · x_{s,i} ≤ K^{asm}_s, ∀ s ∈ S\n- Product demand limit: x_{s,i} ≤ U_i, ∀ s ∈ S, i ∈ P\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 9,
+    "num_constraints": 20,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 863.25,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 863.25,
+    "original": 863.25,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 374,
+    "model": 590,
+    "code": 872,
+    "total": 1836
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "98804866555ccf810de0f72673766019f15ee0b16293196f5186b831fb95a07b",
+   "data/products.csv": "4c7c607f8474eaf10dadcc550b5cef57e20ac9b5fbf4ab744c2877b2dd72175f",
+   "data/scenario_earnings.csv": "f2c6324b4ac49a71fbc18f80da627356829a83ef53b7ec6039efb4807e1b88ec",
+   "data/scenarios.csv": "6e02f49ab557b605427d68f997d7ec6e55fdd155ee457dd2cb3ef35f763ada90"
+  }
+ }
+}

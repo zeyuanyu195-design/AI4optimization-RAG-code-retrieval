@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-prodsyn",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/prodsyn/prodsyn.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/prodsyn/prodsyn.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (GAMS 54.7.0 demo license) using gamspy.formulations.logical_and",
+  "objective": 220.0,
+  "sense": "max",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: candidate consumer electronics products\nS subseteq I x I: ordered product pairs with nonzero cross-selling synergy or sales cannibalization",
+  "parameters": "c_i: development cost of launching product i\np_i: standalone profit of launching product i\ns_{i,j}: extra profit (positive complement synergy or negative substitute cannibalization) realized when both products i and j are launched, for (i, j) in S\nB: total product development budget",
+  "variables": "x_i in {0, 1} binary: 1 if candidate product i is launched, for all i in I\ny_{i,j} in {0, 1} binary: logical AND co-launch indicator equal to 1 iff both x_i = 1 and x_j = 1, for all i in I, j in I",
+  "objective": "maximize total portfolio profit sum_{i in I} p_i * x_i + sum_{(i, j) in S} s_{i,j} * y_{i,j}",
+  "constraints": "development budget cap: sum_{i in I} c_i * x_i <= B\nlogical AND upper bounds: y_{i,j} <= x_i and y_{i,j} <= x_j for all i in I, j in I\nlogical AND lower bound: y_{i,j} >= x_i + x_j - 1 for all i in I, j in I, forcing y_{i,j} = 1 when both products are launched even for negative cannibalization pairs"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "product portfolio selection",
+  "quadratic knapsack linearization",
+  "logical AND linearization",
+  "synergy and cannibalization",
+  "capital budgeting",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "cvs16r70-62"
+  ],
+  "verdict": "clear",
+  "note": "GAMSPy consumer electronics product-launch portfolio MIP with Fortet logical-AND pairwise interaction linearization; shares binary product linearization mechanism only, no MIPLIB-NL test instance derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pr = read_csv_rows(\"data/products.csv\")[1:]\n    sy = read_csv_rows(\"data/synergies.csv\")[1:]\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    I = [i for i, _, _ in pr]\n    cost = {i: float(c) for i, c, _ in pr}\n    prof = {i: float(p) for i, _, p in pr}\n    syn = {(i, j): float(s) for i, j, s in sy}\n    x = {i: f\"launch[{i}]\" for i in I}\n    y = {(i, j): f\"both[{i},{j}]\" for i in I for j in I}\n    V = [{\"name\": x[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I] + [{\"name\": y[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n    obj = {**{x[i]: prof[i] for i in I}, **{y[i, j]: v for (i, j), v in syn.items()}}\n    C = [{\"name\": \"spend\", \"coefficients\": {x[i]: cost[i] for i in I}, \"sense\": \"<=\", \"rhs\": par[\"budget\"]}]\n    for i in I:\n        for j in I:\n            C.append({\"name\": f\"u0[{i},{j}]\", \"coefficients\": {y[i, j]: 1, x[i]: -1}, \"sense\": \"<=\", \"rhs\": 0})\n            C.append({\"name\": f\"u1[{i},{j}]\", \"coefficients\": {y[i, j]: 1, x[j]: -1}, \"sense\": \"<=\", \"rhs\": 0})\n            lo = {y[i, j]: 1, x[i]: -2} if i == j else {y[i, j]: 1, x[i]: -1, x[j]: -1}\n            C.append({\"name\": f\"lo[{i},{j}]\", \"coefficients\": lo, \"sense\": \">=\", \"rhs\": -1})\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "A consumer electronics company is selecting a portfolio of candidate products to launch next year subject to a total development budget. Launching a candidate product requires a product-specific development cost and earns a standalone baseline profit (both measured in millions of dollars).\n\nIn addition to standalone profits, certain ordered pairs of products interact whenever both products in the pair are launched together: complementary product pairs generate positive extra profit through cross-selling synergies, whereas substitute product pairs incur negative synergy due to sales cannibalization. Because pairwise interactions can be either positive or negative, an auxiliary binary co-launch indicator for every ordered pair of products must equal one if and only if both products in the pair are launched.\n\nDetermine which candidate products to launch so that total development spending does not exceed the available budget and total portfolio profit—the sum of standalone profits of launched products plus pairwise synergy adjustments of co-launched pairs—is maximized.\n\nAvailable input files:\n- data/products.csv — candidate products with development cost and standalone profit (millions of dollars). Columns: product, cost, profit.\n- data/synergies.csv — nonzero pairwise profit interactions (millions of dollars) when both products are launched. Columns: product_i, product_j, synergy.\n- data/parameters.csv — scalar budget parameter (millions of dollars). Columns: parameter, value (budget).\n",
+ "mathematical_model": "Sets\n- I: candidate products (data/products.csv: product)\n- S ⊆ I × I: product pairs with nonzero synergy or cannibalization effect (data/synergies.csv: product_i, product_j)\n\nParameters\n- c_i: development cost of product i in millions of dollars (data/products.csv: cost)\n- p_i: standalone profit of product i in millions of dollars (data/products.csv: profit)\n- s_{i,j}: extra profit (positive synergy or negative cannibalization) in millions of dollars if both products i and j are launched, ∀ (i, j) ∈ S (data/synergies.csv: synergy)\n- B: total development budget in millions of dollars (data/parameters.csv: budget)\n\nVariables\n- x_i ∈ {0, 1}, binary: 1 if product i is launched, ∀ i ∈ I\n- y_{i,j} ∈ {0, 1}, binary: logical AND indicator equal to 1 iff both x_i = 1 and x_j = 1, ∀ i ∈ I, j ∈ I\n\nObjective\n- max Σ_{i∈I} p_i · x_i + Σ_{(i,j)∈S} s_{i,j} · y_{i,j}\n\nConstraints\n- Development budget: Σ_{i∈I} c_i · x_i ≤ B\n- Logical AND upper bound (first product): y_{i,j} ≤ x_i, ∀ i ∈ I, j ∈ I\n- Logical AND upper bound (second product): y_{i,j} ≤ x_j, ∀ i ∈ I, j ∈ I\n- Logical AND lower bound (co-launch): y_{i,j} ≥ x_i + x_j − 1, ∀ i ∈ I, j ∈ I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 72,
+    "num_constraints": 193,
+    "num_integer": 72
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 220.0,
+    "elapsed_seconds": 0.02,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 220.0,
+    "original": 220.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 338,
+    "model": 469,
+    "code": 688,
+    "total": 1495
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "49a086d5130fbca55dee36ff6355acb7014e369c20a452385ceb1ee3373c4999",
+   "data/products.csv": "1f728166b91d78ccb82706e5e12183df4e0507b66bea98e9974fa7d1c52a1e3e",
+   "data/synergies.csv": "16312f4a8c1af4a806205a69e253d117fd4e3a045786f6be9543da2b63df671e"
+  }
+ }
+}

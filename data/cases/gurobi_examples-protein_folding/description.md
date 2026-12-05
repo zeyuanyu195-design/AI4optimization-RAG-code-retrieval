@@ -1,0 +1,8 @@
+A protein consists of a linear chain of amino acids indexed in sequence from one end of the chain to the other. Each amino acid is classified as either hydrophobic (water-hating) or hydrophilic (water-loving). In an aqueous environment, the chain folds back on itself in one-dimensional hairpin turns so as to bring as many non-contiguous hydrophobic amino acids into alignment (matched pairs) as possible.
+
+A fold may occur immediately after any position along the chain, bending the chain by 180 degrees between that position and the next position. Two hydrophobic amino acids at non-contiguous positions i and j (with j > i + 1) can be matched if and only if there is an even number of chain positions strictly between them—equivalently, the midpoint k = (i + j - 1) / 2 is an integer chain position—and a fold occurs at that exact midpoint k while no other fold occurs at any intermediate position between i and j (i <= k' < j, k' != k). To match the baseline formulation over all non-contiguous hydrophobic pairs (i, j) with j > i + 1, if a pair (i, j) is marked matched then no fold may occur at any k' in {i, ..., j - 1} other than (i + j - 1) / 2, and only pairs whose midpoint (i + j - 1) / 2 is an integer position can contribute to the objective and require a fold at that midpoint.
+
+Choose the fold positions along the chain and the matched hydrophobic pairs so as to maximize the number of matched hydrophobic pairs enabled by valid midpoint folds.
+
+Available input files (paths relative to working directory):
+- data/amino_acids.csv — one row per position along the amino acid chain. Columns: position (1-based chain index), is_hydrophobic (1 if hydrophobic, 0 if hydrophilic).

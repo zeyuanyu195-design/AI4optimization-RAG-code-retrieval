@@ -1,0 +1,89 @@
+{
+ "case_id": "gamslib-pak",
+ "source_dataset": "gamslib",
+ "source_id": "pak (SEQ=34)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_pak.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Chenery & MacEwan, Optimal Patterns of Growth and Aid, in Structural Change and Development Policy, Oxford University Press, 1979",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single LP solve of model 'pak1' (maximize welfare w). Defining scalar objective variable w is substituted directly into the objective.",
+  "objective": 1075.5471391774984,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "TE: ordered extended horizon years (base year 1962 followed by 23 planning years T through terminal year 1985)\nJ: non-traded and traded economic sectors",
+  "parameters": "sector capital-output ratios k_j\nbase-year GNP, consumption, savings, total investment, imports, and exports\nplanning and post-plan discount rates, post-plan growth rate, foreign capital cost weight, post-plan terminal weight, marginal savings rate, marginal import propensities on GNP and investment, population growth rate, maximum investment growth rate, export growth rate, aid-to-GNP cap q, and terminal aid-free year count num",
+  "variables": "v_{k,j} >= 0 sector net output, i_{q,j} >= 0 sector investment (fixed at base year), ks_{q,j} sector capital stock (fixed to 0 at base year), s_k >= 0 gross savings, gnp_k free GNP, ti_q free total investment, m_k free traditional imports, c_q consumption (fixed at base year), f_k net foreign capital inflow (bounded <= 0 in final num aid-free years), and fb total discounted aid",
+  "objective": "maximize discounted planning-horizon consumption minus weighted total discounted foreign aid plus post-horizon perpetuity-discounted terminal GNP",
+  "constraints": "GNP, investment, trade-gap, and national-income accounting identities\nsector capital-output capacity limits and intertemporal capital stock accumulation\nmarginal savings upper bounds and marginal import lower bounds\nannual consumption growth floors and total investment monotonicity/growth caps\naid-to-GNP upper bounds and discounted aid definition"
+ },
+ "tags": [
+  "macroeconomic development planning",
+  "two-gap growth model",
+  "foreign aid allocation",
+  "multi-period capital accumulation",
+  "terminal valuation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Chenery & MacEwan (1979) two-sector dynamic macroeconomic growth and foreign aid LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    TE = [r[\"period\"] for r in read_csv(\"data/periods.csv\")]\n    sec = read_csv(\"data/sectors.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    sb, tib, mb, eb, gnpb, cb = par[\"sb\"], par[\"tib\"], par[\"mb\"], par[\"eb\"], par[\"gnpb\"], par[\"cb\"]\n    rho, r, g, gama, d, alpha = par[\"rho\"], par[\"r\"], par[\"g\"], par[\"gama\"], par[\"d\"], par[\"alpha\"]\n    mgnp, mi, p, beta, ee, q, num = par[\"mgnp\"], par[\"mi\"], par[\"p\"], par[\"beta\"], par[\"ee\"], par[\"q\"], par[\"num\"]\n\n    J = [s[\"sector\"] for s in sec]\n    Jtr = [s[\"sector\"] for s in sec if s[\"is_traded\"] == \"1\"]\n    kap = {s[\"sector\"]: float(s[\"capital_output_ratio\"]) for s in sec}\n    vb = {s[\"sector\"]: 0.0 if s[\"is_traded\"] == \"1\" else gnpb for s in sec}\n    ib = {s[\"sector\"]: 0.0 if s[\"is_traded\"] == \"1\" else tib for s in sec}\n\n    nT = len(TE) - 1\n    K = list(range(1, nT + 1))\n    Q = list(range(nT + 1))\n    delt = {k: (1.0 + rho) ** (-k) for k in K}\n    exp_t = {k: eb * ((1.0 + ee) ** k) for k in K}\n    dis = ((1.0 + r) ** (-nT)) * (1.0 - alpha) * (1.0 + g) / (r - g)\n\n    C = \"continuous\"\n    sp = [((\"v\", k, j), C, 0, None) for k in K for j in J]\n    sp += [((\"i\", tq, j), C, ib[j] if tq == 0 else 0, ib[j] if tq == 0 else None) for tq in Q for j in J]\n    sp += [((\"ks\", tq, j), C, 0 if tq == 0 else None, 0 if tq == 0 else None) for tq in Q for j in J]\n    sp += [((\"s\", k), C, 0, None) for k in K]\n    sp += [((\"gnp\", k), C, None, None) for k in K] + [((\"m\", k), C, None, None) for k in K]\n    sp += [((\"f\", k), C, None, None if nT - k >= num else 0.0) for k in K]\n    sp += [((\"ti\", tq), C, None, None) for tq in Q]\n    sp += [((\"c\", tq), C, cb if tq == 0 else None, cb if tq == 0 else None) for tq in Q]\n    sp.append(((\"fb\",), C, None, None))\n    N = {v: str(v) for v, *_ in sp}\n    V = [{\"name\": N[v], \"type\": tp, \"lb\": lo, \"ub\": hi} for v, tp, lo, hi in sp]\n\n    obj = {**{N[\"c\", k]: delt[k] for k in K}, N[\"fb\",]: -gama, N[\"gnp\", nT]: d * dis}\n    rows = []\n    for tq in Q:\n        rows.append(({N[\"ti\", tq]: 1, **{N[\"i\", tq, j]: -1 for j in J}}, \"=\", 0.0))\n        if tq < nT:\n            for j in J:\n                rows.append(({N[\"ks\", tq + 1, j]: 1, N[\"ks\", tq, j]: -1, N[\"i\", tq, j]: -1}, \"=\", 0.0))\n            rows.append(({N[\"ti\", tq + 1]: 1, N[\"ti\", tq]: -(1.0 + beta)}, \"<=\", 0.0))\n            rows.append(({N[\"ti\", tq + 1]: 1, N[\"ti\", tq]: -1.0}, \">=\", 0.0))\n            rows.append(({N[\"c\", tq + 1]: 1, N[\"c\", tq]: -(1.0 + p)}, \">=\", 0.0))\n    for k in K:\n        rows.append(({N[\"gnp\", k]: 1, **{N[\"v\", k, j]: -1 for j in J}}, \"=\", 0.0))\n        rows.append(({N[\"ti\", k]: 1, N[\"s\", k]: -1, N[\"f\", k]: -1}, \"=\", 0.0))\n        rows.append(({N[\"f\", k]: 1, N[\"m\", k]: -1, **{N[\"v\", k, j]: 1 for j in Jtr}}, \"=\", -exp_t[k]))\n        rows.append(({N[\"gnp\", k]: 1, N[\"c\", k]: -1, N[\"ti\", k]: -1, N[\"f\", k]: 1}, \"=\", 0.0))\n        for j in J:\n            rows.append(({N[\"v\", k, j]: 1, N[\"ks\", k, j]: -1.0 / kap[j]}, \"<=\", vb[j]))\n        rows.append(({N[\"s\", k]: 1, N[\"gnp\", k]: -alpha}, \"<=\", sb - alpha * gnpb))\n        rows.append(({N[\"m\", k]: 1, N[\"gnp\", k]: -mgnp, N[\"ti\", k]: -mi}, \">=\", mb - mgnp * gnpb - mi * tib))\n        rows.append(({N[\"f\", k]: 1, N[\"gnp\", k]: -q}, \"<=\", 0.0))\n    rows.append(({N[\"fb\",]: 1, **{N[\"f\", k]: -delt[k] for k in K}}, \"=\", 0.0))\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A macroeconomic planner allocates sectoral investment, domestic savings, imports, consumption, and foreign capital inflows across an extended horizon TE consisting of a base year t_0 followed by planning years T = (t_1, …, t_nT). Production occurs in two sectors—non-traded and traded—characterized by sector-specific capital-output ratios.\n\nIn the base year t_0, capital stocks are fixed to zero in all sectors, consumption is fixed to base consumption, and sectoral investment is fixed to base total investment in the non-traded sector and zero in the traded sector. Across all extended periods, total investment equals the sum of nonnegative sectoral investments, capital stock in each sector accumulates the prior year's sectoral investment, total investment is nondecreasing and grows by at most the maximum investment growth rate per year, and consumption grows by at least the population growth rate per year.\n\nIn every planning year t_k ∈ T (1-based index k = 1, …, nT):\n- Gross national product (GNP) equals total nonnegative net output across sectors, and also equals consumption plus total investment minus net foreign capital inflow.\n- Total investment equals nonnegative gross savings plus net foreign capital inflow.\n- Exports grow exponentially from base exports at the annual export growth rate; net foreign capital inflow equals traditional imports minus exports minus traded-sector output.\n- Sector output cannot exceed base-year output (equal to base GNP for the non-traded sector and zero for the traded sector) plus capital stock divided by the sector's capital-output ratio.\n- Gross savings cannot exceed base savings plus the marginal savings rate times GNP growth above base GNP.\n- Traditional imports must be at least base imports plus marginal import propensities applied to GNP growth above base GNP and total investment growth above base total investment.\n- Net foreign capital inflow cannot exceed the aid-to-GNP ratio times GNP, and in the final specified number of aid-free years (where nT − k is strictly below the aid-free year count) net capital inflow has an upper bound of zero (unbounded below).\n\nTotal discounted aid equals the sum of net foreign capital inflows discounted at the planning discount rate. Maximize social welfare: discounted planning-horizon consumption minus the foreign-capital cost weight times total discounted aid, plus a post-plan terminal weight times terminal-year GNP valued via the post-plan discount rate, post-plan growth rate, and marginal savings rate.\n\nAvailable input files:\n- data/periods.csv — ordered extended horizon years. Columns: period.\n- data/sectors.csv — economic sectors. Columns: sector, is_traded, capital_output_ratio.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains sb, tib, mb, eb, gnpb, cb, rho, r, g, gama, d, alpha, mgnp, mi, p, beta, ee, q, num.\n",
+ "mathematical_model": "Sets\n- TE = (t_0, t_1, …, t_nT): ordered extended planning years (data/periods.csv: period), with base year t_0, planning years T = (t_1, …, t_nT) (index k = 1, …, nT), and terminal year t_nT\n- J: sectors (data/sectors.csv: sector), partitioned into J_tr = {j ∈ J : is_traded = 1} and J_nt = {j ∈ J : is_traded = 0}\n\nParameters\n- sb, tib, mb, eb, gnpb, cb, ρ = rho, r, g, γ = gama, d, α = alpha, mgnp, mi, p, β = beta, ee, q, num (data/parameters.csv)\n- κ_j: capital-output ratio of sector j (data/sectors.csv: capital_output_ratio)\n- vb_j = gnpb if j ∈ J_nt else 0; ib_j = tib if j ∈ J_nt else 0\n- e_k = eb · (1 + ee)^k, δ_k = (1 + ρ)^{−k} for k = 1, …, nT\n- dis = (1 + r)^{−nT} (1 − α)(1 + g) / (r − g)\n\nVariables\n- v_{k,j} ≥ 0: net output of sector j in planning year t_k, ∀ k ∈ {1,…,nT}, j ∈ J\n- i_{q,j} ≥ 0 (fixed i_{0,j} = ib_j at q = 0): investment in sector j in year t_q, ∀ q ∈ {0,…,nT}, j ∈ J\n- ks_{q,j} free (fixed ks_{0,j} = 0 at q = 0): capital stock of sector j in year t_q, ∀ q ∈ {0,…,nT}, j ∈ J\n- s_k ≥ 0: gross domestic savings in year t_k, ∀ k ∈ {1,…,nT}\n- gnp_k, m_k free: GNP and traditional imports in year t_k, ∀ k ∈ {1,…,nT}\n- f_k free (with upper bound f_k ≤ 0 when nT − k < num): net foreign capital inflow in year t_k, ∀ k ∈ {1,…,nT}\n- ti_q free: total investment in year t_q, ∀ q ∈ {0,…,nT}\n- c_q free (fixed c_0 = cb at q = 0): consumption in year t_q, ∀ q ∈ {0,…,nT}\n- fb free: total discounted foreign aid\n\nObjective\n- max Σ_{k=1}^{nT} δ_k c_k − γ · fb + d · dis · gnp_{nT}\n\nConstraints\n- GNP & investment definitions: gnp_k − Σ_{j∈J} v_{k,j} = 0, ti_k − s_k − f_k = 0, ∀ k ∈ {1,…,nT}; ti_q − Σ_{j∈J} i_{q,j} = 0, ∀ q ∈ {0,…,nT}\n- Trade gap & national income: f_k − m_k + Σ_{j∈J_tr} v_{k,j} = −e_k, gnp_k − c_k − ti_k + f_k = 0, ∀ k ∈ {1,…,nT}\n- Capacity & capital accumulation: v_{k,j} − (1/κ_j) ks_{k,j} ≤ vb_j, ∀ k ∈ {1,…,nT}, j ∈ J; ks_{q+1,j} − ks_{q,j} − i_{q,j} = 0, ∀ q ∈ {0,…,nT−1}, j ∈ J\n- Savings & import bounds: s_k − α · gnp_k ≤ sb − α · gnpb, m_k − mgnp · gnp_k − mi · ti_k ≥ mb − mgnp · gnpb − mi · tib, ∀ k ∈ {1,…,nT}\n- Investment & consumption growth: ti_{q+1} − (1 + β) ti_q ≤ 0, ti_{q+1} − ti_q ≥ 0, c_{q+1} − (1 + p) c_q ≥ 0, ∀ q ∈ {0,…,nT−1}\n- Foreign inflow cap & total aid: f_k − q · gnp_k ≤ 0, ∀ k ∈ {1,…,nT}; fb − Σ_{k=1}^{nT} δ_k f_k = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 283,
+    "num_constraints": 347,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1075.5471391774984,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1075.5471391774984,
+    "original": 1075.5471391774984,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 730,
+    "model": 1196,
+    "code": 1803,
+    "total": 3729
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "983f8da8a42b13bcfebf63af2da12eea8acbee82cbeceeef9332a6e98d73f4ab",
+   "data/periods.csv": "adb69dd789e70cf85f5adb9d92932c8bca10bc4c49e83a876a871e4edd12d37f",
+   "data/sectors.csv": "ebd3956f813a74bdbed67348d7909ecc491de19f58db0566c8c99724ff13b644"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

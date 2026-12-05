@@ -1,85 +1,107 @@
-# AI4optimization: LP/MILP RAG Code Retrieval
+# AI4optimization: LP/MILP Five-Element RAG Code Reference Library (305 Cases)
 
-面向 LP/MILP 建模的检索增强生成（RAG）案例库：**600 例"五要素"结构化建模案例 + 双通道检索管线 + 结构感知重排（v2）**。
+<p align="left">
+  <a href="https://raw.githack.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/main/index.html" target="_blank">
+    <img src="https://img.shields.io/badge/%F0%9F%93%8A_%E5%9C%A8%E7%BA%BF%E4%BA%A4%E4%BA%92%E6%B1%87%E6%8A%A5%E9%A1%B5-%E6%9E%84%E5%BB%BA%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%AF%84%E6%B5%8B%E6%80%BB%E8%A7%88_(%E7%82%B9%E5%87%BB%E7%9B%B4%E8%BE%BE)-2563eb?style=for-the-badge" alt="在线交互汇报页" />
+  </a>
+  <a href="https://raw.githack.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/main/catalog.html" target="_blank">
+    <img src="https://img.shields.io/badge/%F0%9F%93%9A_305%E4%BE%8B%E5%85%A8%E9%87%8F%E7%9B%AE%E5%BD%95-%E5%9C%A8%E7%BA%BF%E6%A3%80%E7%B4%A2%E6%A8%A1%E5%9E%8B%E4%B8%8E%E6%B2%99%E7%9B%92%E4%BB%A3%E7%A0%81-059669?style=for-the-badge" alt="305例全量在线目录" />
+  </a>
+</p>
 
-在 194 道 MIPLIB-NL 派生测试题上，配合参考案例生成的建模代码求解正确率达到 **85/194**，对比：
+> **🌐 在线交互入口（无需下载，浏览器点击即开）**
+> - **交互式构建流程与评测汇报页（推荐先看）**：[**在线打开 `index.html`**](https://raw.githack.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/main/index.html) ｜ [GitHub Pages 镜像](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/) ｜ [HTMLPreview 备用](https://htmlpreview.github.io/?https://github.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/blob/main/index.html)
+> - **305 例全量五要素 · 代数模型 · 沙盒代码交互检索目录**：[**在线打开 `catalog.html`**](https://raw.githack.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/main/catalog.html) ｜ [GitHub Pages 目录镜像](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/catalog.html)
 
-| 用例方式 | 正确率 |
-|---|---|
-| 不用 RAG（no_RAG） | 73/194 |
-| 原 Top3（检索排序直接取前 3） | 80/194 |
-| 门控 Top3（逐个收/弃判断） | 83/194 |
-| **v2（结构感知重排，本库配套方法）** | **85/194** |
+---
 
-> 严格评分 = HiGHS 求最优 + 可行性残差校验 + 目标值一致；v2 vs no_RAG 配对符号检验 p≈0.050。
-> 单次运行噪声地板约 ±4–8 题（同配置重复采样实测），阶梯方向一致但逐级差在噪声范围内。
->
-> **实验模型**：DeepSeek `deepseek-flash`（API 模型 ID，对应 DeepSeek V4.1 Flash；官方目录仅此与 `deepseek-v4-pro` 两个 ID）。
-> 重排与生成两阶段共用同一模型：思考模式开启（`thinking: enabled`）、`reasoning_effort = low`、temperature 默认、max_tokens 393216。
-> 全部 359 个服务端响应的 model 字段一致，且均含推理内容。检索编码用本地 BGE-M3。
+## 📌 项目简介
 
-## 📖 交互式报告
+本项目提供面向大规模 **LP/MILP 数学优化自动建模** 的 **305 例五要素结构化参考案例库** 与 **双通道检索重排管线**：
 
-**[`rag_method_report.html`](rag_method_report.html)** — 单文件交互页面（无外部依赖，下载后双击即开），包含：库构建方法、五要素提取设计、检索管线图解、v2 与原 Top3 的逐题对比明细（194 题可筛选/搜索）。
+- **检索与重排框架**：“五要素结构化表示（Sets / Parameters / Variables / Objective / Constraints）+ 分字段 BM25 & BGE-M3 双通道 RRF 检索 + LLM 决策耦合结构重排（选择性池过滤 + 12,288-token 上下文装填）”。
+- **305 例权威案例库核心规范**：采自 **11 个主流求解器/建模官方示例库（GAMS、GAMSPy、Gurobi、IBM DOcplex、PySCIPOpt、Pyomo、JuMP、Google OR-Tools、PuLP、`python-mip`）+ `FrontierOR` 运筹学期刊论文库 + `MIPLIB-NL` 训练语料分片**：
+  1. **100% 索引化代数模型**：严格以集合索引（$\sum, \forall$）表达数学耦合；
+  2. **100% 外置 CSV 数据 + 目标沙盒纯函数 `def build_model():`**：全部通过评测沙盒 `code_worker.py` AST 白名单检查；
+  3. **100% 双求解器精确等价核验**：每个案例均同时经原始建模框架与 `SciPy/HiGHS` 独立求得最优解，满足 $|z_{\text{DSL}} - z_{\text{orig}}| \le \max(10^{-4}, 10^{-5}|z_{\text{orig}}|)$（其中 268/305 例误差 $< 10^{-9}$）；
+  4. **工业规模分布**：MILP 209 例、LP 96 例，变量数中位数 **117**，最高 **15,132** 变量。
 
-## 📁 仓库结构
+---
 
-```
-├── rag_method_report.html   # 交互式方法与结果报告
-├── catalog.html             # 案例库浏览目录（600 例可检索目录）
+## 📊 MIPLIB-NL (194 题) 严格配对评测结果
+
+**标准实验设置**：
+- **实验模型**：`DeepSeek V4.1 Flash`（API 模型 ID：`deepseek-flash`），开启思考模式（`thinking: enabled`），**思考强度 `high`（`reasoning_effort = "high"`）**（重排、双臂代码生成及 1 轮构建报错修复全程统一配置）。
+- **求解器与时间上限**：`SciPy / HiGHS`，8 并发（单进程单线程 `threads = 1`），**单题求解时间上限 1 小时（`3600s`）**。
+- **严格判分标准**：必须求得 `Optimal` + 通过可行性/整性残差独立校验 + 最优目标值与金标一致（不可行题须严格证伪可行性）。
+
+| 评测分层 | `no_rag` | `RAG`（本库 305 例） | 配对净增益 ($\Delta$) | 翻转 (`flip+` / `flip-`) | 双侧精确符号检验 $p$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Easy 1/3（最快 65 题）** | 37 | **40** | `+3` | 6 / 3 | — |
+| **Medium 1/3（中间 65 题）** | 27 | **33** | **`+6`** | 8 / 2 | — |
+| **Hard 1/3（最难 64 题）** | 5 | **9** | **`+4`（相对 +80%）** | **4 / 0** | — |
+| **MIPLIB-NL 全集（194 题）** | **69 / 194 (35.57%)** | **82 / 194 (42.27%)** | **`+13` (+6.70 pp)** | **18 / 5 (3.60 : 1)** | **$0.0106$（显著）** |
+
+- **显著赋能中高难工业建模**：净增益中 **76.9%（`+10 / +13`）来自中等与最难 2/3 题段**（如固定费用网络设计 `h50x2450` 命中 `gurobi_examples-offshore_wind_farming`，从 `3600s` 超时直接加速至 **`3.2s` 求得精确最优**），同时建模偏差 `objective_mismatch` 从 32 题降至 24 题。
+
+---
+
+## 📁 仓库目录结构
+
+```text
+├── index.html                        # 🌐 在线交互主汇报页（六步构建流水线、标准真题解剖、305题目录与实测结果）
+├── catalog.html                      # 📚 305 例全量案例在线阅读器（展开查看五要素/代数模型/沙盒代码）
 ├── data/
-│   ├── corpus_600.jsonl     # 案例库主体：600 例（题面/数学模型/代码/五要素/审校元数据）
-│   └── documents_600.json   # 检索索引用的五要素文档（含归一化表示）
-└── retriever/               # 检索管线代码（Python）
-    ├── elements.py          # 五要素 schema（v4.1）、归一化、字段权重
-    ├── five_elements.py     # 五要素抽取提示词与结构校验
-    ├── retrieval.py         # BM25 + BGE-M3 双通道、RRF 融合、分组去重、上下文打包
-    ├── embeddings.py        # BGE-M3 字段编码（2048-token 分块加权池化）
-    └── ...                  # 评测与辅助模块
+│   ├── corpus_v3.jsonl               # 语料库主体（305 例完整三段文本、五要素、双求解器核验证书与防泄漏记录）
+│   ├── documents_v3.json             # 检索端五要素结构化文档与归一化字段
+│   ├── index_five_elements/          # 预计算的 BGE-M3 五字段稠密向量矩阵 5 × (305, 1024) 与 SHA-256 清单
+│   ├── cases/<case_id>/              # 全部 305 例独立案例包（含外置 data/*.csv、manifest.json、build_model.py）
+│   ├── v3_summary.json               # 305 例核验指标汇总表
+│   ├── v3_retrieval_diagnostics.json # MIPLIB-NL 194 题检索覆盖与 RRF 诊断
+│   └── miplib_v3_high_report.json    # MIPLIB-NL 双臂配对评测原始汇总报告
+└── retriever/                        # 五要素双通道检索、沙盒评估与缓存管线（Python）
+    ├── elements.py                   # 五要素归一化与字段权重 (.35 / .25 / .20 / .10 / .10)
+    ├── retrieval.py                  # BM25 + BGE-M3 双通道 RRF 融合、分组去重与 12288-token 预算装填
+    ├── code_eval.py / code_worker.py # 受控 AST 白名单沙盒构建器与 SciPy/HiGHS 残差判分器
+    └── runtime.py                    # 求解与通用 I/O 运行时
 ```
 
-## 🔍 五要素表示
+---
 
-每个案例与新问题都抽取为同一结构（schema `five-fields-grounded-business-v4.1`），使匹配发生在"结构化数学描述"空间而非自然语言叙事空间：
+## 🗂️ 13 个权威语料来源构成（共 305 例）
 
-| 字段 | 内容 |
-|---|---|
-| **Sets** | 实体/索引集及含义 |
-| **Parameters** | 已知常数与索引参数族（含义、单位、取值） |
-| **Variables** | 决策量：符号/索引、业务含义、论证过的域 |
-| **Objective** | min/max 目标表达式 + 业务含义 |
-| **Constraints** | 逐族索引表达式（一条代表一族），保留边界/整性/耦合条件 |
+| 来源子库 | 准入题数 | 原始生态与代表领域 |
+| :--- | :---: | :--- |
+| `gamslib` | 87 | GAMS 官方模型库（化工配料、生产库存、多商品流、集合划分） |
+| `FrontierOR` | 48 | 运筹学期刊论文模型（库存路径 IRP、双层线性化、网络设计、多期排班） |
+| `gurobi_examples` | 43 | Gurobi 官方建模案例集（海上风电网规划、铁路调度、设施选址、劳动力排班） |
+| `gamspy_examples` | 38 | GAMSPy 官方代数模型（输电网扩展 TEP、PMU 相量覆盖、带容量批量计划 CLSP） |
+| `pyscipopt_examples` | 16 | SCIP / PySCIPOpt 官方案例（资源受限项目调度 RCPSP、多维背包、选址） |
+| `docplex_examples` | 13 | IBM CPLEX DOcplex 工业案例（7,680 变量机组组合 UCP、护士排班、装箱问题） |
+| `MIPLIB-NL` | 13 | `overlap_v4` 互斥训练语料分片（集装箱拖运、图染色、不可行性边界结构） |
+| `jump_tutorials` | 11 | Julia JuMP 官方建模教程（网络流、投资组合、切割下料） |
+| `pulp_examples` / `python_mip` | 15 | COIN-OR 经典建模案例（8 + 7：切割模式选择、TSP 子回路消除、二级选址） |
+| `pyomo_gallery` / `pyomo_examples` | 14 | Pyomo 官方与画廊案例（8 + 6：条带装箱、反应堆调度、作业车间） |
+| `ortools_examples` | 7 | Google OR-Tools MIP 案例（分组指派、装箱问题） |
 
-## ⚙️ 检索管线
+---
 
-```
-五要素归一化（数值掩码、激活字段判定）
-  → 每字段 BM25（k₁=2.5, b=0.75） + BGE-M3 稠密余弦（2048-token 分块加权池化）
-  → 每通道 top-60 → RRF 融合: w_f × [0.5/(60+rank_bm25) + 0.5/(60+rank_dense)]
-  → 字段加权: constraints .35 / variables .25 / objective .20 / sets .10 / parameters .10
-  → 分组去重（同 group_id 只留最优）→ 候选池 20
-  → v2 结构重排: LLM 按决策结构耦合联合比较，选 0–3 例（可弃权），12288-token 预算装填
-```
-
-检索质量（40 个有同族金标参考的题，留族验证）：**recall@1 = 52.5%，recall@20 = 87.5%** —— 金标几乎总能进池，第一名判别力有限，因此把最终选例交给重排层。
-
-## 🗂️ 案例库构成
-
-600 例来自 13 个自然语言优化建模数据集：TREX 106、OptMath 101、OR-Instruct 96、EvoStep 78、FrontierOR 58、Text2Opt 53、NL4opt 47、MIPLIB-NL 27、Gurobi 10、IndustryOR 10、Pyomo/MIP 6、Docplex 3、ReSocratic 5（共 597 个去重组）。约 180 例带求解器验证证据，全部案例含题面、数学模型、可运行建模代码与审校元数据。
-
-**数据隔离**：MIPLIB-NL 223 题切分为 194 测试题 + 27 库内参考案例，二者互斥；重排门控只见五要素文本，不含代码、金标或结果。
-
-## 🚀 快速使用
+## 🚀 快速加载与检索示例
 
 ```python
-import json
-docs = json.load(open("data/documents_600.json", encoding="utf-8"))
-print(len(docs), "cases")            # 600
-print(docs[0]["normalized_elements"]["constraints"][:200])
+import json, sys
+sys.path.insert(0, "retriever")
+
+# 1. 直接读取 305 例五要素文档
+docs = json.load(open("data/documents_v3.json", encoding="utf-8"))
+print(f"Loaded {len(docs)} cases")  # 305
+
+# 2. 结合本地 BGE-M3 编码器直接加载预计算索引 data/index_five_elements 进行双通道检索
+from retrieval import Retriever
+# retriever = Retriever(encoder=your_bge_m3_model)
+# result = retriever.search(query_five_elements)
 ```
 
-用自己的五要素查询调用 `retriever/retrieval.py` 的 `Retriever.search()` 即可获得排序候选（需本地 BGE-M3 权重用于稠密通道；BM25 通道无需任何模型）。
+## 📄 许可说明
 
-## 📄 许可与来源
-
-案例来自公开学术数据集（TREX、OptMath、NL4opt、MIPLIB-NL 等），各条目的 `source_dataset` / `source_url` / `license` 字段记录原始来源。本仓库仅用于研究目的。
+各案例均保留原始公开来源元数据（`source_dataset`、`source_url`、`license`），仅用于学术研究与基准评测。

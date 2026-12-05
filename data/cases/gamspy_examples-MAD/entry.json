@@ -1,0 +1,90 @@
+{
+ "case_id": "gamspy_examples-MAD",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/MAD/MAD.py (Model MeanAbsoluteDeviation, midpoint frontier step 10 of 20)",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/MAD/MAD.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license); primary Konno-Yamazaki LP model MeanAbsoluteDeviation evaluated at the canonical midpoint frontier target MU_TARGET = MIN_MU + 10 * MU_STEP (step 10 of 20 in lines 156-167). Defining objective variable z is substituted into the objective; the subsequent MeanVariance NLP comparison and weighted-deviation sensitivity loops are omitted.",
+  "objective": 0.5167680805394695,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: international financial index assets\nL: historical monthly return scenarios",
+  "parameters": "B: nominal investment budget\nM, k: number of efficient-frontier intervals and selected target step index\nr_{i,l}: periodic net return rate of asset i in scenario l\npi_l = 1 / |L|: uniform scenario probability\nP_{i,l} = 1 + r_{i,l}: gross scenario return per unit invested in asset i\nEP_i = sum_{l in L} pi_l * P_{i,l}: expected gross return of asset i\nmu_min = min_{i in I} EP_i, mu_max = max_{i in I} EP_i, mu_target = mu_min + (k / M) * (mu_max - mu_min): target gross portfolio return per unit budget",
+  "variables": "x_i >= 0 continuous: monetary allocation to asset i, for all i in I\ny_l >= 0 continuous: absolute deviation of portfolio terminal value from its expected value in scenario l, for all l in L",
+  "objective": "minimize expected portfolio mean absolute deviation sum_{l in L} pi_l * y_l",
+  "constraints": "budget balance: sum_{i in I} x_i = B\nminimum expected portfolio return: sum_{i in I} EP_i * x_i >= mu_target * B\npositive scenario deviation bound: y_l >= sum_{i in I} (P_{i,l} - EP_i) * x_i for all l in L\nnegative scenario deviation bound: y_l >= sum_{i in I} (EP_i - P_{i,l}) * x_i for all l in L"
+ },
+ "tags": [
+  "finance",
+  "portfolio optimization",
+  "mean absolute deviation",
+  "L1 risk minimization",
+  "scenario optimization",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) / Konno & Yamazaki (1991) 14-asset 154-scenario WorldIndices MAD portfolio LP; no MIPLIB-NL test family derives from it"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "status": "admitted",
+ "code": "def build_model():\n    I = [r[0] for r in read_csv_rows(\"data/assets.csv\")[1:]]\n    L = [r[0] for r in read_csv_rows(\"data/scenarios.csv\")[1:]]\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    B = par[\"budget\"]\n\n    P = {(i, l): 1.0 for i in I for l in L}\n    for i, l, rv in read_csv_rows(\"data/asset_returns.csv\")[1:]:\n        P[i, l] = 1.0 + float(rv)\n\n    pr = 1.0 / len(L)\n    ep = {i: sum(pr * P[i, l] for l in L) for i in I}\n    mu_min = min(ep[i] for i in I)\n    mu_max = max(ep[i] for i in I)\n    mu_target = mu_min + (par[\"frontier_step\"] / par[\"frontier_divisions\"]) * (mu_max - mu_min)\n\n    x = {i: f\"x[{i}]\" for i in I}\n    y = {l: f\"y[{l}]\" for l in L}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    variables += [{\"name\": y[l], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for l in L]\n\n    constraints = [\n        {\"name\": \"BudgetCon\", \"coefficients\": {x[i]: 1.0 for i in I}, \"sense\": \"=\", \"rhs\": B},\n        {\"name\": \"ReturnCon\", \"coefficients\": {x[i]: ep[i] for i in I}, \"sense\": \">=\", \"rhs\": mu_target * B},\n    ]\n    for l in L:\n        cp = {y[l]: 1.0}\n        cn = {y[l]: 1.0}\n        for i in I:\n            d = P[i, l] - ep[i]\n            cp[x[i]] = -d\n            cn[x[i]] = d\n        constraints.append({\"name\": f\"yPosDef[{l}]\", \"coefficients\": cp, \"sense\": \">=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"yNegDef[{l}]\", \"coefficients\": cn, \"sense\": \">=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {y[l]: pr for l in L}, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An investor allocates a nominal investment budget across a universe of international financial index assets using historical scenario returns to minimize portfolio Mean Absolute Deviation (MAD) subject to achieving a target expected gross portfolio return.\n\nFor each asset and each historical scenario, the observed periodic net return rate is given, so one monetary unit invested in an asset yields a gross scenario value equal to one plus its net return rate. All scenarios are equally probable with probability equal to the reciprocal of the total number of scenarios. Using these uniform scenario probabilities, each asset has an expected gross value per unit invested equal to the average of its gross scenario values across all scenarios.\n\nLet the minimum and maximum single-asset expected gross values across the asset universe define the return range, which is divided into a fixed number of equal frontier steps. The required portfolio target gross return per unit of budget equals the minimum single-asset expected gross value plus a specified number of frontier steps times the step size.\n\nShort selling is not allowed: each asset receives a nonnegative monetary allocation, and the sum of monetary allocations across all assets must equal the nominal budget. The portfolio's expected terminal value must be at least the target gross return multiplied by the budget. For every scenario, the portfolio's absolute deviation is bounded below by both the positive deviation (realized scenario portfolio value minus expected portfolio value) and the negative deviation (expected portfolio value minus realized scenario portfolio value). Minimize the probability-weighted sum of scenario absolute deviations.\n\nAvailable input files:\n- data/assets.csv — candidate index assets. Columns: asset.\n- data/scenarios.csv — historical return scenarios. Columns: scenario.\n- data/asset_returns.csv — periodic net return rates by asset and scenario. Columns: asset, scenario, return_rate.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (budget, frontier_divisions, frontier_step).\n",
+ "mathematical_model": "Sets\n- I: candidate financial index assets (data/assets.csv: asset)\n- L: historical return scenarios (data/scenarios.csv: scenario)\n\nParameters\n- B: nominal investment budget (data/parameters.csv: budget)\n- M: number of efficient-frontier divisions (data/parameters.csv: frontier_divisions)\n- k: selected frontier step index (data/parameters.csv: frontier_step)\n- r_{i,l}: net return rate of asset i in scenario l (data/asset_returns.csv: return_rate)\n- \\pi_l = 1 / |L|: equal probability of scenario l, \\forall l \\in L\n- P_{i,l} = 1 + r_{i,l}: gross return (terminal value per unit invested) of asset i in scenario l\n- \\bar{P}_i = \\sum_{l \\in L} \\pi_l P_{i,l}: expected gross return of asset i, \\forall i \\in I\n- \\mu_{\\min} = \\min_{i \\in I} \\bar{P}_i, \\; \\mu_{\\max} = \\max_{i \\in I} \\bar{P}_i\n- \\mu_{\\text{target}} = \\mu_{\\min} + \\frac{k}{M} (\\mu_{\\max} - \\mu_{\\min}): target expected gross return per unit of budget\n\nVariables\n- x_i \\ge 0, continuous: monetary amount invested in asset i, \\forall i \\in I\n- y_l \\ge 0, continuous: absolute deviation of portfolio terminal value from its mean in scenario l, \\forall l \\in L\n\nObjective\n- \\min \\sum_{l \\in L} \\pi_l y_l\n\nConstraints\n- Budget allocation: \\sum_{i \\in I} x_i = B\n- Target expected return: \\sum_{i \\in I} \\bar{P}_i x_i \\ge \\mu_{\\text{target}} B\n- Positive scenario deviation: y_l - \\sum_{i \\in I} (P_{i,l} - \\bar{P}_i) x_i \\ge 0, \\forall l \\in L\n- Negative scenario deviation: y_l - \\sum_{i \\in I} (\\bar{P}_i - P_{i,l}) x_i \\ge 0, \\forall l \\in L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 168,
+    "num_constraints": 310,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.5167680805393364,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.5167680805393364,
+    "original": 0.5167680805394695,
+    "abs_diff": 1.3311574065255627e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 458,
+    "model": 656,
+    "code": 744,
+    "total": 1858
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/asset_returns.csv": "f138b73ceb9ca1399115fbe3f57bca76aab59accd27727e1973e71b3103fe221",
+   "data/assets.csv": "513c0ac90a0b488c58e5c0f8c61280c361485a70d12de0c5bb5bbdddf67d37d1",
+   "data/parameters.csv": "1d284103f7946b9e47a5071906c46486fd2b7442addc5ade9c40cbcac2c82efb",
+   "data/scenarios.csv": "2b8354d9c1715195336d165e8318d1288420deaa5b664e78fe74806de082ed6c"
+  }
+ }
+}

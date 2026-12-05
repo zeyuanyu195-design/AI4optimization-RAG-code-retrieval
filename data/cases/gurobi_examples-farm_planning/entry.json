@@ -1,0 +1,90 @@
+{
+ "case_id": "gurobi_examples-farm_planning",
+ "source_dataset": "gurobi_examples",
+ "source_id": "farm_planning/farm_planning.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/farm_planning",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 8",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run unchanged (see original/run_log.txt, original/run_summary.json). Note: Gurobi's addRange on Final_dairy_cows introduces 1 internal range slack variable (131 vars / 116 rows vs 130 vars / 117 two-sided inequality rows in the DSL).",
+  "objective": 121719.1728613383,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: ordered planning years {1..5}\nL: grain-suitable land groups with varying yields\nK: ordered cow age cohorts {1..12} partitioned into yearling heifer age 1, adult dairy ages K_D = {2..11}, and terminal sale age 12",
+  "parameters": "A_l, y^G_l: grain acreage capacity and yield (tons/acre) of land group l\nn0_k: initial year-1 herd count in age cohort k\ny^S: sugar beet yield (tons/acre); H_0, A_tot, W_0: base housing, farm land, and regular-time labor capacities\ng_in, s_in: annual grain and sugar beet intake per adult dairy cow; a_H: acreage per heifer\nw_H, w_C, w_G, w_S: labor requirements (in 100-hr units) for heifers, dairy cows, grain acres, and sugar beet acres\ndelta_H, delta_C: annual mortality fractions for heifers and dairy cows; beta: annual calves per dairy cow\nN_min, N_max: bounds on final-year total adult dairy cows\nmarket sale prices, feed purchase prices, livestock/land operating costs, regular/overtime labor costs, annual loan installment iota, and loan term N_loan",
+  "variables": "sb_t, gr_buy_t, gr_sell_t, sb_buy_t, sb_sell_t >= 0 continuous: sugar beet grown and crops bought/sold in year t, for all t in T\ngr_tl >= 0 continuous: grain grown on land group l in year t, for all t in T, l in L\nnewborn_t, hf_sell_t >= 0 continuous: newborn heifers raised and sold in year t, for all t in T\ncows_tk >= 0 continuous: herd size of age cohort k in year t, for all t in T, k in K\novertime_t, outlay_t, profit_t >= 0 continuous: extra labor units, financed housing expansion units, and nonnegative annual cash-flow profit in year t, for all t in T",
+  "objective": "maximize total horizon profit minus remaining post-horizon loan installments sum_{t in T} (profit_t - iota * (N_loan - (t_H - t + 1)) * outlay_t)",
+  "constraints": "newborn_t + cows_{t,1} + sum_{k in K_D} cows_tk - sum_{d <= t} outlay_d <= H_0 for all t in T: livestock housing capacity\nsum_{k in K_D} g_in * cows_tk <= gr_buy_t - gr_sell_t + sum_{l in L} gr_tl and sum_{k in K_D} s_in * cows_tk <= sb_buy_t - sb_sell_t + sb_t for all t in T: annual grain and sugar beet feed balances\ngr_tl <= y^G_l * A_l for all t in T, l in L, and total crop and pasture acreage <= A_tot for all t in T: land limits\nannual livestock and crop labor <= W_0 + overtime_t for all t in T: labor balance\ninter-year cohort aging with mortality delta_H and delta_C for t > 1, calf birth split newborn_t + hf_sell_t = sum_{k in K_D} (beta/2) * cows_tk, year-1 initial counts, and N_min <= sum_{k in K_D} cows_{t_H,k} <= N_max\nprofit_t >= 0 equals annual livestock, milk, and crop revenues minus feed purchases, operating, labor, and active loan installment costs for all t in T"
+ },
+ "tags": [
+  "agricultural planning",
+  "herd dynamics",
+  "crop allocation",
+  "multi-period",
+  "cash-flow financing",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic Williams 5-year dairy and crop farm planning LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    yr, ld, ag, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"years\", \"lands\", \"ages\", \"parameters\")]\n    p = {k: float(v) for k, v in pa}\n    T = [int(y) for (y,) in yr]\n    L, ga, gy = [int(l) for l, _, _ in ld], {int(l): float(a) for l, a, _ in ld}, {int(l): float(y) for l, _, y in ld}\n    K, KD, n0 = [int(k) for k, _, _ in ag], [int(k) for k, d, _ in ag if int(d) == 1], {int(k): float(c) for k, _, c in ag}\n    t1, tH, k1, k2, kM = T[0], T[-1], K[0], KD[0], K[-1]\n    sby, inst = p[\"sb_yield\"], p[\"installment\"]\n\n    s, gb, gs, bb, bs, ot, u, hs, nb, pi = [{t: f\"v{w}_{t}\" for t in T} for w in range(10)]\n    g = {(t, l): f\"g{t}_{l}\" for t in T for l in L}\n    x = {(t, k): f\"x{t}_{k}\" for t in T for k in K}\n    names = [d[t] for d in (s, gb, gs, bb, bs, ot, u, hs, nb, pi) for t in T] + list(g.values()) + list(x.values())\n    V = [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in names]\n    obj = {**{pi[t]: 1.0 for t in T}, **{u[t]: -inst * (p[\"loan_term\"] - (tH - t + 1)) for t in T}}\n\n    rows = [({x[t1, k]: 1}, \"=\", n0[k]) for k in K]\n    rD = p[\"bl_price\"] * p[\"birthrate\"] / 2 + p[\"milk_price\"] - p[\"cow_cost\"]\n    for t in T:\n        rows.append(({nb[t]: 1, x[t, k1]: 1, **{x[t, k]: 1 for k in KD}, **{u[d]: -1 for d in T if d <= t}}, \"<=\", p[\"housing_cap\"]))\n        rows.append(({**{x[t, k]: p[\"gr_intake\"] for k in KD}, gb[t]: -1, gs[t]: 1, **{g[t, l]: -1 for l in L}}, \"<=\", 0))\n        rows.append(({**{x[t, k]: p[\"sb_intake\"] for k in KD}, bb[t]: -1, bs[t]: 1, s[t]: -1}, \"<=\", 0))\n        for l in L:\n            rows.append(({g[t, l]: 1}, \"<=\", gy[l] * ga[l]))\n        rows.append(({s[t]: 1 / sby, nb[t]: p[\"hf_land\"], x[t, k1]: p[\"hf_land\"], **{g[t, l]: 1 / gy[l] for l in L}, **{x[t, k]: 1 for k in KD}}, \"<=\", p[\"land_cap\"]))\n        rows.append(({nb[t]: p[\"hf_labor\"], x[t, k1]: p[\"hf_labor\"], **{x[t, k]: p[\"cow_labor\"] for k in KD}, **{g[t, l]: p[\"gr_labor\"] / gy[l] for l in L}, s[t]: p[\"sb_labor\"] / sby, ot[t]: -1}, \"<=\", p[\"labor_cap\"]))\n        rows.append(({nb[t]: 1, hs[t]: 1, **{x[t, k]: -p[\"birthrate\"] / 2 for k in KD}}, \"=\", 0))\n        rows.append(({pi[t]: 1, **{x[t, k]: -rD for k in KD}, hs[t]: -p[\"hf_price\"], x[t, kM]: -p[\"cow_price\"], gs[t]: -p[\"gr_price\"], bs[t]: -p[\"sb_price\"], gb[t]: p[\"gr_cost\"], bb[t]: p[\"sb_cost\"], ot[t]: p[\"overtime_cost\"], nb[t]: p[\"hf_cost\"], x[t, k1]: p[\"hf_cost\"], **{g[t, l]: p[\"gr_land_cost\"] / gy[l] for l in L}, s[t]: p[\"sb_land_cost\"] / sby, **{u[d]: inst for d in T if d <= t}}, \"=\", -p[\"regular_time_cost\"]))\n    for t in T[1:]:\n        rows.append(({x[t, k1]: 1, nb[t - 1]: -(1 - p[\"hf_decay\"])}, \"=\", 0))\n        rows.append(({x[t, k2]: 1, x[t - 1, k1]: -(1 - p[\"hf_decay\"])}, \"=\", 0))\n        for k in KD:\n            rows.append(({x[t, k + 1]: 1, x[t - 1, k]: -(1 - p[\"cow_decay\"])}, \"=\", 0))\n    rows.append(({x[tH, k]: 1 for k in KD}, \">=\", p[\"min_final_cows\"]))\n    rows.append(({x[tH, k]: 1 for k in KD}, \"<=\", p[\"max_final_cows\"]))\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s0, \"rhs\": b} for i, (c, s0, b) in enumerate(rows)]}\n",
+ "description": "A farmer plans dairy herd management, crop production, labor, and housing expansion over an ordered multi-year horizon as a continuous linear program. Livestock are tracked across ordered age cohorts: retained newborn heifers (age 0, born that year), yearling heifers (first cohort), milk-producing adult dairy cows (cohorts with is_dairy_cow = 1), and terminal-age cows (last cohort) sold during the year. Year-1 cohort counts are fixed.\n\nEach adult dairy cow produces calves annually at birthrate: half are bullocks sold at birth, and half are female calves either sold at birth or retained as newborn heifers. Across consecutive years, retained newborns become yearlings and yearlings become first-year dairy cows after heifer mortality (hf_decay), while each dairy cohort ages one year after cow mortality (cow_decay). Final-year total adult dairy cows must lie in [min_final_cows, max_final_cows].\n\nEach dairy cow consumes annual grain and sugar beet rations, uses 1 acre, yields milk revenue, and incurs cow_cost. Newborn and yearling heifers each use hf_land acres and incur hf_cost. Grain grows on land groups up to each group's area and yield (tons/acre); sugar beet grows at yield sb_yield (tons/acre). Both feeds can be bought and sold at market prices, and cultivated acres incur per-acre land costs. Total acreage used by crops, heifers, and dairy cows cannot exceed land_cap.\n\nNewborns, yearlings, and dairy cows require housing; base housing_cap can be expanded by outlay units (1 slot/unit) financed by loans of length loan_term with annual payment installment. Labor (100-hour units) has regular capacity labor_cap at fixed annual regular_time_cost, plus overtime at overtime_cost. Nonnegative annual profit equals bullock, heifer, terminal-cow, milk, and crop sales minus feed purchases, livestock/crop costs, labor costs, and active loan installments. Maximize horizon profit minus remaining post-horizon loan installments.\n\nAvailable input files:\n- data/years.csv (year); data/lands.csv (land, gr_area, gr_yield); data/ages.csv (age, is_dairy_cow, initial_count).\n- data/parameters.csv (parameter, value: sb_yield, housing_cap, gr_intake, sb_intake, hf_land, land_cap, hf_labor, cow_labor, gr_labor, sb_labor, labor_cap, cow_decay, hf_decay, birthrate, min_final_cows, max_final_cows, bl_price, hf_price, cow_price, milk_price, gr_price, sb_price, gr_cost, sb_cost, overtime_cost, regular_time_cost, hf_cost, cow_cost, gr_land_cost, sb_land_cost, installment, loan_term).\n",
+ "mathematical_model": "Sets\n- T = {t_1, ..., t_H} (years.csv: year); L (lands.csv: land)\n- K = {k_1, ..., k_M} (ages.csv: age): yearling k_1, dairy ages K_D = {k : is_dairy_cow = 1} (starting at k_2), sale age k_M\n\nParameters\n- A_l, y_l (lands.csv: gr_area, gr_yield); n0_k (ages.csv: initial_count)\n- parameters.csv: y_S (sb_yield); H_0, A_tot, W_0 (housing_cap, land_cap, labor_cap); g_in, s_in (gr_intake, sb_intake); a_H (hf_land); w_H, w_C, w_G, w_S (hf_labor, cow_labor, gr_labor, sb_labor); δ_H, δ_C (hf_decay, cow_decay); β (birthrate); N_min, N_max (min_final_cows, max_final_cows); p_B, p_H, p_C, p_M, p_G, p_S (bl_price, hf_price, cow_price, milk_price, gr_price, sb_price); c_G, c_S, c_O, C_R, c_H, c_C, c_GL, c_SL (gr_cost, sb_cost, overtime_cost, regular_time_cost, hf_cost, cow_cost, gr_land_cost, sb_land_cost); ι, N_L (installment, loan_term)\n- m_t = N_L − (t_H − t + 1); r_D = p_B·β/2 + p_M − c_C\n\nVariables (all ≥ 0, continuous)\n- s_t, gb_t, gs_t, bb_t, bs_t, nb_t, hs_t, ot_t, u_t, π_t ∀ t ∈ T; g_tl ∀ t ∈ T, l ∈ L; x_tk ∀ t ∈ T, k ∈ K\n\nObjective\n- max Σ_{t∈T} (π_t − ι · m_t · u_t)\n\nConstraints\n- x_{t_1,k} = n0_k ∀ k ∈ K; N_min ≤ Σ_{k∈K_D} x_{t_H,k} ≤ N_max\n- nb_t + x_{t,k_1} + Σ_{k∈K_D} x_tk − Σ_{d≤t} u_d ≤ H_0, ∀ t ∈ T\n- Σ_{k∈K_D} g_in x_tk ≤ gb_t − gs_t + Σ_{l∈L} g_tl and Σ_{k∈K_D} s_in x_tk ≤ bb_t − bs_t + s_t, ∀ t ∈ T\n- g_tl ≤ y_l A_l ∀ t, l; s_t/y_S + a_H(nb_t + x_{t,k_1}) + Σ_{l∈L} g_tl/y_l + Σ_{k∈K_D} x_tk ≤ A_tot ∀ t ∈ T\n- w_H(nb_t + x_{t,k_1}) + Σ_{k∈K_D} w_C x_tk + Σ_{l∈L} (w_G/y_l) g_tl + (w_S/y_S) s_t − ot_t ≤ W_0, ∀ t ∈ T\n- nb_t + hs_t = Σ_{k∈K_D} (β/2) x_tk ∀ t ∈ T; for t > t_1: x_{t,k_1} = (1−δ_H) nb_{t−1}, x_{t,k_2} = (1−δ_H) x_{t−1,k_1}, x_{t,k+1} = (1−δ_C) x_{t−1,k} ∀ k ∈ K_D\n- π_t = Σ_{k∈K_D} r_D x_tk + p_H hs_t + p_C x_{t,k_M} + p_G gs_t + p_S bs_t − c_G gb_t − c_S bb_t − c_O ot_t − C_R − c_H(nb_t + x_{t,k_1}) − Σ_{l∈L} (c_GL/y_l) g_tl − (c_SL/y_S) s_t − ι Σ_{d≤t} u_d, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 130,
+    "num_constraints": 117,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 121719.17286133833,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 121719.17286133833,
+    "original": 121719.1728613383,
+    "abs_diff": 2.9103830456733704e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 798,
+    "model": 1233,
+    "code": 1819,
+    "total": 3850
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/ages.csv": "9b36a45dfb53c610758086bfdffbe9e92720b5054913bb179bec8151cf228bb3",
+   "data/lands.csv": "21987751d72d40119ce96b0faec60989c53436fa71ffe6f7cca31f5472049338",
+   "data/parameters.csv": "7ef1a6c5168ac784c916de58b4c1f1c329d9978e4df6381b4120b3ecd7a62860",
+   "data/years.csv": "d1c4da2dc1b08def57e7bbb3ab5acd09c31b425d6f37aa10a77324f007ba2456"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

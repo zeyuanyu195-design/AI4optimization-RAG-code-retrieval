@@ -1,0 +1,87 @@
+{
+ "case_id": "gamspy_examples-syscomp",
+ "source_dataset": "gamspy_examples",
+ "source_id": "syscomp",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/syscomp/syscomp.py",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy 1.30.2 (GAMS 54.7.0 demo license, model syscomp, problem='lp', sense='FEASIBILITY')",
+  "objective": 0.0,
+  "sense": "min",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: index set of complex linear equations and complex unknown components (with column alias j in I)",
+  "parameters": "A_re[i,j]: real part of complex matrix coefficient (i, j)\nA_im[i,j]: imaginary part of complex matrix coefficient (i, j)\nb_re[i]: real part of right-hand-side constant for equation i\nb_im[i]: imaginary part of right-hand-side constant for equation i",
+  "variables": "rx[j] free continuous: real part of complex unknown j for all j in I\nix[j] free continuous: imaginary part of complex unknown j for all j in I",
+  "objective": "minimize constant 0 (pure feasibility linear program locating a solution to the complex linear system)",
+  "constraints": "real balance: sum_{j in I} (A_re[i,j] * rx[j] - A_im[i,j] * ix[j]) = b_re[i] for all i in I\nimaginary balance: sum_{j in I} (A_im[i,j] * rx[j] + A_re[i,j] * ix[j]) = b_im[i] for all i in I"
+ },
+ "tags": [
+  "complex linear system",
+  "feasibility",
+  "linear equations",
+  "real-imaginary decomposition",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Kalvelagen (2002) 2x2 complex linear system decomposed into 4 real linear equations; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    rhs_rows = read_csv(\"data/rhs.csv\")\n    mat_rows = read_csv(\"data/matrix.csv\")\n    I = [r[\"equation\"] for r in rhs_rows]\n    b_re = {r[\"equation\"]: float(r[\"real_rhs\"]) for r in rhs_rows}\n    b_im = {r[\"equation\"]: float(r[\"imag_rhs\"]) for r in rhs_rows}\n    a_re = {(r[\"equation\"], r[\"variable\"]): float(r[\"real_coeff\"]) for r in mat_rows}\n    a_im = {(r[\"equation\"], r[\"variable\"]): float(r[\"imag_coeff\"]) for r in mat_rows}\n\n    rx = {j: f\"rx[{j}]\" for j in I}\n    ix = {j: f\"ix[{j}]\" for j in I}\n    variables = (\n        [{\"name\": rx[j], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for j in I]\n        + [{\"name\": ix[j], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for j in I]\n    )\n\n    constraints = []\n    for i in I:\n        real_coef = {}\n        imag_coef = {}\n        for j in I:\n            if a_re[i, j] != 0.0:\n                real_coef[rx[j]] = a_re[i, j]\n                imag_coef[ix[j]] = a_re[i, j]\n            if a_im[i, j] != 0.0:\n                real_coef[ix[j]] = -a_im[i, j]\n                imag_coef[rx[j]] = a_im[i, j]\n        constraints.append({\"name\": f\"real[{i}]\", \"coefficients\": real_coef, \"sense\": \"=\", \"rhs\": b_re[i]})\n        constraints.append({\"name\": f\"imag[{i}]\", \"coefficients\": imag_coef, \"sense\": \"=\", \"rhs\": b_im[i]})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {}, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "Determine the real and imaginary components of a complex unknown vector that satisfies a square system of complex linear algebraic equations. Each equation in the system pairs complex-valued matrix coefficients (given by their real and imaginary parts) with complex-valued unknowns (decomposed into real and imaginary decision variables) to match a complex right-hand-side target vector.\n\nUsing complex multiplication rules, the product of a complex coefficient and a complex unknown contributes the difference of real-times-real and imaginary-times-imaginary products to the real balance of an equation, and the sum of imaginary-times-real and real-times-imaginary products to the imaginary balance. Because the problem is formulated as a pure feasibility linear program with a zero objective, any vector of unbounded continuous real and imaginary components satisfying both the real-part and imaginary-part linear equality equations for every row is optimal.\n\nAvailable input files:\n- data/rhs.csv — one row per complex equation (defining the index set of equations and unknowns). Columns: equation, real_rhs, imag_rhs.\n- data/matrix.csv — one row per (equation, variable) entry of the complex coefficient matrix. Columns: equation, variable, real_coeff, imag_coeff.\n",
+ "mathematical_model": "Sets\n- I: index set of complex equations and complex unknowns (data/rhs.csv: equation; alias j ∈ I for unknown columns in data/matrix.csv: variable)\n\nParameters\n- A^{re}_{ij}: real part of complex coefficient (i, j) (data/matrix.csv: real_coeff)\n- A^{im}_{ij}: imaginary part of complex coefficient (i, j) (data/matrix.csv: imag_coeff)\n- b^{re}_i: real part of right-hand side for equation i (data/rhs.csv: real_rhs)\n- b^{im}_i: imaginary part of right-hand side for equation i (data/rhs.csv: imag_rhs)\n\nVariables\n- rx_j ∈ (-∞, +∞), continuous: real part of complex unknown j, ∀ j ∈ I\n- ix_j ∈ (-∞, +∞), continuous: imaginary part of complex unknown j, ∀ j ∈ I\n\nObjective\n- min 0 (pure feasibility linear system)\n\nConstraints\n- Real part balance: Σ_{j∈I} (A^{re}_{ij} · rx_j − A^{im}_{ij} · ix_j) = b^{re}_i, ∀ i ∈ I\n- Imaginary part balance: Σ_{j∈I} (A^{im}_{ij} · rx_j + A^{re}_{ij} · ix_j) = b^{im}_i, ∀ i ∈ I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 4,
+    "num_constraints": 4,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0,
+    "original": 0.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 342,
+    "model": 415,
+    "code": 659,
+    "total": 1416
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/matrix.csv": "cd802261681d193cf0bfd6514b27e147d411a5b127245b1d0871ff2055c6fcf2",
+   "data/rhs.csv": "7fbab72cea99a705284fcf7d8a1edd36884159d4c61d9146e329ab359a9132f2"
+  }
+ }
+}

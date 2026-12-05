@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-dicex",
+ "source_dataset": "gamslib",
+ "source_id": "dicex (SEQ=272)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_dicex.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Gardner (2001), Bosch (2003, 2004)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; MIP model diceU maximizing wnx",
+  "objective": 21.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "D: ordered set of dice in the cyclic tournament\nF: ordered set of faces on each die",
+  "parameters": "big = |D|*|F|: total face count across all dice and big-M constant\nfnum_{d',f'} = |F|*(ord(d')-1)+ord(f'): unique integer values 1..|D|*|F| indexed by die-face pairs",
+  "variables": "wnx continuous (free): common number of pairwise face wins per die\nfval_{d,f} in [1, |D|*|F|] continuous (with fval_{dice1,face1}=1): assigned face value\ncomp_{d,f,f'} binary: indicator that face f of die d beats face f' of cyclic next die\nfmap_{d,f,d',f'} binary: assignment of candidate value (d',f') to die-face (d,f)",
+  "objective": "maximize common pairwise face win count wnx",
+  "constraints": "eq1: total wins of each die d against next(d) equals wnx\neq2: big-M pairwise dominance fval_{d,f} + big*(1 - comp_{d,f,f'}) >= fval_{next(d),f'} + 1\neq3: strict ordering fval_{d,f_{k-1}} + 1 <= fval_{d,f_k} within each die\neq4: fval_{d,f} equals mapped value sum_{d',f'} fnum_{d',f'} fmap_{d,f,d',f'}\neq5: each candidate value (d',f') is assigned once across all dice faces"
+ },
+ "tags": [
+  "combinatorial design",
+  "nontransitive dice",
+  "assignment",
+  "big-M",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign",
+   "pigeon"
+  ],
+  "verdict": "clear",
+  "note": "Bosch (2003/2004) unique-face non-transitive dice design MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    D = [r[\"die\"] for r in read_csv(\"data/dice.csv\")]\n    F = [r[\"face\"] for r in read_csv(\"data/faces.csv\")]\n    nD, nF = len(D), len(F)\n    big = nD * nF\n    fnum = {(dp, fp): nF * i + (j + 1) for i, dp in enumerate(D) for j, fp in enumerate(F)}\n    nxt = {D[i]: D[(i + 1) % nD] for i in range(nD)}\n\n    wnx = \"wnx\"\n    fval = {(d, f): f\"fval[{d},{f}]\" for d in D for f in F}\n    comp = {(d, f, fp): f\"comp[{d},{f},{fp}]\" for d in D for f in F for fp in F}\n    fmap = {(d, f, dp, fp): f\"fmap[{d},{f},{dp},{fp}]\" for d in D for f in F for dp in D for fp in F}\n\n    variables = [{\"name\": wnx, \"type\": \"continuous\", \"lb\": None, \"ub\": None}]\n    for i, d in enumerate(D):\n        for j, f in enumerate(F):\n            ub = 1 if (i == 0 and j == 0) else big\n            variables.append({\"name\": fval[d, f], \"type\": \"continuous\", \"lb\": 1, \"ub\": ub})\n    for d in D:\n        for f in F:\n            for fp in F:\n                variables.append({\"name\": comp[d, f, fp], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n    for d in D:\n        for f in F:\n            for dp in D:\n                for fp in F:\n                    variables.append({\"name\": fmap[d, f, dp, fp], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n\n    constraints = []\n    for d in D:\n        coef = {comp[d, f, fp]: 1 for f in F for fp in F}\n        coef[wnx] = -1\n        constraints.append({\"name\": f\"eq1[{d}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0})\n\n    for d in D:\n        nd = nxt[d]\n        for f in F:\n            for fp in F:\n                constraints.append({\n                    \"name\": f\"eq2[{d},{f},{fp}]\",\n                    \"coefficients\": {fval[d, f]: 1, fval[nd, fp]: -1, comp[d, f, fp]: -big},\n                    \"sense\": \">=\",\n                    \"rhs\": 1 - big,\n                })\n\n    for d in D:\n        for j in range(1, nF):\n            constraints.append({\n                \"name\": f\"eq3[{d},{F[j - 1]}]\",\n                \"coefficients\": {fval[d, F[j - 1]]: 1, fval[d, F[j]]: -1},\n                \"sense\": \"<=\",\n                \"rhs\": -1,\n            })\n\n    for d in D:\n        for f in F:\n            coef = {fmap[d, f, dp, fp]: fnum[dp, fp] for dp in D for fp in F}\n            coef[fval[d, f]] = -1\n            constraints.append({\"name\": f\"eq4[{d},{f}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0})\n\n    for dp in D:\n        for fp in F:\n            coef = {fmap[d, f, dp, fp]: 1 for d in D for f in F}\n            constraints.append({\"name\": f\"eq5[{dp},{fp}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 1})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": {wnx: 1}, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "Design a collection of custom dice whose faces carry distinct positive integers so that the dice exhibit a balanced non-transitive dominance cycle. Given an ordered list of dice and an ordered list of faces per die, let the total number of faces across all dice be the product of the number of dice and the number of faces per die. Every integer from 1 up to that total number of faces must be assigned to exactly one face across the entire set of dice, so no value is repeated on the same die or across different dice. Within each individual die, face values must be strictly increasing from each face to the next along the face order, and the first face of the first die is fixed to 1.\n\nEach die competes against the next die in cyclic order (each die plays the immediately following die, and the last die plays the first die). When two dice are rolled against each other, every pair of faces is equally likely, and a face on the current die beats a face on the next die whenever its assigned integer is at least 1 greater. Every die in the cycle is required to achieve the exact same total count of winning face pairs against its cyclic successor.\n\nDetermine the assignment of unique integer values to all dice faces that maximizes this common number of pairwise face wins per die.\n\nAvailable input files (paths relative to working directory):\n- data/dice.csv — ordered list of dice in the dominance cycle. Columns: die.\n- data/faces.csv — ordered list of faces on each die. Columns: face.\n",
+ "mathematical_model": "Sets\n- D: ordered set of dice (data/dice.csv: die), with 1-based index ord(d) ∈ {1, …, |D|} and cyclic successor next(d)\n- F: ordered set of faces per die (data/faces.csv: face), with 1-based index ord(f) ∈ {1, …, |F|}\n\nParameters\n- M = |D| · |F|: total number of faces across all dice and big-M constant (derived from |D|, |F|)\n- v_{d',f'} = |F| · (ord(d') − 1) + ord(f'): unique candidate integer value indexed by (d', f') ∈ D × F, spanning {1, …, M}\n\nVariables\n- wnx ∈ ℝ, continuous: common number of winning face pairs per die against its cyclic successor\n- fval_{d,f} ∈ [1, M], continuous (fixed to fval_{d,f} = 1 for ord(d) = 1, ord(f) = 1): value assigned to face f of die d, ∀ d ∈ D, f ∈ F\n- comp_{d,f,f'} ∈ {0, 1}, binary: 1 if face f of die d beats face f' of next(d), ∀ d ∈ D, f ∈ F, f' ∈ F\n- fmap_{d,f,d',f'} ∈ {0, 1}, binary: 1 if candidate value v_{d',f'} is assigned to face f of die d, ∀ d ∈ D, f ∈ F, d' ∈ D, f' ∈ F\n\nObjective\n- max wnx\n\nConstraints\n- Equal win count (eq1): Σ_{f∈F} Σ_{f'∈F} comp_{d,f,f'} − wnx = 0, ∀ d ∈ D\n- Dominance relation (eq2): fval_{d,f} − fval_{next(d),f'} − M · comp_{d,f,f'} ≥ 1 − M, ∀ d ∈ D, f ∈ F, f' ∈ F\n- Strictly ordered faces on each die (eq3): fval_{d,f_{k-1}} − fval_{d,f_k} ≤ −1, ∀ d ∈ D, k ∈ {2, …, |F|}\n- Face value assignment (eq4): Σ_{d'∈D} Σ_{f'∈F} v_{d',f'} · fmap_{d,f,d',f'} − fval_{d,f} = 0, ∀ d ∈ D, f ∈ F\n- Unique use of every integer value (eq5): Σ_{d∈D} Σ_{f∈F} fmap_{d,f,d',f'} = 1, ∀ d' ∈ D, f' ∈ F\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 451,
+    "num_constraints": 162,
+    "num_integer": 432
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 21.0,
+    "elapsed_seconds": 11.04,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 21.0,
+    "original": 21.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 358,
+    "model": 744,
+    "code": 1118,
+    "total": 2220
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/dice.csv": "4204eecf0b993e398358bf1953df246a5a4498355abe823649102a6a61338a07",
+   "data/faces.csv": "fdadbf1337daba26a10337d12fb8224c836a0afbde64af018ac6bf64fbfb3a7b"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

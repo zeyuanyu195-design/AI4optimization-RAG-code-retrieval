@@ -1,0 +1,89 @@
+{
+ "case_id": "gamslib-blend",
+ "source_dataset": "gamslib",
+ "source_id": "blend (SEQ=2)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_blend.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig, Linear Programming and Extensions, Ch. 3.4, Princeton University Press (1963)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); final LP solve 'b2' minimizing total purchase cost phi with explicit material balance mb (first solve 'b1' omits redundant mb since alloy percentages sum to 100%, achieving the identical optimal objective 4.98; defining variable phi is substituted directly into the objective)",
+  "objective": 4.98,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "A: purchased market alloys\nE: required constituent elements",
+  "parameters": "p_a: purchase price per pound of market alloy a\nrb_e: required target percentage of element e in the finished blend\nc_{e,a}: percentage content of element e in market alloy a\nW: total required weight (pounds) of the blended batch",
+  "variables": "v_a >= 0 continuous: pounds of market alloy a purchased, for all a in A",
+  "objective": "minimize total alloy purchase cost sum_{a in A} p_a * v_a",
+  "constraints": "element composition requirement: sum_{a in A} c_{e,a} * v_a = rb_e for all e in E\nmaterial balance: sum_{a in A} v_a = W"
+ },
+ "tags": [
+  "alloy blending",
+  "mixing problem",
+  "manufacturing",
+  "material balance",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dantzig (1963) 9-alloy 3-element lead-zinc-tin blending LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    alloys = read_csv(\"data/alloys.csv\")\n    elements = read_csv(\"data/elements.csv\")\n    comp_rows = read_csv(\"data/composition.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    A = [r[\"alloy\"] for r in alloys]\n    E = [r[\"element\"] for r in elements]\n    price = {r[\"alloy\"]: float(r[\"price\"]) for r in alloys}\n    rb = {r[\"element\"]: float(r[\"required_pct\"]) for r in elements}\n    comp = {(r[\"element\"], r[\"alloy\"]): float(r[\"pct\"]) for r in comp_rows}\n    total_w = params[\"total_blend_pounds\"]\n\n    v = {a: f\"v[{a}]\" for a in A}\n    variables = [{\"name\": v[a], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for a in A]\n    objective = {\"sense\": \"min\", \"coefficients\": {v[a]: price[a] for a in A}, \"constant\": 0}\n\n    constraints = []\n    for e in E:\n        constraints.append({\n            \"name\": f\"pc[{e}]\",\n            \"coefficients\": {v[a]: comp[e, a] for a in A},\n            \"sense\": \"=\",\n            \"rhs\": rb[e],\n        })\n    constraints.append({\n        \"name\": \"mb\",\n        \"coefficients\": {v[a]: 1.0 for a in A},\n        \"sense\": \"=\",\n        \"rhs\": total_w,\n    })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A metal manufacturer wishes to produce a target batch weight (in pounds) of a custom alloy at minimum purchase cost by blending commercially available market alloys. Each market alloy has a known purchase price per pound and a known percentage composition across the required constituent chemical elements. Purchase quantities of the market alloys may be fractional.\n\nThe finished alloy must contain an exact target percentage of every required constituent element, and the total weight purchased across all market alloys must equal the required batch weight. Decide how many pounds of each market alloy to purchase so that all elemental composition targets and the material balance are satisfied at minimum total cost.\n\nAvailable input files (paths relative to working directory):\n- data/alloys.csv — one row per market alloy. Columns: alloy, price (cost per pound).\n- data/elements.csv — one row per required constituent element. Columns: element, required_pct (target percentage in the blended batch).\n- data/composition.csv — one row per (element, alloy) pair. Columns: element, alloy, pct (percentage of element in alloy).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains total_blend_pounds.\n",
+ "mathematical_model": "Sets\n- A: commercially available alloys (data/alloys.csv: alloy)\n- E: required constituent elements (data/elements.csv: element)\n\nParameters\n- p_a: unit purchase price per pound of alloy a (alloys.csv: price), ∀ a ∈ A\n- rb_e: required percentage of element e in the blended alloy (elements.csv: required_pct), ∀ e ∈ E\n- c_{e,a}: percentage content of element e in alloy a (composition.csv: pct), ∀ e ∈ E, a ∈ A\n- W: total blended batch weight in pounds (parameters.csv: total_blend_pounds)\n\nVariables\n- v_a ≥ 0, continuous: pounds of alloy a purchased, ∀ a ∈ A\n\nObjective\n- min Σ_{a∈A} p_a · v_a\n\nConstraints\n- Elemental composition balance: Σ_{a∈A} c_{e,a} · v_a = rb_e, ∀ e ∈ E\n- Total material balance: Σ_{a∈A} v_a = W\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 9,
+    "num_constraints": 4,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4.9799999999999995,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4.9799999999999995,
+    "original": 4.98,
+    "abs_diff": 8.881784197001252e-16
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 296,
+    "model": 276,
+    "code": 511,
+    "total": 1083
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/alloys.csv": "e8470ff12db57cb1e40caf10b16ec8275a2c35dec82dd33b559bb0e922b349f7",
+   "data/composition.csv": "c093fa0e1aa8a7dc5fddf142761b51029fe512b4c4b57ca46fe2535a326d7858",
+   "data/elements.csv": "948a9afeee8e7fafa49c017666b1cce0a56ccf333568251ec441079034f67d9c",
+   "data/parameters.csv": "7202ff92abd0c8933104ea3f6c91cb71284e4a89daf1f42da8774644f8db4e11"
+  }
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "case_id": "miplib_nl-acc-tight2",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "acc-tight2",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/acc-tight2",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 0.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: chronological planning periods.\nJ: parallel channels / entities scheduled in every period.\nE subseteq J x J: allowed directed sender-to-target promotion pairs (j, u).\nR: arithmetic time-window cadence rules r with window W_r = {start_r + step_r * s : s = 0,...,length_r-1}.",
+  "parameters": "q^H_j: required total headline placements for channel j across T.\nq^S_t: required number of support-host channels in period t.\nc^{req}_{j,u}: required horizon count of directed promotions from channel j to channel u.\nw_{t,j}: penalty weight for placing the headline on channel j in period t.\ntarget_r in {B, AB, Csum}, sense_r in {LE, GE}, j_r, rhs_r: cadence rule expression type, comparison sense, channel index, and window bound.",
+  "variables": "A_{t,j} in {0,1}: binary indicator that channel j takes the headline placement in period t.\nB_{t,j} in {0,1}: binary indicator that channel j acts as a support host in period t.\nP_{t,j,u} in {0,1}: binary indicator that channel j sends a directed promotion to channel u in period t for (j,u) in E.",
+  "objective": "Minimize total discouraged headline placement penalty: sum_{t in T, j in J} w_{t,j} * A_{t,j}.",
+  "constraints": "Single headline per period and exact channel headline quotas: sum_{j in J} A_{t,j} = 1 for all t in T, and sum_{t in T} A_{t,j} = q^H_j for all j in J.\nExact support-host count per period: sum_{j in J} B_{t,j} = q^S_t for all t in T.\nPer-period per-channel action partition: A_{t,j} + B_{t,j} + sum_{u:(j,u) in E} P_{t,j,u} = 1 for all t in T, j in J.\nDirected promotion hosting, horizon count, and single-receiver limits: P_{t,j,u} <= B_{t,u} for all t,(j,u) in E; sum_{t in T} P_{t,j,u} = c^{req}_{j,u} for all (j,u) in E; sum_{j:(j,u) in E} P_{t,j,u} <= 1 for all t in T, u in J.\nTime-window cadence bounds: sum over t in W_r of B_{t,j_r} (B), A_{t,j_r}+B_{t,j_r} (AB), or sum_{u:(j_r,u) in E} P_{t,j_r,u} (Csum) <= or >= rhs_r for all r in R."
+ },
+ "tags": [
+  "sports and media timetabling",
+  "round-robin scheduling",
+  "time-window cadence constraints",
+  "binary assignment",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "acc-tight4",
+   "acc-tight5"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    T = [int(r[\"period_id\"]) for r in read_csv(\"data/periods.csv\")]\n    J = [int(r[\"channel_id\"]) for r in read_csv(\"data/channels.csv\")]\n    hq = {int(r[\"channel_id\"]): float(r[\"headline_quota\"]) for r in read_csv(\"data/headline_quota.csv\")}\n    sq = {int(r[\"period_id\"]): float(r[\"support_quota\"]) for r in read_csv(\"data/support_quota.csv\")}\n    pr_rows = read_csv(\"data/promo_requirements.csv\")\n    pairs = [(int(r[\"sender_channel_id\"]), int(r[\"target_channel_id\"])) for r in pr_rows]\n    rc = {(int(r[\"sender_channel_id\"]), int(r[\"target_channel_id\"])): float(r[\"required_count\"]) for r in pr_rows}\n    pen = {(int(r[\"period_id\"]), int(r[\"channel_id\"])): float(r[\"penalty_weight\"]) for r in read_csv(\"data/penalized_headline.csv\")}\n    cad = read_csv(\"data/cadence_rules.csv\")\n\n    out_t = {j: [] for j in J}\n    inc_s = {u: [] for u in J}\n    for j, u in pairs:\n        out_t[j].append(u)\n        inc_s[u].append(j)\n\n    A = {(t, j): f\"A[{t},{j}]\" for t in T for j in J}\n    B = {(t, j): f\"B[{t},{j}]\" for t in T for j in J}\n    P = {(t, j, u): f\"P[{t},{j},{u}]\" for t in T for j, u in pairs}\n\n    variables = (\n        [{\"name\": A[t, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T for j in J]\n        + [{\"name\": B[t, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T for j in J]\n        + [{\"name\": P[t, j, u], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T for j, u in pairs]\n    )\n\n    obj = {A[t, j]: w for (t, j), w in pen.items() if w != 0.0}\n    rows = []\n    for t in T:\n        rows.append(({A[t, j]: 1.0 for j in J}, \"=\", 1.0))\n    for j in J:\n        rows.append(({A[t, j]: 1.0 for t in T}, \"=\", hq[j]))\n    for t in T:\n        rows.append(({B[t, j]: 1.0 for j in J}, \"=\", sq[t]))\n    for t in T:\n        for j in J:\n            rows.append(({A[t, j]: 1.0, B[t, j]: 1.0, **{P[t, j, u]: 1.0 for u in out_t[j]}}, \"=\", 1.0))\n    for t in T:\n        for j, u in pairs:\n            rows.append(({B[t, u]: 1.0, P[t, j, u]: -1.0}, \">=\", 0.0))\n    for j, u in pairs:\n        rows.append(({P[t, j, u]: 1.0 for t in T}, \"=\", rc[j, u]))\n    for t in T:\n        for u in J:\n            rows.append(({P[t, j, u]: 1.0 for j in inc_s[u]}, \"<=\", 1.0))\n    for r in cad:\n        tg, sn = r[\"target\"].strip(), \"<=\" if r[\"sense\"].strip() == \"LE\" else \">=\"\n        j, st, sp, ln, rhs = int(r[\"channel_id\"]), int(r[\"start_period\"]), int(r[\"step\"]), int(r[\"length\"]), float(r[\"rhs\"])\n        ws = [st + sp * s for s in range(ln)]\n        co = {}\n        for t in ws:\n            if tg == \"B\":\n                co[B[t, j]] = co.get(B[t, j], 0.0) + 1.0\n            elif tg == \"AB\":\n                co[A[t, j]] = co.get(A[t, j], 0.0) + 1.0\n                co[B[t, j]] = co.get(B[t, j], 0.0) + 1.0\n            else:\n                for u in out_t[j]:\n                    co[P[t, j, u]] = co.get(P[t, j, u], 0.0) + 1.0\n        rows.append((co, sn, rhs))\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for k, (c, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A media scheduler plans actions across periods and channels subject to quota, cross-channel promotion, and rolling-window cadence rules, minimizing total penalty on discouraged headline placements.\n\nIn each period `t`, exactly one channel receives the headline placement, and over the full horizon each channel `j` must receive the headline placement `headline_quota` times. Each period `t` must also designate `support_quota` channels as support hosts. For every `(t, j)` pair, channel `j` takes exactly one mutually exclusive action: headline placement, support hosting, or sending a directed promotion to one allowed target channel `u` listed in `promo_requirements.csv`.\n\nWhenever channel `j` promotes into channel `u` in period `t`, channel `u` must act as a support host in period `t`, and each channel `u` may receive at most one incoming promotion in any single period. Over the horizon, each allowed directed pair `(j, u)` must be used `required_count` times.\n\nIn addition, every row in `cadence_rules.csv` enforces an upper (`LE`) or lower (`GE`) bound `rhs` on channel `j` summed over the arithmetic period window `start_period + step * s` for `s = 0, ..., length - 1`, where `target` counts support hosting (`B`), headline or support hosting (`AB`), or outgoing promotions (`Csum`). Minimize the sum of `penalty_weight` over discouraged `(period_id, channel_id)` headline placements selected.\n\nAvailable input files:\n- data/periods.csv: period_id.\n- data/channels.csv: channel_id.\n- data/headline_quota.csv: channel_id, headline_quota.\n- data/support_quota.csv: period_id, support_quota.\n- data/promo_requirements.csv: sender_channel_id, target_channel_id, required_count.\n- data/penalized_headline.csv: period_id, channel_id, penalty_weight.\n- data/cadence_rules.csv: rule_id, target, sense, channel_id, start_period, step, length, rhs.\n",
+ "mathematical_model": "Sets\n- T: chronological periods (data/periods.csv: period_id)\n- J: channels (data/channels.csv: channel_id)\n- E subseteq J x J: allowed directed promotion pairs (j, u), with E^+_j = {u : (j, u) in E} and E^-_u = {j : (j, u) in E} (data/promo_requirements.csv: sender_channel_id, target_channel_id)\n- R: cadence window rules r, with window W_r = {start_r + step_r * s : s = 0, ..., length_r - 1} (data/cadence_rules.csv)\n\nParameters\n- q^H_j: required horizon headline count for channel j (data/headline_quota.csv: headline_quota)\n- q^S_t: required support-host count in period t (data/support_quota.csv: support_quota)\n- c^{req}_{j,u}: required horizon count for directed promotion (j, u) in E (data/promo_requirements.csv: required_count)\n- w_{t,j} >= 0: penalty weight if channel j takes headline in period t, 0 if unlisted (data/penalized_headline.csv: penalty_weight)\n- target_r in {B, AB, Csum}, sense_r in {LE, GE}, j_r in J, rhs_r: target expression, inequality sense, channel, and bound for rule r in R (data/cadence_rules.csv)\n\nVariables\n- A_{t,j} in {0, 1}, binary: 1 if channel j receives headline placement in period t, for all t in T, j in J\n- B_{t,j} in {0, 1}, binary: 1 if channel j acts as support host in period t, for all t in T, j in J\n- P_{t,j,u} in {0, 1}, binary: 1 if channel j sends a promotion to channel u in period t, for all t in T, (j, u) in E\n\nObjective\n- min sum_{t in T} sum_{j in J} w_{t,j} * A_{t,j}\n\nConstraints\n- Period headline count: sum_{j in J} A_{t,j} = 1, for all t in T\n- Channel headline quota: sum_{t in T} A_{t,j} = q^H_j, for all j in J\n- Period support quota: sum_{j in J} B_{t,j} = q^S_t, for all t in T\n- Action partition: A_{t,j} + B_{t,j} + sum_{u in E^+_j} P_{t,j,u} = 1, for all t in T, j in J\n- Host requirement for target: B_{t,u} - P_{t,j,u} >= 0, for all t in T, (j, u) in E\n- Horizon promotion count: sum_{t in T} P_{t,j,u} = c^{req}_{j,u}, for all (j, u) in E\n- Incoming promotion limit: sum_{j in E^-_u} P_{t,j,u} <= 1, for all t in T, u in J\n- Cadence windows: for all r in R, expr_r (<= if sense_r = LE else >=) rhs_r, where expr_r = sum_{t in W_r} B_{t,j_r} (target_r = B), sum_{t in W_r} (A_{t,j_r} + B_{t,j_r}) (target_r = AB), or sum_{t in W_r} sum_{u in E^+_{j_r}} P_{t,j_r,u} (target_r = Csum)\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1620,
+    "num_constraints": 2520,
+    "num_integer": 1620
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0,
+    "elapsed_seconds": 0.04,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0,
+    "original": 0.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 569,
+    "model": 987,
+    "code": 1438,
+    "total": 2994
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cadence_rules.csv": "c12441e7e5b0fbc374973c79d5747f428fee4c23214f7f5ac7d85eca5d8c72b2",
+   "data/channels.csv": "1363338453624c57ba1ace824375bca67d06a2fdfb741ef283e5d530141bdb40",
+   "data/headline_quota.csv": "619f7fcff16029179193c9946f45e162e9eb7675a9961f15d5947244ae153a0b",
+   "data/penalized_headline.csv": "c36b66a443e5106714732a60e29396fda07ed80d814c625237971c1233c25849",
+   "data/periods.csv": "f5b38895c108d9b155dbbe03eb9285144519a434665905d7bf0e06b4474d9257",
+   "data/promo_requirements.csv": "c913df2654ca98d8aadd1df480ec8f3146c0a29cb7356de4cf7e84532ae0afc4",
+   "data/support_quota.csv": "bfacd91f9e53073479ddeaa5edac2c35928fea7599819c5ccfadf12f7222a152"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

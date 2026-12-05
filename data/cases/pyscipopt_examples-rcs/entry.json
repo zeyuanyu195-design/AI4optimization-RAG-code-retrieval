@@ -1,0 +1,92 @@
+{
+ "case_id": "pyscipopt_examples-rcs",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/rcs.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/rcs.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP), canonical __main__ instance make_2r(); faithfully reproduces rcs.py line 38 where the resource-bound period loop uses range(1, T - p[j] + 2) with j equal to the final job in J",
+  "objective": 22.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "J: ordered project jobs with final job j* = last(J)\nP subseteq J x J: finish-to-start job precedence pairs\nR: renewable resource types\nT_j = {1, ..., T - p_j + 1}: feasible start periods of job j and T_cap = {1, ..., T - p_{j*} + 1}: checked resource-capacity periods",
+  "parameters": "T: discrete scheduling horizon length\np_j: processing duration of job j\na_{j,r,tau}: usage of resource r by job j at offset tau periods after starting\nRUB_{r,t}: upper bound on resource r in period t\nc_{j,t} = t - 1 + p_j: completion-time cost if job j starts in period t",
+  "variables": "x_{j,t} in {0, 1} binary: 1 if job j starts processing in period t for all j in J, t in T_j\ns_j >= 0 continuous: zero-based start time of job j for all j in J",
+  "objective": "minimize total job completion-time cost sum_{j in J} sum_{t in T_j} c_{j,t} * x_{j,t}",
+  "constraints": "each job starts once: sum_{t in T_j} x_{j,t} = 1 for all j in J\nstart-time linking: sum_{t >= 2} (t - 1) * x_{j,t} - s_j = 0 for all j in J\nrenewable resource limits: sum_{j in J} sum_{t'} a_{j,r,t-t'} * x_{j,t'} <= RUB_{r,t} for all t in T_cap, r in R\njob precedences: s_k - s_j >= p_j for all (j, k) in P"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "resource-constrained project scheduling",
+  "time-indexed formulation",
+  "precedence constraints",
+  "renewable resources",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched"
+  ],
+  "verdict": "clear",
+  "note": "Small five-job, two-resource time-indexed scheduling example (make_2r) by Pedroso & Kubo (2012); unrelated to MIPLIB-NL test instances."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    job_rows = read_csv(\"data/jobs.csv\")\n    prec_rows = read_csv(\"data/precedences.csv\")\n    params = {r[\"parameter\"]: int(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    use_rows = read_csv(\"data/resource_usage.csv\")\n    lim_rows = read_csv(\"data/resource_limits.csv\")\n\n    T = params[\"horizon_periods\"]\n    J = [int(r[\"job\"]) for r in job_rows]\n    p = {int(r[\"job\"]): int(r[\"processing_time\"]) for r in job_rows}\n    P = [(int(r[\"predecessor\"]), int(r[\"successor\"])) for r in prec_rows]\n    a = {(int(r[\"job\"]), int(r[\"resource\"]), int(r[\"offset\"])): float(r[\"usage\"]) for r in use_rows}\n    RUB = {(int(r[\"resource\"]), int(r[\"period\"])): float(r[\"upper_bound\"]) for r in lim_rows}\n    R = sorted({r_id for r_id, _ in RUB})\n\n    s = {j: f\"s[{j}]\" for j in J}\n    x = {(j, t): f\"x[{j},{t}]\" for j in J for t in range(1, T - p[j] + 2)}\n    c = {(j, t): float(t - 1 + p[j]) for j, t in x}\n\n    variables = [{\"name\": s[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j in J]\n    variables.extend([{\"name\": x[j, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j, t in x])\n    objective = {\"sense\": \"min\", \"coefficients\": {x[jt]: c[jt] for jt in x}, \"constant\": 0}\n\n    constraints = []\n    for j in J:\n        constraints.append(\n            {\n                \"name\": f\"exec[{j}]\",\n                \"coefficients\": {x[j, t]: 1 for t in range(1, T - p[j] + 2)},\n                \"sense\": \"=\",\n                \"rhs\": 1,\n            }\n        )\n        co = {x[j, t]: float(t - 1) for t in range(2, T - p[j] + 2)}\n        co[s[j]] = -1\n        constraints.append({\"name\": f\"start[{j}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0})\n\n    j_last = J[-1]\n    for t in range(1, T - p[j_last] + 2):\n        for r in R:\n            co = {}\n            for j in J:\n                for t_ in range(max(t - p[j] + 1, 1), min(t + 1, T - p[j] + 2)):\n                    val = a[j, r, t - t_]\n                    if val != 0:\n                        co[x[j, t_]] = val\n            constraints.append({\"name\": f\"res[{r},{t}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": RUB[r, t]})\n\n    for j, k in P:\n        constraints.append({\"name\": f\"prec[{j},{k}]\", \"coefficients\": {s[k]: 1, s[j]: -1}, \"sense\": \">=\", \"rhs\": float(p[j])})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A project scheduler assigns start periods to a set of non-preemptive jobs over a discrete planning horizon of T periods subject to precedence relations and renewable resource limits. Each job j has an integer processing duration p_j and must begin in one of its feasible start periods 1, ..., T - p_j + 1 so that it finishes within the horizon; starting job j in period t sets its continuous start-time variable s_j to t - 1 and incurs a completion-time cost equal to t - 1 + p_j. Whenever a precedence pair (j, k) is specified, successor job k cannot start before predecessor job j finishes (s_k - s_j >= p_j).\n\nWhile executing, a job started in period t' consumes a profile-dependent amount of each renewable resource r at elapsed offset tau = t - t' (for 0 <= tau < p_j). Resource upper bounds are enforced in each period t from period 1 through the latest feasible start period T - p_{j*} + 1 of the last listed job j* in the job table. Determine the job start periods and start times that satisfy all execution, start-time linking, checked-window resource capacity, and precedence constraints while minimizing total completion-time cost across all jobs.\n\nAvailable input files (paths relative to working directory):\n- data/jobs.csv — ordered list of jobs and their integer processing durations. Columns: job, processing_time.\n- data/precedences.csv — finish-to-start job precedence pairs. Columns: predecessor, successor.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains horizon_periods.\n- data/resource_usage.csv — resource requirement of each job by resource and elapsed offset after start. Columns: job, resource, offset, usage.\n- data/resource_limits.csv — period-by-period upper bounds on renewable resource availability. Columns: resource, period, upper_bound.\n",
+ "mathematical_model": "Sets\n- J: ordered set of jobs with final job j* = last(J) (data/jobs.csv: job)\n- P subseteq J x J: finish-to-start precedence pairs (data/precedences.csv: predecessor, successor)\n- R: renewable resources (data/resource_limits.csv: resource)\n- T_j = {1, ..., T - p_j + 1}: feasible start periods for job j in J\n- T_cap = {1, ..., T - p_{j*} + 1}: periods in which resource capacity limits are enforced\n\nParameters\n- T: planning horizon length in periods (data/parameters.csv: horizon_periods)\n- p_j: processing duration of job j (data/jobs.csv: processing_time)\n- a_{j,r,tau}: usage of resource r by job j at elapsed offset tau in {0, ..., p_j - 1} after starting (data/resource_usage.csv: usage)\n- RUB_{r,t}: upper bound on resource r in period t (data/resource_limits.csv: upper_bound)\n- c_{j,t} = t - 1 + p_j: completion-time cost when job j starts in period t in T_j\n\nVariables\n- x_{j,t} in {0, 1}: 1 if job j starts in period t, 0 otherwise, for all j in J, t in T_j\n- s_j >= 0, continuous: zero-based start time of job j, for all j in J\n\nObjective\n- min sum_{j in J} sum_{t in T_j} c_{j,t} * x_{j,t}\n\nConstraints\n- Single start per job: sum_{t in T_j} x_{j,t} = 1, for all j in J\n- Start-time definition: sum_{t in T_j : t >= 2} (t - 1) * x_{j,t} - s_j = 0, for all j in J\n- Resource capacity: sum_{j in J} sum_{t' = max(t - p_j + 1, 1)}^{min(t, T - p_j + 1)} a_{j,r,t-t'} * x_{j,t'} <= RUB_{r,t}, for all t in T_cap, r in R\n- Precedence relations: s_k - s_j >= p_j, for all (j, k) in P\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 26,
+    "num_constraints": 17,
+    "num_integer": 21
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 22.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 22.0,
+    "original": 22.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 514,
+    "model": 624,
+    "code": 1010,
+    "total": 2148
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/jobs.csv": "b7624e9b8bdfda3131c67be410e8bc04e4b1106fcba730daeff1de20e8033cff",
+   "data/parameters.csv": "9fa5d14316b2fcf4a8fd4feb4dfa70efc2dc2490a035606f58b7404aa4a45a95",
+   "data/precedences.csv": "9f58a99e4d3c2885e37c8e327080880cb87b07b3615346d93d9c946b9e0f099f",
+   "data/resource_limits.csv": "b2238d1a22a9688203cda549ba5c8f29cffc522cadcebe6b96219cd27cb8830c",
+   "data/resource_usage.csv": "9abf8a8c6517f225ca88f16fe7b924160e270a2ae67df7c265a2c7dd2c0ef0a1"
+  }
+ }
+}

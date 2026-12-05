@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-mine",
+ "source_dataset": "gamslib",
+ "source_id": "mine (SEQ=39)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_mine.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: H. P. Williams (1978), Model Building in Mathematical Programming",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model mine maximizing profit. Defining variable profit is substituted into the objective.",
+  "objective": 17500.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "L: four ordered labels indexing depth levels, rows, and columns\nK: four overlying neighbor directions (nw, ne, se, sw)\nD: 30 pyramidal mine blocks\nC: 14 base block coordinates with underlying blocks at the next depth level",
+  "parameters": "block ore concentrations conc_lij in percent metal, depth-level extraction costs cost_l, directional row/column offsets li_k and lj_k, full-metal block value, and net block profits",
+  "variables": "0 <= x_lij <= 1 continuous extraction fraction for each mine block (l,i,j) in D",
+  "objective": "maximize total net profit from extracted mine blocks (metal value minus depth-dependent extraction cost)",
+  "constraints": "45-degree pit-wall slope precedence constraints requiring each underlying block's extraction fraction not to exceed any of its four overlying neighbor blocks"
+ },
+ "tags": [
+  "opencast mining",
+  "open-pit mine design",
+  "maximum-weight closure",
+  "precedence constraints",
+  "totally unimodular",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "opm"
+  ],
+  "verdict": "clear",
+  "note": "Williams (1978) 30-block single-period ultimate pit-limit LP; MIPLIB-NL opm2 instances are large multi-period capacitated MineLib scheduling MIPs from a distinct source"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    lvl_rows = read_csv(\"data/levels.csv\")\n    nbr_rows = read_csv(\"data/neighbors.csv\")\n    blk_rows = read_csv(\"data/blocks.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    L = [r[\"level\"] for r in lvl_rows]\n    N = len(L)\n    pos = {lbl: idx for idx, lbl in enumerate(L)}\n    cost = {r[\"level\"]: float(r[\"extraction_cost\"]) for r in lvl_rows}\n\n    K = [r[\"direction\"] for r in nbr_rows]\n    li = {r[\"direction\"]: int(r[\"row_offset\"]) for r in nbr_rows}\n    lj = {r[\"direction\"]: int(r[\"col_offset\"]) for r in nbr_rows}\n\n    conc = {(r[\"level\"], r[\"row\"], r[\"col\"]): float(r[\"ore_concentration_pct\"]) for r in blk_rows}\n    val_full = params[\"full_metal_block_value\"]\n\n    D = [(l, i, j) for l in L for i in L for j in L if pos[l] + pos[i] + 2 <= N + 1 and pos[l] + pos[j] + 2 <= N + 1]\n    C = [(l, i, j) for l in L for i in L for j in L if pos[l] + pos[i] + 2 <= N and pos[l] + pos[j] + 2 <= N]\n\n    x = {(l, i, j): f\"x[{l},{i},{j}]\" for l, i, j in D}\n    variables = [{\"name\": x[l, i, j], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": 1.0} for l, i, j in D]\n\n    obj_coeff = {x[l, i, j]: conc.get((l, i, j), 0.0) * val_full / 100.0 - cost[l] for l, i, j in D}\n\n    constraints = []\n    for k in K:\n        for l, i, j in C:\n            l_next = L[pos[l] + 1]\n            i_nbr = L[pos[i] + li[k]]\n            j_nbr = L[pos[j] + lj[k]]\n            constraints.append({\n                \"name\": f\"pr[{k},{l_next},{i},{j}]\",\n                \"coefficients\": {x[l, i_nbr, j_nbr]: 1.0, x[l_next, i, j]: -1.0},\n                \"sense\": \">=\",\n                \"rhs\": 0.0,\n            })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj_coeff, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An opencast mining operation plans which blocks to extract from a pyramidal grid of square blocks arranged across ordered depth levels, rows, and columns (with the surface at the first level).\n\nUsing the ordered index set of size N for levels, rows, and columns, the complete set of extractable blocks consists of all (level, row, col) triples whose 1-based ordinal positions satisfy ord(level) + ord(row) <= N + 1 and ord(level) + ord(col) <= N + 1. Each block has an estimated metal ore concentration (in percent), and every depth level has a fixed extraction cost per block. Extracting a full block yields revenue equal to its ore concentration percentage divided by 100 multiplied by the full-metal block value, minus its level's extraction cost.\n\nBecause of the 45-degree pit wall slope requirement, extracting a block at depth position ord(level) + 1 requires extracting all four overlying neighbor blocks at depth position ord(level) displaced by the directional row and column offsets (for every (level, row, col) with ord(level) + ord(row) <= N and ord(level) + ord(col) <= N, and every neighbor direction, the extraction fraction of the overlying neighbor block must be at least that of the underlying block). Block extraction fractions are modeled as continuous variables bounded between 0 and 1.\n\nDetermine the extraction fraction of each block to maximize total net profit.\n\nAvailable input files (paths relative to working directory):\n- data/levels.csv — ordered index labels (used for levels, rows, and columns) and extraction cost per block at each depth level. Columns: level, extraction_cost.\n- data/neighbors.csv — four overlying neighbor directions and their ordinal row and column offsets. Columns: direction, row_offset, col_offset.\n- data/blocks.csv — estimated metal ore concentration (in percent) for each block in the mine. Columns: level, row, col, ore_concentration_pct.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains full_metal_block_value.\n",
+ "mathematical_model": "Sets\n- L: ordered index set of size N = |L| with 1-based ordinal position ord(·), used for depth levels l ∈ L, rows i ∈ L, and columns j ∈ L (data/levels.csv: level)\n- K: four overlying neighbor directions (data/neighbors.csv: direction)\n- D = {(l, i, j) ∈ L³ : ord(l) + ord(i) ≤ N + 1 ∧ ord(l) + ord(j) ≤ N + 1}: complete set of mine blocks (also listed in data/blocks.csv: level, row, col)\n- C = {(l, i, j) ∈ L³ : ord(l) + ord(i) ≤ N ∧ ord(l) + ord(j) ≤ N}: base triples whose underlying block (l^{+1}, i, j) ∈ D has four overlying neighbors in D\n\nParameters\n- cost_l: extraction cost of a block at level l (levels.csv: extraction_cost)\n- li_k, lj_k ∈ {0, 1}: ordinal row and column offsets for neighbor direction k (neighbors.csv: row_offset, col_offset)\n- conc_{l,i,j}: estimated ore concentration in percent metal for block (l, i, j) ∈ D (blocks.csv: ore_concentration_pct)\n- V: value of a 100%-metal block (parameters.csv: full_metal_block_value)\n- π_{l,i,j} = conc_{l,i,j} · V / 100 − cost_l: net profit of extracting block (l, i, j) ∈ D\n\nVariables\n- 0 ≤ x_{l,i,j} ≤ 1, continuous: fraction of block (l, i, j) extracted, ∀ (l, i, j) ∈ D\n\nObjective\n- max Σ_{(l,i,j)∈D} π_{l,i,j} x_{l,i,j}\n\nConstraints\n- Slope precedence: x_{l, i^{+li_k}, j^{+lj_k}} − x_{l^{+1}, i, j} ≥ 0, ∀ k ∈ K, (l, i, j) ∈ C (where u^{+δ} denotes the element of L at ordinal position ord(u) + δ)\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 30,
+    "num_constraints": 56,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 17500.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 17500.0,
+    "original": 17500.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 555,
+    "model": 615,
+    "code": 811,
+    "total": 1981
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/blocks.csv": "99141a49af0a4d1e52e4a1feeadd8d219d9ac2e73b85171e728e382755d11f30",
+   "data/levels.csv": "3003e421018fec90624a7dae973c7b768a2e0173b2371877f0e6392ba3fbde52",
+   "data/neighbors.csv": "e8d982e916d8889c31c33b0bdfd4343db4dcf5bff3d37c552eaa3c1d270f0132",
+   "data/parameters.csv": "b5fbbbe024b600543aa7cb89ba0b76f93e4dfcf63890a87217f305908eb07486"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

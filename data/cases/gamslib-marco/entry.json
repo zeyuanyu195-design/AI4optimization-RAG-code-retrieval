@@ -1,0 +1,96 @@
+{
+ "case_id": "gamslib-marco",
+ "source_dataset": "gamslib",
+ "source_id": "marco (SEQ=32)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_marco.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Kendrick, Meeraus & Suh (1981), Aronofsky, Dutton & Tayyabkhan (1978)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); first LP solve of model oil (base fuel-oil sulfur upper limit 3.5, before post-solve sensitivity tightening to 3.4 on line 201 which yields trivial zero profit). Defining accounting variables phir, phip, phiw, and phi are substituted directly into the objective.",
+  "objective": 6.588421,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "CR: crude oils\nCI: intermediate refinery streams with domestic purchasable subset CD\nCF: final blended products\nP: refining processes\nM: productive refinery units\nBP: allowed (final product, intermediate) blending pairs\nQ_lo, Q_up: lower and upper quality specification pairs",
+  "parameters": "pr_cr, ur_cr: crude purchase prices and daily limits\npd_ci: domestic intermediate purchase price\npf_cf: final product selling prices\nop_p: process operating costs\nk_m: unit capacities\na_{cr,c,p}: crude-specific process input-output yields\nb_{m,p}: unit capacity utilization per process\nqs^{lo}_{cf,q}, qs^{up}_{cf,q}: product quality bounds\nmerged crude-intermediate blending attributes atc_{cr,ci,q}",
+  "variables": "z_{cr,p} >= 0 continuous process operating levels\nx_{cf} >= 0 continuous final product sales\nu_{cr} >= 0 continuous crude oil purchases\nui_{cr,ci} >= 0 continuous domestic intermediate purchases\nw_{cr,ci,cf} >= 0 continuous blending flows from crude-specific intermediates into final products",
+  "objective": "maximize net daily refinery profit: final product sales revenue minus crude oil purchase costs, domestic intermediate purchase costs, and refining process operating costs",
+  "constraints": "crude oil material balances\ncrude-specific intermediate stream material balances\nproductive unit capacity limits\ncrude oil purchase upper bounds\nfinal product blending volume balances\nlower and upper linear quality blending constraints on octane, vapor pressure, density, and sulfur"
+ },
+ "tags": [
+  "oil refinery",
+  "blending",
+  "quality pooling linear",
+  "process scheduling",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic small oil refinery and blending LP (Kendrick, Meeraus & Suh 1981); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    crudes = read_csv(\"data/crudes.csv\")\n    inter = read_csv(\"data/intermediates.csv\")\n    finals = read_csv(\"data/final_products.csv\")\n    procs = read_csv(\"data/processes.csv\")\n    units = read_csv(\"data/units.csv\")\n    io_rows = read_csv(\"data/io_coefficients.csv\")\n    cap_rows = read_csv(\"data/capacity_utilization.csv\")\n    bp_rows = read_csv(\"data/blending_possibilities.csv\")\n    qs_rows = read_csv(\"data/quality_specs.csv\")\n    at_rows = read_csv(\"data/blend_attributes.csv\")\n    atc_rows = read_csv(\"data/crude_blend_attributes.csv\")\n\n    CR = [r[\"crude\"] for r in crudes]\n    pr = {r[\"crude\"]: float(r[\"price\"]) for r in crudes}\n    ur = {r[\"crude\"]: float(r[\"purchase_limit\"]) for r in crudes}\n    CI = [r[\"intermediate\"] for r in inter]\n    CD = [r[\"intermediate\"] for r in inter if r[\"is_domestic\"] == \"1\"]\n    pd = {r[\"intermediate\"]: float(r[\"domestic_price\"]) for r in inter if r[\"is_domestic\"] == \"1\"}\n    CF = [r[\"final_product\"] for r in finals]\n    pf = {r[\"final_product\"]: float(r[\"price\"]) for r in finals}\n    P = [r[\"process\"] for r in procs]\n    op = {r[\"process\"]: float(r[\"operating_cost\"]) for r in procs}\n    M = [r[\"unit\"] for r in units]\n    k = {r[\"unit\"]: float(r[\"capacity\"]) for r in units}\n\n    a = {(r[\"crude\"], r[\"commodity\"], r[\"process\"]): float(r[\"coefficient\"]) for r in io_rows}\n    b = {(r[\"unit\"], r[\"process\"]): float(r[\"utilization\"]) for r in cap_rows}\n    BP = [(r[\"final_product\"], r[\"intermediate\"]) for r in bp_rows]\n    at = {(r[\"intermediate\"], r[\"attribute\"]): float(r[\"value\"]) for r in at_rows}\n    atc = {(r[\"crude\"], r[\"intermediate\"], r[\"attribute\"]): float(r[\"value\"]) for r in atc_rows}\n    for cr in CR:\n        for (ci, q), val in at.items():\n            atc[cr, ci, q] = val\n\n    z = {(cr, p): f\"z[{cr},{p}]\" for cr in CR for p in P}\n    x = {cf: f\"x[{cf}]\" for cf in CF}\n    u = {cr: f\"u[{cr}]\" for cr in CR}\n    ui = {(cr, ci): f\"ui[{cr},{ci}]\" for cr in CR for ci in CD}\n    w = {(cr, ci, cf): f\"w[{cr},{ci},{cf}]\" for cr in CR for cf, ci in BP}\n\n    all_names = list(z.values()) + list(x.values()) + list(u.values()) + list(ui.values()) + list(w.values())\n    variables = [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in all_names]\n\n    obj = {}\n    for cf in CF:\n        obj[x[cf]] = pf[cf]\n    for cr in CR:\n        obj[u[cr]] = -pr[cr]\n        for ci in CD:\n            obj[ui[cr, ci]] = -pd[ci]\n        for p in P:\n            obj[z[cr, p]] = -op[p]\n\n    constraints = []\n    for cr in CR:\n        co = {z[cr, p]: a[cr, \"crude\", p] for p in P if (cr, \"crude\", p) in a}\n        co[u[cr]] = 1.0\n        constraints.append({\"name\": f\"mbr[{cr}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"lcp[{cr}]\", \"coefficients\": {u[cr]: 1.0}, \"sense\": \"<=\", \"rhs\": ur[cr]})\n        for ci in CI:\n            co = {z[cr, p]: a[cr, ci, p] for p in P if (cr, ci, p) in a}\n            if ci in CD:\n                co[ui[cr, ci]] = 1.0\n            for cf, ci2 in BP:\n                if ci2 == ci:\n                    co[w[cr, ci, cf]] = -1.0\n            constraints.append({\"name\": f\"mb[{cr},{ci}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": 0.0})\n\n    for m in M:\n        co = {z[cr, p]: b[m, p] for p in P if (m, p) in b for cr in CR}\n        if co:\n            constraints.append({\"name\": f\"cc[{m}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": k[m]})\n\n    for cf in CF:\n        co = {x[cf]: 1.0}\n        for cr in CR:\n            for cf2, ci in BP:\n                if cf2 == cf:\n                    co[w[cr, ci, cf]] = -1.0\n        constraints.append({\"name\": f\"bb[{cf}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for r in qs_rows:\n        lim, cf, q, val = r[\"limit_type\"], r[\"final_product\"], r[\"attribute\"], float(r[\"value\"])\n        co = {x[cf]: -val}\n        for cr in CR:\n            for cf2, ci in BP:\n                if cf2 == cf and atc.get((cr, ci, q), 0.0) != 0.0:\n                    co[w[cr, ci, cf]] = atc[cr, ci, q]\n        sense = \">=\" if lim == \"lower\" else \"<=\"\n        constraints.append({\"name\": f\"q_{lim}[{cf},{q}]\", \"coefficients\": co, \"sense\": sense, \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "An owner-operated oil refinery schedules daily crude oil purchases, processing unit operations, intermediate material purchases, product blending, and final product sales (all flow quantities measured in thousands of barrels per day) to maximize net daily profit.\n\nThe refinery can purchase several crude oils, each subject to a daily purchase upper bound and a per-barrel purchase price. Purchased crude enters refinery processes (such as atmospheric distillation, naphtha reforming, catalytic cracking, and hydrotreating), which consume crude oil or intermediate streams (negative input-output coefficients) and yield intermediate streams (positive input-output coefficients) on a crude-specific basis, incurring a per-barrel process operating cost. Certain domestic intermediate materials may also be purchased directly at a fixed per-barrel price and attributed to either crude stream. Productive units have fixed daily capacities, and processes consume unit capacity according to given utilization rates.\n\nIntermediate streams are blended into final products only along allowed product-intermediate blending pairs. Every final product's sales volume must equal the total volume of allowed intermediates blended into it. Blended final products must also satisfy lower and upper linear quality specifications (such as minimum octane and maximum vapor pressure, density, or sulfur content), where an intermediate's blending attribute is taken from general crude-independent blend attributes when specified there and otherwise from crude-specific blend attributes (zero if unspecified). Total daily profit equals revenue from final product sales minus crude oil purchase cost, domestic intermediate purchase cost, and process operating cost.\n\nAvailable input files (paths relative to working directory):\n- data/crudes.csv — crude oils. Columns: crude, price, purchase_limit.\n- data/intermediates.csv — intermediate commodities. Columns: intermediate, is_domestic, domestic_price.\n- data/final_products.csv — final products. Columns: final_product, price.\n- data/processes.csv — refining processes. Columns: process, operating_cost.\n- data/units.csv — productive units. Columns: unit, capacity.\n- data/io_coefficients.csv — process input-output yields by crude. Columns: crude, commodity, process, coefficient (commodity = \"crude\" denotes crude feed).\n- data/capacity_utilization.csv — unit capacity use per process. Columns: unit, process, utilization.\n- data/blending_possibilities.csv — allowed (final_product, intermediate) blending pairs. Columns: final_product, intermediate.\n- data/quality_specs.csv — lower and upper product quality limits. Columns: limit_type, final_product, attribute, value.\n- data/blend_attributes.csv — crude-independent intermediate quality attributes. Columns: intermediate, attribute, value.\n- data/crude_blend_attributes.csv — crude-dependent intermediate quality attributes. Columns: crude, intermediate, attribute, value.\n",
+ "mathematical_model": "Sets\n- CR: crude oils (data/crudes.csv: crude)\n- CI: intermediate commodities (data/intermediates.csv: intermediate), with domestic purchasable subset CD = {ci ∈ CI : is_domestic = 1}\n- CF: final products (data/final_products.csv: final_product)\n- P: refining processes (data/processes.csv: process)\n- M: productive units (data/units.csv: unit), with active subset M_cap = {m ∈ M : Σ_{p∈P} b_{m,p} > 0}\n- BP ⊆ CF × CI: allowed blending pairs (data/blending_possibilities.csv: final_product, intermediate)\n- Q_lo, Q_up: (final_product, attribute) pairs with limit_type = \"lower\" or \"upper\" (data/quality_specs.csv)\n\nParameters\n- pr_{cr}, ur_{cr}: purchase price and upper bound of crude cr (crudes.csv: price, purchase_limit)\n- pd_{ci}: domestic purchase price of ci ∈ CD (intermediates.csv: domestic_price)\n- pf_{cf}: selling price of final product cf (final_products.csv: price)\n- op_p: operating cost of process p (processes.csv: operating_cost)\n- k_m: capacity of unit m (units.csv: capacity)\n- a_{cr,c,p}: input-output coefficient of commodity c in process p for crude cr, 0 if absent (io_coefficients.csv: coefficient)\n- b_{m,p}: capacity utilization of unit m by process p, 0 if absent (capacity_utilization.csv: utilization)\n- qs^{lo}_{cf,q}, qs^{up}_{cf,q}: lower and upper quality limits (quality_specs.csv: value)\n- at_{ci,q}: crude-independent quality attribute (blend_attributes.csv: value)\n- atc^0_{cr,ci,q}: crude-specific quality attribute, 0 if absent (crude_blend_attributes.csv: value)\n- atc_{cr,ci,q} = at_{ci,q} if (ci, q) ∈ blend_attributes.csv else atc^0_{cr,ci,q}\n\nVariables\n- z_{cr,p} ≥ 0, continuous: operating level of process p on crude cr, ∀ cr ∈ CR, p ∈ P\n- x_{cf} ≥ 0, continuous: sales volume of final product cf, ∀ cf ∈ CF\n- u_{cr} ≥ 0, continuous: crude oil purchased, ∀ cr ∈ CR\n- ui_{cr,ci} ≥ 0, continuous: domestic intermediate purchased for stream cr, ∀ cr ∈ CR, ci ∈ CD\n- w_{cr,ci,cf} ≥ 0, continuous: volume of intermediate ci from crude cr blended into cf, ∀ cr ∈ CR, (cf, ci) ∈ BP\n\nObjective\n- max Σ_{cf∈CF} pf_{cf} · x_{cf} − Σ_{cr∈CR} pr_{cr} · u_{cr} − Σ_{cr∈CR} Σ_{ci∈CD} pd_{ci} · ui_{cr,ci} − Σ_{cr∈CR} Σ_{p∈P} op_p · z_{cr,p}\n\nConstraints\n- Crude balance: Σ_{p∈P} a_{cr,\"crude\",p} · z_{cr,p} + u_{cr} ≥ 0, ∀ cr ∈ CR\n- Intermediate balance: Σ_{p∈P} a_{cr,ci,p} · z_{cr,p} + I(ci ∈ CD) · ui_{cr,ci} − Σ_{cf:(cf,ci)∈BP} w_{cr,ci,cf} ≥ 0, ∀ cr ∈ CR, ci ∈ CI\n- Unit capacity: Σ_{p∈P} Σ_{cr∈CR} b_{m,p} · z_{cr,p} ≤ k_m, ∀ m ∈ M_cap\n- Crude purchase limit: u_{cr} ≤ ur_{cr}, ∀ cr ∈ CR\n- Blending balance: x_{cf} − Σ_{cr∈CR} Σ_{ci:(cf,ci)∈BP} w_{cr,ci,cf} = 0, ∀ cf ∈ CF\n- Quality lower bound: Σ_{cr∈CR} Σ_{ci:(cf,ci)∈BP} atc_{cr,ci,q} · w_{cr,ci,cf} − qs^{lo}_{cf,q} · x_{cf} ≥ 0, ∀ (cf, q) ∈ Q_lo\n- Quality upper bound: Σ_{cr∈CR} Σ_{ci:(cf,ci)∈BP} atc_{cr,ci,q} · w_{cr,ci,cf} − qs^{up}_{cf,q} · x_{cf} ≤ 0, ∀ (cf, q) ∈ Q_up\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 57,
+    "num_constraints": 42,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6.588421476681475,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6.588421476681475,
+    "original": 6.588421,
+    "abs_diff": 4.766814747370063e-07
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 769,
+    "model": 1305,
+    "code": 1840,
+    "total": 3914
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/blend_attributes.csv": "216abf24b3dbf7772d82c608d810c468014bc981f67c2a6af694b1501dba2a48",
+   "data/blending_possibilities.csv": "cbdc42716dfba9bef875f99faefadded4eaa22b99d9ff386135c746af9a3f251",
+   "data/capacity_utilization.csv": "1f3e42686fc04e25666352fa36c6ac2164d59087aa1e42856480f1f217ce0a66",
+   "data/crude_blend_attributes.csv": "b0ee1223f6ff3a5d28f34ab236b41f150e409a00aceb0a9cc8ec9b3ea71f6055",
+   "data/crudes.csv": "14ab7b060b799ddf85028d0e748dd7185713a9b9fb93ce5b14957d1a205238ce",
+   "data/final_products.csv": "c6bc33924f6df48ce5258be56406bd42bf7aaab3472f6c1c65b9fd4c1e2dcef9",
+   "data/intermediates.csv": "03e56aba75c01cb7a28992bf8a29a2a4a03b0491bf2795d880647c78ca0f2ef3",
+   "data/io_coefficients.csv": "7166ed914e946687870b3279085ccfe9d3cc52e1cbf1b66ee503edfbf83ae08a",
+   "data/processes.csv": "c40a053ad5d1035441c901b2f9fdfd04afd887a103d9a39f570a66241c505908",
+   "data/quality_specs.csv": "61b3dda753a57bd161ea2e93f98631543e7c422bc4215a41454c3c67228e133f",
+   "data/units.csv": "55dead3561ad56fef7ef347d668e2a5e79c3c0d8fde0767d82c3b7c5bb8c470f"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

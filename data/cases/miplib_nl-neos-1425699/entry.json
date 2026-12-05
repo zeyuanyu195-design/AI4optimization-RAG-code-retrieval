@@ -1,0 +1,94 @@
+{
+ "case_id": "miplib_nl-neos-1425699",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "neos-1425699",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/neos-1425699",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 3179698977.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: upstream manufacturing plants i\nJ: candidate distribution centers (hubs) j\nK: downstream customer demand regions k",
+  "parameters": "Cap_i: maximum production capacity of plant i\nF_j: fixed setup cost for opening distribution center j\nC1_{i,j}: unit transportation cost from plant i to distribution center j\nC2_{j,k}: unit transportation cost from distribution center j to customer k\nDem_k: minimum demand quantity required by customer k\nN3: exact number of distribution centers to open\nM = sum_{i in I} Cap_i: total plant capacity Big-M bound for hub opening",
+  "variables": "y_j in {0, 1}: binary decision indicating whether distribution center j is opened, for all j in J\nx_{i,j} >= 0, integer: integer flow shipped from plant i to distribution center j, for all i in I, j in J\nz_{j,k} >= 0, integer: integer flow shipped from distribution center j to customer k, for all j in J, k in K",
+  "objective": "Minimize fixed distribution center setup costs plus primary and secondary integer shipping costs: sum_{j in J} F_j * y_j + sum_{i in I} sum_{j in J} C1_{i,j} * x_{i,j} + sum_{j in J} sum_{k in K} C2_{j,k} * z_{j,k}",
+  "constraints": "Plant capacity: sum_{j in J} x_{i,j} <= Cap_i for all i in I\nCustomer demand: sum_{j in J} z_{j,k} >= Dem_k for all k in K\nHub flow balance: sum_{i in I} x_{i,j} - sum_{k in K} z_{j,k} = 0 for all j in J\nHub opening link: sum_{i in I} x_{i,j} <= M * y_j for all j in J\nExact hub count: sum_{j in J} y_j = N3"
+ },
+ "tags": [
+  "supply chain network design",
+  "two-echelon logistics",
+  "capacitated facility location",
+  "flow conservation",
+  "cardinality constraint",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "neos"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    n_select = int(round(params[\"N3\"]))\n    fixed_costs = {k: float(v) for k, v in read_csv_rows(\"data/cost1.csv\")}\n    dcs = list(fixed_costs.keys())\n    capacities = {k: float(v) for k, v in read_csv_rows(\"data/facility_production.csv\")}\n    plants = list(capacities.keys())\n    demands = {k: float(v) for k, v in read_csv_rows(\"data/q.csv\")}\n    customers = list(demands.keys())\n\n    c2_rows = read_csv_rows(\"data/cost2.csv\")\n    c2_hdr = c2_rows[0][1:]\n    tc1 = {}\n    for row in c2_rows[1:]:\n        p = row[0]\n        for d, val in zip(c2_hdr, row[1:]):\n            tc1[(p, d)] = float(val)\n\n    c3_rows = read_csv_rows(\"data/cost3.csv\")\n    c3_hdr = c3_rows[0][1:]\n    tc2 = {}\n    for row in c3_rows[1:]:\n        d = row[0]\n        for c, val in zip(c3_hdr, row[1:]):\n            tc2[(d, c)] = float(val)\n\n    y = {j: f\"y[{j}]\" for j in dcs}\n    x = {(i, j): f\"x[{i},{j}]\" for i in plants for j in dcs}\n    z = {(j, k): f\"z[{j},{k}]\" for j in dcs for k in customers}\n\n    variables = [{\"name\": y[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in dcs]\n    variables += [{\"name\": x[i, j], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for i in plants for j in dcs]\n    variables += [{\"name\": z[j, k], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for j in dcs for k in customers]\n\n    obj_coeffs = {y[j]: fixed_costs[j] for j in dcs}\n    obj_coeffs.update({x[i, j]: tc1[(i, j)] for i in plants for j in dcs})\n    obj_coeffs.update({z[j, k]: tc2[(j, k)] for j in dcs for k in customers})\n    objective = {\"sense\": \"min\", \"coefficients\": obj_coeffs, \"constant\": 0}\n\n    M = sum(capacities.values())\n    constraints = []\n    for i in plants:\n        constraints.append({\"name\": f\"Cap[{i}]\", \"coefficients\": {x[i, j]: 1 for j in dcs}, \"sense\": \"<=\", \"rhs\": capacities[i]})\n    for k in customers:\n        constraints.append({\"name\": f\"Demand[{k}]\", \"coefficients\": {z[j, k]: 1 for j in dcs}, \"sense\": \">=\", \"rhs\": demands[k]})\n    for j in dcs:\n        coeffs = {x[i, j]: 1 for i in plants}\n        coeffs.update({z[j, k]: -1 for k in customers})\n        constraints.append({\"name\": f\"Flow[{j}]\", \"coefficients\": coeffs, \"sense\": \"=\", \"rhs\": 0})\n    for j in dcs:\n        coeffs = {x[i, j]: 1 for i in plants}\n        coeffs[y[j]] = -M\n        constraints.append({\"name\": f\"Link[{j}]\", \"coefficients\": coeffs, \"sense\": \"<=\", \"rhs\": 0})\n    constraints.append({\"name\": \"Select_DCs\", \"coefficients\": {y[j]: 1 for j in dcs}, \"sense\": \"=\", \"rhs\": n_select})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A company must design a two-tier supply chain network linking `N1` upstream manufacturing plants (sources) through `N2` candidate distribution centers (hubs) to `N4` downstream customer demand areas. All plants manufacture an identical homogeneous product subject to individual plant production capacity limits, and every customer area requires at least its specified minimum demand. Although customer demographics record `N5` percentage points of male customers with distinct marketing preferences, those demographic attributes do not affect logistics capacities, demands, or costs.\n\nExactly `N3` candidate distribution centers must be selected and opened, incurring a site-specific fixed setup cost for each opened hub. Goods are produced and shipped in nonnegative integer units on both network tiers: primary shipments from plants to opened distribution centers, and secondary shipments from opened distribution centers to customers. Distribution centers hold no inventory, so total inflow from plants into each distribution center must equal its total outflow to customers, and no shipment may pass through an unopened distribution center.\n\nDetermine which `N3` distribution centers to open and the integer shipment quantities on both tiers to satisfy all customer demands within plant capacities at minimum total fixed hub setup and two-tier transportation cost.\n\nAvailable input files:\n- `data/parameters.csv` — scalar parameters with columns `parameter, value` (`N1`, `N2`, `N3`, `N4`, `N5`).\n- `data/facility_production.csv` — headerless two-column table `(plant_id, max_capacity)` giving maximum production capacity per upstream plant.\n- `data/cost1.csv` — headerless two-column table `(dc_id, fixed_cost)` giving fixed opening cost per candidate distribution center.\n- `data/cost2.csv` — matrix with leading blank header cell followed by distribution center IDs; each row starts with `plant_id` and gives unit transportation costs from that plant to each distribution center.\n- `data/cost3.csv` — matrix with leading blank header cell followed by customer IDs; each row starts with `dc_id` and gives unit transportation costs from that distribution center to each customer.\n- `data/q.csv` — headerless two-column table `(customer_id, min_demand)` giving minimum required delivery quantity per customer.\n",
+ "mathematical_model": "Sets\n- `I`: upstream manufacturing plants `i` (`data/facility_production.csv`, column 1)\n- `J`: candidate distribution centers `j` (`data/cost1.csv`, column 1)\n- `K`: downstream customers `k` (`data/q.csv`, column 1)\n\nParameters\n- `Cap_i`: maximum production capacity of plant `i` (`data/facility_production.csv`, column 2)\n- `F_j`: fixed setup cost of opening distribution center `j` (`data/cost1.csv`, column 2)\n- `C1_{i,j}`: unit transportation cost from plant `i` to distribution center `j` (`data/cost2.csv`)\n- `C2_{j,k}`: unit transportation cost from distribution center `j` to customer `k` (`data/cost3.csv`)\n- `Dem_k`: minimum demand requirement of customer `k` (`data/q.csv`, column 2)\n- `N3`: exact number of distribution centers to open (`data/parameters.csv`: `N3`)\n- `M = sum_{i in I} Cap_i`: aggregate plant capacity upper bound for linking inflow to hub opening\n\nVariables\n- `y_j in {0, 1}`: binary variable equal to 1 if distribution center `j` is opened, for all `j in J`\n- `x_{i,j} >= 0, integer`: shipment quantity from plant `i` to distribution center `j`, for all `i in I, j in J`\n- `z_{j,k} >= 0, integer`: shipment quantity from distribution center `j` to customer `k`, for all `j in J, k in K`\n\nObjective\n- Minimize total hub opening and two-tier transportation cost:\n  `min sum_{j in J} F_j * y_j + sum_{i in I} sum_{j in J} C1_{i,j} * x_{i,j} + sum_{j in J} sum_{k in K} C2_{j,k} * z_{j,k}`\n\nConstraints\n- Plant production capacity: `sum_{j in J} x_{i,j} <= Cap_i`, for all `i in I`\n- Customer demand satisfaction: `sum_{j in J} z_{j,k} >= Dem_k`, for all `k in K`\n- Hub flow conservation: `sum_{i in I} x_{i,j} - sum_{k in K} z_{j,k} = 0`, for all `j in J`\n- Hub activation linking (Big-M): `sum_{i in I} x_{i,j} - M * y_j <= 0`, for all `j in J`\n- Exact hub count: `sum_{j in J} y_j = N3`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 85,
+    "num_constraints": 27,
+    "num_integer": 85
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3179698977.0,
+    "elapsed_seconds": 0.14,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3179698977.0,
+    "original": 3179698977.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 582,
+    "model": 732,
+    "code": 1208,
+    "total": 2522
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cost1.csv": "5fc7e929ba64710b133b5852266d88b0539f92914c1f5c84fa25aeb532345ab0",
+   "data/cost2.csv": "fc1d5d772e92638a135187f82ec0682f3b5b5ee57dfc98f8584dbd58a964cf00",
+   "data/cost3.csv": "82c1a0c35caa67dca3aacd6911b880628362f7a4c1cc9bd06262287bd21dcf05",
+   "data/facility_production.csv": "49661a40be897f08b642be188192a75576de99fc53481143fd82732aad33b667",
+   "data/parameters.csv": "8f6a8b1a83804a7c36f0256669d05c04716a8949eeec578feff9aa5e33860e1f",
+   "data/q.csv": "1fdade0a06670ac8a22954b9e7ddc36bf0c63aa088cc6982b5266324219d3bde"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

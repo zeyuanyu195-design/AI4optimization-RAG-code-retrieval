@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-burrito_optimization_game",
+ "source_dataset": "gurobi_examples",
+ "source_id": "burrito_optimization_game/burrito_optimization_game.ipynb (round1-day1)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/burrito_optimization_game",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license, MIPGap=0) on default round1-day1 dataset -> 600.0 (original/gurobi_log.txt, original/run_summary.json); verified identically via highspy on exported MPS -> 600.0",
+  "objective": 600.0,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: candidate truck spots around the city\nB: customer demand buildings\nP = {(b, t) in B x T : scaled_demand_{b,t} > 0}: positive-demand building to truck-spot pairs",
+  "parameters": "r: selling price per burrito\nk: ingredient cost per burrito\nf: daily fixed cost to place a truck at a spot\nd_tilde_{b,t}: distance-scaled customer demand from building b served at truck spot t, for (b, t) in P",
+  "variables": "x_t binary: 1 if a burrito truck is placed at spot t, for all t in T\ny_{b,t} binary: 1 if building b is served by a truck at spot t, for all (b, t) in P",
+  "objective": "maximize total daily net profit sum_{(b,t) in P} (r - k) * d_tilde_{b,t} * y_{b,t} - sum_{t in T} f * x_t",
+  "constraints": "y_{b,t} <= x_t for all (b, t) in P: customers at building b can be served at spot t only if a truck is placed there\nsum_{t: (b,t) in P} y_{b,t} <= 1 for all b in B: each building is served by at most one truck"
+ },
+ "tags": [
+  "uncapacitated facility location",
+  "profit maximization",
+  "retail location",
+  "binary",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyC1",
+   "beasleyC2",
+   "beasleyC3"
+  ],
+  "verdict": "clear",
+  "note": "15-building / 16-spot educational uncapacitated profit-maximizing truck placement MILP (round1-day1); unrelated in origin to MIPLIB-NL test instances"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    margin = par[\"burrito_price\"] - par[\"ingredient_cost\"]\n    truck_cost = par[\"truck_cost\"]\n\n    T = [r[\"index\"] for r in read_csv(\"data/round1-day1_truck_node_data.csv\")]\n    B = [r[\"index\"] for r in read_csv(\"data/round1-day1_demand_node_data.csv\")]\n\n    pairs = []\n    sdem = {}\n    by_b = {b: [] for b in B}\n    for r in read_csv(\"data/round1-day1_demand_truck_data.csv\"):\n        sd = float(r[\"scaled_demand\"])\n        if sd > 0.0:\n            b, t = r[\"demand_node_index\"], r[\"truck_node_index\"]\n            pairs.append((b, t))\n            sdem[b, t] = sd\n            by_b[b].append(t)\n\n    x = {t: f\"x_placed[{t}]\" for t in T}\n    y = {(b, t): f\"y_served[{b},{t}]\" for (b, t) in pairs}\n\n    variables = [{\"name\": x[t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T]\n    variables += [{\"name\": y[b, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for (b, t) in pairs]\n\n    obj = {x[t]: -truck_cost for t in T}\n    for (b, t) in pairs:\n        obj[y[b, t]] = margin * sdem[b, t]\n\n    cons = []\n    for (b, t) in pairs:\n        cons.append({\"name\": f\"open[{b},{t}]\", \"coefficients\": {y[b, t]: 1.0, x[t]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n    for b in B:\n        cons.append({\"name\": f\"one_truck[{b}]\", \"coefficients\": {y[b, t]: 1.0 for t in by_b[b]}, \"sense\": \"<=\", \"rhs\": 1.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": cons}\n",
+ "description": "A food-truck company is planning where to station its burrito trucks across a city for a single operating day so as to maximize daily profit. Candidate truck spots around the city are listed in `round1-day1_truck_node_data.csv`, and buildings with hungry customers (demand nodes) are listed in `round1-day1_demand_node_data.csv`. Placing a truck at any candidate spot for the day incurs a fixed daily operating cost `truck_cost`, while each burrito sold generates revenue `burrito_price` and requires `ingredient_cost` in ingredients.\n\nCustomer willingness to walk decreases with distance: `round1-day1_demand_truck_data.csv` lists pairs of customer buildings and candidate truck spots along with `scaled_demand`, the number of burritos sold to customers from that building if that truck spot serves the building. Pairs whose `scaled_demand` is zero win no customers and are excluded from service variables; only pairs with strictly positive `scaled_demand` can serve customers. A building can be served by at most one truck spot, and a building can be served by a truck spot only if a truck is placed at that spot. Map coordinates and building names in the node files are informational metadata and do not enter the optimization constraints.\n\nDecide at which candidate spots to place burrito trucks and which placed truck (if any) serves each customer building to maximize total daily net burrito margin minus total daily truck placement costs.\n\nAvailable input files (paths relative to working directory):\n- data/round1-day1_truck_node_data.csv — candidate truck spots. Columns: index, x, y.\n- data/round1-day1_demand_node_data.csv — customer buildings. Columns: index, name, x, y, demand.\n- data/round1-day1_demand_truck_data.csv — building-to-truck-spot pairs and distance-scaled demand. Columns: demand_node_index, truck_node_index, distance, scaled_demand.\n- data/parameters.csv — scalar parameters (parameter, value): burrito_price, ingredient_cost, truck_cost.\n",
+ "mathematical_model": "Sets\n- T: candidate truck spots (data/round1-day1_truck_node_data.csv: index)\n- B: customer buildings (data/round1-day1_demand_node_data.csv: index)\n- P = {(b, t) ∈ B × T : d̃_{b,t} > 0}: positive-demand building–truck-spot pairs (data/round1-day1_demand_truck_data.csv: demand_node_index, truck_node_index)\n\nParameters\n- r: selling price per burrito (parameters.csv: burrito_price)\n- k: ingredient cost per burrito (parameters.csv: ingredient_cost)\n- f: daily fixed cost per placed truck (parameters.csv: truck_cost)\n- d̃_{b,t}: distance-scaled burrito demand from building b at truck spot t, for (b, t) ∈ P (round1-day1_demand_truck_data.csv: scaled_demand)\n\nVariables\n- x_t ∈ {0, 1}: 1 if a truck is placed at spot t, ∀ t ∈ T\n- y_{b,t} ∈ {0, 1}: 1 if customers at building b are served by a truck at spot t, ∀ (b, t) ∈ P\n\nObjective\n- max Σ_{(b,t)∈P} (r − k) · d̃_{b,t} · y_{b,t} − Σ_{t∈T} f · x_t\n\nConstraints\n- Open truck spot required to serve: y_{b,t} − x_t ≤ 0, ∀ (b, t) ∈ P\n- At most one serving truck per building: Σ_{t:(b,t)∈P} y_{b,t} ≤ 1, ∀ b ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 129,
+    "num_constraints": 128,
+    "num_integer": 129
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 600.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 600.0,
+    "original": 600.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 540,
+    "model": 450,
+    "code": 690,
+    "total": 1680
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "b4db0aed3434dd791408b5428e0b3f5eea905e07493a6b3bbf04a10196acd954",
+   "data/round1-day1_demand_node_data.csv": "2a3b701f0997fb40aa37de6f44df1277ad4bfe49d1ad824e3e437d18a419059b",
+   "data/round1-day1_demand_truck_data.csv": "390918e146ec7874c4095e536cc9e89694b7fee2b330c7fea14c83184f12c278",
+   "data/round1-day1_truck_node_data.csv": "718d5eb0405d093eda0c36fe52c1fe5ef550bb9c3945aabd9ea30492ad87b438"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

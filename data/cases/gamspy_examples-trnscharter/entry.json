@@ -1,0 +1,92 @@
+{
+ "case_id": "gamspy_examples-trnscharter",
+ "source_dataset": "gamspy_examples",
+ "source_id": "trnscharter",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/trnscharter/trnscharter.py",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy 1.30.2 (GAMS 54.7.0 + CPLEX demo license, model transport); concave route cost cost[i,j] = min(c[i,j]*x[i,j], charter[i,j]) linearized via SOS-free binary big-M disjunction using tight plant-capacity bound M[i,j] = c[i,j]*a[i].",
+  "objective": 137.64999999999998,
+  "sense": "min",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: canning plants\nJ: regional markets",
+  "parameters": "a_i: supply capacity of plant i in cases\nb_j: demand requirement at market j in cases\nd_{ij}: distance between plant i and market j in thousand miles\nf, gamma_0, gamma_1: parcel freight rate, flat charter base fee, and charter distance rate\nc_{ij} = f * d_{ij} / 1000: unit parcel rate in thousand dollars per case\nK_{ij} = gamma_0 + gamma_1 * d_{ij}: flat chartered-truck fee in thousand dollars\nM_{ij} = c_{ij} * a_i: route parcel-cost big-M bound",
+  "variables": "x_{ij} >= 0 continuous: cases shipped from plant i to market j for all i in I, j in J\ncost_{ij} >= 0 continuous: effective route shipping cost min(c_{ij}*x_{ij}, K_{ij}) in thousand dollars for all i in I, j in J\ny_{ij} in {0, 1} binary: 1 if route (i, j) uses flat-fee chartered truck, 0 if per-case parcel carrier for all i in I, j in J",
+  "objective": "minimize total route shipping cost sum_{i in I} sum_{j in J} cost_{ij}",
+  "constraints": "supply capacity: sum_{j in J} x_{ij} <= a_i for all i in I\nmarket demand: sum_{i in I} x_{ij} >= b_j for all j in J\nconcave minimum cost upper bounds: cost_{ij} <= c_{ij} * x_{ij} and cost_{ij} <= K_{ij} for all i in I, j in J\nmode selection lower bounds: cost_{ij} >= c_{ij} * x_{ij} - M_{ij} * y_{ij} and cost_{ij} >= K_{ij} * y_{ij} for all i in I, j in J"
+ },
+ "tags": [
+  "transportation",
+  "economies of scale",
+  "concave piecewise-linear cost",
+  "minimum operator linearization",
+  "chartered vs parcel shipping",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "ran"
+  ],
+  "verdict": "clear",
+  "note": "Extension of Dantzig (1963) 2x3 transportation problem with flat-fee truck chartering option; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    f = par[\"freight_per_case_per_thousand_miles\"]\n    g0, g1 = par[\"charter_base_fee\"], par[\"charter_rate_per_thousand_miles\"]\n    pl = read_csv_rows(\"data/plants.csv\")[1:]\n    mk = read_csv_rows(\"data/markets.csv\")[1:]\n    I = [i for i, _ in pl]\n    J = [j for j, _ in mk]\n    cap = {i: float(a) for i, a in pl}\n    dem = {j: float(b) for j, b in mk}\n    dist = {(i, j): float(d) for i, j, d in read_csv_rows(\"data/distances.csv\")[1:]}\n\n    vx = {(i, j): f\"x[{i},{j}]\" for i in I for j in J}\n    vc = {(i, j): f\"cost[{i},{j}]\" for i in I for j in J}\n    vy = {(i, j): f\"y[{i},{j}]\" for i in I for j in J}\n\n    variables = (\n        [{\"name\": vx[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I for j in J]\n        + [{\"name\": vc[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I for j in J]\n        + [{\"name\": vy[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in J]\n    )\n\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"supply[{i}]\", \"coefficients\": {vx[i, j]: 1.0 for j in J}, \"sense\": \"<=\", \"rhs\": cap[i]})\n    for j in J:\n        constraints.append({\"name\": f\"demand[{j}]\", \"coefficients\": {vx[i, j]: 1.0 for i in I}, \"sense\": \">=\", \"rhs\": dem[j]})\n    for i in I:\n        for j in J:\n            c_ij = f * dist[i, j] / 1000.0\n            k_ij = g0 + g1 * dist[i, j]\n            m_ij = c_ij * cap[i]\n            constraints.append({\"name\": f\"ub_parcel[{i},{j}]\", \"coefficients\": {vc[i, j]: 1.0, vx[i, j]: -c_ij}, \"sense\": \"<=\", \"rhs\": 0.0})\n            constraints.append({\"name\": f\"ub_charter[{i},{j}]\", \"coefficients\": {vc[i, j]: 1.0}, \"sense\": \"<=\", \"rhs\": k_ij})\n            constraints.append({\"name\": f\"lb_parcel[{i},{j}]\", \"coefficients\": {vc[i, j]: 1.0, vx[i, j]: -c_ij, vy[i, j]: m_ij}, \"sense\": \">=\", \"rhs\": 0.0})\n            constraints.append({\"name\": f\"lb_charter[{i},{j}]\", \"coefficients\": {vc[i, j]: 1.0, vy[i, j]: -k_ij}, \"sense\": \">=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {vc[i, j]: 1.0 for i in I for j in J}, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A canning company ships cases of goods from canning plants to regional markets so that total shipments from each plant do not exceed its supply capacity and total deliveries to each market meet at least its demand requirement. Shipment quantities on every plant-to-market route are continuous and non-negative.\n\nEach route may be served either by a per-case parcel carrier or by a flat-fee chartered truck carrying any volume up to plant capacity. Under parcel service, the route cost (in thousands of dollars) equals the shipment volume multiplied by a unit parcel rate derived as freight dollars per case per thousand miles times route distance (in thousands of miles) divided by one thousand. Under chartered truck service, the route incurs a flat fee (in thousands of dollars) equal to a base charter fee plus a per-thousand-mile charter rate multiplied by route distance, regardless of shipment size. Because the shipper selects whichever mode is cheaper on each route, the effective route cost equals the pointwise minimum of the parcel cost and the flat charter fee, creating economies of scale that reward consolidating volume onto chartered routes. Minimize the total shipping cost across all routes (in thousands of dollars).\n\nAvailable input files:\n- data/plants.csv — canning plants and supply capacities in cases. Columns: plant, capacity.\n- data/markets.csv — regional markets and demand requirements in cases. Columns: market, demand.\n- data/distances.csv — plant-to-market route distances in thousands of miles. Columns: plant, market, distance_thousand_miles.\n- data/parameters.csv — scalar rate parameters. Columns: parameter, value (freight_per_case_per_thousand_miles, charter_base_fee, charter_rate_per_thousand_miles).\n",
+ "mathematical_model": "Sets\n- I: canning plants i ∈ I (data/plants.csv: plant)\n- J: regional markets j ∈ J (data/markets.csv: market)\n\nParameters\n- a_i: supply capacity of plant i in cases (data/plants.csv: capacity)\n- b_j: demand requirement of market j in cases (data/markets.csv: demand)\n- d_{ij}: distance between plant i and market j in thousand miles (data/distances.csv: distance_thousand_miles)\n- f, γ_0, γ_1: parcel freight rate in dollars per case per thousand miles, charter base fee in thousand dollars, and charter distance rate in thousand dollars per thousand miles (data/parameters.csv: freight_per_case_per_thousand_miles, charter_base_fee, charter_rate_per_thousand_miles)\n- c_{ij} = f · d_{ij} / 1000: parcel shipping cost in thousand dollars per case on route (i, j)\n- K_{ij} = γ_0 + γ_1 · d_{ij}: flat chartered-truck fee in thousand dollars on route (i, j)\n- M_{ij} = c_{ij} · a_i: upper bound on parcel shipping cost on route (i, j)\n\nVariables\n- x_{ij} ≥ 0, continuous: cases shipped from plant i to market j, ∀ i ∈ I, j ∈ J\n- cost_{ij} ≥ 0, continuous: realized route shipping cost in thousand dollars (equal to min(c_{ij} · x_{ij}, K_{ij})), ∀ i ∈ I, j ∈ J\n- y_{ij} ∈ {0, 1}, binary: 1 if route (i, j) selects flat-fee chartered truck pricing, 0 if parcel pricing, ∀ i ∈ I, j ∈ J\n\nObjective\n- min Σ_{i∈I} Σ_{j∈J} cost_{ij}\n\nConstraints\n- Plant supply limit: Σ_{j∈J} x_{ij} ≤ a_i, ∀ i ∈ I\n- Market demand satisfaction: Σ_{i∈I} x_{ij} ≥ b_j, ∀ j ∈ J\n- Parcel cost upper bound: cost_{ij} − c_{ij} · x_{ij} ≤ 0, ∀ i ∈ I, j ∈ J\n- Charter fee upper bound: cost_{ij} ≤ K_{ij}, ∀ i ∈ I, j ∈ J\n- Parcel mode lower bound: cost_{ij} − c_{ij} · x_{ij} + M_{ij} · y_{ij} ≥ 0, ∀ i ∈ I, j ∈ J\n- Charter mode lower bound: cost_{ij} − K_{ij} · y_{ij} ≥ 0, ∀ i ∈ I, j ∈ J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 18,
+    "num_constraints": 29,
+    "num_integer": 6
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 137.64999999999998,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 137.64999999999998,
+    "original": 137.64999999999998,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 426,
+    "model": 713,
+    "code": 1058,
+    "total": 2197
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/distances.csv": "d657bb0d462171ff0914bf1f96d83200ca3ea088a29ef38a4f266268ea314a9d",
+   "data/markets.csv": "134b04b212ec172572ab243b0b4a6e6402e4a8726fe3ad1a00af2d6ebeb93e31",
+   "data/parameters.csv": "ec445b54e2f55f42dd6a843c028c19768f4718da853085eddd9ae9ec39d2fa76",
+   "data/plants.csv": "2ce5503ae1d2c7b9c68d850d228301f406b2fa537d9c63e927a0254f1090e6f6"
+  }
+ }
+}

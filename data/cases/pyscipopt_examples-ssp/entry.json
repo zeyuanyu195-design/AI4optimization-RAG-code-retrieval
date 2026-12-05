@@ -1,0 +1,89 @@
+{
+ "case_id": "pyscipopt_examples-ssp",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/ssp.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/master/examples/finished/ssp.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP) running examples/finished/ssp.py (__main__ instance with random.seed(1), n=100, prob=0.5)",
+  "objective": 9.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V: set of candidate nodes in the undirected graph\nE: set of undirected conflict edges (u, v) connecting mutually incompatible node pairs",
+  "parameters": "unit selection weight 1 for each node i in V\npairwise co-selection upper bound 1 for each conflict edge (u, v) in E",
+  "variables": "x_i in {0, 1} binary: equals 1 if node i is included in the independent (stable) set and 0 otherwise, for all i in V",
+  "objective": "maximize stable set cardinality sum_{i in V} x_i",
+  "constraints": "pairwise edge independence: x_u + x_v <= 1 for all (u, v) in E, preventing adjacent nodes from being selected together"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "maximum stable set",
+  "maximum independent set",
+  "conflict graph",
+  "combinatorial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "graph"
+  ],
+  "verdict": "clear",
+  "note": "Pedroso & Kubo (2012) PySCIPOpt maximum stable set example on an Erdos-Renyi G(100, 0.5) random graph with seed 1; mechanism overlaps generic conflict-graph structures, not the origin of any MIPLIB-NL test instance."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    V = [int(r[\"node\"]) for r in read_csv(\"data/nodes.csv\")]\n    E = [(int(r[\"u\"]), int(r[\"v\"])) for r in read_csv(\"data/edges.csv\")]\n    x = {i: f\"x[{i}]\" for i in V}\n\n    variables = [{\"name\": x[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in V]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[i]: 1.0 for i in V}, \"constant\": 0.0}\n    constraints = [\n        {\"name\": f\"edge[{u},{v}]\", \"coefficients\": {x[u]: 1.0, x[v]: 1.0}, \"sense\": \"<=\", \"rhs\": 1.0}\n        for u, v in E\n    ]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An operations planner must select a maximum-cardinality subset of mutually compatible nodes from an undirected conflict graph. Each node represents a candidate item or activity, and each undirected edge connects two incompatible nodes that cannot both be selected simultaneously.\n\nEvery node may either be included in the selected set or excluded. For every conflict edge connecting two nodes, at most one of its two endpoint nodes may be chosen. Determine which nodes to select so as to maximize the total number of selected nodes without violating any pairwise incompatibility relation.\n\nAvailable input files:\n- data/nodes.csv — candidate nodes in the graph. Columns: node.\n- data/edges.csv — undirected incompatibility edges between pairs of nodes. Columns: u, v.\n",
+ "mathematical_model": "Sets\n- V: set of nodes in the undirected graph (data/nodes.csv: node)\n- E ⊆ V × V: set of undirected conflict edges (u, v) between incompatible node pairs (data/edges.csv: u, v)\n\nParameters\n- Unit cardinality weight 1 per selected node i ∈ V, and pairwise conflict limit 1 per edge (u, v) ∈ E\n\nVariables\n- x_i ∈ {0, 1}, binary: 1 if node i is selected in the stable set, 0 otherwise, ∀ i ∈ V\n\nObjective\n- max Σ_{i∈V} x_i\n\nConstraints\n- Edge conflict (pairwise independence): x_u + x_v ≤ 1, ∀ (u, v) ∈ E\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 100,
+    "num_constraints": 2466,
+    "num_integer": 100
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 9.0,
+    "elapsed_seconds": 3.49,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 9.0,
+    "original": 9.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 194,
+    "model": 191,
+    "code": 276,
+    "total": 661
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/edges.csv": "3258a710aee13e2e4d08b74265f3bb9af405a3fc13a895fadd894e6f144e3db8",
+   "data/nodes.csv": "c3f391c2cd841691d11a5b09718ea01fcd24548e458784a4193faa098d201c9e"
+  }
+ }
+}

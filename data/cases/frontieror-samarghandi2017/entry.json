@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-samarghandi2017",
+ "source_dataset": "FrontierOR",
+ "source_id": "samarghandi2017",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/samarghandi2017",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 683.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = {0..m-1}: serial flow-shop machines indexed by i\nJ = {0..n-1}: jobs indexed by j, k",
+  "parameters": "p_{i,j}: processing time of job j on machine i\nd_j: hard completion due date of job j\nM = sum_{i in I} sum_{j in J} p_{i,j}: big-M upper bound on operation completion times",
+  "variables": "x_{j,k} in {0,1}: binary immediate-successor indicator equal to 1 if job k immediately follows job j\nS_{i,j} >= 0: continuous start time of job j on machine i\nC_max >= 0: continuous makespan across all jobs",
+  "objective": "minimize makespan C_max",
+  "constraints": "C_max >= S_{m-1,j} + p_{m-1,j} for all j in J: makespan lower bounded by each job's completion on the final machine\nS_{i,k} + M * (1 - x_{j,k}) >= S_{i,j} + p_{i,j} for all i in I, j != k in J: adjacent jobs do not overlap on any machine\nS_{i+1,j} = S_{i,j} + p_{i,j} for all i < m-1, j in J: zero-wait transition between consecutive machines\nS_{m-1,j} + p_{m-1,j} <= d_j for all j in J: hard due-date compliance\nsum_{j in J} x_{j,k} <= 1 for all k, sum_{k in J} x_{j,k} <= 1 for all j, x_{j,k} + x_{k,j} <= 1 for all j < k, sum_{j,k} x_{j,k} = n - 1, and x_{j,j} = 0 for all j: Hamiltonian job-sequence path constraints"
+ },
+ "tags": [
+  "no-wait flow shop",
+  "due date constraints",
+  "makespan minimization",
+  "sequencing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Samarghandi & Behroozi 2017, Computers & Operations Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    inst = read_json(\"data/instance.json\")\n    n, m = int(inst[\"n_jobs\"]), int(inst[\"n_machines\"])\n    p = [[float(v) for v in row] for row in inst[\"processing_times\"]]\n    d = [float(v) for v in inst[\"due_dates\"]]\n    I, J = list(range(m)), list(range(n))\n    M = sum(p[i][j] for i in I for j in J)\n    x = {(j, k): f\"x_{j}_{k}\" for j in J for k in J}\n    S = {(i, j): f\"S_{i}_{j}\" for i in I for j in J}\n    V = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in x.values()]\n    V += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in S.values()]\n    V.append({\"name\": \"C_max\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    rows = []\n    for j in J:\n        rows.append(({\"C_max\": 1, S[m - 1, j]: -1}, \">=\", p[m - 1][j]))\n        rows.append(({S[m - 1, j]: 1}, \"<=\", d[j] - p[m - 1][j]))\n        rows.append(({x[i_j, j]: 1 for i_j in J}, \"<=\", 1))\n        rows.append(({x[j, k]: 1 for k in J}, \"<=\", 1))\n        rows.append(({x[j, j]: 1}, \"=\", 0))\n        for k in range(j + 1, n):\n            rows.append(({x[j, k]: 1, x[k, j]: 1}, \"<=\", 1))\n    for i in I:\n        for j in J:\n            for k in J:\n                if j != k:\n                    rows.append(({S[i, k]: 1, S[i, j]: -1, x[j, k]: -M}, \">=\", p[i][j] - M))\n    for i in range(m - 1):\n        for j in J:\n            rows.append(({S[i + 1, j]: 1, S[i, j]: -1}, \"=\", p[i][j]))\n    rows.append(({x[j, k]: 1 for j in J for k in J}, \"=\", n - 1))\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {\"C_max\": 1}, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for idx, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A manufacturing facility processes `n_jobs` jobs through `n_machines` machines arranged in series as a permutation no-wait flow shop. Every job visits all machines in the fixed order `1, ..., n_machines`, is available at time zero, and requires a known processing time `processing_times[i][j]` on machine `i` for job `j`. Each machine processes at most one job at a time without preemption, and each job has a hard due date `due_dates[j]` by which its operation on the final machine must finish.\n\nUnder the no-wait requirement, consecutive operations of the same job must run back-to-back with zero intermediate waiting: for every job and every machine before the last, the start time on machine `i + 1` equals the start time on machine `i` plus the processing time on machine `i`. Jobs are ordered into a single Hamiltonian path via immediate-successor links (`n_jobs - 1` total links, at most one predecessor and one successor per job, no self-loops, and no antiparallel pairs). Whenever job `k` immediately follows job `j`, job `k`'s operation on every machine `i` cannot begin before job `j` finishes on machine `i`. Every job's completion time on the last machine cannot exceed its due date.\n\nDetermine the job sequence and operation start times that minimize the makespan (the latest completion time across all jobs on the final machine).\n\nAvailable input files:\n- data/instance.json: `n_jobs`, `n_machines`, `processing_times` (`n_machines x n_jobs` matrix where entry `[i][j]` is machine `i`'s processing time on job `j`), and `due_dates` (length-`n_jobs` array of job due dates).\n",
+ "mathematical_model": "Sets\n- I = {0..m−1}: serial machines i (instance.json: n_machines)\n- J = {0..n−1}: jobs j, k (instance.json: n_jobs)\n\nParameters (from data/instance.json)\n- p_{ij}: processing time of job j ∈ J on machine i ∈ I (processing_times[i][j])\n- d_j: hard due date of job j ∈ J (due_dates[j])\n- M = Σ_{i∈I} Σ_{j∈J} p_{ij}: big-M upper bound on operation completion times\n\nVariables\n- x_{jk} ∈ {0,1}: 1 if job k immediately follows job j in the sequence, ∀ j, k ∈ J\n- S_{ij} ≥ 0, continuous: start time of job j on machine i, ∀ i ∈ I, j ∈ J\n- C_max ≥ 0, continuous: makespan across all jobs\n\nObjective\n- Minimize makespan:\n  min C_max\n\nConstraints\n- Makespan definition: C_max − S_{m−1,j} ≥ p_{m−1,j}, ∀ j ∈ J\n- Disjunctive machine sequencing: S_{ik} − S_{ij} − M · x_{jk} ≥ p_{ij} − M, ∀ i ∈ I, j, k ∈ J (j ≠ k)\n- No-wait linkage: S_{i+1,j} − S_{ij} = p_{ij}, ∀ i ∈ {0..m−2}, j ∈ J\n- Due-date compliance: S_{m−1,j} ≤ d_j − p_{m−1,j}, ∀ j ∈ J\n- Predecessor degree: Σ_{j∈J} x_{jk} ≤ 1, ∀ k ∈ J\n- Successor degree: Σ_{k∈J} x_{jk} ≤ 1, ∀ j ∈ J\n- No antiparallel pairs: x_{jk} + x_{kj} ≤ 1, ∀ j, k ∈ J with j < k\n- Hamiltonian path cardinality: Σ_{j∈J} Σ_{k∈J} x_{jk} = n − 1\n- No self-loops: x_{jj} = 0, ∀ j ∈ J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 78,
+    "num_constraints": 246,
+    "num_integer": 49
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 682.9999999999372,
+    "elapsed_seconds": 1.19,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 682.9999999999372,
+    "original": 683.0,
+    "abs_diff": 6.275513442233205e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 454,
+    "model": 590,
+    "code": 825,
+    "total": 1869
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "a432a7e3d0265ee3aa6be2aa6dbd92863823e713144b62a54ce3913935df1b89"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,90 @@
+{
+ "case_id": "pulp_examples-computer_plant",
+ "source_dataset": "pulp_examples",
+ "source_id": "examples/ComputerPlantProblem.py",
+ "source_url": "https://github.com/coin-or/pulp/blob/master/examples/ComputerPlantProblem.py",
+ "source_revision": "15ceb811e9e013033c61240967fd408faae5c7f9",
+ "license": "MIT",
+ "original": {
+  "tool": "PuLP 4.3.1 + pulp.HiGHS(msg=False)",
+  "objective": 228100.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "P: candidate computer assembly plants\nS: retail customer stores",
+  "parameters": "K_p: maximum production supply capacity at plant p\nf_p: fixed operating cost of opening plant p\nd_s: required unit computer demand at store s\nc_{p,s}: unit shipping cost from plant p to store s",
+  "variables": "x_{p,s} >= 0 integer: computer units shipped from plant p to store s for all p in P, s in S\ny_p in {0, 1} binary: 1 if candidate plant p is built and operated, 0 otherwise, for all p in P",
+  "objective": "minimize combined transportation and fixed plant opening cost sum_{p in P} sum_{s in S} c_{p,s} x_{p,s} + sum_{p in P} f_p y_p",
+  "constraints": "capacitated plant opening bound: sum_{s in S} x_{p,s} <= K_p y_p for all p in P\nretail store demand satisfaction: sum_{p in P} x_{p,s} >= d_s for all s in S"
+ },
+ "tags": [
+  "capacitated facility location",
+  "plant location",
+  "fixed-charge network",
+  "distribution",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyc"
+  ],
+  "verdict": "clear",
+  "note": "Small 4x4 tutorial capacitated plant location MILP; shares CFL mechanism with beasleyC1-C3 but no test instance derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    pl = read_csv(\"data/plants.csv\")\n    st = read_csv(\"data/stores.csv\")\n    sc = read_csv(\"data/shipping_costs.csv\")\n    P = [r[\"plant\"] for r in pl]\n    S = [r[\"store\"] for r in st]\n    cap = {r[\"plant\"]: float(r[\"capacity\"]) for r in pl}\n    fc = {r[\"plant\"]: float(r[\"fixed_cost\"]) for r in pl}\n    dem = {r[\"store\"]: float(r[\"demand\"]) for r in st}\n    cost = {(r[\"plant\"], r[\"store\"]): float(r[\"unit_cost\"]) for r in sc}\n    x = {(p, s): f\"x[{p},{s}]\" for p in P for s in S}\n    y = {p: f\"y[{p}]\" for p in P}\n\n    variables = [{\"name\": x[p, s], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for p in P for s in S]\n    variables += [{\"name\": y[p], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for p in P]\n    obj = {x[p, s]: cost[p, s] for p in P for s in S}\n    obj.update({y[p]: fc[p] for p in P})\n    constraints = []\n    for p in P:\n        co = {x[p, s]: 1 for s in S}\n        co[y[p]] = -cap[p]\n        constraints.append({\"name\": f\"cap[{p}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0})\n    for s in S:\n        constraints.append({\"name\": f\"dem[{s}]\", \"coefficients\": {x[p, s]: 1 for p in P}, \"sense\": \">=\", \"rhs\": dem[s]})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A computer manufacturer decides which candidate assembly plants to open and how many integer units of computers to ship from opened plants to retail stores. Opening a candidate plant incurs a site-specific fixed operating cost and unlocks its maximum production capacity; an unopened plant cannot ship any units.\n\nEach retail store has a required unit demand that must be met by total incoming shipments across all plants, and shipping one computer along a plant-to-store route incurs a given per-unit transportation cost. Shipment quantities on every route must be nonnegative integers.\n\nChoose the binary plant-opening decisions and integer plant-to-store shipment quantities to satisfy all store demands within opened plant capacities at minimum combined fixed plant cost and transportation cost.\n\nAvailable input files:\n- data/plants.csv — candidate plants with columns: plant, capacity, fixed_cost.\n- data/stores.csv — retail stores with columns: store, demand.\n- data/shipping_costs.csv — per-unit route shipping costs with columns: plant, store, unit_cost.\n",
+ "mathematical_model": "Sets\n- P: candidate assembly plants (data/plants.csv: plant)\n- S: retail stores (data/stores.csv: store)\n\nParameters\n- K_p: maximum supply capacity of plant p ∈ P when open (data/plants.csv: capacity)\n- f_p: fixed cost of opening and operating plant p ∈ P (data/plants.csv: fixed_cost)\n- d_s: unit demand at retail store s ∈ S (data/stores.csv: demand)\n- c_{p,s}: unit shipping cost from plant p ∈ P to store s ∈ S (data/shipping_costs.csv: unit_cost)\n\nVariables\n- x_{p,s} ≥ 0, integer: computer units shipped from plant p to store s, ∀ p ∈ P, s ∈ S\n- y_p ∈ {0, 1}, binary: 1 if plant p is opened, 0 otherwise, ∀ p ∈ P\n\nObjective\n- min Σ_{p∈P} Σ_{s∈S} c_{p,s} · x_{p,s} + Σ_{p∈P} f_p · y_p\n\nConstraints\n- Plant capacity and opening link: Σ_{s∈S} x_{p,s} − K_p · y_p ≤ 0, ∀ p ∈ P\n- Store demand satisfaction: Σ_{p∈P} x_{p,s} ≥ d_s, ∀ s ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 20,
+    "num_constraints": 8,
+    "num_integer": 20
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 228100.0,
+    "elapsed_seconds": 0.04,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 228100.0,
+    "original": 228100.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 267,
+    "model": 360,
+    "code": 599,
+    "total": 1226
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/plants.csv": "ed33129aee7ae5dfb2430e27b65b18bf8383f580f7a24e30f9c6b7836a2295ee",
+   "data/shipping_costs.csv": "2c1b7c38947e411abd7f831390282211bd6bf01570fc16c8d62a28acd4259986",
+   "data/stores.csv": "e43265b07d429b1745e60c1da39428203a6a7f2b350ee96789927b2e16841762"
+  }
+ }
+}

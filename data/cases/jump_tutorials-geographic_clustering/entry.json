@@ -1,0 +1,86 @@
+{
+ "case_id": "jump_tutorials-geographic_clustering",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/geographic_clustering.jl",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/geographic_clustering.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MIT (file header: Copyright (c) 2019 Matthew Helm, Mathieu Tanneau and contributors); JuMP.jl repository MPL-2.0",
+ "original": {
+  "tool": "independent re-implementation in pyomo + appsi_highs (original/run_original.py); the tutorial asserts no objective value and Julia is not installed",
+  "objective": 42993.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP",
+  "note": "distance matrix computed by the tutorial's haversine function (r = 6372.8 km, rounded to integer km; no .5 ties) and stored in data/distances.csv because the DSL sandbox has no trigonometric functions; k = 3 and +-3 million population band are literals in the tutorial, moved to parameters.csv; the diagonal z_ii variables of the tutorial (zero cost) are kept"
+ },
+ "five_elements": {
+  "sets": "I: the 20 most populous US cities\nK: three regional groups\nPi: lower-triangular city pairs including the diagonal",
+  "parameters": "q_i: city population in millions\nd_ij: rounded great-circle distance in km between cities\nP: equal-share target population per group (total / k)\nDelta: allowed population deviation per group",
+  "variables": "x_ik binary city-to-group assignment (first city fixed to group 1)\nz_ij binary same-group indicator for each city pair\ne_k continuous population deviation bounded by +-Delta",
+  "objective": "minimize total within-group pairwise distance sum d_ij z_ij",
+  "constraints": "each city in exactly one group\ne_k = sum_i q_i x_ik - P keeps every group's population within the band\nlinearized pair product z_ij >= x_ik + x_jk - 1 for every group"
+ },
+ "tags": [
+  "clustering",
+  "districting",
+  "balanced partitioning",
+  "quadratic assignment linearization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "balanced graph partitioning / clustering of 20 US cities with McCormick-style pair variables; no MIPLIB-NL family originates from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cities = read_csv(\"data/cities.csv\")\n    dist_rows = read_csv(\"data/distances.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    K = list(range(1, int(params[\"num_groups\"]) + 1))\n    dev = params[\"max_population_deviation_millions\"]\n    I = [r[\"city\"] for r in cities]\n    pop = {r[\"city\"]: float(r[\"population_millions\"]) for r in cities}\n    P = sum(pop.values()) / len(K)\n    dist = {}\n    for r in dist_rows:\n        dist[(r[\"city_i\"], r[\"city_j\"])] = float(r[\"distance_km\"])\n        dist[(r[\"city_j\"], r[\"city_i\"])] = float(r[\"distance_km\"])\n    pairs = [(I[a], I[b]) for a in range(len(I)) for b in range(a + 1)]\n    x = {(i, k): f\"x[{i},{k}]\" for i in I for k in K}\n    z = {(i, j): f\"z[{i},{j}]\" for (i, j) in pairs}\n    q = {k: f\"population_diff[{k}]\" for k in K}\n\n    variables = [{\"name\": x[i, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for k in K]\n    variables += [{\"name\": z[p], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for p in pairs]\n    variables += [{\"name\": q[k], \"type\": \"continuous\", \"lb\": -dev, \"ub\": dev} for k in K]\n    objective = {\"sense\": \"min\", \"coefficients\": {z[(i, j)]: dist.get((i, j), 0.0) for (i, j) in pairs}, \"constant\": 0}\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"assign[{i}]\", \"coefficients\": {x[i, k]: 1 for k in K}, \"sense\": \"=\", \"rhs\": 1})\n    constraints.append({\"name\": \"symmetry_break\", \"coefficients\": {x[I[0], K[0]]: 1}, \"sense\": \"=\", \"rhs\": 1})\n    for k in K:\n        c = {x[i, k]: pop[i] for i in I}\n        c[q[k]] = -1\n        constraints.append({\"name\": f\"population[{k}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": P})\n    for k in K:\n        for (i, j) in pairs:\n            if i == j:\n                c = {z[(i, j)]: 1, x[i, k]: -2}\n            else:\n                c = {z[(i, j)]: 1, x[i, k]: -1, x[j, k]: -1}\n            constraints.append({\"name\": f\"same_group[{k},{i},{j}]\", \"coefficients\": c, \"sense\": \">=\", \"rhs\": -1})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A planner wants to split a set of large cities into a given number of groups (for example sales regions) so that cities in the same group are geographically close, while each group's total population stays near an equal share of the overall population.\n\nEach city must be assigned to exactly one group. The target population of a group is the total population of all cities divided by the number of groups, and every group's total population may deviate from this target by at most a given amount (in millions) in either direction. To remove equivalent relabelings of the groups, the first city in the city list is placed in the first group.\n\nThe compactness of a grouping is measured by the sum, over all unordered pairs of cities placed in the same group, of the great-circle distance between the two cities. Decide the group of each city so as to minimize this total within-group pairwise distance.\n\nAvailable input files (paths relative to working directory):\n- data/cities.csv — one row per city. Columns: city, population_millions, lat, lon (degrees; informational).\n- data/distances.csv — one row per unordered pair of distinct cities. Columns: city_i, city_j, distance_km (great-circle distance rounded to the nearest kilometre).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains num_groups and max_population_deviation_millions.\n",
+ "mathematical_model": "Sets\n- I = {1, …, n}: cities in file order (data/cities.csv: city)\n- K = {1, …, k}: groups (k from parameters.csv: num_groups)\n- Π = {(i,j) ∈ I × I : j ≤ i}: city pairs including i = j\n\nParameters\n- q_i: population of city i in millions (cities.csv: population_millions)\n- d_ij: rounded haversine distance in km (distances.csv: distance_km), d_ii = 0\n- P = Σ_{i∈I} q_i / k: target group population (derived)\n- Δ: maximum deviation from P (parameters.csv: max_population_deviation_millions)\n\nVariables\n- x_ik ∈ {0,1}: 1 if city i is in group k, ∀ i ∈ I, k ∈ K; x_11 fixed to 1\n- z_ij ∈ {0,1}: 1 if cities i and j are in the same group, ∀ (i,j) ∈ Π\n- −Δ ≤ e_k ≤ Δ, continuous: population deviation of group k, ∀ k ∈ K\n\nObjective\n- min Σ_{(i,j)∈Π} d_ij · z_ij\n\nConstraints\n- Assignment: Σ_{k∈K} x_ik = 1, ∀ i ∈ I\n- Symmetry breaking: x_11 = 1\n- Population balance: e_k = Σ_{i∈I} q_i · x_ik − P, ∀ k ∈ K\n- Same-group link: z_ij ≥ x_ik + x_jk − 1, ∀ k ∈ K, (i,j) ∈ Π\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 273,
+    "num_constraints": 654,
+    "num_integer": 270
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 42993.0,
+    "elapsed_seconds": 7.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 42993.0,
+    "original": 42993.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 340,
+    "model": 420,
+    "code": 953,
+    "total": 1713
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cities.csv": "23b3c6596354314aade7f88d72c7115c17d05473f601309b877e4d8ea7e51e07",
+   "data/distances.csv": "12f4a25baa97e8794c74b7ba7468ba341121953edd62d16a3cf9f8e36a4ae8f0",
+   "data/parameters.csv": "2ae4f2b14080d9ec0c423eb5248c5c39499e4d8574d7ca8a220f1d0822fc771d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

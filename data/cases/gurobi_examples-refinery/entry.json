@@ -1,0 +1,90 @@
+{
+ "case_id": "gurobi_examples-refinery",
+ "source_dataset": "gurobi_examples",
+ "source_id": "refinery/refinery.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/refinery",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 6",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run unchanged (see original/gurobi_log.txt, original/run_summary.json). Note: the notebook markdown rounds fuel-oil residuum share to 0.0555 in display equation (5.7) and writes PMF instead of RMF on the RHS of regular-octane display equation (7.2), whereas the executed Python code uses blending_coefficients['Residuum'] = 0.055 and octance_number_fuel['Regular_fuel'] * end_products['Regular_fuel']; DSL matches the executed model.",
+  "objective": 211365.13476893297,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "C: crude oil types\nF: distillation fractions, with naphtha subset N and crackable oil subset O\nK: catalytic cracking products (Cracked_oil, Cracked_gasoline)\nM: motor-fuel blending components\nJ: jet-fuel and fuel-oil distillate blending streams\nG: motor-fuel grades (Premium_fuel, Regular_fuel)\nP: commercial end products",
+  "parameters": "B_c: daily purchase limit of crude c\nalpha_{c,f}: distillation yield of fraction f per barrel of crude c\nrho_n: reformed gasoline yield per barrel of naphtha n\ngamma_{o,k}: cracking yield of product k per barrel of oil o\ntheta_m: octane rating of motor-fuel component m\ntheta_min_g: minimum octane rating of motor fuel g\nnu_j, phi_j: vapor pressure and fixed fuel-oil barrel share of stream j\npi_p: unit profit contribution per barrel of end product p\nK_dist, K_ref, K_crk: daily distillation, reforming, and cracking capacities\nL_min, L_max, lambda: lube-oil output bounds and residuum-to-lube-oil yield factor\nbeta: minimum premium-to-regular motor-fuel output ratio\nnu_max: maximum jet-fuel vapor pressure",
+  "variables": "0 <= x_c <= B_c continuous: barrels of crude c distilled for all c in C\nd_f >= 0 continuous: barrels of distillation fraction f produced for all f in F\nr_n >= 0 continuous: barrels of naphtha n reformed for all n in N\nrg >= 0 continuous: barrels of reformed gasoline produced\nu_o >= 0 continuous: barrels of intermediate oil o cracked for all o in O\nq_k >= 0 continuous: barrels of cracked product k produced for all k in K\nw_{m,g} >= 0 continuous: barrels of component m blended into motor fuel g for all m in M, g in G\nz_j >= 0 continuous: barrels of stream j blended into jet fuel for all j in J\ns >= 0 continuous: barrels of residuum processed into lube oil\ny_p >= 0 continuous (with L_min <= y_{Lube_oil} <= L_max): barrels of end product p produced for all p in P",
+  "objective": "maximize total daily profit contribution sum_{p in P} pi_p * y_p",
+  "constraints": "unit capacities: sum_{c in C} x_c <= K_dist, sum_{n in N} r_n <= K_ref, sum_{o in O} u_o <= K_crk\nprocess yields: sum_{c in C} alpha_{c,f} * x_c = d_f for all f in F, sum_{n in N} rho_n * r_n = rg, sum_{o in O} gamma_{o,k} * u_o = q_k for all k in K, lambda * s = y_{Lube_oil}\nblended volumes: sum_{m in M} w_{m,g} = y_g for all g in G, sum_{j in J} z_j = y_{Jet_fuel}\nnaphtha and gasoline balances: r_n + sum_{g in G} w_{n,g} = d_n for all n in N, sum_{g in G} w_{Cracked_gasoline,g} = q_{Cracked_gasoline}, sum_{g in G} w_{Reformed_gasoline,g} = rg\ndistillate and residuum balances: u_o + z_o + phi_o * y_{Fuel_oil} = d_o for all o in O, z_{Cracked_oil} + phi_{Cracked_oil} * y_{Fuel_oil} = q_{Cracked_oil}, s + z_{Residuum} + phi_{Residuum} * y_{Fuel_oil} = d_{Residuum}\nquality and product-mix bounds: y_{Premium_fuel} >= beta * y_{Regular_fuel}, sum_{m in M} theta_m * w_{m,g} >= theta_min_g * y_g for all g in G, sum_{j in J} nu_j * z_j <= nu_max * y_{Jet_fuel}"
+ },
+ "tags": [
+  "refinery optimization",
+  "blending",
+  "process network",
+  "quality pooling linear",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic H.P. Williams textbook refinery distillation, cracking, reforming, and linear octane/vapor-pressure blending LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cr, yl, bc, ep, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"crudes\", \"yields\", \"blending_components\", \"end_products\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    C = [c for c, _ in cr]\n    blim = {c: float(b) for c, b in cr}\n    F, N, O, K, dy, ry, cy = [], [], [], [], {}, {}, {}\n    for pr, a, b, v in yl:\n        v = float(v)\n        if pr == \"distillation\":\n            dy[a, b] = v\n            if b not in F:\n                F.append(b)\n        elif pr == \"reforming\":\n            ry[a] = v\n            N.append(a)\n        else:\n            cy[a, b] = v\n            if a not in O:\n                O.append(a)\n            if b not in K:\n                K.append(b)\n    M, J, oc, vp, fs = [], [], {}, {}, {}\n    for c, grp, o, v, f in bc:\n        if grp == \"motor_fuel\":\n            M.append(c)\n            oc[c] = float(o)\n        else:\n            J.append(c)\n            vp[c], fs[c] = float(v), float(f)\n    P, G, prf, lo, hi, omin = [], [], {}, {}, {}, {}\n    for p, pr, mn, mx, mo in ep:\n        P.append(p)\n        prf[p], lo[p], hi[p] = float(pr), float(mn), (float(mx) if mx else None)\n        if float(mo) > 0:\n            G.append(p)\n            omin[p] = float(mo)\n    T = \"continuous\"\n    sp = [((\"x\", c), T, 0, blim[c]) for c in C] + [((\"y\", p), T, lo[p], hi[p]) for p in P]\n    sp += [((\"d\", f), T, 0, None) for f in F] + [((\"r\", n), T, 0, None) for n in N] + [(\"rg\", T, 0, None)]\n    sp += [((\"u\", o), T, 0, None) for o in O] + [((\"q\", k), T, 0, None) for k in K]\n    sp += [((\"w\", m, g), T, 0, None) for m in M for g in G] + [((\"z\", j), T, 0, None) for j in J] + [(\"s\", T, 0, None)]\n    Vn = {k: str(k) for k, *_ in sp}\n    V = [{\"name\": Vn[k], \"type\": tp, \"lb\": a, \"ub\": b} for k, tp, a, b in sp]\n    rows = [\n        ({Vn[\"x\", c]: 1 for c in C}, \"<=\", par[\"distill_cap\"]),\n        ({Vn[\"r\", n]: 1 for n in N}, \"<=\", par[\"reform_cap\"]),\n        ({Vn[\"u\", o]: 1 for o in O}, \"<=\", par[\"crack_cap\"]),\n        ({**{Vn[\"r\", n]: ry[n] for n in N}, \"rg\": -1}, \"=\", 0),\n        ({\"s\": par[\"lube_oil_factor\"], Vn[\"y\", \"Lube_oil\"]: -1}, \"=\", 0),\n        ({**{Vn[\"z\", j]: 1 for j in J}, Vn[\"y\", \"Jet_fuel\"]: -1}, \"=\", 0),\n        ({Vn[\"z\", \"Cracked_oil\"]: 1, Vn[\"y\", \"Fuel_oil\"]: fs[\"Cracked_oil\"], Vn[\"q\", \"Cracked_oil\"]: -1}, \"=\", 0),\n        ({\"s\": 1, Vn[\"z\", \"Residuum\"]: 1, Vn[\"y\", \"Fuel_oil\"]: fs[\"Residuum\"], Vn[\"d\", \"Residuum\"]: -1}, \"=\", 0),\n        ({**{Vn[\"w\", \"Cracked_gasoline\", g]: 1 for g in G}, Vn[\"q\", \"Cracked_gasoline\"]: -1}, \"=\", 0),\n        ({**{Vn[\"w\", \"Reformed_gasoline\", g]: 1 for g in G}, \"rg\": -1}, \"=\", 0),\n        ({Vn[\"y\", \"Premium_fuel\"]: 1, Vn[\"y\", \"Regular_fuel\"]: -par[\"pmf_rmf_ratio\"]}, \">=\", 0),\n        ({**{Vn[\"z\", j]: vp[j] for j in J}, Vn[\"y\", \"Jet_fuel\"]: -par[\"jet_fuel_max_vapor_pressure\"]}, \"<=\", 0),\n    ]\n    for f in F:\n        rows.append(({**{Vn[\"x\", c]: dy[c, f] for c in C}, Vn[\"d\", f]: -1}, \"=\", 0))\n    for k in K:\n        rows.append(({**{Vn[\"u\", o]: cy[o, k] for o in O}, Vn[\"q\", k]: -1}, \"=\", 0))\n    for g in G:\n        rows.append(({**{Vn[\"w\", m, g]: 1 for m in M}, Vn[\"y\", g]: -1}, \"=\", 0))\n        rows.append(({**{Vn[\"w\", m, g]: oc[m] for m in M}, Vn[\"y\", g]: -omin[g]}, \">=\", 0))\n    for n in N:\n        rows.append(({Vn[\"r\", n]: 1, **{Vn[\"w\", n, g]: 1 for g in G}, Vn[\"d\", n]: -1}, \"=\", 0))\n    for o in O:\n        rows.append(({Vn[\"u\", o]: 1, Vn[\"z\", o]: 1, Vn[\"y\", \"Fuel_oil\"]: fs[o], Vn[\"d\", o]: -1}, \"=\", 0))\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": {Vn[\"y\", p]: prf[p] for p in P}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "An oil refinery purchases crude oils up to daily availability limits and refines them through distillation, reforming, catalytic cracking, and blending to maximize daily profit across commercial end products.\n\nTotal crude distilled cannot exceed daily distillation capacity; each barrel of crude separates into fixed barrel yields of light/medium/heavy naphthas, light/heavy oils, and residuum (remainder is waste). Distilled naphthas are split between motor-fuel blending and a catalytic reformer (capped at daily reforming capacity) that converts each naphtha into reformed gasoline at its reforming yield. Distilled light and heavy oils are split among jet-fuel blending, fuel-oil blending, and a catalytic cracker (capped at daily cracking capacity) that jointly yields cracked oil and cracked gasoline. Reformed gasoline and cracked gasoline are completely blended into motor fuels; cracked oil goes to jet fuel and fuel oil; residuum is split among lube-oil processing (yielding lube oil at a fixed factor, with daily lube-oil output bounded between minimum and maximum limits), jet fuel, and fuel oil.\n\nPremium and regular motor fuels equal the sum of their blended motor-fuel components, satisfy linear volume-weighted minimum octane ratings, and keep premium output at least a required fraction of regular output. Jet fuel equals the sum of its blended oil streams and satisfies a linear volume-weighted maximum vapor pressure. Fuel oil consumes fixed barrel shares of each oil stream per barrel produced. All variables are continuous.\n\nAvailable input files:\n- data/crudes.csv — crude, buy_limit (barrels/day).\n- data/yields.csv — process (distillation, reforming, cracking), input_stream, output_stream, yield.\n- data/blending_components.csv — component, group (motor_fuel or oil), octane, vapor_pressure, fuel_oil_share.\n- data/end_products.csv — product, profit (dollars/barrel), min_output, max_output, min_octane.\n- data/parameters.csv — parameter, value (distill_cap, reform_cap, crack_cap, lube_oil_factor, pmf_rmf_ratio, jet_fuel_max_vapor_pressure).\n",
+ "mathematical_model": "Sets\n- C: crude oils (crudes.csv: crude)\n- F: distillation fractions; N ⊂ F: naphthas; O ⊂ F: crackable oils; K: cracked products (yields.csv by process)\n- M, J: motor-fuel and oil blending components (blending_components.csv: group = motor_fuel, oil)\n- P: end products (end_products.csv: product); G = {p ∈ P : min_octane_p > 0} motor fuels\n\nParameters\n- B_c: crude purchase limit (crudes.csv: buy_limit)\n- α_cf, ρ_n, γ_ok: distillation, reforming, and cracking yields (yields.csv: yield)\n- θ_m, ν_j, φ_j: component octane, vapor pressure, and fuel-oil share (blending_components.csv)\n- π_p, L_p, U_p, θmin_g: unit profit, output bounds, and minimum octane (end_products.csv)\n- Kd, Kr, Kc, λ, β, νmax: distill_cap, reform_cap, crack_cap, lube_oil_factor, pmf_rmf_ratio, jet_fuel_max_vapor_pressure (parameters.csv)\n\nVariables (continuous)\n- 0 ≤ x_c ≤ B_c (∀ c ∈ C); L_p ≤ y_p ≤ U_p (∀ p ∈ P)\n- d_f ≥ 0 (∀ f ∈ F); r_n ≥ 0 (∀ n ∈ N); rg ≥ 0; u_o ≥ 0 (∀ o ∈ O); q_k ≥ 0 (∀ k ∈ K)\n- w_mg ≥ 0 (∀ m ∈ M, g ∈ G); z_j ≥ 0 (∀ j ∈ J); s ≥ 0 (residuum to lube oil)\n\nObjective\n- max Σ_{p∈P} π_p · y_p\n\nConstraints\n- Capacities: Σ_{c∈C} x_c ≤ Kd; Σ_{n∈N} r_n ≤ Kr; Σ_{o∈O} u_o ≤ Kc\n- Yields: Σ_{c∈C} α_cf x_c = d_f ∀ f ∈ F; Σ_{n∈N} ρ_n r_n = rg; Σ_{o∈O} γ_ok u_o = q_k ∀ k ∈ K; λ s = y_{Lube_oil}\n- Blended volumes: Σ_{m∈M} w_mg = y_g ∀ g ∈ G; Σ_{j∈J} z_j = y_{Jet_fuel}\n- Mass balances: r_n + Σ_{g∈G} w_ng = d_n ∀ n ∈ N; u_o + z_o + φ_o y_{Fuel_oil} = d_o ∀ o ∈ O; z_{Cracked_oil} + φ_{Cracked_oil} y_{Fuel_oil} = q_{Cracked_oil}; s + z_{Residuum} + φ_{Residuum} y_{Fuel_oil} = d_{Residuum}; Σ_{g∈G} w_{Cracked_gasoline,g} = q_{Cracked_gasoline}; Σ_{g∈G} w_{Reformed_gasoline,g} = rg\n- Quality & mix: y_{Premium_fuel} ≥ β y_{Regular_fuel}; Σ_{m∈M} θ_m w_mg ≥ θmin_g y_g ∀ g ∈ G; Σ_{j∈J} ν_j z_j ≤ νmax y_{Jet_fuel}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 36,
+    "num_constraints": 29,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 211365.13476893297,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 211365.13476893297,
+    "original": 211365.13476893297,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 590,
+    "model": 955,
+    "code": 1818,
+    "total": 3363
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/blending_components.csv": "bcef55e65dd353aacc1c3183d35e8d09fd881c6165bbd685f479e5b9cb1d7505",
+   "data/crudes.csv": "0c76bdca602b81d461aa04c2daa182064613000e78aaf1e4fa0c3b4079b1fd63",
+   "data/end_products.csv": "1d03a831d786ec6d0b58e77f61e87504d8eecbb07c7f6416c096fb3dc33180c4",
+   "data/parameters.csv": "9b8d04d811f0f5ff0a6d173cac42e0d84688219304dec366558233a1e8781b81",
+   "data/yields.csv": "c7e8380a5f35e882b083ad5ee48efa7c2f481cbe9d547076d5fa6d652d93d5c8"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

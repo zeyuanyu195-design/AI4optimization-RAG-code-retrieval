@@ -1,0 +1,87 @@
+{
+ "case_id": "gamslib-knights",
+ "source_dataset": "gamslib",
+ "source_id": "knights (SEQ=158)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_knights.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dudeney, Amusements in Mathematics, Dover (1970)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; tight MIP model 'knightx' (second solve, equivalent to first solve 'knight' aggregated big-M formulation with identical optimal objective 32.0). Subsequent loop solves of 'knight1' enumerate alternate optimal arrangements via dynamic no-good cuts. Out-of-board lag rows reduce to trivial x_ij <= 1 bounds and are omitted.",
+  "objective": 32.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: ordered chessboard rows and columns\nN: eight relative knight move directions\nM: derived on-board knight-move conflict pairs",
+  "parameters": "horizontal (row) offset dh_n and vertical (column) offset dv_n for each knight move n",
+  "variables": "x_ij binary indicator of placing a knight on square (i, j)\ntotal continuous count of placed knights",
+  "objective": "maximize total number of non-attacking knights placed on the chessboard",
+  "constraints": "defining sum of total placed knights\npairwise independent-set conflict constraints x_ij + x_{i'j'} <= 1 for every valid knight jump between squares (i, j) and (i', j')"
+ },
+ "tags": [
+  "maximum independent set",
+  "chessboard placement",
+  "combinatorial optimization",
+  "maximum knights",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic 8x8 maximum non-attacking knights puzzle MIP (Dudeney 1970); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    I = [r[\"index\"] for r in read_csv(\"data/board_lines.csv\")]\n    moves = read_csv(\"data/knight_moves.csv\")\n    sz = len(I)\n    x = {(i, j): f\"x[{i},{j}]\" for i in I for j in I}\n\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n    variables.append({\"name\": \"total\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n\n    constraints = []\n    tot_coef = {x[i, j]: -1 for i in I for j in I}\n    tot_coef[\"total\"] = 1\n    constraints.append({\"name\": \"deftotal\", \"coefficients\": tot_coef, \"sense\": \"=\", \"rhs\": 0})\n\n    for m in moves:\n        mv = m[\"move\"]\n        dh = int(float(m[\"h_offset\"]))\n        dv = int(float(m[\"v_offset\"]))\n        for r in range(sz):\n            nr = r + dh\n            if 0 <= nr < sz:\n                for c in range(sz):\n                    nc = c + dv\n                    if 0 <= nc < sz:\n                        i, j, ip, jp = I[r], I[c], I[nr], I[nc]\n                        constraints.append({\"name\": f\"defmovex[{mv},{i},{j}]\", \"coefficients\": {x[i, j]: 1, x[ip, jp]: 1}, \"sense\": \"<=\", \"rhs\": 1})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": {\"total\": 1}, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "Chess knights are to be placed on a square board of ordered rows and columns so that no two placed knights can attack each other in a single move. From any square (i, j), a knight threatens every target square (i', j') on the board whose row ordinal differs from ord(i) by h_offset and whose column ordinal differs from ord(j) by v_offset for one of the allowed relative knight moves; offsets that fall outside the board boundaries have no effect.\n\nUsing the tight pairwise conflict formulation, for every square and every allowed knight move whose target square lies within the board, at most one of the two squares may hold a knight. Decide which squares receive a knight to maximize the total number of non-attacking knights placed on the board.\n\nAvailable input files (paths relative to working directory):\n- data/board_lines.csv — ordered board row and column labels. Columns: index.\n- data/knight_moves.csv — relative knight move offsets. Columns: move, h_offset, v_offset.\n",
+ "mathematical_model": "Sets\n- I: ordered board row and column indices, ord(i) ∈ {1, …, |I|} (data/board_lines.csv: index)\n- N: relative knight moves (data/knight_moves.csv: move)\n- M = {(n, i, j, i', j') ∈ N × I^4 : ord(i') = ord(i) + Δh_n, ord(j') = ord(j) + Δv_n}: valid on-board knight jumps (derived)\n\nParameters\n- Δh_n: row ordinal offset of move n (knight_moves.csv: h_offset)\n- Δv_n: column ordinal offset of move n (knight_moves.csv: v_offset)\n\nVariables\n- x_ij ∈ {0, 1}: 1 if a knight is placed on square (i, j), ∀ i ∈ I, j ∈ I\n- total free, continuous: total number of knights placed on the board\n\nObjective\n- max total\n\nConstraints\n- Total knights: total − Σ_{i∈I} Σ_{j∈I} x_ij = 0\n- Pairwise move conflict: x_ij + x_{i'j'} ≤ 1, ∀ (n, i, j, i', j') ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 65,
+    "num_constraints": 337,
+    "num_integer": 64
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 32.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 32.0,
+    "original": 32.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 282,
+    "model": 337,
+    "code": 528,
+    "total": 1147
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/board_lines.csv": "bcc92a34f76a32596fc655af7bda4b6bdfc906a85976be5d1613f8851c4e4136",
+   "data/knight_moves.csv": "489aba506ffa2226562072a956725bc3c2698c4f2cc7347f109624b5c67cbe74"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

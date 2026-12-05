@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-belvaux2000",
+ "source_dataset": "FrontierOR",
+ "source_id": "belvaux2000",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/belvaux2000",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 6025.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = {0..NI-1}: items\nK = {0..NK-1}: parallel machines\nT = {0..NT-1}: small-bucket time periods",
+  "parameters": "f, g >= 0: uniform per-period setup cost and startup cost\nh_i, e_i >= 0: per-unit holding cost and backlogging penalty cost for item i\nC_k, sigma_k >= 0: per-period machine production capacity and startup capacity loss on machine k\nd_it >= 0: demand of item i in period t\ns0_i, r0_i >= 0: initial stock and initial backlog of item i before period 0 (with pre-horizon setup y_{ik,-1} = 0)",
+  "variables": "x_ikt >= 0 continuous: production quantity of item i on machine k in period t\ns_it >= 0 continuous: closing inventory of item i in period t\nr_it >= 0 continuous: closing backlog of item i in period t\ny_ikt in {0, 1}: 1 if machine k is set up for item i in period t\nz_ikt in {0, 1}: 1 if machine k starts a new setup sequence for item i in period t",
+  "objective": "minimize setup, startup, holding, and backlogging costs: min sum_{i in I} sum_{k in K} sum_{t in T} (f * y_ikt + g * z_ikt) + sum_{i in I} sum_{t in T} (h_i * s_it + e_i * r_it)",
+  "constraints": "Stock-backlog flow balance: s_{i,t-1} - r_{i,t-1} + sum_{k in K} x_ikt = d_it + s_it - r_it for all i in I, t in T\nCapacity with startup loss: x_ikt + sigma_k * z_ikt <= C_k * y_ikt for all i in I, k in K, t in T\nStartup detection: z_ikt >= y_ikt - y_{ik,t-1} for all i in I, k in K, t in T\nSmall-bucket single setup per machine: sum_{i in I} y_ikt <= 1 for all k in K, t in T\nStartup upper bound: z_ikt <= y_ikt for all i in I, k in K, t in T\nStrengthened carryover-startup linking: y_{ik,t-1} + z_ikt + sum_{j != i} (y_jkt - z_jkt) <= 1 for all i in I, k in K, t in T"
+ },
+ "tags": [
+  "lot sizing",
+  "small-bucket lot sizing",
+  "startups and setups",
+  "backlogging",
+  "parallel machines",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Belvaux & Wolsey, 2000)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    NI, NK, NT = int(data[\"parameters\"][\"NI\"]), int(data[\"parameters\"][\"NK\"]), int(data[\"parameters\"][\"NT\"])\n    I, K, T = list(range(NI)), list(range(NK)), list(range(NT))\n\n    f = float(data[\"costs\"][\"setup_cost_f\"])\n    g = float(data[\"costs\"][\"startup_cost_g\"])\n    h = [float(v) for v in data[\"costs\"][\"holding_cost_h\"]]\n    e = [float(v) for v in data[\"costs\"][\"backlogging_cost_e\"]]\n    C = [float(v) for v in data[\"machine_data\"][\"capacity_C\"]]\n    sig = [float(v) for v in data[\"machine_data\"][\"startup_time_sigma\"]]\n    d = [[float(v) for v in row] for row in data[\"demand\"]]\n    s0 = [float(v) for v in data[\"initial_conditions\"][\"initial_stock_s0\"]]\n    r0 = [float(v) for v in data[\"initial_conditions\"][\"initial_backlog_r0\"]]\n\n    x = {(i, k, t): f\"x[{i},{k},{t}]\" for i in I for k in K for t in T}\n    s = {(i, t): f\"s[{i},{t}]\" for i in I for t in T}\n    r = {(i, t): f\"r[{i},{t}]\" for i in I for t in T}\n    y = {(i, k, t): f\"y[{i},{k},{t}]\" for i in I for k in K for t in T}\n    z = {(i, k, t): f\"z[{i},{k},{t}]\" for i in I for k in K for t in T}\n\n    variables = [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in list(x.values()) + list(s.values()) + list(r.values())]\n    variables += [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in list(y.values()) + list(z.values())]\n\n    obj = {}\n    for i in I:\n        for t in T:\n            obj[s[i, t]] = h[i]\n            obj[r[i, t]] = e[i]\n            for k in K:\n                obj[y[i, k, t]] = f\n                obj[z[i, k, t]] = g\n\n    rows = []\n    for i in I:\n        for t in T:\n            co = {x[i, k, t]: 1.0 for k in K}\n            co[s[i, t]] = -1.0\n            co[r[i, t]] = 1.0\n            rhs = d[i][t]\n            if t == 0:\n                rhs += -s0[i] + r0[i]\n            else:\n                co[s[i, t - 1]] = 1.0\n                co[r[i, t - 1]] = -1.0\n            rows.append((co, \"=\", rhs))\n    for i in I:\n        for k in K:\n            for t in T:\n                rows.append(({x[i, k, t]: 1.0, z[i, k, t]: sig[k], y[i, k, t]: -C[k]}, \"<=\", 0.0))\n                co_st = {z[i, k, t]: 1.0, y[i, k, t]: -1.0}\n                if t > 0:\n                    co_st[y[i, k, t - 1]] = 1.0\n                rows.append((co_st, \">=\", 0.0))\n                rows.append(({z[i, k, t]: 1.0, y[i, k, t]: -1.0}, \"<=\", 0.0))\n                co_lk = {z[i, k, t]: 1.0}\n                if t > 0:\n                    co_lk[y[i, k, t - 1]] = 1.0\n                for j in I:\n                    if j != i:\n                        co_lk[y[j, k, t]] = 1.0\n                        co_lk[z[j, k, t]] = -1.0\n                rows.append((co_lk, \"<=\", 1.0))\n    for k in K:\n        for t in T:\n            rows.append(({y[i, k, t]: 1.0 for i in I}, \"<=\", 1.0))\n\n    constraints = [{\"name\": f\"c{m}\", \"coefficients\": co, \"sense\": sn, \"rhs\": b} for m, (co, sn, b) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A manufacturing facility produces `NI` items across `NK` parallel machines over a small-bucket planning horizon of `NT` discrete periods. Each machine has a constant per-period production capacity `C_k` and loses `sigma_k` units of capacity whenever a startup occurs. Each machine can be set up for at most one item per period (`sum_i y_ikt <= 1`) and can produce an item only when set up for it.\n\nA startup (`z_ikt = 1`) occurs on machine `k` in period `t` when it becomes set up for item `i` without having been set up for item `i` in period `t - 1` (assuming no machine is set up before the first period, `y_{ik,-1} = 0`). Furthermore, a startup can occur only when the machine is set up for that item, and the strengthened carryover linking constraint `y_{ik,t-1} + z_ikt + sum_{j != i} (y_jkt - z_jkt) <= 1` prevents simultaneous carryover and startup conflicts across items.\n\nIn every period, each item's net inventory change (prior stock minus prior backlog plus total production across machines) equals current demand plus closing stock minus closing backlog, starting from prescribed initial stock `s0_i` and initial backlog `r0_i`. Minimize the sum of uniform setup costs `f`, uniform startup costs `g`, item-specific holding costs `h_i`, and item-specific backlogging penalty costs `e_i` over the horizon.\n\nAvailable input files:\n- `data/instance.json`: JSON object with `parameters` (`NI`, `NK`, `NT`), `costs` (`setup_cost_f`, `startup_cost_g`, per-item lists `holding_cost_h` and `backlogging_cost_e`), `machine_data` (per-machine lists `capacity_C` and `startup_time_sigma`), `demand` (`NI x NT` matrix `d[i][t]`), and `initial_conditions` (per-item lists `initial_stock_s0` and `initial_backlog_r0`).\n",
+ "mathematical_model": "Sets\n- I = {0, ..., NI - 1}: items (data/instance.json: parameters.NI).\n- K = {0, ..., NK - 1}: machines (parameters.NK).\n- T = {0, ..., NT - 1}: discrete small-bucket periods (parameters.NT).\n\nParameters\n- f, g: uniform setup cost and uniform startup cost (costs.setup_cost_f, costs.startup_cost_g).\n- h_i, e_i: unit holding cost and unit backlogging penalty cost for item i in I (costs.holding_cost_h[i], costs.backlogging_cost_e[i]).\n- C_k, sigma_k: per-period production capacity and startup capacity loss on machine k in K (machine_data.capacity_C[k], machine_data.startup_time_sigma[k]).\n- d_it: demand of item i in period t (demand[i][t]).\n- s0_i, r0_i: initial stock and initial backlog of item i before period 0 (initial_conditions.initial_stock_s0[i], initial_backlog_r0[i]); pre-horizon setups y_{ik,-1} = 0.\n\nVariables\n- x_ikt >= 0, continuous: production of item i on machine k in period t, for all i in I, k in K, t in T.\n- s_it >= 0, continuous: closing stock of item i in period t, for all i in I, t in T.\n- r_it >= 0, continuous: closing backlog of item i in period t, for all i in I, t in T.\n- y_ikt in {0, 1}: 1 if machine k is set up for item i in period t, for all i in I, k in K, t in T.\n- z_ikt in {0, 1}: 1 if machine k incurs a startup for item i in period t, for all i in I, k in K, t in T.\n\nObjective\n- Minimize total setup, startup, holding, and backlogging costs:\n  min sum_{i in I} sum_{k in K} sum_{t in T} (f * y_ikt + g * z_ikt) + sum_{i in I} sum_{t in T} (h_i * s_it + e_i * r_it)\n\nConstraints\n- Inventory and backlog balance (with s_{i,-1} = s0_i, r_{i,-1} = r0_i):\n  s_{i,t-1} - r_{i,t-1} + sum_{k in K} x_ikt - s_it + r_it = d_it, for all i in I, t in T\n- Machine capacity with startup loss:\n  x_ikt + sigma_k * z_ikt - C_k * y_ikt <= 0, for all i in I, k in K, t in T\n- Startup trigger (with y_{ik,-1} = 0):\n  z_ikt - y_ikt + y_{ik,t-1} >= 0, for all i in I, k in K, t in T\n- Single-item small-bucket setup limit:\n  sum_{i in I} y_ikt <= 1, for all k in K, t in T\n- Startup bounded by setup:\n  z_ikt - y_ikt <= 0, for all i in I, k in K, t in T\n- Strengthened setup-startup linking (with y_{ik,-1} = 0):\n  y_{ik,t-1} + z_ikt + sum_{j in I: j != i} (y_jkt - z_jkt) <= 1, for all i in I, k in K, t in T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 120,
+    "num_constraints": 128,
+    "num_integer": 48
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6024.999999999998,
+    "elapsed_seconds": 0.13,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6024.999999999998,
+    "original": 6025.0,
+    "abs_diff": 1.8189894035458565e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 558,
+    "model": 917,
+    "code": 1301,
+    "total": 2776
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "520d862ba7f2334db869cca15742f86de5be9d0b736f636e6295c66df9c99ec8"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

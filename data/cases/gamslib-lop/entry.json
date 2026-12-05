@@ -1,0 +1,95 @@
+{
+ "case_id": "gamslib-lop",
+ "source_dataset": "gamslib",
+ "source_id": "lop (SEQ=221)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_lop.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Bussieck (1998); Bussieck, Kreuzer & Zimmermann (1996); Claessens, van Dijk & Zwaneveld (1998)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; third solve: cost-optimal line planning MIP model 'ilp' (minimize obj = 228722793). The first solve ('sp') computes unique all-pairs shortest-path trees to construct candidate lines (computed directly via Bellman-Ford in build_model); the second solve ('lopdt') is an alternative direct-traveler upper-bound MIP (81519), and the fourth/fifth solves ('evaldt') are post-solution LP evaluations. Defining scalar objective variable obj is substituted into the objective.",
+  "objective": 228722793.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "S: 23 Dutch railway stations\nE: directed track entries\nD: symmetric directed arcs\nLL: unordered station pairs (ord(u) < ord(v)) representing candidate shortest-path lines\nLF: candidate service frequency levels",
+  "parameters": "link running times rt, minimum service frequencies lfr, station turnaround times tt, origin-destination passenger demands od, minimum and maximum additional cars per train, car seat capacity ccap, fixed car capital cost cfx, per-minute car and train operating costs crm and trm, and derived shortest-path edge loads, line lengths, circulation factors, and line/car cost coefficients",
+  "variables": "x_{u,v,f} binary indicator for operating candidate line (u,v) at frequency level f\ny_{u,v,f} integer additional cars per train (0..max_add_cars)\nfreq_{s1,s2} continuous link service frequency bounded by minimum frequency/load requirements and upper cap",
+  "objective": "minimize total operating and rolling-stock fleet cost across all candidate railway lines and frequency levels",
+  "constraints": "link frequency definitions and lower/upper frequency bounds\nlink passenger car-capacity coverage of shortest-path passenger loads\nat most one frequency level per candidate line\ncoupling upper bounds linking additional cars y_{u,v,f} to line selection x_{u,v,f}"
+ },
+ "tags": [
+  "public rail transport",
+  "line planning",
+  "frequency and train-length optimization",
+  "shortest-path network design",
+  "Dutch railway",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "rail (rail507)",
+   "timtab",
+   "traininstance"
+  ],
+  "verdict": "clear",
+  "note": "Claessens, van Dijk & Zwaneveld / Bussieck Dutch railway cost-optimal line planning MILP; rail507 is Italian crew set covering and timtab/traininstance are train timetabling models, none derived from GAMS lop"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    st, ed, dm, fq, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"stations\", \"edges\", \"demands\", \"frequencies\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    m0, A = int(round(par[\"mincars\"])), int(round(par[\"max_add_cars\"]))\n    ccap, cfx, crm, trm = par[\"ccap\"], par[\"cfx\"], par[\"crm\"], par[\"trm\"]\n    mph, fmax = par[\"minutes_per_hour\"], par[\"max_edge_freq\"]\n    maxtcap = (m0 + A) * ccap\n\n    S = [s for s, _ in st]\n    tt = {s: float(t) for s, t in st}\n    ord_s = {s: k for k, s in enumerate(S)}\n    E = [(a, b) for a, b, _, _ in ed]\n    rt = {(a, b): float(r) for a, b, r, _ in ed}\n    lfr = {(a, b): float(f) for a, b, _, f in ed}\n    od = {(a, b): float(p) for a, b, p in dm}\n    LF = [f for (f,) in fq]\n    phi = {f: k + 1 for k, f in enumerate(LF)}\n\n    D = [(a, b) for a in S for b in S if (a, b) in rt or (b, a) in rt]\n    w = {(a, b): max(rt.get((a, b), 0.0), rt.get((b, a), 0.0)) for a, b in D}\n    pred = {}\n    for root in S:\n        dist = {s: 1e18 for s in S}\n        dist[root] = 0.0\n        for _ in range(len(S) - 1):\n            for a, b in D:\n                if dist[a] + w[a, b] < dist[b] - 1e-9:\n                    dist[b] = dist[a] + w[a, b]\n                    pred[root, b] = a\n\n    LL = [(u, v) for u in S for v in S if ord_s[u] < ord_s[v]]\n    L_by_e = {e: [] for e in E}\n    ln_len = {}\n    for u, v in LL:\n        cur = v\n        pe = set()\n        for _ in range(len(S)):\n            if cur != u:\n                p = pred[u, cur]\n                pe.update(((p, cur), (cur, p)))\n                cur = p\n        tot = 0.0\n        for e in E:\n            if e in pe:\n                L_by_e[e].append((u, v))\n                tot += rt[e]\n        ln_len[u, v] = tot\n\n    sp = []\n    obj = {}\n    for u, v in LL:\n        sig = (ln_len[u, v] + tt[u] + tt[v]) / mph\n        for f in LF:\n            pf = phi[f]\n            nc = int(-(-((sig * pf) - 1e-12) // 1))\n            xk, yk = f\"x[{u},{v},{f}]\", f\"y[{u},{v},{f}]\"\n            sp.append((xk, \"binary\", 0, 1))\n            sp.append((yk, \"integer\", 0, A))\n            obj[xk] = pf * ln_len[u, v] * (trm + m0 * crm) + m0 * nc * cfx\n            obj[yk] = pf * ln_len[u, v] * crm + nc * cfx\n\n    for e in E:\n        ld = sum(od.get(uv, 0.0) for uv in L_by_e[e])\n        flo = max(lfr[e], float(int(-(-((ld / maxtcap) - 1e-12) // 1))) if ld > 0 else 0.0)\n        sp.append((f\"freq[{e[0]},{e[1]}]\", \"continuous\", flo, fmax))\n\n    V = [{\"name\": nm, \"type\": tp, \"lb\": lo, \"ub\": hi} for nm, tp, lo, hi in sp]\n    rows = []\n    for e in E:\n        ld = sum(od.get(uv, 0.0) for uv in L_by_e[e])\n        req = float(int(-(-((ld / ccap) - 1e-12) // 1))) if ld > 0 else 0.0\n        rows.append(({f\"freq[{e[0]},{e[1]}]\": 1, **{f\"x[{u},{v},{f}]\": -phi[f] for u, v in L_by_e[e] for f in LF}}, \"=\", 0.0))\n        co = {}\n        for u, v in L_by_e[e]:\n            for f in LF:\n                co[f\"x[{u},{v},{f}]\"] = phi[f] * m0\n                co[f\"y[{u},{v},{f}]\"] = phi[f]\n        rows.append((co, \">=\", req))\n    for u, v in LL:\n        rows.append(({f\"x[{u},{v},{f}]\": 1 for f in LF}, \"<=\", 1.0))\n        for f in LF:\n            rows.append(({f\"y[{u},{v},{f}]\": 1, f\"x[{u},{v},{f}]\": -A}, \"<=\", 0.0))\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for i, (c, s, r) in enumerate(rows)]}\n",
+ "description": "A passenger railway operator designs a minimum-cost line plan over ordered stations S, each with a terminal turnaround time. Track entries E specify directed station pairs with running times and minimum service frequencies; traversing any link in either direction uses the undirected link travel time equal to the maximum of the two directed running times on that link. Candidate lines LL correspond to ordered station pairs (u, v) with ord(u) < ord(v), where each line follows the unique shortest path between u and v in the undirected network, and an entry (s_1, s_2) ∈ E belongs to line (u, v) whenever the undirected link {s_1, s_2} lies on that shortest path.\n\nPassenger load on each entry (s_1, s_2) ∈ E equals the sum of origin-destination demands od_{u,v} over candidate lines (u, v) ∈ LL containing (s_1, s_2). Line length len_{u,v} sums running times across all entries (s_1, s_2) ∈ E belonging to line (u, v), and the circulation factor equals (len_{u,v} + turnaround_u + turnaround_v) divided by minutes per hour.\n\nEach candidate line may be operated at most once across ordered frequency levels LF (with 1-based multiplier ord(f)). Selecting line (u, v) at frequency level f provides ord(f) · mincars base car-trips and permits up to max_add_cars integer additional cars per train, adding ord(f) car-trips per additional car; if the line-frequency pair is not selected, additional cars must be zero. On every entry (s_1, s_2) ∈ E, total train frequency must lie between max(min_frequency, ceil(load / maxtcap))—where maxtcap = (mincars + max_add_cars) · ccap—and max_edge_freq, and total car-trips must be at least ceil(load / ccap). Base line cost equals ord(f) · len_{u,v} · (trm + mincars · crm) + mincars · ceil(circulation · ord(f)) · cfx, and unit additional-car cost equals ord(f) · len_{u,v} · crm + ceil(circulation · ord(f)) · cfx. Minimize total operating and rolling-stock cost.\n\nAvailable input files:\n- data/stations.csv (station, turnaround_time); data/edges.csv (from_station, to_station, running_time, min_frequency).\n- data/demands.csv (origin, destination, passengers); data/frequencies.csv (frequency).\n- data/parameters.csv (parameter, value: mincars, max_add_cars, ccap, cfx, crm, trm, minutes_per_hour, max_edge_freq).\n",
+ "mathematical_model": "Sets\n- S: ordered stations with 1-based index ord(s) (stations.csv: station); LL = {(u,v) ∈ S×S : ord(u) < ord(v)}\n- E ⊆ S×S: track entries (edges.csv: from_station, to_station); D = {(a,b) ∈ S×S : (a,b) ∈ E ∨ (b,a) ∈ E}\n- LF: ordered frequency levels with 1-based multiplier φ_f = ord(f) (frequencies.csv: frequency)\n- L = {(u,v,s_1,s_2) ∈ LL×E : {s_1,s_2} lies on the unique shortest (D, w)-path between u and v}\n\nParameters\n- tt_s (stations.csv: turnaround_time); rt_{s_1,s_2}, lfr_{s_1,s_2} (edges.csv: running_time, min_frequency); od_{u,v} (demands.csv: passengers)\n- m_0 = mincars, A = max_add_cars, ccap, cfx, crm, trm, mph = minutes_per_hour, F_max = max_edge_freq (parameters.csv)\n- w_{a,b} = max(rt_{a,b}, rt_{b,a}) for (a,b) ∈ D; maxtcap = (m_0 + A)·ccap\n- load_{s_1,s_2} = Σ_{(u,v):(u,v,s_1,s_2)∈L} od_{u,v}, f^lo_{s_1,s_2} = max(lfr_{s_1,s_2}, ⌈load_{s_1,s_2}/maxtcap⌉), req_{s_1,s_2} = ⌈load_{s_1,s_2}/ccap⌉, ∀ (s_1,s_2) ∈ E\n- len_{u,v} = Σ_{(s_1,s_2):(u,v,s_1,s_2)∈L} rt_{s_1,s_2}, σ_{u,v} = (len_{u,v} + tt_u + tt_v)/mph, ∀ (u,v) ∈ LL\n- xc_{u,v,f} = φ_f·len_{u,v}(trm + m_0·crm) + m_0·⌈σ_{u,v}·φ_f⌉·cfx, yc_{u,v,f} = φ_f·len_{u,v}·crm + ⌈σ_{u,v}·φ_f⌉·cfx, ∀ (u,v) ∈ LL, f ∈ LF\n\nVariables\n- x_{u,v,f} ∈ {0,1}: 1 if line (u,v) runs at frequency level f, ∀ (u,v) ∈ LL, f ∈ LF\n- y_{u,v,f} ∈ {0,…,A} integer: additional cars per train on line (u,v) at frequency level f, ∀ (u,v) ∈ LL, f ∈ LF\n- freq_{s_1,s_2} ∈ [f^lo_{s_1,s_2}, F_max], continuous: total train frequency on entry (s_1,s_2), ∀ (s_1,s_2) ∈ E\n\nObjective\n- min Σ_{(u,v)∈LL} Σ_{f∈LF} (xc_{u,v,f} · x_{u,v,f} + yc_{u,v,f} · y_{u,v,f})\n\nConstraints\n- Entry frequency: freq_{s_1,s_2} − Σ_{(u,v):(u,v,s_1,s_2)∈L} Σ_{f∈LF} φ_f · x_{u,v,f} = 0, ∀ (s_1,s_2) ∈ E\n- Passenger capacity: Σ_{(u,v):(u,v,s_1,s_2)∈L} Σ_{f∈LF} φ_f (m_0 · x_{u,v,f} + y_{u,v,f}) ≥ req_{s_1,s_2}, ∀ (s_1,s_2) ∈ E\n- Single frequency per line: Σ_{f∈LF} x_{u,v,f} ≤ 1, ∀ (u,v) ∈ LL\n- Car coupling: y_{u,v,f} − A · x_{u,v,f} ≤ 0, ∀ (u,v) ∈ LL, f ∈ LF\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1043,
+    "num_constraints": 821,
+    "num_integer": 1012
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 228722792.99999973,
+    "elapsed_seconds": 34.05,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 228722792.99999973,
+    "original": 228722793.0,
+    "abs_diff": 2.682209014892578e-07
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 739,
+    "model": 1205,
+    "code": 1552,
+    "total": 3496
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demands.csv": "0f8dceee59e43852a2e295b97c6ed85a37494c3a99a993eb43a725bd9cac99e2",
+   "data/edges.csv": "f8dd8b7033e901bc7baed1d283dc5e7e2598cfe0bc14f272b2372e7fd9596abc",
+   "data/frequencies.csv": "b2d20ef04bfd82d5f6308e47e14c314660ec43d6c548cd898990b392581e0dbc",
+   "data/parameters.csv": "f2df7f347a3be582eb8c1d5b694211594b183eacf4cc3c0a008a2551ac61b77b",
+   "data/stations.csv": "d567ea6e487c5eca9675755ed39f279edd9eacb0ea4ea95de5fa8cac4531ecfd"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

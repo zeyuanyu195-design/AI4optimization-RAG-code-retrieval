@@ -1,0 +1,92 @@
+{
+ "case_id": "python_mip-plant_location",
+ "source_dataset": "python_mip",
+ "source_id": "examples/plant_location.py",
+ "source_url": "https://github.com/coin-or/python-mip/blob/master/examples/plant_location.py",
+ "source_revision": "32fef608be7089deb429ca04df340750ba775851",
+ "license": "EPL-2.0",
+ "original": {
+  "tool": "Pyomo + HiGHS (appsi_highs, mip_rel_gap=0) independent verification of official python-mip SOS1/SOS2 plant-location formulation via exact binary SOS1/SOS2 MILP reformulation (matches opt = 99733.94905406 asserted in plant_location.py to 1e-9; log-capacity breakpoints 1520*ln(v_k) stored in data/pwl_breakpoints.csv because math.log is disallowed in the DSL sandbox)",
+  "objective": 99733.94905406155,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "F: candidate plant installation sites\nC: client demand locations\nR: geographical regions partitioning candidate plants into F_r = {f in F : x^{min}_r <= x^P_f <= x^{max}_r}\nK = {0, ..., D - 1}: ordered piecewise-linear capacity breakpoint indices with intervals S = {0, ..., D - 2}",
+  "parameters": "(x^P_f, y^P_f), c_f: coordinates and maximum installable capacity of candidate plant f in F\n(x^C_j, y^C_j), d_j: coordinates and demand of client j in C\nx^{min}_r, x^{max}_r: horizontal region bounds for region r in R\ndist_{f,j} = round(sqrt((x^P_f - x^C_j)^2 + (y^P_f - y^C_j)^2), 1): unit shipping cost from plant f to client j\nv_{f,k}, vn_{f,k}: capacity grid point and installation cost at breakpoint k in K for plant f in F",
+  "variables": "0 <= z_f <= c_f continuous: installed capacity of plant f in F\nu_f in {0, 1} binary: regional plant activation indicator for plant f in F\nx_{f,j} >= 0 continuous: shipment quantity from plant f in F to client j in C\ny_f >= 0 continuous: interpolated installation cost of plant f in F\nw_{f,k} >= 0 continuous: convex interpolation weight at breakpoint k in K for plant f in F\nb_{f,s} in {0, 1} binary: active adjacent-breakpoint segment indicator for plant f in F and segment s in S",
+  "objective": "minimize total shipping and piecewise-linear plant installation cost sum_{f in F} sum_{j in C} dist_{f,j} * x_{f,j} + sum_{f in F} y_f",
+  "constraints": "regional single-plant activation: z_f - c_f * u_f <= 0 for all f in F and sum_{f in F_r} u_f <= 1 for all r in R\nclient demand fulfillment: sum_{f in F} x_{f,j} = d_j for all j in C\nplant shipment capacity limit: sum_{j in C} x_{f,j} - z_f <= 0 for all f in F\npiecewise-linear capacity and cost interpolation: sum_{k in K} w_{f,k} = 1, z_f = sum_{k in K} v_{f,k} * w_{f,k}, and y_f = sum_{k in K} vn_{f,k} * w_{f,k} for all f in F\nadjacent-breakpoint SOS2 segment selection: sum_{s in S} b_{f,s} = 1, w_{f,0} <= b_{f,0}, w_{f,k} <= b_{f,k-1} + b_{f,k} (1 <= k <= D-2), and w_{f,D-1} <= b_{f,D-2} for all f in F"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "capacitated plant location",
+  "economies of scale",
+  "piecewise-linear concave cost",
+  "SOS1 and SOS2 reformulation",
+  "facility sizing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyc"
+  ],
+  "verdict": "clear",
+  "note": "6-plant, 10-client regional plant sizing and location tutorial with 6-point piecewise-linear logarithmic setup cost from COIN-OR python-mip; shares general facility-location theme with beasleyC instances but is distinct in formulation and data."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    p_rows = read_csv(\"data/plants.csv\")\n    c_rows = read_csv(\"data/clients.csv\")\n    r_rows = read_csv(\"data/regions.csv\")\n    bp_rows = read_csv(\"data/pwl_breakpoints.csv\")\n\n    F = [int(r[\"plant\"]) for r in p_rows]\n    C = [int(r[\"client\"]) for r in c_rows]\n    R = [int(r[\"region\"]) for r in r_rows]\n    K = sorted({int(r[\"point\"]) for r in bp_rows})\n    D = len(K)\n    S = list(range(D - 1))\n\n    xf = {int(r[\"plant\"]): float(r[\"x_coord\"]) for r in p_rows}\n    yf = {int(r[\"plant\"]): float(r[\"y_coord\"]) for r in p_rows}\n    cap = {int(r[\"plant\"]): float(r[\"max_capacity\"]) for r in p_rows}\n    xc = {int(r[\"client\"]): float(r[\"x_coord\"]) for r in c_rows}\n    yc = {int(r[\"client\"]): float(r[\"y_coord\"]) for r in c_rows}\n    dem = {int(r[\"client\"]): float(r[\"demand\"]) for r in c_rows}\n    xmin = {int(r[\"region\"]): float(r[\"x_min\"]) for r in r_rows}\n    xmax = {int(r[\"region\"]): float(r[\"x_max\"]) for r in r_rows}\n\n    vp = {(int(r[\"plant\"]), int(r[\"point\"])): float(r[\"capacity_point\"]) for r in bp_rows}\n    vn = {(int(r[\"plant\"]), int(r[\"point\"])): float(r[\"installation_cost\"]) for r in bp_rows}\n\n    dist = {(f, j): round(((xf[f] - xc[j]) ** 2 + (yf[f] - yc[j]) ** 2) ** 0.5, 1) for f in F for j in C}\n\n    z = {f: f\"z[{f}]\" for f in F}\n    u = {f: f\"u[{f}]\" for f in F}\n    x = {(f, j): f\"x[{f},{j}]\" for f in F for j in C}\n    y = {f: f\"y[{f}]\" for f in F}\n    w = {(f, k): f\"w[{f},{k}]\" for f in F for k in K}\n    b = {(f, s): f\"b[{f},{s}]\" for f in F for s in S}\n\n    variables = [{\"name\": z[f], \"type\": \"continuous\", \"lb\": 0, \"ub\": cap[f]} for f in F]\n    variables += [{\"name\": u[f], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for f in F]\n    variables += [{\"name\": x[f, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for f in F for j in C]\n    variables += [{\"name\": y[f], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for f in F]\n    variables += [{\"name\": w[f, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for f in F for k in K]\n    variables += [{\"name\": b[f, s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for f in F for s in S]\n\n    obj = {**{x[f, j]: dist[f, j] for f in F for j in C}, **{y[f]: 1.0 for f in F}}\n\n    rows = []\n    for f in F:\n        rows.append(({z[f]: 1.0, u[f]: -cap[f]}, \"<=\", 0.0))\n    for r in R:\n        fr = [f for f in F if xmin[r] <= xf[f] <= xmax[r]]\n        rows.append(({u[f]: 1.0 for f in fr}, \"<=\", 1.0))\n    for j in C:\n        rows.append(({x[f, j]: 1.0 for f in F}, \"=\", dem[j]))\n    for f in F:\n        rows.append(({**{x[f, j]: 1.0 for j in C}, z[f]: -1.0}, \"<=\", 0.0))\n        rows.append(({w[f, k]: 1.0 for k in K}, \"=\", 1.0))\n        rows.append(({**{w[f, k]: -vp[f, k] for k in K if vp[f, k] != 0.0}, z[f]: 1.0}, \"=\", 0.0))\n        rows.append(({**{w[f, k]: -vn[f, k] for k in K if vn[f, k] != 0.0}, y[f]: 1.0}, \"=\", 0.0))\n        rows.append(({b[f, s]: 1.0 for s in S}, \"=\", 1.0))\n        rows.append(({w[f, 0]: 1.0, b[f, 0]: -1.0}, \"<=\", 0.0))\n        for k in K[1:-1]:\n            rows.append(({w[f, k]: 1.0, b[f, k - 1]: -1.0, b[f, k]: -1.0}, \"<=\", 0.0))\n        rows.append(({w[f, D - 1]: 1.0, b[f, D - 2]: -1.0}, \"<=\", 0.0))\n\n    constraints = [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": sn, \"rhs\": rh} for idx, (co, sn, rh) in enumerate(rows)]\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An industrial firm plans to install production plants across geographical regions, choose each plant's installed production capacity, and allocate client demands to plants so as to minimize the sum of plant installation costs and client shipping costs.\n\nEach candidate plant site has planar coordinates and a site-specific maximum installable production capacity. Candidate plant sites are partitioned into geographical regions defined by horizontal coordinate intervals `[x_min, x_max]`, and in each region at most one candidate plant may be given a positive installed capacity.\n\nEach client has planar coordinates and a known demand that must be satisfied in full by nonnegative shipments from the candidate plants. Total shipments dispatched from any plant cannot exceed its installed production capacity. The unit shipping cost between any candidate plant and client equals the Euclidean distance between their planar coordinates rounded to one decimal place.\n\nFor each candidate plant, the concave nonlinear relationship between installed capacity and installation cost is represented by piecewise-linear interpolation over an ordered grid of uniformly spaced capacity breakpoints from zero up to the plant's maximum capacity. A convex combination of breakpoint weights determines both the plant's installed capacity and its installation cost, subject to an adjacency restriction requiring all positive weights to lie on a single active segment between two consecutive breakpoints.\n\nDetermine which plant (if any) to activate in each region, the installed capacity and piecewise-linear installation cost of every plant, and the plant-to-client shipments that minimize total shipping plus installation cost.\n\nAvailable input files:\n- data/plants.csv — candidate plant locations and maximum capacities. Columns: plant, x_coord, y_coord, max_capacity.\n- data/clients.csv — client locations and demands. Columns: client, x_coord, y_coord, demand.\n- data/regions.csv — regional x-coordinate bounds limiting each region to at most one active plant. Columns: region, x_min, x_max.\n- data/pwl_breakpoints.csv — ordered piecewise-linear capacity and installation-cost breakpoints per plant. Columns: plant, point, capacity_point, installation_cost.\n",
+ "mathematical_model": "Sets\n- F: candidate plant sites (data/plants.csv: plant)\n- C: clients (data/clients.csv: client)\n- R: geographical regions (data/regions.csv: region), with regional plant subset F_r = {f ∈ F : x^{min}_r ≤ x^P_f ≤ x^{max}_r}\n- K = {0, 1, …, D − 1}: ordered piecewise-linear breakpoint indices (data/pwl_breakpoints.csv: point), with segment indices S = {0, 1, …, D − 2}\n\nParameters\n- (x^P_f, y^P_f), c_f: planar coordinates and maximum capacity of plant f ∈ F (data/plants.csv: x_coord, y_coord, max_capacity)\n- (x^C_j, y^C_j), d_j: planar coordinates and demand of client j ∈ C (data/clients.csv: x_coord, y_coord, demand)\n- x^{min}_r, x^{max}_r: horizontal coordinate bounds of region r ∈ R (data/regions.csv: x_min, x_max)\n- dist_{f,j} = round(√((x^P_f − x^C_j)² + (y^P_f − y^C_j)²), 1): rounded Euclidean shipping cost per unit from f ∈ F to j ∈ C\n- v_{f,k}, vn_{f,k}: capacity value and installation cost at breakpoint k ∈ K for plant f ∈ F (data/pwl_breakpoints.csv: capacity_point, installation_cost)\n\nVariables\n- 0 ≤ z_f ≤ c_f, continuous: installed production capacity of plant f ∈ F\n- u_f ∈ {0, 1}, binary: 1 if plant f ∈ F may have positive installed capacity\n- x_{f,j} ≥ 0, continuous: quantity shipped from plant f ∈ F to client j ∈ C\n- y_f ≥ 0, continuous: piecewise-linear installation cost of plant f ∈ F\n- w_{f,k} ≥ 0, continuous: interpolation weight at breakpoint k ∈ K for plant f ∈ F\n- b_{f,s} ∈ {0, 1}, binary: 1 if segment [k = s, k = s + 1] is active for plant f ∈ F, ∀ s ∈ S\n\nObjective\n- min Σ_{f∈F} Σ_{j∈C} dist_{f,j} · x_{f,j} + Σ_{f∈F} y_f\n\nConstraints\n- Plant activation bound: z_f − c_f · u_f ≤ 0, ∀ f ∈ F\n- Single active plant per region: Σ_{f∈F_r} u_f ≤ 1, ∀ r ∈ R\n- Client demand satisfaction: Σ_{f∈F} x_{f,j} = d_j, ∀ j ∈ C\n- Plant shipment capacity: Σ_{j∈C} x_{f,j} − z_f ≤ 0, ∀ f ∈ F\n- Breakpoint convexity: Σ_{k∈K} w_{f,k} = 1, ∀ f ∈ F\n- Capacity interpolation: z_f − Σ_{k∈K} v_{f,k} · w_{f,k} = 0, ∀ f ∈ F\n- Cost interpolation: y_f − Σ_{k∈K} vn_{f,k} · w_{f,k} = 0, ∀ f ∈ F\n- Active segment selection: Σ_{s∈S} b_{f,s} = 1, ∀ f ∈ F\n- Adjacent-breakpoint weight bounds: w_{f,0} − b_{f,0} ≤ 0; w_{f,k} − b_{f,k−1} − b_{f,k} ≤ 0 (∀ k ∈ {1, …, D − 2}); w_{f,D−1} − b_{f,D−2} ≤ 0, ∀ f ∈ F\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 144,
+    "num_constraints": 84,
+    "num_integer": 36
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 99733.94905406145,
+    "elapsed_seconds": 0.05,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 99733.94905406145,
+    "original": 99733.94905406155,
+    "abs_diff": 1.0186340659856796e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 533,
+    "model": 1038,
+    "code": 1665,
+    "total": 3236
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/clients.csv": "1886d0b581c47aac3ada53f03f49ae50ddd5ec1f5b7aa3ba088c378fe6a9a3b7",
+   "data/plants.csv": "7f2ca2747d6d02aa1dec9cf406365f2a2bdf28c312064fd047f426666e746433",
+   "data/pwl_breakpoints.csv": "6f8b191b0ba6ae9976317ebb89fce3312902a4937e5b562eb50f6eccff95c35a",
+   "data/regions.csv": "981be054a1e7f51b57e3ad9105864e433a3ec97221f7990ac74a8001ef891d5d"
+  }
+ }
+}

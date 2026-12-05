@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-seker2021",
+ "source_dataset": "FrontierOR",
+ "source_id": "seker2021",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/seker2021",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 1.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V = {0..n-1}: vertices of undirected graph G = (V, E)\nE: undirected conflict edges (i, j) between pairs of vertices\nH = {0..P-1}: cluster indices partitioning V into disjoint nonempty subsets {V_p}_{p in H}\nK = {0..P-1}: candidate color indices",
+  "parameters": "n = |V|: total number of vertices in the graph\nP = |H| = |K|: number of vertex clusters and upper bound on required colors",
+  "variables": "y_k in {0,1}: binary decision indicating whether color k in K is activated\nw_{i,k} in {0,1}: binary decision indicating whether vertex i in V is selected as its cluster representative and assigned color k in K",
+  "objective": "minimize sum_{k in K} y_k: total number of colors used to color the induced subgraph on selected cluster representatives",
+  "constraints": "w_{i,k} <= y_k for all i in V, k in K: assigning color k to any vertex activates color k\nw_{i,k} + w_{j,k} <= 1 for all (i, j) in E, k in K: adjacent selected vertices cannot share the same color\nsum_{i in V_p} sum_{k in K} w_{i,k} = 1 for all p in H: exactly one vertex is selected and colored in each cluster\ny_k <= y_{k-1} for all k in K \\ {0}: consecutive color activation breaking color-index symmetry"
+ },
+ "tags": [
+  "selective graph coloring",
+  "partitioned graph coloring",
+  "chromatic number",
+  "symmetry breaking",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Seker, Ekim & Taskin 2021, INFORMS Journal on Computing)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n = int(d[\"graph\"][\"num_vertices\"])\n    edges = [(int(i), int(j)) for i, j in d[\"graph\"][\"edges\"]]\n    clusters = [[int(i) for i in c] for c in d[\"partition\"][\"clusters\"]]\n    P = int(d[\"partition\"][\"num_clusters\"])\n    y = [f\"y_{k}\" for k in range(P)]\n    w = {(i, k): f\"w_{i}_{k}\" for i in range(n) for k in range(P)}\n    V = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*y, *w.values())]\n    obj = {y[k]: 1.0 for k in range(P)}\n    rows = []\n    for i in range(n):\n        for k in range(P):\n            rows.append(({w[i, k]: 1.0, y[k]: -1.0}, \"<=\", 0.0))\n    for i, j in edges:\n        for k in range(P):\n            rows.append(({w[i, k]: 1.0, w[j, k]: 1.0}, \"<=\", 1.0))\n    for cl in clusters:\n        rows.append(({w[i, k]: 1.0 for i in cl for k in range(P)}, \"=\", 1.0))\n    for k in range(1, P):\n        rows.append(({y[k]: 1.0, y[k - 1]: -1.0}, \"<=\", 0.0))\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": [{\"name\": f\"c{r}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for r, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "Given an undirected graph `G = (V, E)` whose vertices `V = {0, ..., n - 1}` are partitioned into `P` nonempty disjoint clusters `V_0, ..., V_{P - 1}` (`H = {0, ..., P - 1}`), the Selective Graph Coloring Problem (`SEL-COL`) selects one representative vertex from every cluster and assigns colors from a palette `K = {0, ..., P - 1}` (since at most `P` colors can be required across `P` selected vertices).\n\nExactly one vertex must be selected and assigned a single color in each cluster `V_p`. Whenever vertex `i` is assigned color `k`, color `k` must be marked active (`w_{i,k} <= y_k`). No two adjacent selected vertices `(i, j) in E` may receive the same color (`w_{i,k} + w_{j,k} <= 1` for every edge and color). To break color-index symmetry, colors are activated consecutively from index `0` (`y_k <= y_{k - 1}` for `k >= 1`).\n\nMinimize the total number of active colors used to properly color the induced subgraph on the selected cluster representatives.\n\nAvailable input files:\n- `data/instance.json`: `graph` (`num_vertices`, `num_edges`, `edges`: list of `[i, j]` endpoint pairs), `partition` (`num_clusters`, `clusters`: list of `P` vertex-ID lists `V_p`), and `parameters`.\n",
+ "mathematical_model": "Sets\n- V = {0, ..., n - 1}: graph vertices (`instance.json`: `graph.num_vertices`)\n- E: undirected conflict edges (i, j) (`graph.edges`)\n- H = {0, ..., P - 1}: cluster indices p with disjoint vertex partition {V_p}_{p in H} (`partition.num_clusters`, `partition.clusters[p]`)\n- K = {0, ..., P - 1}: candidate colors k (at most P colors needed)\n\nParameters (from `data/instance.json`)\n- n = |V|: total number of vertices (`graph.num_vertices`)\n- P = |H| = |K|: number of clusters and candidate colors (`partition.num_clusters`)\n\nVariables\n- y_k in {0, 1}, binary: 1 if color k in K is used, 0 otherwise\n- w_{i,k} in {0, 1}, binary: 1 if vertex i in V is selected and assigned color k in K, 0 otherwise\n\nObjective\n- Minimize the total number of colors used:\n  min sum_{k in K} y_k\n\nConstraints\n- Color activation linking: w_{i,k} - y_k <= 0, for all i in V, k in K\n- Adjacent vertex color conflict: w_{i,k} + w_{j,k} <= 1, for all (i, j) in E, k in K\n- One colored representative per cluster: sum_{i in V_p} sum_{k in K} w_{i,k} = 1, for all p in H\n- Color symmetry breaking: y_k - y_{k - 1} <= 0, for all k in K \\ {0}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 561,
+    "num_constraints": 2034,
+    "num_integer": 561
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1.0,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1.0,
+    "original": 1.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 417,
+    "model": 447,
+    "code": 532,
+    "total": 1396
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "365543b55139e1ef1c0514febbdc281c99eec9f2b0044112865f594abf8d8341"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

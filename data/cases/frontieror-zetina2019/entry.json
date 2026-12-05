@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-zetina2019",
+ "source_dataset": "FrontierOR",
+ "source_id": "zetina2019",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/zetina2019",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 10476.99999999995,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N = {0, ..., n - 1}: directed network nodes\nA subset N x N: candidate directed arcs (i, j)\nK = {0, ..., |K| - 1}: origin-destination commodities",
+  "parameters": "f_{i,j}: fixed installation cost for opening arc (i, j) in A\nc_{i,j}^k: unit routing cost of commodity k in K on arc (i, j) in A\no_k, d_k, W^k: origin node, destination node, and demand volume of commodity k in K (net node demand b_i^k = -1 at o_k, +1 at d_k, 0 otherwise)",
+  "variables": "y_{i,j} in {0, 1}: binary indicator equal to 1 if directed arc (i, j) in A is installed\nx_{i,j}^k >= 0: continuous fraction of commodity k demand routed along arc (i, j) in A, for all k in K, (i, j) in A",
+  "objective": "minimize total fixed arc design and multicommodity routing cost sum_{(i,j) in A} f_{i,j} * y_{i,j} + sum_{k in K} sum_{(i,j) in A} W^k * c_{i,j}^k * x_{i,j}^k",
+  "constraints": "multicommodity node flow conservation: sum_{(j,i) in A} x_{j,i}^k - sum_{(i,j) in A} x_{i,j}^k = b_i^k for all k in K, i in N\ndisaggregated fixed-charge arc linking: x_{i,j}^k <= y_{i,j} for all k in K, (i, j) in A"
+ },
+ "tags": [
+  "network design",
+  "multicommodity flow",
+  "uncapacitated fixed-charge network design",
+  "MUFND",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Zetina et al. 2019 MUFND)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    nn, nk = int(d[\"num_nodes\"]), int(d[\"num_commodities\"])\n    arcs = [(int(i), int(j)) for i, j in d[\"arcs\"]]\n    fc, vc, com = d[\"fixed_costs\"], d[\"variable_costs\"], d[\"commodities\"]\n\n    ain = {n: [] for n in range(nn)}\n    aout = {n: [] for n in range(nn)}\n    for i, j in arcs:\n        aout[i].append((i, j))\n        ain[j].append((i, j))\n\n    y, x = {}, {}\n    variables = []\n    obj = {}\n    for i, j in arcs:\n        nm = f\"y[{i},{j}]\"\n        y[i, j] = nm\n        variables.append({\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n        obj[nm] = float(fc[f\"{i}_{j}\"])\n\n    for k in range(nk):\n        wk = float(com[k][\"demand\"])\n        for i, j in arcs:\n            nm = f\"x[{k},{i},{j}]\"\n            x[k, i, j] = nm\n            variables.append({\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[nm] = wk * float(vc[f\"{i}_{j}\"][k])\n\n    rows = []\n    for k in range(nk):\n        ok, dk = int(com[k][\"origin\"]), int(com[k][\"destination\"])\n        for n in range(nn):\n            rhs = -1.0 if n == ok else (1.0 if n == dk else 0.0)\n            co = {x[k, i, j]: 1 for i, j in ain[n]}\n            for i, j in aout[n]:\n                co[x[k, i, j]] = co.get(x[k, i, j], 0) - 1\n            rows.append((co, \"=\", rhs))\n\n    for k in range(nk):\n        for i, j in arcs:\n            rows.append(({x[k, i, j]: 1, y[i, j]: -1}, \"<=\", 0))\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [\n            {\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": s, \"rhs\": rhs}\n            for idx, (co, s, rhs) in enumerate(rows)\n        ],\n    }\n",
+ "description": "A logistics or telecommunications operator designs a directed network over a set of nodes and candidate directed arcs to route multiple commodities. Each commodity is specified by an origin node, a destination node, and a total demand quantity that must be shipped from origin to destination.\n\nInstalling a candidate arc incurs a one-time fixed cost and allows unlimited flow across any number of commodities, whereas uninstalled arcs carry zero flow. Routing a fraction of a commodity's demand along an installed arc incurs a transportation cost equal to the commodity's demand multiplied by its commodity-specific unit arc cost and the routed demand fraction.\n\nAt every node and for every commodity, total incoming fractional flow minus total outgoing fractional flow must equal -1 at the origin, +1 at the destination, and 0 at all intermediate nodes. Decide which candidate arcs to install and how to route fractional commodity flows so as to minimize the sum of fixed arc installation costs and total commodity routing costs.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `num_nodes`, `num_commodities`, `arcs` (list of `[i, j]` 0-indexed directed node pairs), `fixed_costs` (mapping `\"i_j\"` to fixed arc cost), `variable_costs` (mapping `\"i_j\"` to list of unit routing costs per commodity `0 .. num_commodities - 1`), and `commodities` (list of objects with `origin`, `destination`, and `demand`).\n",
+ "mathematical_model": "Sets\n- N = {0..n-1}: network nodes (instance.json: num_nodes)\n- A ⊂ N×N: candidate directed arcs (i,j) (instance.json: arcs)\n- K = {0..|K|-1}: commodities (instance.json: num_commodities, commodities)\n\nParameters\n- f_ij: fixed installation cost of arc (i,j) ∈ A (fixed_costs[\"i_j\"])\n- c_ij^k: unit routing cost of commodity k ∈ K on arc (i,j) ∈ A (variable_costs[\"i_j\"][k])\n- o_k, d_k, W^k: origin node, destination node, and demand of commodity k ∈ K (commodities[k])\n- b_i^k = -1 if i = o_k, +1 if i = d_k, and 0 otherwise, ∀ i ∈ N, k ∈ K\n\nVariables\n- y_ij ∈ {0,1}: 1 if arc (i,j) ∈ A is installed, ∀ (i,j) ∈ A\n- x_ij^k ≥ 0, continuous: fraction of commodity k demand routed on arc (i,j), ∀ k ∈ K, (i,j) ∈ A\n\nObjective\n- min Σ_{(i,j)∈A} f_ij·y_ij + Σ_{k∈K} Σ_{(i,j)∈A} W^k·c_ij^k·x_ij^k\n\nConstraints\n- Flow conservation: Σ_{(j,i)∈A} x_ji^k - Σ_{(i,j)∈A} x_ij^k = b_i^k, ∀ k ∈ K, i ∈ N\n- Disaggregated arc opening: x_ij^k - y_ij ≤ 0, ∀ k ∈ K, (i,j) ∈ A\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 4920,
+    "num_constraints": 5600,
+    "num_integer": 120
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 10476.99999999995,
+    "elapsed_seconds": 8.34,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 10476.99999999995,
+    "original": 10476.99999999995,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 391,
+    "model": 479,
+    "code": 744,
+    "total": 1614
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "0897c73725cba0ffc3f07d3d909e959be986dc3926f630cefe438f7b36a41dd0"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,92 @@
+{
+ "case_id": "gurobi_examples-car_rental_2",
+ "source_dataset": "gurobi_examples",
+ "source_id": "car_rental/car_rental_2.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/car_rental",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 26",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run unchanged (optimal with gap 0 -> 132341.46510792623; see original/gurobi_log.txt, original/run_summary.json). Faithful to the executed notebook code (which also matches the notebook's saved Gurobi 9.1 output of $132,341.47 and 983 cars), Plymouth is in RD and DcarsND_R sums outgoing damaged transfers from RD over NRD.",
+  "objective": 132341.46510792623,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2, gap 0)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "D: car rental depots partitioned into repair-capable depots RD and non-repair depots NRD\nT: cyclic working days {0, ..., 5} (Monday to Saturday, mod 6)\nR: rental durations in days {1, 2, 3}\nA: ordered pairs of distinct depots (d, d')\nE: discrete repair-capacity expansion options, with prerequisite pairs P",
+  "parameters": "K0_d: base daily repair capacity at depot d\ndem_{d,t}: daily rental demand at depot d on day t\nq_r, m_r, pi_same_r, pi_oth_r: duration share, marginal cost, same-depot price, and other-depot price for r-day rentals\np_{d,d'}, c_{d,d'}: return proportion and unit transfer cost from depot d to depot d'\nDeltaK_e, F_e: added daily repair capacity and weekly fixed cost of expansion option e\nc_own, f_dmg, alpha_u, alpha_d, E_max: weekly car ownership cost, expected damage fee, undamaged/damaged return shares, and maximum expansions",
+  "variables": "n >= 0 continuous: total fleet owned\nz_e binary: 1 if repair-capacity expansion option e is selected for all e in E\n0 <= tr_{d,t} <= dem_{d,t} continuous: cars rented at depot d on day t for all d in D, t in T\nrp_{d,t} >= 0 continuous (fixed to 0 on NRD): cars repaired at depot d on day t for all d in D, t in T\nnu_{d,t}, nd_{d,t}, eu_{d,t}, ed_{d,t} >= 0 continuous: start-of-day and end-of-day undamaged/damaged inventories for all d in D, t in T\ntu_{d,d',t}, td_{d,d',t} >= 0 continuous: undamaged and damaged transfers from d to d' on day t for all (d, d') in A, t in T",
+  "objective": "maximize weekly profit sum_{d in D, t in T} v_d * tr_{d,t} - sum_{(d,d') in A, t in T} c_{d,d'} * (tu_{d,d',t} + td_{d,d',t}) - sum_{e in E} F_e * z_e - c_own * n",
+  "constraints": "undamaged morning balance: sum_{d' in D, r in R} alpha_u * p_{d',d} * q_r * tr_{d',(t-r) mod 6} + sum_{d' != d} tu_{d',d,(t-1) mod 6} + rp_{d,(t-1) mod 6} * I(d in RD) + eu_{d,(t-1) mod 6} = nu_{d,t} for all d in D, t in T\nundamaged daily allocation: tr_{d,t} + sum_{d' != d} tu_{d,d',t} + eu_{d,t} = nu_{d,t} for all d in D, t in T\ndamaged morning balance: sum_{d' in D, r in R} alpha_d * p_{d',d} * q_r * tr_{d',(t-r) mod 6} + sum_{d' != d} td_{d',d,(t-1) mod 6} * I(d in RD) + ed_{d,(t-1) mod 6} = nd_{d,t} for all d in D, t in T\ndamaged daily allocation: sum_{d' in RD} td_{d,d',t} + ed_{d,t} = nd_{d,t} for all d in NRD, t in T and rp_{d,t} + sum_{d' in NRD} td_{d,d',t} + ed_{d,t} = nd_{d,t} for all d in RD, t in T\nfleet size conservation: sum_{d in D} (q_3 * tr_{d,0} + (q_2 + q_3) * tr_{d,1} + nu_{d,2} + nd_{d,2}) = n\nrepair capacity and expansion rules: rp_{d,t} <= K0_d + sum_{e in E_d} DeltaK_e * z_e for all d in RD, t in T, z_{e'} >= z_e for all (e, e') in P, sum_{e in E} z_e <= E_max"
+ },
+ "tags": [
+  "fleet sizing",
+  "car rental",
+  "capacity expansion",
+  "fixed charge",
+  "cyclic time-expanded network",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Steady-state car rental fleet sizing and discrete repair-capacity expansion MILP from H.P. Williams textbook (Example 26); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    dp, dm, rd, pp, ex, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"depots\", \"demands\", \"rental_durations\", \"depot_pairs\", \"expansion_options\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    D, RD, NRD, cap = [], [], [], {}\n    for d, ir, k in dp:\n        D.append(d)\n        cap[d] = float(k)\n        (RD if ir == \"1\" else NRD).append(d)\n    T = sorted(set(int(t) for _, t, _ in dm))\n    nT = len(T)\n    dem = {(d, int(t)): float(v) for d, t, v in dm}\n    R, qr, mr, ps, po = [], {}, {}, {}, {}\n    for r, q, m, s, o in rd:\n        ri = int(r)\n        R.append(ri)\n        qr[ri], mr[ri], ps[ri], po[ri] = float(q), float(m), float(s), float(o)\n    pct, ctr = {(a, b): float(p) for a, b, p, _ in pp}, {(a, b): float(c) for a, b, _, c in pp}\n    E, edep, eadd, ecst, ereq = [], {}, {}, {}, {}\n    for e, d, ak, fc, rq in ex:\n        E.append(e)\n        edep[e], eadd[e], ecst[e], ereq[e] = d, float(ak), float(fc), rq\n    A = [(a, b) for a in D for b in D if a != b]\n    au, ad, fd = par[\"pct_undamaged\"], par[\"pct_damaged\"], par[\"expected_damage_fee\"]\n    rev = {d: sum(qr[r] * (pct[d, d] * (ps[r] - mr[r] + fd) + sum(pct[d, b] * (po[r] - mr[r] + fd) for b in D if b != d)) for r in R) for d in D}\n\n    C = \"continuous\"\n    sp = [(\"n\", C, 0, None)] + [((\"z\", e), \"binary\", 0, 1) for e in E]\n    for d in D:\n        for t in T:\n            sp += [((\"nu\", d, t), C, 0, None), ((\"nd\", d, t), C, 0, None), ((\"tr\", d, t), C, 0, dem[d, t]), ((\"eu\", d, t), C, 0, None), ((\"ed\", d, t), C, 0, None), ((\"rp\", d, t), C, 0, cap[d] if d in NRD else None)]\n    for a, b in A:\n        for t in T:\n            sp += [((\"tu\", a, b, t), C, 0, None), ((\"td\", a, b, t), C, 0, None)]\n    Vn = {k: str(k) for k, *_ in sp}\n    V = [{\"name\": Vn[k], \"type\": tp, \"lb\": lo, \"ub\": hi} for k, tp, lo, hi in sp]\n    obj = {\"n\": -par[\"weekly_ownership_cost\"], **{Vn[\"z\", e]: -ecst[e] for e in E}, **{Vn[\"tr\", d, t]: rev[d] for d in D for t in T}}\n    for a, b in A:\n        for t in T:\n            obj[Vn[\"tu\", a, b, t]] = -ctr[a, b]\n            obj[Vn[\"td\", a, b, t]] = -ctr[a, b]\n\n    rows = []\n    for d in D:\n        for t in T:\n            tm1 = (t - 1) % nT\n            cu = {Vn[\"nu\", d, t]: -1, Vn[\"eu\", d, tm1]: 1, **{Vn[\"tu\", a, d, tm1]: 1 for a in D if a != d}}\n            cd = {Vn[\"nd\", d, t]: -1, Vn[\"ed\", d, tm1]: 1}\n            if d in RD:\n                cu[Vn[\"rp\", d, tm1]] = 1\n                cd.update({Vn[\"td\", a, d, tm1]: 1 for a in D if a != d})\n                rows.append(({Vn[\"rp\", d, t]: 1, **{Vn[\"z\", e]: -eadd[e] for e in E if edep[e] == d}}, \"<=\", cap[d]))\n            for a in D:\n                for r in R:\n                    tk = Vn[\"tr\", a, (t - r) % nT]\n                    cu[tk] = cu.get(tk, 0) + au * pct[a, d] * qr[r]\n                    cd[tk] = cd.get(tk, 0) + ad * pct[a, d] * qr[r]\n            rows += [(cu, \"=\", 0), (cd, \"=\", 0), ({Vn[\"tr\", d, t]: 1, Vn[\"eu\", d, t]: 1, Vn[\"nu\", d, t]: -1, **{Vn[\"tu\", d, b, t]: 1 for b in D if b != d}}, \"=\", 0)]\n            od = {Vn[\"ed\", d, t]: 1, Vn[\"nd\", d, t]: -1, **{Vn[\"td\", d, b, t]: 1 for b in (RD if d in NRD else NRD)}}\n            if d in RD:\n                od[Vn[\"rp\", d, t]] = 1\n            rows.append((od, \"=\", 0))\n    rows.append(({\"n\": -1, **{Vn[\"tr\", d, 0]: qr[3] for d in D}, **{Vn[\"tr\", d, 1]: qr[2] + qr[3] for d in D}, **{Vn[\"nu\", d, 2]: 1 for d in D}, **{Vn[\"nd\", d, 2]: 1 for d in D}}, \"=\", 0))\n    for e in E:\n        if ereq[e]:\n            rows.append(({Vn[\"z\", ereq[e]]: 1, Vn[\"z\", e]: -1}, \">=\", 0))\n    rows.append(({Vn[\"z\", e]: 1 for e in E}, \"<=\", par[\"max_expansions\"]))\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A car rental company plans steady-state weekly fleet operations and discrete repair-capacity expansions across depots over a repeating six-day week (days 0..5 for Monday..Saturday, modulo 6; closed Sunday). Depots are classified as repair-capable (`is_repair = 1`, having base daily repair capacity plus optional discrete capacity expansions) or non-repair (`is_repair = 0`, fixed zero repair capacity). Daily customer demand per depot need not be fully met.\n\nRentals starting on day t split by fixed historical duration shares across multi-day durations r and fixed origin-to-destination return shares, returning on day (t + r) mod 6. Returned cars are undamaged or damaged in fixed proportions; rentals earn duration- and return-type-dependent prices plus an expected damage fee, less duration-dependent marginal costs. Owning each car costs a weekly fee, and one-day inter-depot transfers between distinct depots incur per-car transfer costs. Repairs take one day at repair-capable depots. Discrete binary expansion options each add daily repair capacity at a specified repair-capable depot for a weekly fixed cost; secondary expansions require their prerequisite option to be selected, and total selected options cannot exceed `max_expansions`.\n\nAt each depot and day, start-of-day undamaged stock equals undamaged customer returns due that morning, incoming undamaged transfers sent the prior day, prior-day undamaged holdover, plus (for `is_repair = 1`) prior-day repairs at that depot; it is allocated to rentals, outgoing undamaged transfers, and undamaged holdover. Start-of-day damaged stock equals damaged customer returns due that morning, prior-day damaged holdover, plus (for `is_repair = 1`) incoming damaged transfers sent the prior day from any other depot; at non-repair depots damaged stock goes to outgoing damaged transfers to repair-capable depots and damaged holdover, while at repair-capable depots damaged stock goes to daily repairs, outgoing damaged transfers to non-repair depots, and damaged holdover. Total fleet owned equals start-of-day undamaged and damaged stocks on day 2 plus active rentals from day 0 (3-day share) and day 1 (2- and 3-day shares). Maximize weekly profit net of transfer, ownership, and expansion costs.\n\nAvailable input files:\n- data/depots.csv — depot, is_repair (1 repair-capable, 0 non-repair), base_repair_capacity.\n- data/demands.csv — depot, day (0..5), demand.\n- data/rental_durations.csv — rent_days, pct_rent, marginal_cost, price_same_depot, price_other_depot.\n- data/depot_pairs.csv — from_depot, to_depot, pct_return, transfer_cost.\n- data/expansion_options.csv — option, depot, added_capacity, weekly_cost, requires_option (prerequisite option id or empty).\n- data/parameters.csv — parameter, value (weekly_ownership_cost, expected_damage_fee, pct_undamaged, pct_damaged, max_expansions).\n",
+ "mathematical_model": "Sets\n- D: depots (depots.csv: depot), partitioned into RD = {d : is_repair_d = 1} and NRD = {d : is_repair_d = 0}\n- T = {0, …, 5}: cyclic working days (demands.csv: day, mod 6); R: rental durations (rental_durations.csv: rent_days)\n- A = {(d, d') ∈ D × D : d ≠ d'}: transfer arcs; E: expansion options (expansion_options.csv: option), E_d = {e ∈ E : depot_e = d}, P = {(e, e') : requires_option_e = e'}\n\nParameters\n- K0_d: base repair capacity (depots.csv: base_repair_capacity); dem_dt: rental demand (demands.csv: demand)\n- q_r, m_r, πsame_r, πoth_r: duration share, marginal cost, same/other-depot price (rental_durations.csv)\n- p_dd', c_dd': return share and transfer cost (depot_pairs.csv: pct_return, transfer_cost)\n- ΔK_e, F_e: added daily capacity and weekly fixed cost of option e (expansion_options.csv: added_capacity, weekly_cost)\n- c_own, f_dmg, α_u, α_d, E_max: weekly_ownership_cost, expected_damage_fee, pct_undamaged, pct_damaged, max_expansions (parameters.csv)\n- v_d = Σ_{r∈R} q_r [p_dd (πsame_r − m_r + f_dmg) + Σ_{d'≠d} p_dd' (πoth_r − m_r + f_dmg)]\n\nVariables\n- n ≥ 0, 0 ≤ tr_dt ≤ dem_dt, nu_dt, nd_dt, eu_dt, ed_dt ≥ 0 (continuous, ∀ d ∈ D, t ∈ T)\n- rp_dt ≥ 0 continuous (∀ d ∈ D, t ∈ T), with rp_dt = 0 ∀ d ∈ NRD, t ∈ T\n- tu_dd't, td_dd't ≥ 0 continuous (∀ (d, d') ∈ A, t ∈ T); z_e ∈ {0, 1} binary (∀ e ∈ E)\n\nObjective\n- max Σ_{d∈D, t∈T} v_d tr_dt − Σ_{(d,d')∈A, t∈T} c_dd' (tu_dd't + td_dd't) − Σ_{e∈E} F_e z_e − c_own n\n\nConstraints\n- Undamaged inflow: Σ_{d'∈D, r∈R} α_u p_d'd q_r tr_{d',(t−r) mod 6} + Σ_{d'≠d} tu_{d',d,(t−1) mod 6} + rp_{d,(t−1) mod 6}·𝟙_{d∈RD} + eu_{d,(t−1) mod 6} = nu_dt, ∀ d ∈ D, t ∈ T\n- Undamaged outflow: tr_dt + Σ_{d'≠d} tu_dd't + eu_dt = nu_dt, ∀ d ∈ D, t ∈ T\n- Damaged inflow: Σ_{d'∈D, r∈R} α_d p_d'd q_r tr_{d',(t−r) mod 6} + Σ_{d'≠d} td_{d',d,(t−1) mod 6}·𝟙_{d∈RD} + ed_{d,(t−1) mod 6} = nd_dt, ∀ d ∈ D, t ∈ T\n- Damaged outflow: Σ_{d'∈RD} td_dd't + ed_dt = nd_dt (∀ d ∈ NRD, t ∈ T); rp_dt + Σ_{d'∈NRD} td_dd't + ed_dt = nd_dt (∀ d ∈ RD, t ∈ T)\n- Fleet accounting: Σ_{d∈D} [q_3 tr_{d,0} + (q_2 + q_3) tr_{d,1} + nu_{d,2} + nd_{d,2}] = n\n- Repair capacity & expansion logic: rp_dt ≤ K0_d + Σ_{e∈E_d} ΔK_e z_e (∀ d ∈ RD, t ∈ T); z_e' ≥ z_e ∀ (e, e') ∈ P; Σ_{e∈E} z_e ≤ E_max\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 294,
+    "num_constraints": 118,
+    "num_integer": 5
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 132341.46510792658,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 132341.46510792658,
+    "original": 132341.46510792623,
+    "abs_diff": 3.4924596548080444e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 839,
+    "model": 1210,
+    "code": 1834,
+    "total": 3883
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demands.csv": "b44464418ced36f32ae858dddf373ffdb76f20b31de8d34a06b3adc1e3010f8c",
+   "data/depot_pairs.csv": "073930e9618c1e43b2dd40e471f19569899bf8e432e3d291ecfb92b73ea2d925",
+   "data/depots.csv": "a81075b52866d2c8eb3b5e73d3754da169ba34890654cbce4129ea5297902f6f",
+   "data/expansion_options.csv": "7754536e5c266c1bea227d516288000e0dbaf7e33395d5b207a5bd19956a9ec4",
+   "data/parameters.csv": "056dce12e77d5d797bde55fc00781766abad43047db601cfb08a9d3b9d8f577d",
+   "data/rental_durations.csv": "fb8fe0725f89e07e0c3192a674205874a36b21ff7cfd097d6416213c9e3f218b"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

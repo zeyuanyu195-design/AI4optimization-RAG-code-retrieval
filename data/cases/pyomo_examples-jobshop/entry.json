@@ -1,0 +1,94 @@
+{
+ "case_id": "pyomo_examples-jobshop",
+ "source_dataset": "pyomo_examples",
+ "source_id": "examples/gdp/jobshop-nodisjuncts.py + jobshop.dat",
+ "source_url": "https://github.com/Pyomo/pyomo/tree/main/examples/gdp",
+ "source_revision": "git 16958cd9f6f03fe02b643996333a1b503fcaf3b6",
+ "license": "BSD-3-Clause (Pyomo LICENSE.md, Copyright NTESS/Sandia); problem reference: Raman & Grossmann, Computers & Chemical Engineering 18(7), 1994; Vecchietti, LogMIP (2007)",
+ "original": {
+  "tool": "pyomo GDP TransformationFactory('gdp.bigm') + appsi_highs (original/run_original.py); solves jobshop.dat to 32.0 (and miniature jobshop-small.dat to 11.0)",
+  "objective": 32.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP",
+  "note": "encodes the full 7-job 5-stage Raman & Grossmann (1994) benchmark instance jobshop.dat using tight interval big-M reformulation identical to Pyomo's gdp.bigm transformation"
+ },
+ "five_elements": {
+  "sets": "I: ordered production jobs\nS: ordered processing stages\nL = {(i, k, j) in I x I x S : i < k, tau_ij > 0, tau_kj > 0}: colliding job pairs sharing stage j",
+  "parameters": "tau_ij >= 0: processing duration of job i on stage j\np_ij = sum_{m < j} tau_im: cumulative pre-stage duration of job i before stage j under zero-wait transfer\nD_i = sum_{m in S} tau_im: total processing duration of job i\nT = sum_{i in I} D_i: horizon upper bound on job start times\nM1_ikj, M2_ikj: tight big-M disjunctive constants for stage-clash pair (i, k, j) in L",
+  "variables": "ms >= 0 continuous: overall schedule makespan\n0 <= t_i <= T continuous: start time of job i, for all i in I\ny_ikj in {0, 1} binary: 1 if job i precedes job k on stage j (0 if k precedes i), for all (i, k, j) in L",
+  "objective": "minimize overall completion makespan ms",
+  "constraints": "makespan lower bound: ms - t_i >= D_i for all i in I\nstage no-clash (i before k when y_ikj = 1): t_i - t_k + M1_ikj * y_ikj <= T for all (i, k, j) in L\nstage no-clash (k before i when y_ikj = 0): t_k - t_i - M2_ikj * y_ikj <= p_ij - p_kj - tau_kj for all (i, k, j) in L"
+ },
+ "tags": [
+  "jobshop scheduling",
+  "zero-wait transfer",
+  "disjunctive programming",
+  "big-M reformulation",
+  "makespan minimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched007",
+   "csched008",
+   "csched010"
+  ],
+  "verdict": "clear",
+  "note": "Raman & Grossmann (1994) / LogMIP 7-job 5-stage zero-wait jobshop scheduling benchmark; shares disjunctive scheduling structure with csched, not its source"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    I = [r[\"job\"] for r in read_csv(\"data/jobs.csv\")]\n    S = [r[\"stage\"] for r in read_csv(\"data/stages.csv\")]\n    dur_rows = read_csv(\"data/durations.csv\")\n    tau = {(r[\"job\"], r[\"stage\"]): float(r[\"duration\"]) for r in dur_rows}\n\n    T = sum(tau.values())\n    pre = {(i, S[q]): sum(tau.get((i, S[m]), 0.0) for m in range(q)) for i in I for q in range(len(S))}\n    tot = {i: sum(tau.get((i, s), 0.0) for s in S) for i in I}\n    L = [(I[a], I[b], s) for a in range(len(I)) for b in range(a + 1, len(I)) for s in S if tau.get((I[a], s), 0.0) > 0 and tau.get((I[b], s), 0.0) > 0]\n\n    t = {i: f\"t[{i}]\" for i in I}\n    y = {(i, k, j): f\"y[{i},{k},{j}]\" for (i, k, j) in L}\n\n    variables = [{\"name\": \"ms\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None}]\n    variables += [{\"name\": t[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": T} for i in I]\n    variables += [{\"name\": y[q], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for q in L]\n\n    objective = {\"sense\": \"min\", \"coefficients\": {\"ms\": 1}, \"constant\": 0}\n\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"feas[{i}]\", \"coefficients\": {\"ms\": 1, t[i]: -1}, \"sense\": \">=\", \"rhs\": tot[i]})\n\n    for (i, k, j) in L:\n        m1 = T + pre[(i, j)] + tau[(i, j)] - pre[(k, j)]\n        m2 = T + pre[(k, j)] + tau[(k, j)] - pre[(i, j)]\n        constraints.append({\"name\": f\"disj_ik[{i},{k},{j}]\", \"coefficients\": {t[i]: 1, t[k]: -1, y[(i, k, j)]: m1}, \"sense\": \"<=\", \"rhs\": T})\n        constraints.append({\"name\": f\"disj_ki[{i},{k},{j}]\", \"coefficients\": {t[k]: 1, t[i]: -1, y[(i, k, j)]: -m2}, \"sense\": \"<=\", \"rhs\": pre[(i, j)] - pre[(k, j)] - tau[(k, j)]})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A multi-stage production shop must schedule an ordered set of jobs across an ordered sequence of processing stages to minimize the overall makespan (the completion time of the last job). Every job visits its required stages in strictly increasing stage order under a zero-wait transfer policy: once a job begins at its start time, it moves immediately from each stage to the next without intermediate waiting, spending zero time at stages it does not require. Consequently, a job's arrival time at any stage equals its job start time plus the sum of its processing durations on all earlier stages, and its total completion time equals its job start time plus the sum of its durations across all stages.\n\nNo stage can process two jobs simultaneously. For every pair of distinct jobs that both have strictly positive processing duration on the same stage, one job must completely finish on that stage before the other job arrives at that stage. Formulate this disjunctive zero-wait scheduling problem as a mixed-integer linear program using continuous job start times (bounded above by the sum of all task durations), a continuous makespan variable, and binary pairwise stage-ordering variables with tight big-M constraints.\n\nAvailable input files (paths relative to working directory):\n- data/jobs.csv — ordered list of jobs. Columns: job.\n- data/stages.csv — ordered sequence of processing stages. Columns: stage.\n- data/durations.csv — positive processing durations. Columns: job, stage, duration (unlisted job–stage pairs have zero duration).\n",
+ "mathematical_model": "Sets\n- I: ordered jobs (data/jobs.csv: job)\n- S: ordered processing stages (data/stages.csv: stage)\n- L = {(i,k,j) ∈ I × I × S : i < k, τ_ij > 0, τ_kj > 0}: ordered job pairs (i,k) that both require stage j\n\nParameters\n- τ_ij ≥ 0: processing duration of job i on stage j (data/durations.csv: duration; 0 if unlisted)\n- p_ij = Σ_{m∈S : m < j} τ_im: cumulative processing duration of job i prior to stage j, ∀ i ∈ I, j ∈ S\n- D_i = Σ_{m∈S} τ_im: total processing duration of job i, ∀ i ∈ I\n- T = Σ_{i∈I} D_i: horizon upper bound on job start times\n- M^1_ikj = T + p_ij + τ_ij − p_kj and M^2_ikj = T + p_kj + τ_kj − p_ij: tight big-M constants for (i,k,j) ∈ L\n\nVariables\n- ms ≥ 0, continuous: overall schedule makespan\n- 0 ≤ t_i ≤ T, continuous: start time of job i, ∀ i ∈ I\n- y_ikj ∈ {0,1}, binary: 1 if job i precedes job k on stage j (0 if job k precedes job i), ∀ (i,k,j) ∈ L\n\nObjective\n- min ms\n\nConstraints\n- Job completion makespan: ms − t_i ≥ D_i, ∀ i ∈ I\n- No clash (i before k on stage j when y_ikj = 1): t_i − t_k + M^1_ikj · y_ikj ≤ T, ∀ (i,k,j) ∈ L\n- No clash (k before i on stage j when y_ikj = 0): t_k − t_i − M^2_ikj · y_ikj ≤ p_ij − p_kj − τ_kj, ∀ (i,k,j) ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 43,
+    "num_constraints": 77,
+    "num_integer": 35
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 32.000000000000014,
+    "elapsed_seconds": 0.15,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 32.000000000000014,
+    "original": 32.0,
+    "abs_diff": 1.4210854715202004e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 381,
+    "model": 537,
+    "code": 870,
+    "total": 1788
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/durations.csv": "f64cff774cb8572cbf8a219bd668dc3a76c09347086dcf81b6ec59e67a3ee4a5",
+   "data/jobs.csv": "f63d897ac2cb4567fb2b5e9635cfb67561ff182218831e517d5d72ef0db33d72",
+   "data/stages.csv": "1876794299b172e8b0837bcda2b5b5499e126b31f3992a72d43d09e2b5c26f20"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

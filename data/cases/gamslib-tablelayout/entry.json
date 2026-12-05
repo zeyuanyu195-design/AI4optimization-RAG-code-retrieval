@@ -1,0 +1,87 @@
+{
+ "case_id": "gamslib-tablelayout",
+ "source_dataset": "gamslib",
+ "source_id": "tablelayout (SEQ=402)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_tablelayout.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Bilauca & Healy, ACM DocEng (2010), 169-176",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license) with embedded Python instance parser executed in .venv and cross-verified in Pyomo + HiGHS; default formulation 'rows' MIP model 'layoutMIP' on tablelayout5x5.inc. Defining variable toth is substituted into the objective.",
+  "objective": 130.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "R: table rows\nC: table columns\nH: discrete candidate heights\nK: discrete text-breaking configurations (r, c, w, h) per cell\nRH: feasible (row, height) assignments where every cell in row r admits at least one configuration with height <= nh_h",
+  "parameters": "pw: maximum allowed page width across all columns\nnw_w, nh_h: numerical width and height of configuration dimensions\nm_{r,c,h}: minimum configuration width nw_w available in cell (r, c) among configurations with height <= nh_h",
+  "variables": "bRH_{r,h} binary indicator that row r selects height h for (r, h) in RH\nxRCw_{r,c} continuous width of cell (r, c) for r in R, c in C\nxCw_c continuous width of column c for c in C",
+  "objective": "minimize total table height sum_{(r,h) in RH} nh_h bRH_{r,h}",
+  "constraints": "single height chosen per row: sum_{h:(r,h) in RH} bRH_{r,h} = 1 for all r in R\ncell width induced by chosen row height: xRCw_{r,c} = sum_{h:(r,h) in RH} m_{r,c,h} bRH_{r,h} for all r in R, c in C\ncolumn width dominates every cell in column: xCw_c >= xRCw_{r,c} for all r in R, c in C\naggregate column width within page width: sum_{c in C} xCw_c <= pw"
+ },
+ "tags": [
+  "automated table layout",
+  "document formatting",
+  "configuration selection",
+  "minimax column width",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Bilauca & Healy (2010) 5x5 automated document table layout MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    cfg_rows = read_csv(\"data/configurations.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    pw = params[\"page_width\"]\n\n    rcwh = []\n    seen = {}\n    for rec in cfg_rows:\n        key = (rec[\"row\"], rec[\"col\"], rec[\"width\"], rec[\"height\"])\n        if key not in seen:\n            seen[key] = 1\n            rcwh.append(key)\n\n    R = sorted({r for r, _, _, _ in rcwh}, key=int)\n    C = sorted({c for _, c, _, _ in rcwh}, key=int)\n    nw = {w: float(w) for _, _, w, _ in rcwh}\n    nh = {h: float(h) for _, _, _, h in rcwh}\n\n    rh_cand = {r: [] for r in R}\n    for r, _, _, h in rcwh:\n        rh_cand[r].append(h)\n\n    RH = []\n    min_w = {}\n    for r in R:\n        for h in sorted(set(rh_cand[r]), key=int):\n            ok = True\n            for c in C:\n                fits = [nw[w] for rr, cc, w, hh in rcwh if rr == r and cc == c and nh[hh] <= nh[h]]\n                if not fits:\n                    ok = False\n                else:\n                    min_w[r, c, h] = min(fits)\n            if ok:\n                RH.append((r, h))\n\n    bRH = {(r, h): f\"bRH[{r},{h}]\" for r, h in RH}\n    xRCw = {(r, c): f\"xRCw[{r},{c}]\" for r in R for c in C}\n    xCw = {c: f\"xCw[{c}]\" for c in C}\n\n    variables = [{\"name\": bRH[r, h], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for r, h in RH]\n    variables += [{\"name\": xRCw[r, c], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for r in R for c in C]\n    variables += [{\"name\": xCw[c], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for c in C]\n\n    obj = {bRH[r, h]: nh[h] for r, h in RH}\n    constraints = []\n    for r in R:\n        constraints.append({\"name\": f\"defbRH[{r}]\", \"coefficients\": {bRH[rr, h]: 1.0 for rr, h in RH if rr == r}, \"sense\": \"=\", \"rhs\": 1.0})\n    for r in R:\n        for c in C:\n            coef = {bRH[rr, h]: -min_w[r, c, h] for rr, h in RH if rr == r}\n            coef[xRCw[r, c]] = 1.0\n            constraints.append({\"name\": f\"defxRCw[{r},{c}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0.0})\n            constraints.append({\"name\": f\"defxCwMIP[{r},{c}]\", \"coefficients\": {xCw[c]: 1.0, xRCw[r, c]: -1.0}, \"sense\": \">=\", \"rhs\": 0.0})\n    constraints.append({\"name\": \"defpw\", \"coefficients\": {xCw[c]: 1.0 for c in C}, \"sense\": \"<=\", \"rhs\": pw})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "In automated document formatting, a rectangular table of rows and columns must be laid out within a given maximum page width so as to minimize the total table height. Each table cell contains text that can be broken across lines in several candidate ways; each candidate text configuration for a cell specifies a required rectangle width and rectangle height.\n\nIn the row-height selection formulation, every row chooses one height from the candidate heights appearing in that row that are feasible for every cell in the row (meaning each cell in that row has at least one candidate configuration whose height does not exceed the chosen row height). When a row selects a feasible height, each cell in that row adopts the minimum width among its candidate configurations whose height is at most the chosen row height. Every column's width must be at least the width of every cell in that column, and the sum of all column widths cannot exceed the available page width.\n\nSelect a feasible height for each row and determine the resulting cell widths and column widths to minimize the sum of row heights across the table.\n\nAvailable input files (paths relative to working directory):\n- data/configurations.csv — candidate text-wrapping dimensions per table cell. Columns: row, col, width, height.\n- data/parameters.csv — scalar layout parameters. Columns: parameter, value. Contains page_width.\n",
+ "mathematical_model": "Sets\n- R: table rows appearing in data/configurations.csv (column row)\n- C: table columns appearing in data/configurations.csv (column col)\n- H: candidate heights appearing in data/configurations.csv (column height)\n- K: set of candidate cell configurations (r, c, w, h) (data/configurations.csv: row, col, width, height)\n- RH = {(r, h) ∈ R × H : ∃ (c, w) with (r, c, w, h) ∈ K and ∀ c ∈ C, ∃ (w', h') with (r, c, w', h') ∈ K and nh_{h'} ≤ nh_h}: feasible (row, height) assignments\n\nParameters\n- pw: maximum allowed total table width (data/parameters.csv: page_width)\n- nw_w, nh_h: numerical width and height values of configuration entries w, h (data/configurations.csv: width, height)\n- m_{r,c,h} = min { nw_w : (r, c, w, h') ∈ K, nh_{h'} ≤ nh_h }: minimum width required by cell (r, c) when row r takes height h, ∀ (r, h) ∈ RH, c ∈ C\n\nVariables\n- bRH_{r,h} ∈ {0, 1}, binary: 1 if row r selects height h, ∀ (r, h) ∈ RH\n- xRCw_{r,c} ∈ ℝ, continuous: width of cell (r, c), ∀ r ∈ R, c ∈ C\n- xCw_c ∈ ℝ, continuous: width of column c, ∀ c ∈ C\n\nObjective\n- min Σ_{(r,h)∈RH} nh_h · bRH_{r,h}\n\nConstraints\n- Row height selection: Σ_{h:(r,h)∈RH} bRH_{r,h} = 1, ∀ r ∈ R\n- Cell width definition: xRCw_{r,c} − Σ_{h:(r,h)∈RH} m_{r,c,h} · bRH_{r,h} = 0, ∀ r ∈ R, c ∈ C\n- Column width envelope: xCw_c − xRCw_{r,c} ≥ 0, ∀ r ∈ R, c ∈ C\n- Page width limit: Σ_{c∈C} xCw_c ≤ pw\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 58,
+    "num_constraints": 56,
+    "num_integer": 28
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 130.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 130.0,
+    "original": 130.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 355,
+    "model": 648,
+    "code": 1079,
+    "total": 2082
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/configurations.csv": "632fead00c5fd5b1aeeae8c692c70599a708e215ae44e351ce1f71b8fcc08062",
+   "data/parameters.csv": "9f5def4e3b43d63dd409a815921dc9d496845608f359cb77b673142cd2a6de3e"
+  }
+ }
+}

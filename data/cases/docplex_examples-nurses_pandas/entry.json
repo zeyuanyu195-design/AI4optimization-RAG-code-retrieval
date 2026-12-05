@@ -1,0 +1,93 @@
+{
+ "case_id": "docplex_examples-nurses_pandas",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/nurses_pandas.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/jupyter/nurses_pandas.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex 2.31 export_as_lp + HiGHS 1.16.1 (mip_rel_gap=0) on official examples/mp/jupyter/nurses_data.xls (42 shifts, 32 nurses); main combined salary-and-fairness MILP (second solve, minimizing total_salary_cost + total_overw + total_underw; first solve is preliminary salary-only LP/MILP=29508.0, third solve is diagnostic fairness-only MILP)",
+  "objective": 29509.9375,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: hospital nurses\nS: weekly hospital shifts across departments\nV: scheduled nurse vacation (nurse, day) pairs\nA: associated nurse pairs who must work together\nK: incompatible nurse pairs who cannot share shifts",
+  "parameters": "p_i: hourly wage rate of nurse i\nd_s in {0..6}, st_s, et_s: day-of-week index and clock start/end hours of shift s\na_s = 24*d_s + st_s, e_s = 24*d_s + et_s + 24*I[st_s >= et_s], h_s = e_s - a_s: absolute weekly start/end hours and shift duration\nm_s: minimum required nurses on shift s\nH_max: maximum weekly hours per nurse\nO_ov: pairs of distinct shifts (s_1, s_2) overlapping on the weekly timeline (a_{s_1} < e_{s_2} and a_{s_2} < e_{s_1})\nw_avg = (sum_{s in S} m_s) / |N|: reference average shift count per nurse",
+  "variables": "x_{i,s} in {0, 1} binary: whether nurse i is assigned to shift s, for all i in N, s in S\n0 <= t_i <= H_max continuous: total weekly hours worked by nurse i, for all i in N\nw_i >= 0 continuous: number of shifts worked by nurse i, for all i in N\no_i >= 0, u_i >= 0 continuous: over-worked and under-worked shift deviations of nurse i from w_avg, for all i in N",
+  "objective": "minimize total weekly wage cost plus total L1 shift-load deviation sum_{i in N} (p_i * t_i + o_i + u_i)",
+  "constraints": "overlapping shifts: x_{i,s_1} + x_{i,s_2} <= 1 for all (s_1, s_2) in O_ov and i in N\nvacation days off: x_{i,s} = 0 for all (i, day) in V and s in S starting on day\nteam associations: x_{i_1,s} - x_{i_2,s} = 0 for all (i_1, i_2) in A and s in S\nincompatible pairs: x_{i_1,s} + x_{i_2,s} <= 1 for all (i_1, i_2) in K and s in S\nweekly work hours: t_i - sum_{s in S} h_s * x_{i,s} = 0 for all i in N\nshift minimum staffing: sum_{i in N} x_{i,s} >= m_s for all s in S\nworked shift count: w_i - sum_{s in S} x_{i,s} = 0 for all i in N\nfairness deviation balance: w_i - o_i + u_i = w_avg for all i in N"
+ },
+ "tags": [
+  "nurse rostering",
+  "staff scheduling",
+  "shift assignment",
+  "workload fairness",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched"
+  ],
+  "verdict": "clear",
+  "note": "Hospital nurse shift assignment tutorial MILP from DOcplex; unrelated in instance origin and structure to MIPLIB-NL csched."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    nurses = read_csv(\"data/nurses.csv\")\n    shifts = read_csv(\"data/shifts.csv\")\n    vacs = read_csv(\"data/vacations.csv\")\n    assocs = read_csv(\"data/associations.csv\")\n    incomps = read_csv(\"data/incompatibilities.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    dow_map = {\"Monday\": 0, \"Tuesday\": 1, \"Wednesday\": 2, \"Thursday\": 3, \"Friday\": 4, \"Saturday\": 5, \"Sunday\": 6}\n    N = [r[\"nurse\"] for r in nurses]\n    pay = {r[\"nurse\"]: float(r[\"pay_rate\"]) for r in nurses}\n    S, dow, wstart, wend, dur, min_req = [], {}, {}, {}, {}, {}\n    for r in shifts:\n        s = r[\"shift_id\"]\n        S.append(s)\n        d = dow_map[r[\"day\"].strip()]\n        st, et = int(r[\"start_time\"]), int(r[\"end_time\"])\n        ws = 24 * d + st\n        we = 24 * d + et + (24 if st >= et else 0)\n        dow[s], wstart[s], wend[s], dur[s], min_req[s] = d, ws, we, float(we - ws), float(r[\"min_req\"])\n\n    avg_w = sum(min_req[s] for s in S) / float(len(N))\n    h_max = par[\"max_work_time\"]\n\n    x = {(i, s): f\"x[{i},{s}]\" for i in N for s in S}\n    wt = {i: f\"wt[{i}]\" for i in N}\n    wk = {i: f\"wk[{i}]\" for i in N}\n    ov = {i: f\"ov[{i}]\" for i in N}\n    un = {i: f\"un[{i}]\" for i in N}\n\n    variables = [{\"name\": x[i, s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in N for s in S]\n    variables.extend([{\"name\": wt[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": h_max} for i in N])\n    variables.extend([{\"name\": wk[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in N])\n    variables.extend([{\"name\": ov[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in N])\n    variables.extend([{\"name\": un[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in N])\n\n    obj = {**{wt[i]: pay[i] for i in N}, **{ov[i]: 1.0 for i in N}, **{un[i]: 1.0 for i in N}}\n    rows = []\n    for idx1, s1 in enumerate(S):\n        for s2 in S[idx1 + 1:]:\n            if wstart[s1] < wend[s2] and wstart[s2] < wend[s1]:\n                for i in N:\n                    rows.append(({x[i, s1]: 1.0, x[i, s2]: 1.0}, \"<=\", 1.0))\n    for r in vacs:\n        i, d = r[\"nurse\"].strip(), dow_map[r[\"day\"].strip()]\n        for s in S:\n            if dow[s] == d:\n                rows.append(({x[i, s]: 1.0}, \"=\", 0.0))\n    for r in assocs:\n        i1, i2 = r[\"nurse_1\"].strip(), r[\"nurse_2\"].strip()\n        for s in S:\n            rows.append(({x[i1, s]: 1.0, x[i2, s]: -1.0}, \"=\", 0.0))\n    for r in incomps:\n        i1, i2 = r[\"nurse_1\"].strip(), r[\"nurse_2\"].strip()\n        for s in S:\n            rows.append(({x[i1, s]: 1.0, x[i2, s]: 1.0}, \"<=\", 1.0))\n    for i in N:\n        rows.append(({**{x[i, s]: -dur[s] for s in S}, wt[i]: 1.0}, \"=\", 0.0))\n    for s in S:\n        rows.append(({x[i, s]: 1.0 for i in N}, \">=\", min_req[s]))\n    for i in N:\n        rows.append(({**{x[i, s]: -1.0 for s in S}, wk[i]: 1.0}, \"=\", 0.0))\n        rows.append(({wk[i]: 1.0, ov[i]: -1.0, un[i]: 1.0}, \"=\", avg_w))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for k, (c, s, b) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A hospital schedules weekly nurse staffing across departments and shifts to balance total wage expenditure with fair shift distribution among its nursing staff. Each nurse has an hourly pay rate (along with informational seniority and qualification ratings) and cannot work more than a regulated weekly hour limit. Each shift takes place on a given day of the week (`Monday` through `Sunday`, indexed 0 through 6) with a scheduled start hour and end hour on the 24-hour clock and requires at least a minimum number of assigned nurses (`min_req`). From the beginning of the week (`Monday` 00:00), a shift's absolute start hour is `24 * dow + start_time`, its absolute end hour is `24 * dow + end_time` plus 24 if `start_time >= end_time` (spanning midnight), and its duration in hours is the difference between its absolute end and start hours.\n\nAssignments of nurses to shifts must satisfy the following operational and staffing rules:\n- Overlapping shifts: two distinct shifts overlap whenever each starts strictly before the other's absolute end hour within the weekly timeline; no nurse may be assigned to both shifts of an overlapping pair.\n- Vacations: if a nurse has a scheduled vacation day, that nurse cannot be assigned to any shift starting on that day of the week.\n- Nurse associations: certain pairs of nurses prefer to work as a team and must have identical shift assignments on every shift (either both work the shift or neither works it).\n- Nurse incompatibilities: certain pairs of nurses cannot work together, so at most one nurse from each incompatible pair may be assigned to any given shift.\n- Weekly work time: each nurse's weekly work time equals the total duration of all shifts assigned to that nurse and is bounded above by the maximum weekly work hours.\n- Shift coverage: every shift must be staffed by at least its minimum required number of nurses.\n- Shift-count fairness: the reference average shift load per nurse is defined as the sum of minimum nurse requirements across all shifts divided by the total number of nurses; each nurse's total assigned shift count is decomposed into this reference average plus nonnegative over-worked minus under-worked shift deviations.\n\nDetermine the binary nurse-to-shift assignments, weekly work hours, shift counts, and over/under-worked deviations that minimize total weekly salary cost (each nurse's hourly pay rate multiplied by weekly hours worked) plus the sum of over-worked and under-worked shift deviations across all nurses.\n\nAvailable input files (paths relative to working directory):\n- data/nurses.csv — one row per nurse. Columns: nurse, seniority, qualification, pay_rate.\n- data/shifts.csv — one row per shift. Columns: shift_id, department, day, start_time, end_time, min_req, max_req.\n- data/vacations.csv — nurse vacation days. Columns: nurse, day.\n- data/associations.csv — pairs of nurses who must work identical shifts. Columns: nurse_1, nurse_2.\n- data/incompatibilities.csv — pairs of nurses who cannot share any shift. Columns: nurse_1, nurse_2.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_work_time.\n",
+ "mathematical_model": "Sets\n- N: nurses (data/nurses.csv: nurse)\n- S: shifts (data/shifts.csv: shift_id)\n- V: nurse–day vacation records (data/vacations.csv: nurse, day)\n- A: associated nurse pairs (data/associations.csv: nurse_1, nurse_2)\n- K: incompatible nurse pairs (data/incompatibilities.csv: nurse_1, nurse_2)\n\nParameters\n- p_i: hourly pay rate of nurse i (data/nurses.csv: pay_rate)\n- d_s ∈ {0, …, 6}: day-of-week index of shift s with Monday = 0, …, Sunday = 6 (data/shifts.csv: day)\n- st_s, et_s: clock start and end hours of shift s (data/shifts.csv: start_time, end_time)\n- m_s: minimum required nurses on shift s (data/shifts.csv: min_req)\n- H_max: maximum weekly hours per nurse (data/parameters.csv: max_work_time)\n- a_s = 24 · d_s + st_s: absolute weekly start hour of shift s\n- e_s = 24 · d_s + et_s + 24 · I[st_s ≥ et_s]: absolute weekly end hour of shift s\n- h_s = e_s − a_s: duration in hours of shift s\n- O_ov = {(s_1, s_2) ∈ S × S : s_1 < s_2, a_{s_1} < e_{s_2}, a_{s_2} < e_{s_1}}: overlapping shift pairs\n- w_avg = (Σ_{s∈S} m_s) / |N|: reference average number of shifts per nurse\n\nVariables\n- x_{i,s} ∈ {0, 1}, binary: 1 if nurse i is assigned to shift s, ∀ i ∈ N, s ∈ S\n- 0 ≤ t_i ≤ H_max, continuous: weekly hours worked by nurse i, ∀ i ∈ N\n- w_i ≥ 0, continuous: number of shifts assigned to nurse i, ∀ i ∈ N\n- o_i ≥ 0, continuous: shifts worked above w_avg by nurse i, ∀ i ∈ N\n- u_i ≥ 0, continuous: shifts worked below w_avg by nurse i, ∀ i ∈ N\n\nObjective\n- min Σ_{i∈N} (p_i · t_i + o_i + u_i)\n\nConstraints\n- Non-overlapping shifts: x_{i,s_1} + x_{i,s_2} ≤ 1, ∀ (s_1, s_2) ∈ O_ov, ∀ i ∈ N\n- Vacation days off: x_{i,s} = 0, ∀ (i, day) ∈ V, ∀ s ∈ S with d_s = dow(day)\n- Nurse team associations: x_{i_1,s} − x_{i_2,s} = 0, ∀ (i_1, i_2) ∈ A, ∀ s ∈ S\n- Nurse incompatibilities: x_{i_1,s} + x_{i_2,s} ≤ 1, ∀ (i_1, i_2) ∈ K, ∀ s ∈ S\n- Weekly hours accounting: t_i − Σ_{s∈S} h_s · x_{i,s} = 0, ∀ i ∈ N\n- Minimum shift staffing: Σ_{i∈N} x_{i,s} ≥ m_s, ∀ s ∈ S\n- Shift count accounting: w_i − Σ_{s∈S} x_{i,s} = 0, ∀ i ∈ N\n- Fairness deviation balance: w_i − o_i + u_i = w_avg, ∀ i ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1472,
+    "num_constraints": 1674,
+    "num_integer": 1344
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 29509.937500000004,
+    "elapsed_seconds": 0.37,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 29509.937500000004,
+    "original": 29509.9375,
+    "abs_diff": 3.637978807091713e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 809,
+    "model": 956,
+    "code": 1494,
+    "total": 3259
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/associations.csv": "e2ea2ac636515cd96c4301cc68156d1cedfc6a776318b12112ed206c5f22b578",
+   "data/incompatibilities.csv": "1e5b5053e9e72891a33d4456d579ab853164bda1348d8f06c2ac76ec35b801ae",
+   "data/nurses.csv": "3532b26b388721f70fe58b48d70b8d23ddbb6fe69f89a1f654d6d78ea37ba321",
+   "data/parameters.csv": "87a4ff1c3973ec705e3b6273f262a2e7d34cf18cfac89873a6fc4d9dd51b8b24",
+   "data/shifts.csv": "5743fe079b410397c9e04b30c98d24990ebc8fb34a1ef960f1ece902da82d58c",
+   "data/vacations.csv": "74fe780ff247ff3acd840ba6506b19bf0d697db8393d65f8bb73c00d13a20c05"
+  }
+ }
+}

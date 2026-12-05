@@ -1,0 +1,12 @@
+A distribution company ships a single bulk product from its factories to end customers either directly or through intermediate transshipment depots over a set of permitted directed shipping lanes, while redesigning its depot network. Each factory has a maximum production supply capacity (in tons), and each customer has a required demand (in tons) that must be met exactly. Depots neither produce nor consume the product, so total inflow into every depot equals total outflow from that depot.
+
+Candidate depots include mandatory existing depots that must remain open (`must_open = 1`), existing closable depots whose closure yields a fixed cost saving (`close_saving`, subtracted from total cost whenever the depot is closed), and potential new depots that incur a fixed opening cost (`open_cost`) if opened. At most a specified maximum number of depots (including mandatory ones) may be open simultaneously. A closed depot cannot handle any throughput, whereas an open depot can handle up to its base throughput capacity; in addition, any depot with a positive `expansion_tons` option may pay a fixed `expansion_cost` to raise its throughput capacity by `expansion_tons`. Shipment quantities along permitted lanes are continuous, while depot open and capacity-expansion decisions are binary.
+
+Decide which depots are open, whether to exercise any depot throughput expansion, and how many tons to ship on each permitted lane so as to minimize total shipping, new-depot opening, and capacity-expansion costs minus fixed savings from closing existing closable depots.
+
+Available input files (paths relative to working directory):
+- data/factories.csv — one row per factory. Columns: factory, supply_tons (maximum production supply in tons).
+- data/depots.csv — one row per depot. Columns: depot, throughput_tons (base throughput capacity in tons when open), must_open (1 if depot must stay open, 0 otherwise), open_cost (USD fixed cost incurred if opened), close_saving (USD fixed saving subtracted from total cost if closed, i.e. `-close_saving * (1 - open_d)`), expansion_tons (optional extra throughput capacity in tons, 0 if not expandable), expansion_cost (USD fixed cost to activate expansion).
+- data/customers.csv — one row per customer. Columns: customer, demand_tons (required demand in tons).
+- data/arcs.csv — permitted directed shipping lanes. Columns: source, destination, shipping_cost_per_ton (USD per ton shipped).
+- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_open_depots (maximum total number of open depots).

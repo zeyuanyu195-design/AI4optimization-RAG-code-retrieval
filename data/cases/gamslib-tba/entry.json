@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-tba",
+ "source_dataset": "gamslib",
+ "source_id": "tba (SEQ=115)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_tba.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dahl, Meeraus & Zenios, Some Financial Optimization Models: Risk Management, in Zenios (Ed.), Financial Optimization, Cambridge University Press, 1993",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model 'poolassign' (maximize profit; tba.gms sets poolassign.optCr = 0.0001 so CPLEX stops at 36.95996 with 4 splits, whereas zero-gap MILP solve achieves 36.95999 with 1 split). Defining scalar objective variable profit is substituted directly into the objective.",
+  "objective": 36.95995999999965,
+  "sense": "max",
+  "model_status": "8 Integer Solution",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "P: ordered GNMA mortgage pools with high-risk class-3 subset C3 and positive-tail subset PT\nI: TBA forward contracts\nL: ordered delivery lots\nIL: active (TBA, lot) pairs with positive sequential lot size",
+  "parameters": "pool original and adjusted face values and splitting costs\nTBA forward quantity, selling and market prices, allowed delivery variance, and base pool-per-lot limit\nhead denomination, step increment, standard/mid lot thresholds, and derived sequential lot sizes, lot pool caps, pool tails, and step upper bounds",
+  "variables": "v_{p,i,l} >= 0 allocated pool adjusted face value to TBA lot\nb_p >= 0 boxed pool adjusted face value\nz_{p,i,l} binary pool-lot assignment\nw_{i,l} binary lot delivery indicator\nu0_{p,i,l}, u0b_p binary head indicators\nu_{p,i,l}, ub_p integer step counts\nut_{p,i,l}, ubt_p binary tail indicators (when tail > 0)\nzb1_p, zb2_p binary box-status indicators\ns_p binary pool-split indicator\nf1_{i,l}, f2_{i,l} binary single/pair big-pool indicators",
+  "objective": "maximize forward delivery price margin on allocated pool values minus pool-splitting transaction costs",
+  "constraints": "lot delivery variance lower/upper bounds and failure logic\nprohibition on pure class-3 lots\npool adjusted face value conservation between lots and box\nhead-step-tail original-face denomination rules on lot allocations and boxed balances\npool-lot linking and box-split detection\nsingle-pool and two-pool big-allocation detection and conditional maximum-pools-per-lot limits"
+ },
+ "tags": [
+  "financial engineering",
+  "mortgage-backed securities",
+  "to-be-announced settlement",
+  "pool-to-lot assignment",
+  "denomination and splitting rules",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dahl, Meeraus & Zenios (1993) GNMA TBA mortgage pool delivery assignment MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pl, tb, lt, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"pools\", \"tbas\", \"lots\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    hd, st, ppar, lstd, lmid, sm_p, md_p = [par[k] for k in \"head steps price_par std_lot mid_lot sm_pen md_pen\".split()]\n\n    P = [p for p, *_ in pl]\n    o = {p: float(ov) for p, ov, *_ in pl}\n    a = {p: float(av) for p, _, av, *_ in pl}\n    C3 = set(p for p, _, _, c3, _ in pl if c3 == \"1\")\n    sc = {p: float(s_c) for p, _, _, _, s_c in pl}\n    tl = {p: (o[p] - (hd if o[p] > hd else 0.0)) % st for p in P}\n    PT = set(p for p in P if tl[p] > 1e-9)\n    L = [l for (l,) in lt]\n\n    Q, lsz, nu, mrg, mxp = [], {}, {}, {}, {}\n    for i, qty, sp_i, mp_i, vr, kp in tb:\n        qf, vrf, kpf, gm = float(qty), float(vr), int(round(float(kp))), (float(sp_i) - float(mp_i)) / ppar\n        used = 0.0\n        for l in L:\n            sz = min(lstd, qf - used)\n            used += sz\n            if sz > 0:\n                q = (i, l)\n                Q.append(q)\n                lsz[q], nu[q], mrg[q] = sz, vrf, gm\n                mxp[q] = kpf - int(round(sm_p)) if sz < lmid else (kpf - int(round(md_p)) if sz < lstd else kpf)\n\n    nQ = len(Q)\n    m_ub = {(p, q): int(max(0.0, ((1 + nu[q]) * lsz[q] * o[p] / a[p] - hd) / st) // 1) for p in P for q in Q}\n    mb_ub = {p: int(max(0.0, o[p] - hd) / st // 1) for p in P}\n\n    CT, BN, IN = \"continuous\", \"binary\", \"integer\"\n    sp = [((\"v\", p, q), CT, 0, None) for p in P for q in Q] + [((\"b\", p), CT, 0, None) for p in P]\n    sp += [((nm, p, q), BN, 0, 1) for nm in (\"z\", \"u0\") for p in P for q in Q] + [((\"ut\", p, q), BN, 0, 1) for p in P if p in PT for q in Q]\n    sp += [((nm, p), BN, 0, 1) for nm in (\"zb1\", \"zb2\", \"u0b\", \"s\") for p in P] + [((\"ubt\", p), BN, 0, 1) for p in P if p in PT]\n    sp += [((nm, q), BN, 0, 1) for nm in (\"w\", \"f1\", \"f2\") for q in Q]\n    sp += [((\"u\", p, q), IN, 0, m_ub[p, q]) for p in P for q in Q] + [((\"ub\", p), IN, 0, mb_ub[p]) for p in P]\n    N = {k: str(k) for k, *_ in sp}\n    V = [{\"name\": N[k], \"type\": tp, \"lb\": lo, \"ub\": hi} for k, tp, lo, hi in sp]\n\n    obj = {**{N[\"v\", p, q]: mrg[q] for p in P for q in Q}, **{N[\"s\", p]: -sc[p] for p in P}}\n    rows = []\n    for q in Q:\n        lo_v, hi_v, dv, mp = (1 - nu[q]) * lsz[q], (1 + nu[q]) * lsz[q], 2 * nu[q] * lsz[q], mxp[q]\n        vsum, zsum = {N[\"v\", p, q]: 1 for p in P}, {N[\"z\", p, q]: 1 for p in P}\n        rows += [({**vsum, N[\"w\", q]: -lo_v}, \">=\", 0), ({**vsum, N[\"w\", q]: -hi_v}, \"<=\", 0)]\n        rows.append(({**{N[\"v\", p, q]: 1 for p in P if p not in C3}, N[\"w\", q]: -1}, \">=\", 0))\n        rows += [(zsum, \"<=\", mp), ({**zsum, N[\"f1\", q]: mp}, \"<=\", 1 + mp), ({**zsum, N[\"f2\", q]: mp}, \"<=\", 2 + mp)]\n        for k1, p in enumerate(P):\n            co = {N[\"v\", p, q]: o[p] / a[p], N[\"u0\", p, q]: -hd, N[\"u\", p, q]: -st}\n            if p in PT:\n                co[N[\"ut\", p, q]] = -tl[p]\n                rows.append(({N[\"ut\", p, q]: 1, N[\"u0\", p, q]: -1}, \"<=\", 0))\n            rows += [(co, \"=\", 0), ({N[\"u\", p, q]: 1, N[\"u0\", p, q]: -m_ub[p, q]}, \"<=\", 0), ({N[\"v\", p, q]: 1, N[\"z\", p, q]: -hi_v}, \"<=\", 0)]\n            rows.append(({N[\"f1\", q]: dv, N[\"v\", p, q]: -1}, \">=\", -lo_v))\n            rows += [({N[\"f2\", q]: dv, N[\"v\", p, q]: -1, N[\"v\", pp, q]: -1}, \">=\", -lo_v) for pp in P[k1 + 1:]]\n    for p in P:\n        rows.append(({**{N[\"v\", p, q]: 1 for q in Q}, N[\"b\", p]: 1}, \"=\", a[p]))\n        bco = {N[\"b\", p]: o[p] / a[p], N[\"u0b\", p]: -hd, N[\"ub\", p]: -st}\n        if p in PT:\n            bco[N[\"ubt\", p]] = -tl[p]\n            rows += [({N[\"ubt\", p]: 1, N[\"u0b\", p]: -1}, \"<=\", 0), ({**{N[\"ut\", p, q]: 1 for q in Q}, N[\"ubt\", p]: 1}, \"<=\", 1)]\n        rows += [(bco, \"=\", 0), ({N[\"ub\", p]: 1, N[\"u0b\", p]: -mb_ub[p]}, \"<=\", 0)]\n        rows += [({N[\"zb1\", p]: 1, N[\"b\", p]: 1 / a[p]}, \">=\", 1), ({N[\"zb2\", p]: 1, N[\"b\", p]: -1 / a[p]}, \">=\", 0)]\n        rows.append(({**{N[\"z\", p, q]: 1 for q in Q}, N[\"zb1\", p]: 1, N[\"zb2\", p]: 1, N[\"s\", p]: -nQ}, \"<=\", 2))\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for i, (c, s, r) in enumerate(rows)]}\n",
+ "description": "A mortgage dealer allocates ordered mortgage pools P (including class-3 high-risk pools) across forward TBA contracts I and ordered delivery lots L, leaving unallocated adjusted value in the box. Each TBA contract specifies agreed quantity, selling and market prices (per par), allowed relative variation, and base maximum pools per standard lot. Sequential lot sizes take the minimum of standard lot size and remaining contract quantity after prior lots; active contract-lot pairs Q have positive lot size, with base maximum pools reduced by small-lot penalty below mid-lot threshold and by mid-lot penalty from mid-lot threshold below standard lot size.\n\nEach active lot is either failed (zero value) or delivered within minus to plus variation around lot size, and cannot use only class-3 pools when delivered (non-class-3 value at least the delivery indicator). Pool allocations across Q plus boxed balance equal adjusted face value. Converting adjusted to original face value via original-to-adjusted ratio, every lot allocation and boxed balance equals an optional head block plus integer step increments (allowed only with head, up to floor-derived bounds) plus an optional indivisible tail (original value minus head when above head, modulo step size, used at most once across Q and box and only with head).\n\nBinary pool-lot indicators cap positive allocations; two box binaries track whether less than all or more than zero of a pool is boxed, triggering a binary pool-split cost when lot assignments plus box indicators exceed unsplit status (scaled by |Q|). Single-pool and two-pool big-allocation binaries trigger whenever one pool or an ordered pool pair meets minimum lot value, tightening that lot's pool-count cap to one or two pools respectively. Maximize delivery price margin minus pool-splitting costs.\n\nAvailable input files:\n- data/pools.csv (pool, original_value, adjusted_value, is_class3, split_cost); data/tbas.csv (tba, quantity, selling_price, market_price, variation, max_pools); data/lots.csv (lot).\n- data/parameters.csv (parameter, value: head, steps, price_par, std_lot, mid_lot, sm_pen, md_pen).\n",
+ "mathematical_model": "Sets\n- P: ordered pools with 1-based ord(p) (pools.csv: pool); C3 = {p ∈ P : is_class3=1}\n- I: TBA contracts (tbas.csv: tba); L: ordered lots with 1-based ord(l) (lots.csv: lot)\n\nParameters\n- o_p, a_p, sc_p (pools.csv: original_value, adjusted_value, split_cost); Q_i, sp_i, mp_i, ν_i, K_i (tbas.csv: quantity, selling_price, market_price, variation, max_pools)\n- h = head, st = steps, par = price_par, L_std = std_lot, L_mid = mid_lot, δ_sm = sm_pen, δ_md = md_pen (parameters.csv)\n- ls_{i,l} = min(L_std, Q_i − Σ_{l': ord(l')<ord(l)} ls_{i,l'}); active lot pairs Q = {(i,l) ∈ I×L : ls_{i,l} > 0}, N = |Q|\n- For q = (i,l) ∈ Q: ls_q = ls_{i,l}, ν_q = ν_i, g_q = (sp_i − mp_i)/par, P_q = K_i − δ_sm if ls_q < L_mid else (K_i − δ_md if ls_q < L_std else K_i)\n- tl_p = (o_p − h·𝟙[o_p > h]) mod st, PT = {p ∈ P : tl_p > 0}; M_pq = ⌊max(0, ((1+ν_q)ls_q·o_p/a_p − h)/st)⌋; MB_p = ⌊max(0, o_p − h)/st⌋\n\nVariables\n- v_pq ≥ 0 (P×Q), b_p ≥ 0 (P), continuous\n- z_pq, u0_pq ∈ {0,1} (P×Q); ut_pq ∈ {0,1} (PT×Q); zb1_p, zb2_p, u0b_p, s_p ∈ {0,1} (P); ubt_p ∈ {0,1} (PT)\n- w_q, f1_q, f2_q ∈ {0,1} (Q); u_pq ∈ {0,…,M_pq} integer (P×Q); ub_p ∈ {0,…,MB_p} integer (P)\n\nObjective\n- max Σ_{p∈P} Σ_{q∈Q} g_q · v_pq − Σ_{p∈P} sc_p · s_p\n\nConstraints\n- (1−ν_q)ls_q w_q ≤ Σ_{p∈P} v_pq ≤ (1+ν_q)ls_q w_q, Σ_{p∈P∖C3} v_pq ≥ w_q, ∀ q ∈ Q\n- Σ_{q∈Q} v_pq + b_p = a_p, ∀ p ∈ P\n- (o_p/a_p)v_pq = h·u0_pq + st·u_pq + tl_p·ut_pq (PT), u_pq ≤ M_pq u0_pq ∀ p ∈ P, q ∈ Q; ut_pq ≤ u0_pq ∀ p ∈ PT, q ∈ Q\n- (o_p/a_p)b_p = h·u0b_p + st·ub_p + tl_p·ubt_p (PT), ub_p ≤ MB_p u0b_p ∀ p ∈ P; ubt_p ≤ u0b_p, Σ_{q∈Q} ut_pq + ubt_p ≤ 1 ∀ p ∈ PT\n- v_pq ≤ (1+ν_q)ls_q z_pq ∀ p ∈ P, q ∈ Q; zb1_p + b_p/a_p ≥ 1, zb2_p − b_p/a_p ≥ 0, Σ_{q∈Q} z_pq + zb1_p + zb2_p − N·s_p ≤ 2 ∀ p ∈ P\n- 2ν_q ls_q f1_q − v_pq ≥ −(1−ν_q)ls_q ∀ p ∈ P, q ∈ Q; 2ν_q ls_q f2_q − v_pq − v_{p',q} ≥ −(1−ν_q)ls_q ∀ ord(p)<ord(p'), q ∈ Q\n- Σ_{p∈P} z_pq ≤ P_q, Σ_{p∈P} z_pq + P_q f1_q ≤ 1 + P_q, Σ_{p∈P} z_pq + P_q f2_q ≤ 2 + P_q ∀ q ∈ Q\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 254,
+    "num_constraints": 486,
+    "num_integer": 199
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 36.959989999999806,
+    "elapsed_seconds": 0.42,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 36.959989999999806,
+    "original": 36.95995999999965,
+    "abs_diff": 3.0000000158736384e-05
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 550,
+    "model": 1276,
+    "code": 2151,
+    "total": 3977
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/lots.csv": "65c2762a8e669f1401cbed1f355185780488a4d95b68c7e7e00ce9214aaf157f",
+   "data/parameters.csv": "c59ef10e2c0738c7f7c1c0110ce6d52e59f407ab78bbbfc4be0f49ea428032ae",
+   "data/pools.csv": "8f945d694a360db498e76e00450f331b6a336d6a2f65374f22caa5143b73ec04",
+   "data/tbas.csv": "881e77fe6ccbb4036cad485d3ff937f345263cb7ba4850e0549dac0b97a3a290"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

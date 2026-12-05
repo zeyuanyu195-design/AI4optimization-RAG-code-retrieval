@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-cta",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/cta/cta.py + cta.xlsx",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/tree/main/models/cta",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license; primary Controlled Tabular Adjustments MIP model cox3 (solved to exact global optimality 2420.0 prior to the post-solve no-good-cut alternative-solution enumeration loop cox3c)",
+  "objective": 2420.0,
+  "sense": "min",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I, J, K: three-dimensional statistical table rows, columns, and planes containing marginal total indices i_tot, j_tot, k_tot\nV subseteq I x J x K: nonzero unprotected table cells\nS = {(i, j, k) in V : p_ijk > 0}: confidential cells requiring statistical disclosure protection",
+  "parameters": "d_ijk: original unprotected value of cell (i, j, k) in V\np_ijk > 0: minimum required protection perturbation for sensitive cell (i, j, k) in S\nM: big-M upper-bound factor limiting perturbation magnitude to M * p_ijk",
+  "variables": "t_ijk free continuous: adjusted published value of cell (i, j, k), for all i in I, j in J, k in K\nadjp_ijk, adjn_ijk >= 0 continuous: upward and downward cell adjustments, for all (i, j, k) in V\nb_ijk in {0, 1} binary: protection direction indicator (1 upward, 0 downward), for all (i, j, k) in S",
+  "objective": "minimize total L1 cell perturbation sum_{(i,j,k) in V} (adjp_ijk + adjn_ijk)",
+  "constraints": "cell adjustment identity: t_ijk - adjp_ijk + adjn_ijk = d_ijk for all (i, j, k) in V\nthree-way marginal adding-up consistency: sum_{j : (i,j,k) in V} t_ijk = 2 * t_{i,j_tot,k} for all (i, k), sum_{i : (i,j,k) in V} t_ijk = 2 * t_{i_tot,j,k} for all (j, k), and sum_{k : (i,j,k) in V} t_ijk = 2 * t_{i,j,k_tot} for all (i, j)\ndisjunctive sensitive-cell protection bounds: p_ijk * (1 - b_ijk) <= adjn_ijk <= M * p_ijk * (1 - b_ijk) and p_ijk * b_ijk <= adjp_ijk <= M * p_ijk * b_ijk for all (i, j, k) in S"
+ },
+ "tags": [
+  "controlled tabular adjustments",
+  "statistical disclosure limitation",
+  "confidentiality protection",
+  "disjunctive bounds",
+  "L1 minimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Cox, Kelly & Patil (2005) 3D Controlled Tabular Adjustments MIP (6x10x4 table, 24 sensitive cells); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    r_rows = read_csv(\"data/rows.csv\")\n    c_rows = read_csv(\"data/columns.csv\")\n    p_rows = read_csv(\"data/planes.csv\")\n    cell_rows = read_csv(\"data/cells.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    I = [r[\"row\"] for r in r_rows]\n    J = [r[\"column\"] for r in c_rows]\n    K = [r[\"plane\"] for r in p_rows]\n    i_tot = [r[\"row\"] for r in r_rows if r[\"is_total\"] == \"1\"][0]\n    j_tot = [r[\"column\"] for r in c_rows if r[\"is_total\"] == \"1\"][0]\n    k_tot = [r[\"plane\"] for r in p_rows if r[\"is_total\"] == \"1\"][0]\n    M = par[\"big_m_multiplier\"]\n\n    V, S, dat, pro = [], [], {}, {}\n    for r in cell_rows:\n        i, j, k = r[\"row\"], r[\"column\"], r[\"plane\"]\n        val, pr = float(r[\"value\"]), float(r[\"protection_level\"])\n        V.append((i, j, k))\n        dat[i, j, k] = val\n        if pr > 0:\n            S.append((i, j, k))\n            pro[i, j, k] = pr\n\n    T = {(i, j, k): f\"t[{i},{j},{k}]\" for i in I for j in J for k in K}\n    AP = {v: f\"adjp[{v[0]},{v[1]},{v[2]}]\" for v in V}\n    AN = {v: f\"adjn[{v[0]},{v[1]},{v[2]}]\" for v in V}\n    B = {s: f\"b[{s[0]},{s[1]},{s[2]}]\" for s in S}\n\n    C = \"continuous\"\n    variables = [{\"name\": T[i, j, k], \"type\": C, \"lb\": None, \"ub\": None} for i in I for j in J for k in K]\n    variables += [{\"name\": AP[v], \"type\": C, \"lb\": 0, \"ub\": None} for v in V]\n    variables += [{\"name\": AN[v], \"type\": C, \"lb\": 0, \"ub\": None} for v in V]\n    variables += [{\"name\": B[s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for s in S]\n\n    obj = {**{AP[v]: 1.0 for v in V}, **{AN[v]: 1.0 for v in V}}\n    constraints = []\n\n    for v in V:\n        constraints.append({\n            \"name\": f\"defadj[{v[0]},{v[1]},{v[2]}]\",\n            \"coefficients\": {T[v]: 1.0, AP[v]: -1.0, AN[v]: 1.0},\n            \"sense\": \"=\",\n            \"rhs\": dat[v],\n        })\n\n    for i in I:\n        for k in K:\n            co = {T[i, j_tot, k]: -2.0}\n            for j in J:\n                if (i, j, k) in dat:\n                    co[T[i, j, k]] = co.get(T[i, j, k], 0.0) + 1.0\n            constraints.append({\"name\": f\"addrow[{i},{k}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for j in J:\n        for k in K:\n            co = {T[i_tot, j, k]: -2.0}\n            for i in I:\n                if (i, j, k) in dat:\n                    co[T[i, j, k]] = co.get(T[i, j, k], 0.0) + 1.0\n            constraints.append({\"name\": f\"addcol[{j},{k}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for i in I:\n        for j in J:\n            co = {T[i, j, k_tot]: -2.0}\n            for k in K:\n                if (i, j, k) in dat:\n                    co[T[i, j, k]] = co.get(T[i, j, k], 0.0) + 1.0\n            constraints.append({\"name\": f\"addpla[{i},{j}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for s in S:\n        ps = pro[s]\n        tag = f\"{s[0]},{s[1]},{s[2]}\"\n        constraints.append({\"name\": f\"pmin[{tag}]\", \"coefficients\": {AN[s]: 1.0, B[s]: ps}, \"sense\": \">=\", \"rhs\": ps})\n        constraints.append({\"name\": f\"pmax[{tag}]\", \"coefficients\": {AP[s]: 1.0, B[s]: -ps}, \"sense\": \">=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"pminx[{tag}]\", \"coefficients\": {AN[s]: 1.0, B[s]: M * ps}, \"sense\": \"<=\", \"rhs\": M * ps})\n        constraints.append({\"name\": f\"pmaxx[{tag}]\", \"coefficients\": {AP[s]: 1.0, B[s]: -M * ps}, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A statistical agency applies Controlled Tabular Adjustments (CTA) to protect confidential cells in a three-dimensional statistical table indexed by rows, columns, and planes before publication. Each dimension includes an explicit marginal total index alongside its interior categories. Only cells with nonzero original values may be adjusted; for every nonzero cell, its published value equals its original unprotected value plus a nonnegative upward adjustment minus a nonnegative downward adjustment.\n\nAll three-dimensional adding-up relationships must remain consistent across the published table: for every row–plane slice, the sum of published values across all nonzero cells in that row and plane (including the column-total cell if nonzero) equals twice the published column-total cell; symmetrically, every column–plane slice sums to twice its published row-total cell, and every row–column slice sums to twice its published plane-total cell.\n\nA subset of nonzero cells are designated as confidential and carry strictly positive protection levels. Each confidential cell must be perturbed either upward or downward (selected by a binary direction indicator): if perturbed upward, its upward adjustment must lie between its protection level and a big-M multiple of its protection level while its downward adjustment is forced to zero; if perturbed downward, its downward adjustment must lie between its protection level and the same big-M multiple of its protection level while its upward adjustment is forced to zero. Minimize the sum of upward and downward adjustments across all nonzero cells.\n\nAvailable input files:\n- data/rows.csv — table row indices: row, is_total (1 for the row-total index, 0 otherwise).\n- data/columns.csv — table column indices: column, is_total (1 for the column-total index, 0 otherwise).\n- data/planes.csv — table plane indices: plane, is_total (1 for the plane-total index, 0 otherwise).\n- data/cells.csv — nonzero table cells and confidentiality thresholds: plane, row, column, value, protection_level (0 if non-sensitive).\n- data/parameters.csv — scalar parameters (parameter, value): big_m_multiplier.\n",
+ "mathematical_model": "Sets\n- I: table rows (data/rows.csv: row), with row-total element i_tot (is_total = 1)\n- J: table columns (data/columns.csv: column), with column-total element j_tot (is_total = 1)\n- K: table planes (data/planes.csv: plane), with plane-total element k_tot (is_total = 1)\n- V ⊆ I × J × K: nonzero table cells (data/cells.csv: row, column, plane)\n- S = {(i, j, k) ∈ V : p_{i,j,k} > 0}: confidential cells requiring disclosure protection\n\nParameters\n- d_{i,j,k}: original unprotected cell value for (i, j, k) ∈ V (data/cells.csv: value)\n- p_{i,j,k} ≥ 0: required minimum protection perturbation for (i, j, k) ∈ V (data/cells.csv: protection_level)\n- M: upper-bound protection multiplier (data/parameters.csv: big_m_multiplier)\n\nVariables\n- t_{i,j,k} ∈ (−∞, +∞), continuous: adjusted published value of cell (i, j, k), ∀ i ∈ I, j ∈ J, k ∈ K\n- adjp_{i,j,k} ≥ 0, continuous: upward adjustment on cell (i, j, k), ∀ (i, j, k) ∈ V\n- adjn_{i,j,k} ≥ 0, continuous: downward adjustment on cell (i, j, k), ∀ (i, j, k) ∈ V\n- b_{i,j,k} ∈ {0, 1}, binary: 1 for upward protection, 0 for downward protection on sensitive cell (i, j, k), ∀ (i, j, k) ∈ S\n\nObjective\n- min Σ_{(i,j,k)∈V} (adjp_{i,j,k} + adjn_{i,j,k})\n\nConstraints\n- Adjusted cell definition: t_{i,j,k} − adjp_{i,j,k} + adjn_{i,j,k} = d_{i,j,k}, ∀ (i, j, k) ∈ V\n- Row adding-up: Σ_{j∈J : (i,j,k)∈V} t_{i,j,k} − 2 · t_{i,j_tot,k} = 0, ∀ i ∈ I, k ∈ K\n- Column adding-up: Σ_{i∈I : (i,j,k)∈V} t_{i,j,k} − 2 · t_{i_tot,j,k} = 0, ∀ j ∈ J, k ∈ K\n- Plane adding-up: Σ_{k∈K : (i,j,k)∈V} t_{i,j,k} − 2 · t_{i,j,k_tot} = 0, ∀ i ∈ I, j ∈ J\n- Sensitive cell disjunctive bounds (∀ (i, j, k) ∈ S):\n  - adjn_{i,j,k} + p_{i,j,k} · b_{i,j,k} ≥ p_{i,j,k}\n  - adjp_{i,j,k} − p_{i,j,k} · b_{i,j,k} ≥ 0\n  - adjn_{i,j,k} + M · p_{i,j,k} · b_{i,j,k} ≤ M · p_{i,j,k}\n  - adjp_{i,j,k} − M · p_{i,j,k} · b_{i,j,k} ≤ 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 646,
+    "num_constraints": 411,
+    "num_integer": 24
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2419.999999999994,
+    "elapsed_seconds": 0.44,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2419.999999999994,
+    "original": 2420.0,
+    "abs_diff": 5.9117155615240335e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 554,
+    "model": 954,
+    "code": 1603,
+    "total": 3111
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cells.csv": "fefce864c58ae867637a39605efb993a803d19197d71b6e90c26efea5ad61756",
+   "data/columns.csv": "664aa586330390bacdba39d7411994d25822430c220d7a68a7fc7de6d3b93a98",
+   "data/parameters.csv": "ad3dc47fc971ee9a5d3b8a6cee7db5001eac4c1e756eaeedb04e1392a569bc73",
+   "data/planes.csv": "9671d91b0af4b4f48129165a4b40db03da19aedae94aa622e63f9e28bfebf8da",
+   "data/rows.csv": "3e8827a8ac052d1e824e964df54ba64e2b70f50eda07d2a7363bc2b52ac0e45b"
+  }
+ }
+}

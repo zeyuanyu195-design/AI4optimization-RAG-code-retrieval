@@ -1,0 +1,93 @@
+{
+ "case_id": "miplib_nl-bienst1",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "bienst1",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/bienst1",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 46.75,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: regional network sites.\nK: independent product streams / commodities, each injected at origin site s_k.\nA: candidate directed service lanes a = (u_a, v_a) between sites.\nE subseteq K x A: eligible commodity-lane pairs allowed to carry flow.\nD subseteq K x N: non-origin site net-receipt demand entries.",
+  "parameters": "tau_a, l_a, u_a: integer/continuous decision type and lower/upper activation bounds for lane a.\nr^{out}_n, r^{in}_n: exact outgoing and incoming lane activation counts required at site n.\nb_{k,n}: signed net inflow requirement (received minus sent) for commodity k at non-origin site n.\nM_{k,a}: maximum flow of commodity k allowed per unit activation of lane a for (k,a) in E.",
+  "variables": "z >= 0 continuous: worst-case total shipment volume (congestion indicator) across all lanes.\nx_a in [l_a, u_a] (integer or continuous per tau_a): capacity activation commitment on directed lane a.\nF_a >= 0 continuous: aggregate shipment flow across all commodities on lane a.\nf_{k,a} >= 0 continuous: shipment flow of commodity k routed on eligible lane a.",
+  "objective": "Minimize maximum single-lane total flow congestion: min z.",
+  "constraints": "Fixed site out-degree and in-degree lane commitments: sum_{a in A^+_n} x_a = r^{out}_n and sum_{a in A^-_n} x_a = r^{in}_n for all n in N.\nAggregate lane volume definition and minimax congestion bound: F_a = sum_{k:(k,a) in E} f_{k,a} and F_a <= z for all a in A.\nPer-commodity lane activation capacity linking: f_{k,a} <= M_{k,a} * x_a for all (k,a) in E.\nMulticommodity transshipment flow conservation at non-origin sites: sum_{a in A^-_n:(k,a) in E} f_{k,a} - sum_{a in A^+_n:(k,a) in E} f_{k,a} = b_{k,n} for all (k,n) in D."
+ },
+ "tags": [
+  "network design",
+  "multicommodity flow",
+  "minimax congestion",
+  "degree-constrained network",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "bienst2"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    nodes = [r[\"node_id\"].strip() for r in read_csv(\"data/nodes.csv\")]\n    comms = [r[\"commodity_id\"].strip() for r in read_csv(\"data/commodities.csv\")]\n    arcs_rows = read_csv(\"data/arcs.csv\")\n    deg_rows = read_csv(\"data/degree_requirements.csv\")\n    dem_rows = read_csv(\"data/demands.csv\")\n    cap_rows = read_csv(\"data/capacity_multipliers.csv\")\n\n    arcs, af, at = [], {}, {}\n    variables = [{\"name\": \"z\", \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None}]\n    for r in arcs_rows:\n        a = r[\"arc_id\"].strip()\n        arcs.append(a)\n        af[a], at[a] = r[\"from_node\"].strip(), r[\"to_node\"].strip()\n        tp = \"integer\" if r[\"x_decision_type\"].strip() == \"integer\" else \"continuous\"\n        variables.append({\"name\": f\"x[{a}]\", \"type\": tp, \"lb\": float(r[\"x_lb\"]), \"ub\": float(r[\"x_ub\"])})\n    for a in arcs:\n        variables.append({\"name\": f\"F[{a}]\", \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n\n    cap = {}\n    for r in cap_rows:\n        k, a, c = r[\"commodity_id\"].strip(), r[\"arc_id\"].strip(), float(r[\"capacity_multiplier\"])\n        cap[k, a] = c\n        variables.append({\"name\": f\"f[{k},{a}]\", \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n\n    req_out = {r[\"node_id\"].strip(): float(r[\"required_outgoing\"]) for r in deg_rows}\n    req_in = {r[\"node_id\"].strip(): float(r[\"required_incoming\"]) for r in deg_rows}\n\n    constraints = []\n    for n in nodes:\n        constraints.append({\"name\": f\"out[{n}]\", \"coefficients\": {f\"x[{a}]\": 1.0 for a in arcs if af[a] == n}, \"sense\": \"=\", \"rhs\": req_out[n]})\n        constraints.append({\"name\": f\"in[{n}]\", \"coefficients\": {f\"x[{a}]\": 1.0 for a in arcs if at[a] == n}, \"sense\": \"=\", \"rhs\": req_in[n]})\n\n    for a in arcs:\n        co = {f\"F[{a}]\": 1.0, **{f\"f[{k},{a}]\": -1.0 for k in comms if (k, a) in cap}}\n        constraints.append({\"name\": f\"total[{a}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"z_ge_lane[{a}]\", \"coefficients\": {f\"F[{a}]\": 1.0, \"z\": -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    for (k, a), c in cap.items():\n        constraints.append({\"name\": f\"cap[{k},{a}]\", \"coefficients\": {f\"f[{k},{a}]\": 1.0, f\"x[{a}]\": -c}, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    for r in dem_rows:\n        k, n, rhs = r[\"commodity_id\"].strip(), r[\"node_id\"].strip(), float(r[\"net_inflow\"])\n        co = {**{f\"f[{k},{a}]\": 1.0 for a in arcs if at[a] == n and (k, a) in cap}, **{f\"f[{k},{a}]\": -1.0 for a in arcs if af[a] == n and (k, a) in cap}}\n        constraints.append({\"name\": f\"bal[{k},{n}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": rhs})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": {\"z\": 1.0}, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A logistics operator plans directed linehaul lane commitments and multicommodity shipment routing across regional sites to minimize peak lane congestion.\n\nEach candidate directed lane `a` from `from_node` to `to_node` can be activated by an amount `x[a]` within `[x_lb, x_ub]`, restricted to either integer or continuous values as specified per lane in `arcs.csv`. Every site must commit total outgoing lane activation equal to its `required_outgoing` target and total incoming lane activation equal to its `required_incoming` target.\n\nMultiple independent product streams (commodities) must be routed from their designated origin sites (`source_node` in `commodities.csv`) through eligible lanes to satisfy signed `net_inflow` requirements (total inflow minus total outflow) at every non-origin site listed in `demands.csv`. A commodity `k` may traverse lane `a` only if `(k, a)` appears in `capacity_multipliers.csv`, and its flow `f[k, a]` on lane `a` cannot exceed `capacity_multiplier * x[a]`. Total flow `F[a]` on each lane sums `f[k, a]` over all eligible commodities on that lane, and a scalar congestion bound `z` must be at least `F[a]` on every lane. Minimize `z` (the maximum total flow carried on any single lane).\n\nAvailable input files:\n- data/nodes.csv: node_id, node_name.\n- data/commodities.csv: commodity_id, source_node, commodity_name.\n- data/arcs.csv: arc_id, from_node, to_node, x_decision_type, x_lb, x_ub.\n- data/degree_requirements.csv: node_id, required_outgoing, required_incoming.\n- data/demands.csv: commodity_id, node_id, net_inflow.\n- data/capacity_multipliers.csv: commodity_id, arc_id, capacity_multiplier.\n",
+ "mathematical_model": "Sets\n- N: network sites (data/nodes.csv: node_id)\n- K: product streams / commodities, each with origin s_k in N (data/commodities.csv: commodity_id, source_node)\n- A: candidate directed lanes a = (u_a, v_a), with subsets A^+_n = {a in A : u_a = n} and A^-_n = {a in A : v_a = n} (data/arcs.csv: arc_id, from_node, to_node)\n- E subseteq K x A: eligible commodity-lane pairs (data/capacity_multipliers.csv: commodity_id, arc_id)\n- D subseteq K x N: non-origin commodity-site demand pairs with n != s_k (data/demands.csv: commodity_id, node_id)\n\nParameters\n- tau_a in {integer, continuous}, l_a, u_a_ub: domain type and bounds for lane activation x_a (data/arcs.csv: x_decision_type, x_lb, x_ub)\n- r^{out}_n, r^{in}_n: required total outgoing and incoming lane activations at site n (data/degree_requirements.csv: required_outgoing, required_incoming)\n- b_{k,n}: required net inflow (inflow minus outflow) of commodity k at site n for (k, n) in D (data/demands.csv: net_inflow)\n- M_{k,a} >= 0: flow capacity multiplier of commodity k per unit activation of lane a for (k, a) in E (data/capacity_multipliers.csv: capacity_multiplier)\n\nVariables\n- z >= 0, continuous: peak total lane flow across all lanes\n- x_a in [l_a, u_a_ub] with domain tau_a: activation commitment on lane a, for all a in A\n- F_a >= 0, continuous: total flow across all commodities on lane a, for all a in A\n- f_{k,a} >= 0, continuous: flow of commodity k on lane a, for all (k, a) in E\n\nObjective\n- min z\n\nConstraints\n- Outgoing degree: sum_{a in A^+_n} x_a = r^{out}_n, for all n in N\n- Incoming degree: sum_{a in A^-_n} x_a = r^{in}_n, for all n in N\n- Lane total flow: F_a - sum_{k : (k,a) in E} f_{k,a} = 0, for all a in A\n- Peak congestion: F_a - z <= 0, for all a in A\n- Commodity-lane capacity: f_{k,a} - M_{k,a} * x_a <= 0, for all (k, a) in E\n- Flow balance: sum_{a in A^-_n : (k,a) in E} f_{k,a} - sum_{a in A^+_n : (k,a) in E} f_{k,a} = b_{k,n}, for all (k, n) in D\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 505,
+    "num_constraints": 576,
+    "num_integer": 28
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 46.74999999999998,
+    "elapsed_seconds": 25.71,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 46.74999999999998,
+    "original": 46.75,
+    "abs_diff": 2.1316282072803006e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 559,
+    "model": 824,
+    "code": 1325,
+    "total": 2708
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arcs.csv": "c73fe956d6e5816f7b0b0a67ffe4ca34fa492873141ad1487e3394bd8c5476c4",
+   "data/capacity_multipliers.csv": "50fdcf0e7ff7ab3868cec40534b6c3ded5c8a921c8815a189647496927159900",
+   "data/commodities.csv": "360f12f2a19bd62a8a3efa50d32b0f3e5378d8cc1b0f56f0f6ce590697f335c2",
+   "data/degree_requirements.csv": "d26ef09126bb5f01f767ad40d153cebe096d7071558d9107538b12f69be1b6b3",
+   "data/demands.csv": "9cb45eab6a7dd13f1a662f57b70823d0d55994dcffa885ff2e45e6468abf4996",
+   "data/nodes.csv": "253d5a7dc2da3da6e75222a4ed533f59e60cb20a3ad6f0d2cb74278dda2a553b"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

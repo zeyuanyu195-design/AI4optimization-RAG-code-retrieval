@@ -1,0 +1,7 @@
+An airline must deliver delayed (lost) luggage from the airport to the customers' homes using its fleet of identical vans. The airport is the depot, every customer location is given by planar coordinates in kilometres, and driving between two locations takes the straight-line distance divided by the van speed. Every customer must be visited by exactly one van. Each van that is used leaves the depot once, visits its customers one after another and returns to the depot, without any closed loop that avoids the depot. A van's route time is the driving time from leaving the depot up to its last customer (the return trip to the airport is not counted), and it may not exceed a maximum number of minutes. Vans are numbered, and a van may only be used if every lower-numbered van serves at least as many locations.
+
+The airline has two goals in strict priority order: first use as few vans as possible; then, among plans with that minimum number of vans, minimize the longest route time of any van. Express this as a single cost: each van used costs a large weight (larger than any possible route time), plus the longest route time in minutes.
+
+Available input files (paths relative to working directory):
+- data/locations.csv — one row per location. Columns: location, x_km, y_km, is_depot (1 for the airport, 0 for customers).
+- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains num_vans (fleet size), speed_km_per_hour, max_route_minutes, van_count_weight.

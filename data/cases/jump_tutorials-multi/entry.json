@@ -1,0 +1,92 @@
+{
+ "case_id": "jump_tutorials-multi",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/multi.jl with multi.sqlite",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/multi.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MPL-2.0 (JuMP.jl LICENSE.md)",
+ "original": {
+  "tool": "value asserted in the tutorial: Test.@test objective_value(model) == 199_500.0, verified via pyomo + appsi_highs reading multi.sqlite (original/run_original.py)",
+  "objective": 199500.0,
+  "sense": "min",
+  "model_status": "OPTIMAL (asserted)",
+  "type": "LP",
+  "note": "SQLite tables (locations, products, supply, demand, cost) exported unchanged to data/*.csv; joint origin-destination route capacity 625 moved from literal in multi.jl to data/parameters.csv"
+ },
+ "five_elements": {
+  "sets": "O: origin steel mills\nD: destination regional markets\nP: steel products (bands, coils, plate)",
+  "parameters": "s_ik: supply limit of product k at origin i\nd_jk: exact demand for product k at destination j\nc_ijk: unit shipping cost of product k from origin i to destination j\nu: shared origin-destination route capacity across all products",
+  "variables": "x_ijk >= 0 continuous: units of product k shipped from origin i to destination j, for all i in O, j in D, k in P",
+  "objective": "minimize total multi-commodity shipping cost sum_{i in O, j in D, k in P} c_ijk * x_ijk",
+  "constraints": "origin supply limit: sum_{j in D} x_ijk <= s_ik for all i in O, k in P\ndestination demand balance: sum_{i in O} x_ijk = d_jk for all j in D, k in P\nshared route bundle capacity: sum_{k in P} x_ijk <= u for all i in O, j in D"
+ },
+ "tags": [
+  "multi-commodity flow",
+  "transportation",
+  "bundle capacity",
+  "network flow",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Fourer, Gay & Kernighan AMPL book 3-origin 7-destination 3-product steel multi-commodity transportation LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    loc_rows = read_csv(\"data/locations.csv\")\n    prod_rows = read_csv(\"data/products.csv\")\n    sup_rows = read_csv(\"data/supply.csv\")\n    dem_rows = read_csv(\"data/demand.csv\")\n    cost_rows = read_csv(\"data/cost.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    max_flow = params[\"max_route_flow\"]\n\n    O = [r[\"location\"] for r in loc_rows if r[\"type\"] == \"origin\"]\n    D = [r[\"location\"] for r in loc_rows if r[\"type\"] == \"destination\"]\n    P = [r[\"product\"] for r in prod_rows]\n    cost = {(r[\"origin\"], r[\"destination\"], r[\"product\"]): float(r[\"cost\"]) for r in cost_rows}\n    x = {(i, j, k): f\"x[{i},{j},{k}]\" for i in O for j in D for k in P}\n\n    variables = [{\"name\": x[i, j, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in O for j in D for k in P]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[k]: cost[k] for k in cost}, \"constant\": 0}\n    constraints = []\n    for r in sup_rows:\n        i, k = r[\"origin\"], r[\"product\"]\n        constraints.append({\"name\": f\"supply[{i},{k}]\", \"coefficients\": {x[i, j, k]: 1 for j in D}, \"sense\": \"<=\", \"rhs\": float(r[\"supply\"])})\n    for r in dem_rows:\n        j, k = r[\"destination\"], r[\"product\"]\n        constraints.append({\"name\": f\"demand[{j},{k}]\", \"coefficients\": {x[i, j, k]: 1 for i in O}, \"sense\": \"=\", \"rhs\": float(r[\"demand\"])})\n    for i in O:\n        for j in D:\n            constraints.append({\"name\": f\"route_cap[{i},{j}]\", \"coefficients\": {x[i, j, k]: 1 for k in P}, \"sense\": \"<=\", \"rhs\": max_flow})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A steel producer ships multiple steel products from origin mills to destination markets. Each location in the network is classified as either an origin or a destination. Every origin mill has a limited supply available for each product, and every destination market has an exact demand requirement for each product that must be met. Shipping a unit of a given product from an origin to a destination incurs a route- and product-specific unit transportation cost, and shipment quantities may be fractional.\n\nIn addition to per-product supply limits at origins and per-product demand requirements at destinations, every origin–destination route has a shared bundle capacity that bounds the total quantity of all products combined shipped from that origin to that destination.\n\nDetermine how much of each product to ship from each origin to each destination so that all market demands are satisfied, no origin exceeds its product supply, no origin–destination route exceeds its combined flow limit, and total transportation cost is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/locations.csv — one row per network location. Columns: location, type (origin or destination).\n- data/products.csv — one row per product. Columns: product.\n- data/supply.csv — one row per origin and product. Columns: origin, product, supply (maximum available units).\n- data/demand.csv — one row per destination and product. Columns: destination, product, demand (required units).\n- data/cost.csv — one row per origin, destination, and product. Columns: origin, destination, product, cost (shipping cost per unit).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_route_flow (maximum combined units across all products per origin–destination pair).\n",
+ "mathematical_model": "Sets\n- O: origin mills, locations with type = \"origin\" (data/locations.csv: location, type)\n- D: destination markets, locations with type = \"destination\" (data/locations.csv: location, type)\n- P: products (data/products.csv: product)\n\nParameters\n- s_{i,k}: maximum supply of product k at origin i (data/supply.csv: supply)\n- d_{j,k}: exact demand for product k at destination j (data/demand.csv: demand)\n- c_{i,j,k}: shipping cost per unit of product k from origin i to destination j (data/cost.csv: cost)\n- u: maximum combined shipment across all products on any origin–destination route (data/parameters.csv: max_route_flow)\n\nVariables\n- x_{i,j,k} ≥ 0, continuous: units of product k shipped from origin i to destination j, ∀ i ∈ O, j ∈ D, k ∈ P\n\nObjective\n- min Σ_{i∈O} Σ_{j∈D} Σ_{k∈P} c_{i,j,k} · x_{i,j,k}\n\nConstraints\n- Supply limit: Σ_{j∈D} x_{i,j,k} ≤ s_{i,k}, ∀ i ∈ O, k ∈ P\n- Demand satisfaction: Σ_{i∈O} x_{i,j,k} = d_{j,k}, ∀ j ∈ D, k ∈ P\n- Route bundle capacity: Σ_{k∈P} x_{i,j,k} ≤ u, ∀ i ∈ O, j ∈ D\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 63,
+    "num_constraints": 51,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 199500.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 199500.0,
+    "original": 199500.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 427,
+    "model": 422,
+    "code": 744,
+    "total": 1593
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cost.csv": "b7e150e04604fea2e83e32fb1c58f492c2ae3f41bb18333d219f9b90e9df9db1",
+   "data/demand.csv": "d4c95162fa28f46e3a87d2388715cf8ca00394e192d5b03382bd7b897238b580",
+   "data/locations.csv": "a62fa752054c5502b76371807a0840e195fa0a7ce4ccd7898fdd7a3e13487295",
+   "data/parameters.csv": "7a3e9b14ba149efc7173efdc4f5ca60078f8b883f402d4c6261d3bb9f5fd2525",
+   "data/products.csv": "22a38b85a9446f4d1b96fcc6d166e6941b2a6ede8276d2388d96a8a91f6fbff4",
+   "data/supply.csv": "c193b12bbd8e2f0cb52587875744e70899e59693a499f01de6ab1c58feed8ae2"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

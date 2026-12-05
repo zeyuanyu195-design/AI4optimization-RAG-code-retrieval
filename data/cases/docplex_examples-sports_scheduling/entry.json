@@ -1,0 +1,88 @@
+{
+ "case_id": "docplex_examples-sports_scheduling",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/modeling/sport_scheduling.py",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/modeling/sport_scheduling.py",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex 2.31 export_as_lp + HiGHS 1.16.1 (mip_rel_gap=0)",
+  "objective": 95032.0,
+  "sense": "max",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T = {1..2N}: teams partitioned into Division 1 ({1..N}) and Division 2 ({N+1..2N})\nM = {(i, j) in T x T : i < j}: unordered team matchups, with intradivisional subset M_div\nW = {1..W_tot}: season weeks, with first-half subset W_1 = {1..floor(W_tot / 2)}",
+  "parameters": "N: number of teams in each division\ng_intra, g_inter: required season games per intradivisional and interdivisional pair\nW_tot = (N - 1) * g_intra + N * g_inter: total weeks in the season\nh_min = floor(W_tot / 3): minimum first-half intradivisional games per team\nr_{i,j}: required games for pair (i, j), equal to g_intra on M_div and g_inter otherwise",
+  "variables": "x_{i,j,w} in {0, 1} binary: whether matchup (i, j) is played in week w, for all (i, j) in M, w in W",
+  "objective": "maximize late-season intradivisional schedule weight sum_{(i,j) in M_div} sum_{w in W} w^2 * x_{i,j,w}",
+  "constraints": "pairwise series count: sum_{w in W} x_{i,j,w} = r_{i,j} for all (i, j) in M\none game per team per week: sum_{(i,j) in M : i=t or j=t} x_{i,j,w} = 1 for all w in W, t in T\nno back-to-back rematches: x_{i,j,w} + x_{i,j,w+1} <= 1 for all w in {1..W_tot-1}, (i, j) in M\nfirst-half intradivisional minimum: sum_{w in W_1} sum_{(i,j) in M_div : i=t or j=t} x_{i,j,w} >= h_min for all t in T"
+ },
+ "tags": [
+  "sports scheduling",
+  "tournament timetabling",
+  "round-robin",
+  "binary integer programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "bball"
+  ],
+  "verdict": "clear",
+  "note": "Two-division NFL-style intradivisional postponement binary program from DOcplex (adapted from OPL sports); distinct in formulation and instance origin from MIPLIB-NL b-ball."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    par = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    n_div = par[\"nb_teams_in_division\"]\n    g_intra = par[\"nb_intra_divisional\"]\n    g_inter = par[\"nb_inter_divisional\"]\n\n    T = list(range(1, 2 * n_div + 1))\n    n_weeks = (n_div - 1) * g_intra + n_div * g_inter\n    W = list(range(1, n_weeks + 1))\n    W1 = list(range(1, n_weeks // 2 + 1))\n    h_min = float(n_weeks // 3)\n\n    M = [(t1, t2) for t1 in T for t2 in T if t1 < t2]\n    is_div = {(t1, t2): (t2 <= n_div or t1 > n_div) for t1, t2 in M}\n    req = {m: float(g_intra if is_div[m] else g_inter) for m in M}\n    inc = {t: [m for m in M if m[0] == t or m[1] == t] for t in T}\n    inc_div = {t: [m for m in inc[t] if is_div[m]] for t in T}\n\n    x = {(m, w): f\"play[{m[0]},{m[1]},{w}]\" for m in M for w in W}\n    variables = [{\"name\": x[m, w], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for m in M for w in W]\n    obj = {x[m, w]: float(w * w) for w in W for m in M if is_div[m]}\n\n    rows = []\n    for m in M:\n        rows.append(({x[m, w]: 1.0 for w in W}, \"=\", req[m]))\n    for w in W:\n        for t in T:\n            rows.append(({x[m, w]: 1.0 for m in inc[t]}, \"=\", 1.0))\n    for w in W[:-1]:\n        for m in M:\n            rows.append(({x[m, w]: 1.0, x[m, w + 1]: 1.0}, \"<=\", 1.0))\n    for t in T:\n        rows.append(({x[m, w]: 1.0 for w in W1 for m in inc_div[t]}, \">=\", h_min))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for k, (c, s, b) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A professional sports league is divided into two equal-sized divisions, each containing `nb_teams_in_division` teams (indexed from `1` to `nb_teams_in_division` in the first division and from `nb_teams_in_division + 1` to `2 * nb_teams_in_division` in the second division). During the regular season, every unordered pair of distinct teams belonging to the same division must play each other `nb_intra_divisional` times (intradivisional games), while every pair of teams from opposite divisions must play each other `nb_inter_divisional` times (interdivisional games).\n\nSince each team plays exactly one game per week, the season spans `nb_weeks = (nb_teams_in_division - 1) * nb_intra_divisional + nb_teams_in_division * nb_inter_divisional` weeks, numbered `1` through `nb_weeks`. The first half of the season consists of weeks `1` through `nb_weeks // 2` (using integer floor division), and each team is required to play at least `nb_weeks // 3` intradivisional games during this first half. In addition, no pair of teams is permitted to play against each other in two consecutive weeks.\n\nTo heighten late-season divisional competition, each intradivisional game scheduled in week `w` is rewarded with weight `w^2` (interdivisional games carry zero weight in the objective). Decide for every unordered pair of teams and every week whether that matchup is played in that week so as to satisfy all pairing, weekly participation, non-consecutive rematch, and first-half divisional quotas while maximizing the total `w^2`-weighted intradivisional schedule score.\n\nAvailable input files (paths relative to working directory):\n- data/parameters.csv — scalar league parameters. Columns: parameter, value. Contains nb_teams_in_division, nb_intra_divisional, and nb_inter_divisional.\n",
+ "mathematical_model": "Sets\n- T = {1, …, 2N}: league teams, with Division 1 = {1, …, N} and Division 2 = {N + 1, …, 2N}\n- M = {(i, j) ∈ T × T : i < j}: unordered team pairings\n- M_div = {(i, j) ∈ M : j ≤ N or i > N}: intradivisional pairings\n- W = {1, …, W_tot}: weeks of the season\n- W_1 = {1, …, ⌊W_tot / 2⌋}: first-half weeks of the season\n\nParameters\n- N: number of teams per division (data/parameters.csv: nb_teams_in_division)\n- g_intra: games played between each intradivisional pair (data/parameters.csv: nb_intra_divisional)\n- g_inter: games played between each interdivisional pair (data/parameters.csv: nb_inter_divisional)\n- W_tot = (N − 1) · g_intra + N · g_inter: total weeks in the season\n- h_min = ⌊W_tot / 3⌋: minimum first-half intradivisional games per team\n- r_{i,j} = g_intra if (i, j) ∈ M_div else g_inter: required season games for pair (i, j) ∈ M\n\nVariables\n- x_{i,j,w} ∈ {0, 1}, binary: 1 if pairing (i, j) plays in week w, ∀ (i, j) ∈ M, w ∈ W\n\nObjective\n- max Σ_{(i,j)∈M_div} Σ_{w∈W} w^2 · x_{i,j,w}\n\nConstraints\n- Season series count: Σ_{w∈W} x_{i,j,w} = r_{i,j}, ∀ (i, j) ∈ M\n- One game per team per week: Σ_{(i,j)∈M : i=t or j=t} x_{i,j,w} = 1, ∀ w ∈ W, ∀ t ∈ T\n- No consecutive-week rematches: x_{i,j,w} + x_{i,j,w+1} ≤ 1, ∀ w ∈ {1, …, W_tot − 1}, ∀ (i, j) ∈ M\n- First-half intradivisional quota: Σ_{w∈W_1} Σ_{(i,j)∈M_div : i=t or j=t} x_{i,j,w} ≥ h_min, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 4440,
+    "num_constraints": 5048,
+    "num_integer": 4440
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 95032.0,
+    "elapsed_seconds": 3.87,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 95032.0,
+    "original": 95032.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 505,
+    "model": 639,
+    "code": 758,
+    "total": 1902
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "51a84c4eebdbddb68ccda8f15b4d6d39fa404257abf49b577f7371956d8a5edc"
+  }
+ }
+}

@@ -1,0 +1,99 @@
+{
+ "case_id": "gurobi_examples-opt101_energy_storage",
+ "source_dataset": "gurobi_examples",
+ "source_id": "optimization101/Modeling_Session_2/completed_modeling2.ipynb (final cost-minimization MILP)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/optimization101/Modeling_Session_2",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); adapted from IEEE CIS Predict+Optimize Technical Challenge",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license, 1800 vars / 1440 cons <= 2000 limit) with MIPGap=0 -> 601.976124099051 on the notebook's final cost-minimization MILP (cells 19-20; Solve 1 minimizes unweighted grid kWh -> 1281.6776847787487); verified identically via highspy on exported MPS -> 601.9761240990513 (original/gurobi_log.txt, original/run_summary.json, original/energy_storage_cost.mps)",
+  "objective": 601.976124099051,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "B: on-site storage batteries\nT = {0, ..., |T| - 1}: ordered 30-minute scheduling periods across the six-day horizon",
+  "parameters": "c_b, p_b, q_b: battery storage capacity, charging retention factor, and initial stored energy for b in B\nF_max: per-period battery charge and discharge limit\nsolar_t: rounded forecast solar generation in period t\nd_t = sched_demand_t + build_demand_t: combined class and building electricity demand in period t\npi_t: expected grid electricity tariff in period t",
+  "variables": "f^{in}_{b,t} >= 0, f^{out}_{b,t} >= 0 continuous: battery charging input and discharging output for b in B, t in T\n0 <= s_{b,t} <= c_b continuous: end-of-period battery state of charge for b in B, t in T\nz_{b,t} in {0, 1} binary: battery charge/discharge mode switch for b in B, t in T\ngen_t >= 0, grid_t >= 0 continuous: direct solar energy dispatched and grid electricity purchased in period t",
+  "objective": "minimize total expected grid electricity cost sum_{t in T} pi_t * grid_t",
+  "constraints": "power balance: sum_{b in B} (f^{out}_{b,t} - p_b * f^{in}_{b,t}) + gen_t + grid_t = d_t for all t in T\nbattery state dynamics: s_{b,0} = q_b + p_b * f^{in}_{b,0} - f^{out}_{b,0} and s_{b,t} = s_{b,t-1} + p_b * f^{in}_{b,t} - f^{out}_{b,t} for all b in B, t >= 1\nsolar allocation cap: sum_{b in B} f^{in}_{b,t} + gen_t <= solar_t for all t in T\nmutually exclusive charge/discharge caps: f^{in}_{b,t} <= F_max * z_{b,t} and f^{out}_{b,t} <= F_max * (1 - z_{b,t}) for all b in B, t in T"
+ },
+ "tags": [
+  "energy storage",
+  "battery scheduling",
+  "solar power dispatch",
+  "building energy management",
+  "multi-period",
+  "big-M mode switching",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "uccase8",
+   "uccase9",
+   "uccase10",
+   "uccase12"
+  ],
+  "verdict": "clear",
+  "note": "180-period two-battery campus building solar-plus-storage scheduling MILP from Gurobi Optimization 101 Session 2; multi-period energy balance mechanism only, unrelated to MIPLIB-NL unit-commitment test instances"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    bat_rows = read_csv(\"data/batteries.csv\")\n    sol_rows = read_csv(\"data/pred_solar_values.csv\")\n    sch_rows = read_csv(\"data/schedule_demand.csv\")\n    bld_rows = read_csv(\"data/building_demand.csv\")\n    prc_rows = read_csv(\"data/expected_price.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    p_max = par[\"max_flow\"]\n    ndig = int(par[\"solar_round_decimals\"])\n\n    B = [r[\"battery\"] for r in bat_rows]\n    cap = {r[\"battery\"]: float(r[\"capacity\"]) for r in bat_rows}\n    eta = {r[\"battery\"]: float(r[\"p_loss\"]) for r in bat_rows}\n    init = {r[\"battery\"]: float(r[\"initial\"]) for r in bat_rows}\n\n    T = list(range(len(sol_rows)))\n    solar = [round(float(r[\"yhat\"]), ndig) for r in sol_rows]\n    dem = [float(sch_rows[t][\"sched_demand\"]) + float(bld_rows[t][\"build_demand\"]) for t in T]\n    price = [float(r[\"price\"]) for r in prc_rows]\n\n    fin = {(b, t): f\"flow_in[{b},{t}]\" for b in B for t in T}\n    fout = {(b, t): f\"flow_out[{b},{t}]\" for b in B for t in T}\n    st = {(b, t): f\"state[{b},{t}]\" for b in B for t in T}\n    zw = {(b, t): f\"zwitch[{b},{t}]\" for b in B for t in T}\n    grid = {t: f\"grid[{t}]\" for t in T}\n    gen = {t: f\"gen[{t}]\" for t in T}\n\n    V = [{\"name\": fin[b, t], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for b in B for t in T]\n    V += [{\"name\": fout[b, t], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for b in B for t in T]\n    V += [{\"name\": grid[t], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for t in T]\n    V += [{\"name\": st[b, t], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": cap[b]} for b in B for t in T]\n    V += [{\"name\": gen[t], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for t in T]\n    V += [{\"name\": zw[b, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for b in B for t in T]\n\n    obj = {grid[t]: price[t] for t in T}\n\n    cons = []\n    for t in T:\n        pb = {gen[t]: 1.0, grid[t]: 1.0}\n        sa = {gen[t]: 1.0}\n        for b in B:\n            pb[fout[b, t]] = 1.0\n            pb[fin[b, t]] = -eta[b]\n            sa[fin[b, t]] = 1.0\n            cons.append({\"name\": f\"to_charge[{b},{t}]\", \"coefficients\": {fin[b, t]: 1.0, zw[b, t]: -p_max}, \"sense\": \"<=\", \"rhs\": 0.0})\n            cons.append({\"name\": f\"or_not_to_charge[{b},{t}]\", \"coefficients\": {fout[b, t]: 1.0, zw[b, t]: p_max}, \"sense\": \"<=\", \"rhs\": p_max})\n        cons.append({\"name\": f\"power_balance[{t}]\", \"coefficients\": pb, \"sense\": \"=\", \"rhs\": dem[t]})\n        cons.append({\"name\": f\"solar_avail[{t}]\", \"coefficients\": sa, \"sense\": \"<=\", \"rhs\": solar[t]})\n\n    for b in B:\n        cons.append({\n            \"name\": f\"initial_state[{b}]\",\n            \"coefficients\": {st[b, 0]: 1.0, fin[b, 0]: -eta[b], fout[b, 0]: 1.0},\n            \"sense\": \"=\",\n            \"rhs\": init[b],\n        })\n        for t in T[1:]:\n            cons.append({\n                \"name\": f\"subsequent_states[{b},{t}]\",\n                \"coefficients\": {st[b, t]: 1.0, st[b, t - 1]: -1.0, fin[b, t]: -eta[b], fout[b, t]: 1.0},\n                \"sense\": \"=\",\n                \"rhs\": 0.0,\n            })\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": cons}\n",
+ "description": "A university campus building schedules on-site solar power usage, battery charging and discharging, and grid electricity purchases across chronologically ordered 30-minute intervals over a six-day operating week. In each period `t`, total electricity demand equals scheduled class demand (`sched_demand`) plus baseline building demand (`build_demand`). Available solar generation in period `t` is obtained by rounding the forecast column `yhat` to `solar_round_decimals` decimal places. Grid electricity can be purchased at the period's expected tariff `price` (selling power back to the grid is not allowed).\n\nThe building operates a set of storage batteries, each characterized by a storage capacity (`capacity`), an initial stored-energy level (`initial`), and a charging transfer retention factor (`p_loss`). In every period `t`, each battery `b` has non-negative charging input `flow_in[b,t]`, non-negative discharging output `flow_out[b,t]`, end-of-period stored energy `state[b,t]` bounded between zero and `capacity`, and a binary mode indicator `zwitch[b,t]` preventing simultaneous charging and discharging: `flow_in[b,t] <= max_flow * zwitch[b,t]` and `flow_out[b,t] <= max_flow * (1 - zwitch[b,t])`.\n\nSolar generation in period `t` limits the sum of battery charging inputs and direct solar supply `gen[t]`, so `sum_b flow_in[b,t] + gen[t] <= solar[t]`. Stored energy evolves according to `state[b,0] = initial[b] + p_loss[b] * flow_in[b,0] - flow_out[b,0]` in the first period and `state[b,t] = state[b,t-1] + p_loss[b] * flow_in[b,t] - flow_out[b,t]` in every subsequent period. Period demand must be satisfied via the building power balance `sum_b (flow_out[b,t] - p_loss[b] * flow_in[b,t]) + gen[t] + grid[t] = sched_demand[t] + build_demand[t]`.\n\nChoose battery flows, battery states, charging indicators, direct solar usage, and grid purchases to minimize the total expected cost of grid electricity over the horizon.\n\nAvailable input files (paths relative to working directory):\n- data/batteries.csv — battery specifications. Columns: battery, capacity, p_loss, initial.\n- data/pred_solar_values.csv — chronological solar forecast rows. Columns: trend, yhat_lower, yhat_upper, trend_lower, trend_upper, additive_terms, additive_terms_lower, additive_terms_upper, daily, daily_lower, daily_upper, multiplicative_terms, multiplicative_terms_lower, multiplicative_terms_upper, weekly, weekly_lower, weekly_upper, yhat.\n- data/schedule_demand.csv — chronological course electricity demand. Columns: start_timestamp, sched_demand.\n- data/building_demand.csv — chronological base building electricity demand. Columns: weekday, time, build_demand.\n- data/expected_price.csv — chronological electricity tariffs (uses `price`). Columns: weekday, time, price, price2.\n- data/parameters.csv — scalar parameters (parameter, value): max_flow, solar_round_decimals.\n",
+ "mathematical_model": "Sets\n- B: storage batteries (data/batteries.csv: battery)\n- T = {0, …, |T| − 1}: ordered 30-minute time periods aligned across the time-series files (data/pred_solar_values.csv rows)\n\nParameters\n- c_b: maximum energy storage capacity of battery b ∈ B (data/batteries.csv: capacity)\n- p_b: charging retention proportion of battery b ∈ B (data/batteries.csv: p_loss)\n- q_b: initial stored energy of battery b ∈ B (data/batteries.csv: initial)\n- F_{max}: per-period charge/discharge rate cap (data/parameters.csv: max_flow)\n- r_d: rounding precision for solar forecast (data/parameters.csv: solar_round_decimals)\n- solar_t = round(yhat_t, r_d): available solar energy in period t ∈ T (data/pred_solar_values.csv: yhat)\n- d_t = sched\\_demand_t + build\\_demand_t: total building and class demand in period t ∈ T (data/schedule_demand.csv: sched_demand; data/building_demand.csv: build_demand)\n- π_t: expected grid electricity price in period t ∈ T (data/expected_price.csv: price)\n\nVariables\n- f_{b,t}^{in} ≥ 0, continuous: energy flow into battery b in period t, ∀ b ∈ B, t ∈ T\n- f_{b,t}^{out} ≥ 0, continuous: energy discharged from battery b in period t, ∀ b ∈ B, t ∈ T\n- 0 ≤ s_{b,t} ≤ c_b, continuous: stored energy state of battery b at end of period t, ∀ b ∈ B, t ∈ T\n- z_{b,t} ∈ {0, 1}, binary: charge/discharge switch for battery b in period t, ∀ b ∈ B, t ∈ T\n- gen_t ≥ 0, continuous: solar energy used directly in period t, ∀ t ∈ T\n- grid_t ≥ 0, continuous: electricity purchased from the grid in period t, ∀ t ∈ T\n\nObjective\n- min Σ_{t∈T} π_t · grid_t\n\nConstraints\n- Building power balance: Σ_{b∈B} (f_{b,t}^{out} − p_b · f_{b,t}^{in}) + gen_t + grid_t = d_t, ∀ t ∈ T\n- Initial battery state: s_{b,0} − p_b · f_{b,0}^{in} + f_{b,0}^{out} = q_b, ∀ b ∈ B\n- Subsequent battery states: s_{b,t} − s_{b,t−1} − p_b · f_{b,t}^{in} + f_{b,t}^{out} = 0, ∀ b ∈ B, t ∈ T ∖ {0}\n- Solar availability cap: Σ_{b∈B} f_{b,t}^{in} + gen_t ≤ solar_t, ∀ t ∈ T\n- Non-simultaneous charge/discharge limits: f_{b,t}^{in} − F_{max} · z_{b,t} ≤ 0 and f_{b,t}^{out} + F_{max} · z_{b,t} ≤ F_{max}, ∀ b ∈ B, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1800,
+    "num_constraints": 1440,
+    "num_integer": 360
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 601.9761240990513,
+    "elapsed_seconds": 0.19,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 601.9761240990513,
+    "original": 601.976124099051,
+    "abs_diff": 2.2737367544323206e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 935,
+    "model": 915,
+    "code": 1449,
+    "total": 3299
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/batteries.csv": "7b860d8c528122f4c5cfe64ecf590f04d8ae15f7d39d4e87c2011bcf484ac354",
+   "data/building_demand.csv": "d66ba96928bc871d3b8648d7274e52e68aea19609b677241f5d08511e3594d5e",
+   "data/expected_price.csv": "28d5a879dd9b0326d706468b1a41b6110dda298cffc31413daaf7dee8d0cf285",
+   "data/parameters.csv": "ec10893bc66fccbc8258021cb3bf57e582fc127114c5b8681467c0e709e7c630",
+   "data/pred_solar_values.csv": "67cf7f1c3dbce57f0aedd932fdce69d0b6ad984c73aa16a488064af05e1f8b79",
+   "data/schedule_demand.csv": "18c121f07dc27913c03a0628c5a8a5594a6555570360e211582e6dff8f185209"
+  }
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "case_id": "gurobi_examples-cell_tower_coverage",
+ "source_dataset": "gurobi_examples",
+ "source_id": "cell_tower_coverage/cell_tower.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/cell_tower_coverage",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run as-is",
+  "objective": 7051.0,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "R: city regions with known population\nS: candidate cell tower sites\nE: site-region coverage pairs (tower range)",
+  "parameters": "p_j: population of region j\nc_i: cost of building a tower at site i\nB: total construction budget",
+  "variables": "build_i binary: build a tower at site i\ncovered_j binary: region j receives signal",
+  "objective": "maximize the total population of covered regions",
+  "constraints": "a region can be marked covered only if at least one built tower reaches it\ntotal tower building cost within budget"
+ },
+ "tags": [
+  "maximal covering location",
+  "facility location",
+  "budget constraint",
+  "binary",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "glass-sc",
+   "iis-glass-cov",
+   "iis-hc-cov",
+   "fast0507"
+  ],
+  "verdict": "clear",
+  "note": "budgeted maximal covering location; set-covering mechanism similar to covering families but 6 sites / 9 regions toy instance, not their origin"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    regions = read_csv(\"data/regions.csv\")\n    sites = read_csv(\"data/sites.csv\")\n    cover_rows = read_csv(\"data/coverage.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    budget = params[\"budget\"]\n    R = [r[\"region\"] for r in regions]\n    S = [r[\"site\"] for r in sites]\n    pop = {r[\"region\"]: float(r[\"population\"]) for r in regions}\n    cost = {r[\"site\"]: float(r[\"build_cost\"]) for r in sites}\n    covers = {j: [] for j in R}\n    for r in cover_rows:\n        covers[r[\"region\"]].append(r[\"site\"])\n\n    variables = [{\"name\": f\"build[{i}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in S]\n    variables += [{\"name\": f\"covered[{j}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in R]\n    objective = {\"sense\": \"max\", \"coefficients\": {f\"covered[{j}]\": pop[j] for j in R}, \"constant\": 0}\n    constraints = []\n    for j in R:\n        coef = {f\"build[{i}]\": 1 for i in covers[j]}\n        coef[f\"covered[{j}]\"] = -1\n        constraints.append({\"name\": f\"cover[{j}]\", \"coefficients\": coef, \"sense\": \">=\", \"rhs\": 0})\n    constraints.append({\"name\": \"budget\", \"coefficients\": {f\"build[{i}]\": cost[i] for i in S}, \"sense\": \"<=\", \"rhs\": budget})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A telecom company wants to build cell towers to provide signal coverage to the inhabitants of a city. The city has been split into regions, each with a known population. A number of candidate sites for towers have been identified; each site has a building cost, and a tower built there would provide signal to a known set of regions (its range is fixed). A region counts as covered if at least one tower that reaches it is built. The total building cost of the chosen towers may not exceed the available budget, which is expressed in the same monetary unit as the site costs.\n\nDecide at which candidate sites to build towers so as to maximize the total population living in covered regions.\n\nAvailable input files (paths relative to working directory):\n- data/regions.csv — one row per region. Columns: region, population.\n- data/sites.csv — one row per candidate tower site. Columns: site, build_cost.\n- data/coverage.csv — one row per (site, region) pair such that a tower at the site covers the region. Columns: site, region.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains budget.\n",
+ "mathematical_model": "Sets\n- R: regions (regions.csv: region)\n- S: candidate tower sites (sites.csv: site)\n- E ⊆ S × R: site i covers region j (coverage.csv: site, region); S_j = {i : (i,j) ∈ E}\n\nParameters\n- p_j: population of region j (regions.csv: population)\n- c_i: cost of building a tower at site i (sites.csv: build_cost)\n- B: budget (parameters.csv: budget)\n\nVariables\n- build_i ∈ {0,1}: 1 if a tower is built at site i, ∀ i ∈ S\n- covered_j ∈ {0,1}: 1 if region j is covered, ∀ j ∈ R\n\nObjective\n- max Σ_{j∈R} p_j · covered_j\n\nConstraints\n- Coverage: Σ_{i∈S_j} build_i ≥ covered_j, ∀ j ∈ R\n- Budget: Σ_{i∈S} c_i · build_i ≤ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 15,
+    "num_constraints": 10,
+    "num_integer": 15
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 7051.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 7051.0,
+    "original": 7051.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 284,
+    "model": 260,
+    "code": 560,
+    "total": 1104
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/coverage.csv": "3c37a6bc2d6880b09d5ba0834c4ac610250550cd0505b9beeba4acef94f12877",
+   "data/parameters.csv": "6a12cbe339dd3da357746239936139a514c6c2424e0fbebb40757935c424ef96",
+   "data/regions.csv": "47502bc5c3b2fa8ad5a6b6f7c737330e132dbc486cfa6c96f303230e6e02d847",
+   "data/sites.csv": "3341d5a9047f5fe329d697a8b0efc3dcb29018c15e8e3ec9113277513f469915"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

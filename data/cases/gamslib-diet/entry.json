@@ -1,0 +1,88 @@
+{
+ "case_id": "gamslib-diet",
+ "source_dataset": "gamslib",
+ "source_id": "diet (SEQ=7)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_diet.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig, Linear Programming and Extensions (1963), Chapter 27.1 (Stigler 1945)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model 'diet' (defining objective variable cost substituted out).",
+  "objective": 0.10866227820675685,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "F: candidate staple foods\nN: essential daily nutrients",
+  "parameters": "b_n: required minimum daily allowance of nutrient n\na_{f,n}: nutrient n supplied per dollar spent on food f",
+  "variables": "x_f >= 0 continuous: daily expenditure in dollars on food f",
+  "objective": "minimize total daily food bill sum_f x_f",
+  "constraints": "minimum daily nutritional intake sum_f a_{f,n} x_f >= b_n for each nutrient n"
+ },
+ "tags": [
+  "diet problem",
+  "Stigler diet",
+  "blending",
+  "covering",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic Stigler (1945) / Dantzig (1963) 20-food, 9-nutrient minimum-cost diet LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    food_rows = read_csv(\"data/foods.csv\")\n    nut_rows = read_csv(\"data/nutrients.csv\")\n    val_rows = read_csv(\"data/nutrition_values.csv\")\n\n    F = [r[\"food\"] for r in food_rows]\n    N = [r[\"nutrient\"] for r in nut_rows]\n    b = {r[\"nutrient\"]: float(r[\"min_allowance\"]) for r in nut_rows}\n    a = {(r[\"food\"], r[\"nutrient\"]): float(r[\"value_per_dollar\"]) for r in val_rows}\n\n    x = {f: f\"x[{f}]\" for f in F}\n\n    variables = [{\"name\": x[f], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for f in F]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[f]: 1.0 for f in F}, \"constant\": 0}\n\n    constraints = []\n    for n in N:\n        constraints.append({\n            \"name\": f\"nb[{n}]\",\n            \"coefficients\": {x[f]: a[f, n] for f in F if (f, n) in a},\n            \"sense\": \">=\",\n            \"rhs\": b[n],\n        })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A nutrition planner wishes to construct a daily food budget for a moderately active adult by choosing how many dollars per day to spend on each available staple food item. Each dollar spent on a food item supplies known quantities of various essential nutrients (food–nutrient pairs absent from the nutrition table contribute zero of that nutrient).\n\nFor every tracked nutrient, the total daily nutrient intake summed across all purchased foods must be at least the required minimum daily allowance for that nutrient. Daily dollar expenditures on each food item are nonnegative continuous decisions.\n\nDetermine the daily expenditure (in dollars) on each food item that meets all minimum daily nutrient allowances at minimum total daily food cost.\n\nAvailable input files (paths relative to working directory):\n- data/foods.csv — candidate food items. Columns: food.\n- data/nutrients.csv — tracked nutrients, measurement units, and required minimum daily allowances. Columns: nutrient, unit, min_allowance.\n- data/nutrition_values.csv — nonzero nutritive content yielded per dollar spent on a food item. Columns: food, nutrient, value_per_dollar.\n",
+ "mathematical_model": "Sets\n- F: candidate food items (data/foods.csv: food)\n- N: tracked nutrients (data/nutrients.csv: nutrient)\n\nParameters\n- b_n: required minimum daily allowance of nutrient n (nutrients.csv: min_allowance)\n- a_{f,n}: quantity of nutrient n provided per dollar spent on food f, equal to 0 for pairs omitted from the table (nutrition_values.csv: value_per_dollar)\n\nVariables\n- x_f ≥ 0, continuous: daily expenditure in dollars on food f, ∀ f ∈ F\n\nObjective\n- min Σ_{f∈F} x_f\n\nConstraints\n- Daily nutrient requirement: Σ_{f∈F} a_{f,n} · x_f ≥ b_n, ∀ n ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 20,
+    "num_constraints": 9,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.10866227820675683,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.10866227820675683,
+    "original": 0.10866227820675685,
+    "abs_diff": 1.3877787807814457e-17
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 273,
+    "model": 206,
+    "code": 393,
+    "total": 872
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/foods.csv": "2f4122bf6403c62fa997f2b43b0781f39490adc8f2b2d1cd65ec726c1c2f84b2",
+   "data/nutrients.csv": "349f79fc5a186ce9bb7f58fa14cf0d03f4903515001392110dc44d42a95fe083",
+   "data/nutrition_values.csv": "130333735f1e498a74f4912993e63755d72b48a74fc24bc96fc8bfd6508259fc"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

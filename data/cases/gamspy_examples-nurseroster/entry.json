@@ -1,0 +1,96 @@
+{
+ "case_id": "gamspy_examples-nurseroster",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/nurseroster/nurseroster.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/nurseroster/nurseroster.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license), relative_optimality_gap=0.0; MIP model roster. Boolean helper operators (logical_or, logical_eqv, logical_not, logical_and, logical_imp) are represented by their exact static linear binary constraints on weekend, incomplete-weekend, night-before-free-weekend, senior-presence, and unsupervised-junior indicators.",
+  "objective": 240.0,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: ward nurses partitioned into senior subset N_S and junior subset N_J\nW: planning weeks\nD: days of the week (including fri, sat, sun)\nS: daily shifts (early, late, night)",
+  "parameters": "dem_{d,s}: required nurses on day d in shift s\nd_min, d_max: minimum and maximum total working days per nurse\nw_max: maximum working weekends per nurse\nc_inc, c_night, c_unsup: penalty weights for an incomplete weekend, a Friday night shift before a free weekend, and an unsupervised junior shift",
+  "variables": "x_{n,w,d,s} binary: 1 if nurse n works shift s on day d of week w\ny_{n,w,d} binary: 1 if nurse n works on day d of week w\nu_{n,w} binary: 1 if nurse n works at least one day of weekend w\nq_{n,w} binary: 1 if nurse n works exactly one day of weekend w (incomplete weekend)\nf_{n,w} binary: 1 if nurse n works Friday night in week w and has a free weekend\nz_{w,d,s} binary: 1 if at least one senior nurse works shift (w,d,s)\nv_{j,w,d,s} binary: 1 if junior nurse j works shift (w,d,s) with no senior nurse on duty",
+  "objective": "minimize total soft-rule violation cost c_inc * sum_{n,w} q_{n,w} + c_night * sum_{n,w} f_{n,w} + c_unsup * sum_{j in N_J, w, d, s} v_{j,w,d,s}",
+  "constraints": "shift staffing: sum_{n in N} x_{n,w,d,s} >= dem_{d,s} for all w, d, s\nsingle daily shift link: y_{n,w,d} = sum_{s in S} x_{n,w,d,s} for all n, w, d\ntotal working day bounds: d_min <= sum_{w,d} y_{n,w,d} <= d_max for all n\nworking weekend OR equivalence on (y_{n,w,sat}, y_{n,w,sun}) and weekend cap sum_{w in W} u_{n,w} <= w_max for all n\nincomplete weekend XOR linearization linking q_{n,w} to y_{n,w,sat} and y_{n,w,sun} for all n, w\nFriday night before free weekend AND linearization linking f_{n,w} to x_{n,w,fri,night} and 1 - u_{n,w} for all n, w\nsenior presence OR linearization linking z_{w,d,s} to {x_{n,w,d,s} : n in N_S} and unsupervised junior shift AND linearization linking v_{j,w,d,s} to x_{j,w,d,s} and 1 - z_{w,d,s}"
+ },
+ "tags": [
+  "nurse rostering",
+  "workforce scheduling",
+  "logical constraints",
+  "weekend rules",
+  "supervision constraints",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "shiftreg1-4",
+   "shiftreg5-1",
+   "csched007"
+  ],
+  "verdict": "clear",
+  "note": "7-nurse 2-week ward rostering logical-formulation tutorial inspired by INRC-2010 rules (Haspeslagh et al. 2014); shares shift-scheduling domain only and is not the origin of any MIPLIB-NL family"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "status": "admitted",
+ "code": "def build_model():\n    nurses = read_csv_rows(\"data/nurses.csv\")[1:]\n    W = [r[0] for r in read_csv_rows(\"data/weeks.csv\")[1:]]\n    D = [r[0] for r in read_csv_rows(\"data/days.csv\")[1:]]\n    S = [r[0] for r in read_csv_rows(\"data/shifts.csv\")[1:]]\n    dem = {(d, s): float(v) for d, s, v in read_csv_rows(\"data/demand.csv\")[1:]}\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n\n    N = [n for n, _ in nurses]\n    NS = [n for n, r in nurses if r == \"senior\"]\n    NJ = [n for n, r in nurses if r == \"junior\"]\n\n    keys = (\n        [(\"x\", n, w, d, s) for n in N for w in W for d in D for s in S]\n        + [(\"y\", n, w, d) for n in N for w in W for d in D]\n        + [(\"u\", n, w) for n in N for w in W]\n        + [(\"q\", n, w) for n in N for w in W]\n        + [(\"f\", n, w) for n in N for w in W]\n        + [(\"z\", w, d, s) for w in W for d in D for s in S]\n        + [(\"v\", j, w, d, s) for j in NJ for w in W for d in D for s in S]\n    )\n    VN = {k: str(k) for k in keys}\n    variables = [{\"name\": VN[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in keys]\n\n    obj = {}\n    for n in N:\n        for w in W:\n            obj[VN[\"q\", n, w]] = par[\"cost_incomplete\"]\n            obj[VN[\"f\", n, w]] = par[\"cost_night\"]\n    for j in NJ:\n        for w in W:\n            for d in D:\n                for s in S:\n                    obj[VN[\"v\", j, w, d, s]] = par[\"cost_unsupervised\"]\n\n    rows = []\n    for w in W:\n        for d in D:\n            for s in S:\n                rows.append(({VN[\"x\", n, w, d, s]: 1 for n in N}, \">=\", dem[d, s]))\n                for n in NS:\n                    rows.append(({VN[\"z\", w, d, s]: 1, VN[\"x\", n, w, d, s]: -1}, \">=\", 0))\n                co_or = {VN[\"z\", w, d, s]: 1}\n                for n in NS:\n                    co_or[VN[\"x\", n, w, d, s]] = -1\n                rows.append((co_or, \"<=\", 0))\n                for j in NJ:\n                    vj, xj, zw = VN[\"v\", j, w, d, s], VN[\"x\", j, w, d, s], VN[\"z\", w, d, s]\n                    rows.append(({vj: 1, xj: -1, zw: 1}, \">=\", 0))\n                    rows.append(({vj: 1, xj: -1}, \"<=\", 0))\n                    rows.append(({vj: 1, zw: 1}, \"<=\", 1))\n\n    for n in N:\n        tot_y = {VN[\"y\", n, w, d]: 1 for w in W for d in D}\n        rows.append((tot_y, \">=\", par[\"min_days\"]))\n        rows.append((tot_y.copy(), \"<=\", par[\"max_days\"]))\n        rows.append(({VN[\"u\", n, w]: 1 for w in W}, \"<=\", par[\"max_weekends\"]))\n        for w in W:\n            for d in D:\n                co_d = {VN[\"y\", n, w, d]: 1}\n                for s in S:\n                    co_d[VN[\"x\", n, w, d, s]] = -1\n                rows.append((co_d, \"=\", 0))\n            un, sat, sun = VN[\"u\", n, w], VN[\"y\", n, w, \"sat\"], VN[\"y\", n, w, \"sun\"]\n            qn, fn, fri_n = VN[\"q\", n, w], VN[\"f\", n, w], VN[\"x\", n, w, \"fri\", \"night\"]\n            rows.append(({un: 1, sat: -1}, \">=\", 0))\n            rows.append(({un: 1, sun: -1}, \">=\", 0))\n            rows.append(({un: 1, sat: -1, sun: -1}, \"<=\", 0))\n            rows.append(({qn: 1, sat: -1, sun: 1}, \">=\", 0))\n            rows.append(({qn: 1, sat: 1, sun: -1}, \">=\", 0))\n            rows.append(({qn: 1, sat: -1, sun: -1}, \"<=\", 0))\n            rows.append(({qn: 1, sat: 1, sun: 1}, \"<=\", 2))\n            rows.append(({fn: 1, fri_n: -1, un: 1}, \">=\", 0))\n            rows.append(({fn: 1, fri_n: -1}, \"<=\", 0))\n            rows.append(({fn: 1, un: 1}, \"<=\", 1))\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A hospital ward schedules its senior and junior nurses across daily shifts over a multi-week planning horizon to meet staffing requirements while minimizing soft-rule violation penalties.\n\nEvery shift on every day of every week must be staffed by at least the required number of nurses for that day-of-week and shift type. A nurse may work at most one shift per day, and each nurse's total working days across the entire horizon must lie between the minimum and maximum allowed working days. A nurse is considered to work a weekend in a given week if and only if the nurse works on Saturday (`sat`), Sunday (`sun`), or both in that week; each nurse may work at most the maximum allowed number of weekends across the horizon.\n\nThree soft roster quality rules may be violated at per-occurrence penalty costs:\n1. Complete weekends: in each week, a nurse should work either both weekend days (`sat` and `sun`) or neither; working exactly one of the two weekend days incurs the incomplete-weekend penalty cost.\n2. No night shift before a free weekend: if a nurse works the `night` shift on Friday (`fri`) in a week where the nurse does not work that weekend (neither `sat` nor `sun`), the night-before-free-weekend penalty cost is incurred.\n3. Senior supervision: whenever a junior nurse works a shift on a given week and day, at least one senior nurse should also be assigned to that same shift; each junior shift worked without any senior nurse on duty incurs the unsupervised-shift penalty cost.\n\nDetermine the binary nurse-to-shift roster minimizing total soft-constraint penalty cost.\n\nAvailable input files:\n- data/nurses.csv — ward nurses and seniority classification. Columns: nurse, role (`senior` or `junior`).\n- data/weeks.csv — planning weeks. Columns: week.\n- data/days.csv — days of the week. Columns: day.\n- data/shifts.csv — daily shift types. Columns: shift.\n- data/demand.csv — staffing requirements by day of week and shift. Columns: day, shift, required_nurses.\n- data/parameters.csv — scalar bounds and penalty weights. Columns: parameter, value (min_days, max_days, max_weekends, cost_incomplete, cost_night, cost_unsupervised).\n",
+ "mathematical_model": "Sets\n- N: nurses (data/nurses.csv: nurse), partitioned into N_S (role = `senior`) and N_J (role = `junior`)\n- W: weeks (data/weeks.csv: week)\n- D: days of the week (data/days.csv: day), including `fri`, `sat`, `sun`\n- S: daily shifts (data/shifts.csv: shift), including `night`\n\nParameters\n- dem_{d,s}: required nurses on day d in shift s (data/demand.csv: required_nurses)\n- d_min, d_max: minimum and maximum working days per nurse (data/parameters.csv: min_days, max_days)\n- w_max: maximum working weekends per nurse (data/parameters.csv: max_weekends)\n- c_inc, c_night, c_unsup: penalty weights for incomplete weekend, Friday night before free weekend, and unsupervised junior shift (data/parameters.csv: cost_incomplete, cost_night, cost_unsupervised)\n\nVariables\n- x_{n,w,d,s} ∈ {0,1}: 1 if nurse n works shift s on day d of week w, ∀ n ∈ N, w ∈ W, d ∈ D, s ∈ S\n- y_{n,w,d} ∈ {0,1}: 1 if nurse n works any shift on day d of week w, ∀ n ∈ N, w ∈ W, d ∈ D\n- u_{n,w} ∈ {0,1}: 1 if nurse n works on `sat` or `sun` in week w, ∀ n ∈ N, w ∈ W\n- q_{n,w} ∈ {0,1}: 1 if nurse n works an incomplete weekend (`sat` XOR `sun`) in week w, ∀ n ∈ N, w ∈ W\n- f_{n,w} ∈ {0,1}: 1 if nurse n works Friday `night` before a free weekend in week w, ∀ n ∈ N, w ∈ W\n- z_{w,d,s} ∈ {0,1}: 1 if at least one senior nurse works shift (w,d,s), ∀ w ∈ W, d ∈ D, s ∈ S\n- v_{j,w,d,s} ∈ {0,1}: 1 if junior nurse j works shift (w,d,s) with no senior on duty, ∀ j ∈ N_J, w ∈ W, d ∈ D, s ∈ S\n\nObjective\n- min c_inc Σ_{n∈N} Σ_{w∈W} q_{n,w} + c_night Σ_{n∈N} Σ_{w∈W} f_{n,w} + c_unsup Σ_{j∈N_J} Σ_{w∈W} Σ_{d∈D} Σ_{s∈S} v_{j,w,d,s}\n\nConstraints\n- Shift coverage: Σ_{n∈N} x_{n,w,d,s} ≥ dem_{d,s}, ∀ w ∈ W, d ∈ D, s ∈ S\n- Daily shift link: y_{n,w,d} = Σ_{s∈S} x_{n,w,d,s}, ∀ n ∈ N, w ∈ W, d ∈ D\n- Working day limits: d_min ≤ Σ_{w∈W} Σ_{d∈D} y_{n,w,d} ≤ d_max, ∀ n ∈ N\n- Working weekend equivalence and cap: u_{n,w} ≥ y_{n,w,sat}, u_{n,w} ≥ y_{n,w,sun}, u_{n,w} ≤ y_{n,w,sat} + y_{n,w,sun} (∀ n ∈ N, w ∈ W); Σ_{w∈W} u_{n,w} ≤ w_max (∀ n ∈ N)\n- Incomplete weekend (XOR): q_{n,w} ≥ y_{n,w,sat} − y_{n,w,sun}, q_{n,w} ≥ y_{n,w,sun} − y_{n,w,sat}, q_{n,w} ≤ y_{n,w,sat} + y_{n,w,sun}, q_{n,w} ≤ 2 − y_{n,w,sat} − y_{n,w,sun}, ∀ n ∈ N, w ∈ W\n- Night before free weekend: f_{n,w} ≥ x_{n,w,fri,night} − u_{n,w}, f_{n,w} ≤ x_{n,w,fri,night}, f_{n,w} ≤ 1 − u_{n,w}, ∀ n ∈ N, w ∈ W\n- Senior presence (OR): z_{w,d,s} ≥ x_{n,w,d,s} (∀ n ∈ N_S), z_{w,d,s} ≤ Σ_{n∈N_S} x_{n,w,d,s}, ∀ w ∈ W, d ∈ D, s ∈ S\n- Unsupervised junior shift: v_{j,w,d,s} ≥ x_{j,w,d,s} − z_{w,d,s}, v_{j,w,d,s} ≤ x_{j,w,d,s}, v_{j,w,d,s} ≤ 1 − z_{w,d,s}, ∀ j ∈ N_J, w ∈ W, d ∈ D, s ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 686,
+    "num_constraints": 1057,
+    "num_integer": 686
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 240.0,
+    "elapsed_seconds": 0.1,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 240.0,
+    "original": 240.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 564,
+    "model": 1421,
+    "code": 1584,
+    "total": 3569
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/days.csv": "05803ba79d2cfd32737615841cfe25ed309292d71875e4397e70cbbbf1fdb5ea",
+   "data/demand.csv": "61ec83cd8759728e21524fa7afb9ab291e76ee8db0a6d4c3072acf0fd97015b7",
+   "data/nurses.csv": "e51dce7eb7241cc51e11f53de651caa3df9ae9b6f6eaaee79fd57430a66c39a5",
+   "data/parameters.csv": "59740abdca45f7a582691ecd0ba2986a0697aa7cb8ac44143efc99010bd5aa14",
+   "data/shifts.csv": "b817dabd418ce97555f529edf81a4f649c6901231e599c712153c4846f8bf1c7",
+   "data/weeks.csv": "07b7894057b43f4b09c7c3dab7f66ef569de05587bb91b5ab5bfda3d8467db2d"
+  }
+ }
+}

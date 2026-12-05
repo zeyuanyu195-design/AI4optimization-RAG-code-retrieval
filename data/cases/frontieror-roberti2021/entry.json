@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-roberti2021",
+ "source_dataset": "FrontierOR",
+ "source_id": "roberti2021",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/roberti2021",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 93.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N = {1..n}: customers; V = {0} U N U {0'}: vertices with depot origin 0 and depot destination 0' = n + 1\nA = {(0,j) : j in N} U {(i,j) : i != j in N} U {(i,0') : i in N}: directed routing arcs",
+  "parameters": "t^T_{i,j}, t^D_{i,j}: truck and drone travel times on arc (i,j) in A\nM = sum_{u,v} truck_travel_times[u][v]: big-M time-propagation upper bound",
+  "variables": "x^T_{i,j}, x^D_{i,j} in {0,1}: binary arc traversal indicators for the truck and drone on (i,j) in A\ny^T_i, y^D_i, y^C_i in {0,1}: binary indicators that customer i in N is served by truck only, drone only, or combined visit\na_i >= 0: continuous synchronized arrival time at node i in V",
+  "objective": "minimize a_{0'}: synchronized tour completion time when both truck and drone have returned to the depot",
+  "constraints": "sum_{(i,j) in A} x^T_{i,j} = sum_{(j,i) in A} x^T_{j,i} = y^T_i + y^C_i for all i in N, with sum_{j in N} x^T_{0,j} = sum_{i in N} x^T_{i,0'} = 1: truck tour conservation and mode linking\nsum_{(i,j) in A} x^D_{i,j} = sum_{(j,i) in A} x^D_{j,i} = y^D_i + y^C_i for all i in N, with sum_{j in N} x^D_{0,j} = sum_{i in N} x^D_{i,0'} = 1: drone tour conservation and mode linking\ny^T_i + y^D_i + y^C_i = 1 for all i in N: single service mode per customer\na_0 = 0, a_i + t^T_{i,j} <= a_j + M*(1 - x^T_{i,j}), and a_i + t^D_{i,j} <= a_j + M*(1 - x^D_{i,j}) for all (i,j) in A: truck/drone arrival synchronization and subtour elimination\nx^D_{i,j} + x^D_{j,i} <= y^C_i + y^C_j for all i < j in N and x^D_{0,i} + x^D_{i,0'} <= 1 for all i in N: single-customer airborne drone sortie and depot-loop limits\nsum_{(i,j) in A} t^T_{i,j} * x^T_{i,j} <= a_{0'} and sum_{(i,j) in A} t^D_{i,j} * x^D_{i,j} <= a_{0'}: total travel-time lower bounds on completion time"
+ },
+ "tags": [
+  "traveling salesman problem with drone",
+  "truck-drone synchronization",
+  "makespan minimization",
+  "routing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Roberti & Ruthmair 2021, Transportation Science)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n, tt, dt = int(d[\"num_customers\"]), d[\"truck_travel_times\"], d[\"drone_travel_times\"]\n    N, dest = list(range(1, n + 1)), n + 1\n    V = [0] + N + [dest]\n    A = [(0, j) for j in N] + [(i, j) for i in N for j in N if i != j] + [(i, dest) for i in N]\n    tT = {(i, j): float(tt[0 if i == dest else i][0 if j == dest else j]) for i, j in A}\n    tD = {(i, j): float(dt[0 if i == dest else i][0 if j == dest else j]) for i, j in A}\n    M = float(sum(tt[i][j] for i in range(n + 1) for j in range(n + 1)))\n    xT = {(i, j): f\"xT_{i}_{j}\" for i, j in A}\n    xD = {(i, j): f\"xD_{i}_{j}\" for i, j in A}\n    yT, yD, yC = {i: f\"yT_{i}\" for i in N}, {i: f\"yD_{i}\" for i in N}, {i: f\"yC_{i}\" for i in N}\n    a = {i: f\"a_{i}\" for i in V}\n    vars_list = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*xT.values(), *xD.values(), *yT.values(), *yD.values(), *yC.values())]\n    vars_list += [{\"name\": a[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in V]\n    rows = []\n    for i in N:\n        oa = [(u, v) for u, v in A if u == i]\n        ia = [(u, v) for u, v in A if v == i]\n        rows.append(({**{xT[u, v]: 1 for u, v in oa}, **{xT[u, v]: -1 for u, v in ia}}, \"=\", 0))\n        rows.append(({**{xT[u, v]: 1 for u, v in oa}, yT[i]: -1, yC[i]: -1}, \"=\", 0))\n        rows.append(({**{xD[u, v]: 1 for u, v in oa}, **{xD[u, v]: -1 for u, v in ia}}, \"=\", 0))\n        rows.append(({**{xD[u, v]: 1 for u, v in oa}, yD[i]: -1, yC[i]: -1}, \"=\", 0))\n        rows.append(({yT[i]: 1, yD[i]: 1, yC[i]: 1}, \"=\", 1))\n        rows.append(({xD[0, i]: 1, xD[i, dest]: 1}, \"<=\", 1))\n    rows.append(({xT[0, j]: 1 for j in N}, \"=\", 1))\n    rows.append(({xT[i, dest]: 1 for i in N}, \"=\", 1))\n    rows.append(({xD[0, j]: 1 for j in N}, \"=\", 1))\n    rows.append(({xD[i, dest]: 1 for i in N}, \"=\", 1))\n    for i, j in A:\n        rows.append(({a[i]: 1, a[j]: -1, xT[i, j]: M}, \"<=\", M - tT[i, j]))\n        rows.append(({a[i]: 1, a[j]: -1, xD[i, j]: M}, \"<=\", M - tD[i, j]))\n    for i in N:\n        for j in N:\n            if i < j:\n                rows.append(({xD[i, j]: 1, xD[j, i]: 1, yC[i]: -1, yC[j]: -1}, \"<=\", 0))\n    rows.append(({a[0]: 1}, \"=\", 0))\n    rows.append(({**{xT[i, j]: tT[i, j] for i, j in A if tT[i, j]}, a[dest]: -1}, \"<=\", 0))\n    rows.append(({**{xD[i, j]: tD[i, j] for i, j in A if tD[i, j]}, a[dest]: -1}, \"<=\", 0))\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {a[dest]: 1.0}, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A single truck equipped with a single drone starts at a depot and serves `num_customers` customers (`N = {1, ..., n}`, `n >= 2`) before both vehicles return to the depot. The network is modeled with depot origin node `0`, customer nodes `1, ..., n`, and depot destination node `0'` (`n + 1`), with directed arcs from `0` to every customer, between every ordered pair of distinct customers, and from every customer to `0'` (no direct `(0, 0')` arc). Arc travel times for the truck and drone are given by `truck_travel_times` and `drone_travel_times` (with `0'` sharing depot row/column `0`).\n\nEvery customer is partitioned into exactly one of three service modes: truck-only, drone-only, or combined (visited by both vehicles, synchronizing before departing). Both the truck and the drone depart from `0` once, conserve flow at every customer node, and enter `0'` once; the truck visits truck-only and combined customers, while the drone visits drone-only and combined customers (whether carried aboard the truck or flying independently). Node arrival times start at zero at `0` and propagate along every traversed truck or drone arc by at least the corresponding travel time, synchronizing at combined customers and preventing subtours. Each airborne drone sortie can serve at most one drone-only customer between launch and rendezvous: for any two distinct customers, the number of drone arcs between them cannot exceed the number of those two customers that are combined, and the drone cannot fly `0 -> i -> 0'` alone.\n\nDetermine customer service modes, truck and drone routes, and node arrival times to minimize the completion time `a_{0'}` at the depot destination.\n\nAvailable input files:\n- data/instance.json: `num_customers`, `nodes` (list of `{id, label, x, y}` for depot `0` and customers `1..n`), `(n + 1) x (n + 1)` `truck_travel_times`, and `(n + 1) x (n + 1)` `drone_travel_times`.\n",
+ "mathematical_model": "Sets\n- N = {1, ..., n}: customers (instance.json: num_customers, nodes[].id)\n- V = {0} U N U {0'}: vertex set with depot origin 0 and depot destination 0' = n + 1\n- A = {(0, j) : j in N} U {(i, j) : i, j in N, i != j} U {(i, 0') : i in N}: directed arcs\n\nParameters (from data/instance.json)\n- m(i): matrix index mapping 0' -> 0 and i -> i for i in {0} U N\n- t^T_{ij}, t^D_{ij}: truck and drone travel times on arc (i, j) in A (truck_travel_times[m(i)][m(j)], drone_travel_times[m(i)][m(j)])\n- M = sum_{u=0..n} sum_{v=0..n} truck_travel_times[u][v]: big-M upper bound on tour completion time\n\nVariables\n- x^T_{ij}, x^D_{ij} in {0, 1}: 1 if the truck or drone traverses arc (i, j) in A\n- y^T_i, y^D_i, y^C_i in {0, 1}: 1 if customer i in N is truck-only, drone-only, or combined\n- a_i >= 0, continuous: synchronized arrival time at node i in V\n\nObjective\n- Minimize depot destination completion time:\n  min a_{0'}\n\nConstraints\n- Truck routing and linking: sum_{(i,j) in A} x^T_{ij} - sum_{(j,i) in A} x^T_{ji} = 0 and sum_{(i,j) in A} x^T_{ij} - y^T_i - y^C_i = 0 for all i in N; sum_{j in N} x^T_{0j} = 1; sum_{i in N} x^T_{i0'} = 1\n- Drone routing and linking: sum_{(i,j) in A} x^D_{ij} - sum_{(j,i) in A} x^D_{ji} = 0 and sum_{(i,j) in A} x^D_{ij} - y^D_i - y^C_i = 0 for all i in N; sum_{j in N} x^D_{0j} = 1; sum_{i in N} x^D_{i0'} = 1\n- Customer mode partition: y^T_i + y^D_i + y^C_i = 1, for all i in N\n- Arrival time propagation: a_i - a_j + M * x^T_{ij} <= M - t^T_{ij} and a_i - a_j + M * x^D_{ij} <= M - t^D_{ij}, for all (i, j) in A; a_0 = 0\n- Single-customer drone sortie and depot-loop restrictions: x^D_{ij} + x^D_{ji} - y^C_i - y^C_j <= 0 for all i, j in N (i < j), and x^D_{0i} + x^D_{i0'} <= 1 for all i in N\n- Makespan valid inequalities: sum_{(i,j) in A} t^T_{ij} * x^T_{ij} - a_{0'} <= 0 and sum_{(i,j) in A} t^D_{ij} * x^D_{ij} - a_{0'} <= 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 82,
+    "num_constraints": 107,
+    "num_integer": 75
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 93.0,
+    "elapsed_seconds": 0.15,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 93.0,
+    "original": 93.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 546,
+    "model": 921,
+    "code": 1383,
+    "total": 2850
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "86e088af55484d6172ae32db44d245624be0243025a86e7ee3f09cdbdccbda4a"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

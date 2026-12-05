@@ -1,0 +1,93 @@
+{
+ "case_id": "gamspy_examples-rotdk",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/rotdk/rotdk.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/rotdk/rotdk.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "Pyomo + HiGHS independent verification of official GAMS/GAMSPy formulation on exact deterministic GAMS Container instance (default GAMS PRNG state execseed=12345, matching gamslib SEQ=185 matrix/RHS statistics; exceeds GAMS demo license size limit rc=7).",
+  "objective": 1956.1295942782858,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "S: 1000 equally likely demand growth scenarios\nT: 12 ordered planning periods with 1-based ordinal ord(t)\nJ: 10 modular telecommunications capacity expansion component types",
+  "parameters": "c_j: capacity units added per module of component j\np_j: unit installation cost of component j\ndi_{s,t}: period demand increment in scenario s and period t, accumulating to cumulative demand d_{t,s} = sum_{tau: ord(tau) <= ord(t)} di_{s,tau}\ndis_t = beta^{ord(t)-1}: period discount factor from base beta\nw: penalty weight on expected maximum horizon shortage across scenarios",
+  "variables": "x_{j,t} >= 0 integer: expansion modules of component j installed in period t for all j in J, t in T\nz_s >= 0 continuous: horizon-wide maximum capacity shortage in scenario s for all s in S\ncap_t continuous: cumulative installed capacity available in period t for all t in T",
+  "objective": "minimize discounted modular expansion cost plus expected maximum shortage penalty sum_{j in J, t in T} dis_t * p_j * x_{j,t} + (w / |S|) * sum_{s in S} z_s",
+  "constraints": "capbal_t: cap_t - I(ord(t) > 1)*cap_{prev(t)} - sum_{j in J} c_j * x_{j,t} = 0 tracks cumulative installed capacity for all t in T\ndembal_{t,s}: cap_t + z_s >= d_{t,s} bounds peak shortage across all periods for all t in T, s in S"
+ },
+ "tags": [
+  "robust optimization",
+  "stochastic programming",
+  "telecommunications capacity expansion",
+  "time-dependent knapsack",
+  "multi-period planning",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "mik"
+  ],
+  "verdict": "clear",
+  "note": "Laguna (1998) single-location telecommunications capacity expansion MIP under scenario demand uncertainty (ROTDK); mechanism relates to multi-period integer knapsack (mik) but no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    sc, pe, cm, di_rows, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"scenarios\", \"periods\", \"components\", \"demand_increments\", \"parameters\")]\n    S = [s for (s,) in sc]\n    T = [t for (t,) in pe]\n    J, c, p = [], {}, {}\n    for j, cs, cp in cm:\n        J.append(j)\n        c[j], p[j] = float(cs), float(cp)\n    par = {k: float(v) for k, v in pa}\n    di = {(s, t): float(v) for s, t, v in di_rows}\n    dis = {t: par[\"discount_base\"] ** k for k, t in enumerate(T)}\n    w_prob = par[\"shortage_penalty\"] / len(S)\n\n    x = {(j, t): f\"x[{j},{t}]\" for j in J for t in T}\n    z = {s: f\"z[{s}]\" for s in S}\n    cap = {t: f\"cap[{t}]\" for t in T}\n\n    variables = [{\"name\": x[j, t], \"type\": \"integer\", \"lb\": 0.0, \"ub\": None} for j in J for t in T]\n    variables.extend([{\"name\": z[s], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for s in S])\n    variables.extend([{\"name\": cap[t], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for t in T])\n\n    obj = {x[j, t]: dis[t] * p[j] for j in J for t in T}\n    for s in S:\n        obj[z[s]] = w_prob\n\n    constraints = []\n    for k, t in enumerate(T):\n        co = {x[j, t]: -c[j] for j in J}\n        co[cap[t]] = 1.0\n        if k > 0:\n            co[cap[T[k - 1]]] = -1.0\n        constraints.append({\"name\": f\"capbal[{t}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for s in S:\n        acc = 0.0\n        for t in T:\n            acc += di.get((s, t), 0.0)\n            constraints.append({\n                \"name\": f\"dembal[{t},{s}]\",\n                \"coefficients\": {cap[t]: 1.0, z[s]: 1.0},\n                \"sense\": \">=\",\n                \"rhs\": acc,\n            })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A telecommunications planner schedules modular capacity expansions at a single network location across an ordered multi-period horizon under uncertain demand growth represented by equally likely demand scenarios.\n\nModular expansion components of several types are available, where each component type provides a fixed capacity increment per unit installed and incurs a fixed per-unit capital cost. In each period, nonnegative integer numbers of modules of each component type may be installed, and installed capacity is cumulative without retirement: installed capacity in the first period equals the capacity added in that period, and installed capacity in each subsequent period equals the prior period's installed capacity plus the capacity added in the current period. Capital expenditure incurred in ordered period k (with 1-based ordinal 1, 2, …) is discounted by raising a constant per-period discount base to the power k minus 1.\n\nEach scenario specifies a period-by-period demand increment, so cumulative demand in period t under scenario s equals the sum of scenario s's demand increments from the first period up through period t. For every scenario, a single nonnegative maximum capacity shortage variable covers capacity shortfalls across the entire horizon: in every period and scenario, installed capacity in that period plus the scenario's maximum shortage must be at least cumulative demand in that period and scenario.\n\nExpected maximum shortage across equally likely scenarios is penalized by a shortage penalty weight divided by the number of scenarios. Determine the integer modular expansion schedule, cumulative capacities, and scenario maximum shortages that minimize discounted expansion cost plus expected maximum shortage penalty.\n\nAvailable input files:\n- data/scenarios.csv — demand uncertainty scenarios. Columns: scenario.\n- data/periods.csv — ordered planning periods. Columns: period.\n- data/components.csv — modular component types, capacity sizes, and unit purchase costs. Columns: component, capacity_size, capacity_cost.\n- data/demand_increments.csv — period demand increments per scenario. Columns: scenario, period, increment.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (discount_base, shortage_penalty).\n",
+ "mathematical_model": "Sets\n- S: demand scenarios (data/scenarios.csv: scenario)\n- T: ordered planning periods (data/periods.csv: period), with 1-based ordinal ord(t) ∈ {1, …, |T|}\n- J: modular expansion component types (data/components.csv: component)\n\nParameters\n- c_j: capacity size added per unit of component j (data/components.csv: capacity_size)\n- p_j: unit purchase cost of component j (data/components.csv: capacity_cost)\n- di_{s,t}: demand increment in scenario s and period t (data/demand_increments.csv: increment)\n- d_{t,s} = Σ_{τ ∈ T : ord(τ) ≤ ord(t)} di_{s,τ}: cumulative demand in period t under scenario s, ∀ t ∈ T, s ∈ S\n- β: per-period discount base (data/parameters.csv: discount_base)\n- dis_t = β^{ord(t) − 1}: discount factor in period t, ∀ t ∈ T\n- w: shortage penalty weight (data/parameters.csv: shortage_penalty)\n\nVariables\n- x_{j,t} ∈ ℤ_{≥0}, integer: number of modules of component j installed in period t, ∀ j ∈ J, t ∈ T\n- z_s ≥ 0, continuous: maximum capacity shortage over the horizon in scenario s, ∀ s ∈ S\n- cap_t ∈ ℝ, continuous: cumulative installed capacity in period t, ∀ t ∈ T\n\nObjective\n- min Σ_{j∈J} Σ_{t∈T} dis_t · p_j · x_{j,t} + (w / |S|) · Σ_{s∈S} z_s\n\nConstraints\n- Capacity accumulation (capbal): cap_t − I(ord(t) > 1) · cap_{prev(t)} − Σ_{j∈J} c_j · x_{j,t} = 0, ∀ t ∈ T\n- Scenario demand coverage (dembal): cap_t + z_s ≥ d_{t,s}, ∀ t ∈ T, s ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1132,
+    "num_constraints": 12012,
+    "num_integer": 120
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1956.1295942782858,
+    "elapsed_seconds": 33.64,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1956.1295942782858,
+    "original": 1956.1295942782858,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 527,
+    "model": 559,
+    "code": 748,
+    "total": 1834
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/components.csv": "6580a7ba566c83ad6f17ef49b2c912a50de2b2811aa2fafc4c7f24d07113ed4f",
+   "data/demand_increments.csv": "86429b5907c04c2b8caec0433b5c052a15924cb6f010723ac85b975a87f3af37",
+   "data/parameters.csv": "e9d149e0fb335d1e23eba59d3adde3e7d8dc122126a919514ceac36e2d108f9e",
+   "data/periods.csv": "8ee51c48a2d5db179f9db01f3e877a31eacc1ff9fa4644888e9eb2d1620ab57b",
+   "data/scenarios.csv": "10c334dc15062aeb8b25a438126d511fdc7df1f6cdd009a7acdf728df908d248"
+  }
+ }
+}
