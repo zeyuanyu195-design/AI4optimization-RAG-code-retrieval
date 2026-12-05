@@ -1,0 +1,91 @@
+{
+ "case_id": "pyomo_examples-steel4",
+ "source_dataset": "pyomo_examples",
+ "source_id": "examples/pyomo/amplbook2/steel4.py + steel4.dat",
+ "source_url": "https://github.com/Pyomo/pyomo/tree/main/examples/pyomo/amplbook2",
+ "source_revision": "git 16958cd9f6f03fe02b643996333a1b503fcaf3b6",
+ "license": "BSD-3-Clause (Pyomo LICENSE.md, Copyright NTESS/Sandia); problem reference: Fourer, Gay & Kernighan, AMPL: A Modeling Language for Mathematical Programming, 2nd ed., Ch. 1 (steel4)",
+ "original": {
+  "tool": "pyomo + appsi_highs (original/run_original.py); steel4.py uses legacy Coopr/Pyomo 1.x '<' syntax for '<=' matching companion steel4.mod",
+  "objective": 190071.42857142858,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "P: steel products\nS: mill processing stages (reheating and rolling)",
+  "parameters": "profit_p: net profit per ton of product p for all p in P\ncommit_p >= 0: minimum weekly sales commitment in tons for product p for all p in P\nmarket_p >= 0: maximum weekly market demand in tons for product p for all p in P\navail_s >= 0: weekly operating hours available in stage s for all s in S\nrate_{p,s} > 0: production rate in tons per hour of product p in stage s for all p in P, s in S",
+  "variables": "commit_p <= Make_p <= market_p continuous: weekly tonnage of steel product p produced, for all p in P",
+  "objective": "maximize total weekly profit sum_{p in P} profit_p * Make_p",
+  "constraints": "stage operating time capacity: sum_{p in P} (1 / rate_{p,s}) * Make_p <= avail_s for all s in S"
+ },
+ "tags": [
+  "production planning",
+  "steel mill",
+  "multi-stage resource allocation",
+  "bounded variables",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod1",
+   "prod2"
+  ],
+  "verdict": "clear",
+  "note": "Classic Fourer-Gay-Kernighan AMPL Ch. 1 3-product 2-stage steel production LP; unrelated to MIPLIB prod1/prod2 binary lot-sizing benchmarks"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    prods = read_csv(\"data/products.csv\")\n    stages = read_csv(\"data/stages.csv\")\n    rates = read_csv(\"data/rates.csv\")\n\n    P = [r[\"product\"] for r in prods]\n    S = [r[\"stage\"] for r in stages]\n    profit = {r[\"product\"]: float(r[\"profit\"]) for r in prods}\n    commit = {r[\"product\"]: float(r[\"commit\"]) for r in prods}\n    market = {r[\"product\"]: float(r[\"market\"]) for r in prods}\n    avail = {r[\"stage\"]: float(r[\"available_hours\"]) for r in stages}\n    rate = {(r[\"product\"], r[\"stage\"]): float(r[\"tons_per_hour\"]) for r in rates}\n\n    x = {p: f\"Make[{p}]\" for p in P}\n    variables = [{\"name\": x[p], \"type\": \"continuous\", \"lb\": commit[p], \"ub\": market[p]} for p in P]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[p]: profit[p] for p in P}, \"constant\": 0}\n    constraints = [\n        {\n            \"name\": f\"Time[{s}]\",\n            \"coefficients\": {x[p]: 1.0 / rate[(p, s)] for p in P},\n            \"sense\": \"<=\",\n            \"rhs\": avail[s],\n        }\n        for s in S\n    ]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A steel mill plans its weekly production quantities (in tons) across multiple steel products that must pass through multiple mill processing stages. Each product yields a known profit per ton produced and is subject to both a minimum weekly sales commitment and a maximum weekly market demand limit.\n\nEvery processing stage has a limited number of operating hours available during the week. Each product processes through each stage at a specified production rate measured in tons per hour, so producing one ton of a product consumes the reciprocal of its stage rate in stage operating hours. Determine the weekly tonnage to produce for each steel product so as to maximize total weekly profit without exceeding the available operating hours in any stage and while respecting every product's minimum commitment and market cap.\n\nAvailable input files (paths relative to working directory):\n- data/products.csv — steel products with unit profit, minimum weekly commitment, and maximum market limit. Columns: product, profit, commit, market.\n- data/stages.csv — mill processing stages and weekly available operating hours. Columns: stage, available_hours.\n- data/rates.csv — processing rate (tons per hour) of each product in each stage. Columns: product, stage, tons_per_hour.\n",
+ "mathematical_model": "Sets\n- P: steel products (data/products.csv: product)\n- S: mill processing stages (data/stages.csv: stage)\n\nParameters\n- profit_p: profit per ton of product p (data/products.csv: profit), ∀ p ∈ P\n- commit_p ≥ 0: minimum weekly tonnage commitment for product p (data/products.csv: commit), ∀ p ∈ P\n- market_p ≥ 0: maximum weekly market tonnage limit for product p (data/products.csv: market), ∀ p ∈ P\n- avail_s ≥ 0: weekly operating hours available in stage s (data/stages.csv: available_hours), ∀ s ∈ S\n- rate_{p,s} > 0: production rate (tons per hour) of product p in stage s (data/rates.csv: tons_per_hour), ∀ p ∈ P, s ∈ S\n\nVariables\n- commit_p ≤ Make_p ≤ market_p, continuous: tons of product p produced in the week, ∀ p ∈ P\n\nObjective\n- max Σ_{p ∈ P} profit_p · Make_p\n\nConstraints\n- Stage time limit: Σ_{p ∈ P} (1 / rate_{p,s}) · Make_p ≤ avail_s, ∀ s ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 3,
+    "num_constraints": 2,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 190071.42857142858,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 190071.42857142858,
+    "original": 190071.42857142858,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 284,
+    "model": 327,
+    "code": 451,
+    "total": 1062
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/products.csv": "77525307a47a72f55b93b12311facda9d276e02c2ae91a032f3babde1cba4921",
+   "data/rates.csv": "fa4214ef4d2d4c2c8fab28b7d4bf31ec731a791230e26961fe047dea5b7ed8ff",
+   "data/stages.csv": "8ab28b82470aa358c72a4e78d29ae8e93c487fb87ae5ece6d6ff9a3b1f7e1abd"
+  }
+ }
+}

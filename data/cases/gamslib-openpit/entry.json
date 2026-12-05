@@ -1,0 +1,91 @@
+{
+ "case_id": "gamslib-openpit",
+ "source_dataset": "gamslib",
+ "source_id": "openpit (SEQ=309)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_openpit.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: GAMS Development Corporation, Formulation and Language Example",
+ "original": {
+  "tool": "Pyomo + HiGHS independent verification of official GAMS formulation on canonical GAMS 54.7.0 default-seed instance (4 pits, 50 segments, 4 periods; MIP model 'extract' has 3065 rows / 2633 cols, exceeding the 2000-row GAMS demo license limit). Defining variable obj is substituted into the objective.",
+  "objective": 52.763993733920486,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "P: open mining pits\nS: ordered extraction segments per pit with 1-based ordinal ord(s)\nT: ordered extraction periods with 1-based ordinal ord(t)",
+  "parameters": "nev_{p,s}: net extraction benefit per unit volume for pit p, segment s\nevo_{p,s}: extractable material volume in pit p, segment s\nrho: per-period discount rate with discount factor delta_t = (1 + rho)^{1 - ord(t)}\nalpha_dem, alpha_pit: total-resource demand share and single-pit demand cap share, defining period demand D_t = (alpha_dem / |T|) sum_{p,s} evo_{p,s}",
+  "variables": "b_{p,s,t} binary indicator that segment s of pit p is eligible for extraction in period t\ne_{p,s,t} binary indicator that segment s is the ending segment of pit p in period t\nopen_{p,s} binary indicator that segment s of pit p is activated over the horizon\nej_{p,t} >= 0 integer ordinal index of the ending segment of pit p in period t\nout_{p,s,t} >= 0 continuous volume extracted from pit p, segment s in period t\n0 <= pout_{p,t} <= alpha_pit D_t continuous total output of pit p in period t",
+  "objective": "maximize total discounted net extraction income sum_{p in P} sum_{s in S} sum_{t in T} delta_t nev_{p,s} out_{p,s,t}",
+  "constraints": "unique ending segment and ordinal index per pit and period: sum_{s in S} e_{p,s,t} = 1 and ej_{p,t} = sum_{s in S} ord(s) e_{p,s,t} for all p in P, t in T\nnondecreasing ending segment index across periods: ej_{p,t-1} <= ej_{p,t} for all p in P, ord(t) > 1\nstaircase segment eligibility propagation: b_{p,s,t} = b_{p,s-1,t} - e_{p,s-1,t} + e_{p,s,t-1} + 1_{ord(t)=1, ord(s)=1} for all p in P, s in S, t in T\npit output definition and period demand balance: pout_{p,t} = sum_{s in S} out_{p,s,t} and sum_{p in P} pout_{p,t} = D_t for all p in P, t in T\nsegment activation coupling: open_{p,s} >= b_{p,s,t} for all p, s, t and open_{p,s} <= sum_{t in T} b_{p,s,t} for all p, s\nperiod and cumulative segment extraction limits and full prior-segment depletion: out_{p,s,t} <= evo_{p,s} b_{p,s,t}, sum_{t in T} out_{p,s,t} <= evo_{p,s} open_{p,s}, and sum_{t in T} out_{p,s,t} >= evo_{p,s} open_{p,s+1} for all p in P, s in S"
+ },
+ "tags": [
+  "open pit mining",
+  "multi-period extraction scheduling",
+  "sequential segment depletion",
+  "staircase indicator formulation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "opm (opm2-z10-s4, opm2-z12-s8)"
+  ],
+  "verdict": "clear",
+  "note": "GAMS library 1D sequential segment extraction scheduling example (4 pits, 50 segments, 4 periods); MIPLIB opm2* are 3D open-pit block-precedence mine scheduling instances and do not derive from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    T = [r[\"period\"] for r in read_csv(\"data/periods.csv\")]\n    P = [r[\"pit\"] for r in read_csv(\"data/pits.csv\")]\n    seg_rows = read_csv(\"data/segments.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    S = []\n    seen_s = {}\n    nev, evo = {}, {}\n    for r in seg_rows:\n        p, s = r[\"pit\"], r[\"segment\"]\n        if s not in seen_s:\n            seen_s[s] = 1\n            S.append(s)\n        nev[p, s] = float(r[\"net_benefit\"])\n        evo[p, s] = float(r[\"volume\"])\n\n    dem = sum(evo.values()) * par[\"total_demand_share\"] / len(T)\n    pout_ub = par[\"max_pit_demand_share\"] * dem\n    rho = par[\"discount_rate\"]\n    delta = {t: (1.0 + rho) ** (-ti) for ti, t in enumerate(T)}\n\n    b = {(p, s, t): f\"b[{p},{s},{t}]\" for p in P for s in S for t in T}\n    e = {(p, s, t): f\"e[{p},{s},{t}]\" for p in P for s in S for t in T}\n    op = {(p, s): f\"open[{p},{s}]\" for p in P for s in S}\n    ej = {(p, t): f\"ej[{p},{t}]\" for p in P for t in T}\n    out = {(p, s, t): f\"out[{p},{s},{t}]\" for p in P for s in S for t in T}\n    pout = {(p, t): f\"pout[{p},{t}]\" for p in P for t in T}\n\n    V = [{\"name\": b[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in b]\n    V += [{\"name\": e[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in e]\n    V += [{\"name\": op[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in op]\n    V += [{\"name\": ej[k], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for k in ej]\n    V += [{\"name\": out[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for k in out]\n    V += [{\"name\": pout[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": pout_ub} for k in pout]\n\n    obj = {out[p, s, t]: delta[t] * nev[p, s] for p in P for s in S for t in T}\n    rows = []\n    for p in P:\n        for ti, t in enumerate(T):\n            rows.append(({e[p, s, t]: 1.0 for s in S}, \"=\", 1.0))\n            rows.append(({**{e[p, s, t]: float(si + 1) for si, s in enumerate(S)}, ej[p, t]: -1.0}, \"=\", 0.0))\n            if ti > 0:\n                rows.append(({ej[p, T[ti - 1]]: 1.0, ej[p, t]: -1.0}, \"<=\", 0.0))\n            rows.append(({**{out[p, s, t]: -1.0 for s in S}, pout[p, t]: 1.0}, \"=\", 0.0))\n            for si, s in enumerate(S):\n                co = {b[p, s, t]: 1.0}\n                if si > 0:\n                    co[b[p, S[si - 1], t]] = -1.0\n                    co[e[p, S[si - 1], t]] = 1.0\n                if ti > 0:\n                    co[e[p, s, T[ti - 1]]] = -1.0\n                rows.append((co, \"=\", 1.0 if (ti == 0 and si == 0) else 0.0))\n                rows.append(({op[p, s]: 1.0, b[p, s, t]: -1.0}, \">=\", 0.0))\n                rows.append(({out[p, s, t]: 1.0, b[p, s, t]: -evo[p, s]}, \"<=\", 0.0))\n        for si, s in enumerate(S):\n            rows.append(({**{b[p, s, t]: -1.0 for t in T}, op[p, s]: 1.0}, \"<=\", 0.0))\n            co_all = {out[p, s, t]: 1.0 for t in T}\n            if si + 1 < len(S):\n                co_all[op[p, S[si + 1]]] = -evo[p, s]\n            rows.append((co_all, \">=\", 0.0))\n            rows.append(({**{out[p, s, t]: 1.0 for t in T}, op[p, s]: -evo[p, s]}, \"<=\", 0.0))\n    for t in T:\n        rows.append(({pout[p, t]: 1.0 for p in P}, \"=\", dem))\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for i, (c, s, r) in enumerate(rows)]}\n",
+ "description": "A mining operator schedules multi-period material extraction across multiple open pits, each divided into an ordered sequence of extraction segments. Every pit-segment pair has a known available extraction volume and a unit net extraction benefit (which may be positive or negative), and future period benefits are discounted per period by a given discount rate. In every period, aggregate material extracted across all pits must equal the period product demand (defined as a fixed share of total resource volume across all pits and segments divided equally across periods), while each individual pit's output in any period cannot exceed a specified maximum share of that period's demand.\n\nWithin each pit, segments must be mined strictly in sequence. Each segment must be completely extracted across the horizon before the next segment in that pit can be activated, whereas the last activated segment may remain partially extracted. In each period and pit, binary ending indicators select a single ending segment index that is nondecreasing over time; binary active-window indicators form a contiguous staircase of segments eligible for extraction in that period starting from the prior period's ending segment (and from the first segment in the first period) through the current period's ending segment. Extraction of a segment in a period is bounded by its volume when eligible in that period, and cumulative extraction of a segment across all periods cannot exceed its volume when activated.\n\nDetermine the segment eligibility and ending indicators, activation flags, and extraction levels across all pits, segments, and periods to maximize total discounted net extraction income.\n\nAvailable input files (paths relative to working directory):\n- data/periods.csv — ordered extraction periods. Columns: period.\n- data/pits.csv — open pits. Columns: pit.\n- data/segments.csv — ordered segments per pit with unit net extraction benefit and available volume. Columns: pit, segment, net_benefit, volume.\n- data/parameters.csv — scalar planning parameters. Columns: parameter, value. Contains discount_rate, total_demand_share, max_pit_demand_share.\n",
+ "mathematical_model": "Sets\n- P: open pits (data/pits.csv: pit)\n- S: ordered extraction segments s_1, …, s_{|S|} with 1-based ordinal ord(s) ∈ {1, …, |S|} (data/segments.csv: segment)\n- T: ordered extraction periods t_1, …, t_{|T|} with 1-based ordinal ord(t) ∈ {1, …, |T|} (data/periods.csv: period)\n\nParameters\n- nev_{p,s}: net extraction benefit per unit volume for pit p, segment s (data/segments.csv: net_benefit)\n- evo_{p,s}: total extractable volume in pit p, segment s (data/segments.csv: volume)\n- ρ, α_dem, α_pit: discount rate, total-resource demand share, and single-pit period demand cap share (data/parameters.csv: discount_rate, total_demand_share, max_pit_demand_share)\n- D_t = (α_dem / |T|) · Σ_{p∈P} Σ_{s∈S} evo_{p,s}: product demand in period t ∈ T\n- δ_t = (1 + ρ)^{1 − ord(t)}: discount factor in period t ∈ T\n\nVariables\n- b_{p,s,t} ∈ {0, 1}, binary: 1 if segment s in pit p can be extracted in period t, ∀ p ∈ P, s ∈ S, t ∈ T\n- e_{p,s,t} ∈ {0, 1}, binary: 1 if segment s is the last extractable segment of pit p in period t (and start of t+1), ∀ p ∈ P, s ∈ S, t ∈ T\n- open_{p,s} ∈ {0, 1}, binary: 1 if segment s in pit p is activated during the horizon, ∀ p ∈ P, s ∈ S\n- ej_{p,t} ≥ 0, integer: ordinal index of the ending segment of pit p in period t, ∀ p ∈ P, t ∈ T\n- out_{p,s,t} ≥ 0, continuous: volume extracted from pit p, segment s in period t, ∀ p ∈ P, s ∈ S, t ∈ T\n- 0 ≤ pout_{p,t} ≤ α_pit · D_t, continuous: total output of pit p in period t, ∀ p ∈ P, t ∈ T\n\nObjective\n- max Σ_{p∈P} Σ_{s∈S} Σ_{t∈T} δ_t · nev_{p,s} · out_{p,s,t}\n\nConstraints\n- Unique ending segment: Σ_{s∈S} e_{p,s,t} = 1, ∀ p ∈ P, t ∈ T\n- Ending ordinal definition: ej_{p,t} − Σ_{s∈S} ord(s) · e_{p,s,t} = 0, ∀ p ∈ P, t ∈ T\n- Nondecreasing ending sequence: ej_{p,t_{k−1}} − ej_{p,t_k} ≤ 0, ∀ p ∈ P, k ∈ {2, …, |T|}\n- Staircase eligibility: b_{p,s,t} = (b_{p,s−1,t} − e_{p,s−1,t} if ord(s) > 1 else 0) + (e_{p,s,t−1} if ord(t) > 1 else 0) + 1_{ord(t)=1 ∧ ord(s)=1}, ∀ p ∈ P, s ∈ S, t ∈ T\n- Pit output accounting: pout_{p,t} − Σ_{s∈S} out_{p,s,t} = 0, ∀ p ∈ P, t ∈ T\n- Period demand satisfaction: Σ_{p∈P} pout_{p,t} = D_t, ∀ t ∈ T\n- Activation lower/upper coupling: open_{p,s} − b_{p,s,t} ≥ 0 ∀ p, s, t; open_{p,s} − Σ_{t∈T} b_{p,s,t} ≤ 0 ∀ p, s\n- Period and total extraction limits: out_{p,s,t} − evo_{p,s} · b_{p,s,t} ≤ 0 ∀ p, s, t; Σ_{t∈T} out_{p,s,t} − evo_{p,s} · open_{p,s} ≤ 0 ∀ p, s\n- Full extraction before successor activation: Σ_{t∈T} out_{p,s,t} − (evo_{p,s} · open_{p,s+1} if ord(s) < |S| else 0) ≥ 0, ∀ p ∈ P, s ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 2632,
+    "num_constraints": 3064,
+    "num_integer": 1816
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 52.76399373392049,
+    "elapsed_seconds": 6.91,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 52.76399373392049,
+    "original": 52.763993733920486,
+    "abs_diff": 7.105427357601002e-15
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 504,
+    "model": 1223,
+    "code": 1515,
+    "total": 3242
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "ef57e98c0ba95dc7860659b6d70553254d3867d41746cf57b604b7f5a06bf511",
+   "data/periods.csv": "a31ff37997e3dbff91afd2b23b487c5a281c76f91c31fa03db7dbbbfc27dae7d",
+   "data/pits.csv": "6dbc79b376f6da74447fb3abcaf0adb27d984b1ecd0de24d93728c80a9f40a3c",
+   "data/segments.csv": "f2c7c828eef36fa0e4866c84bc7ce6219b695aad06db536974df9e3e64e99fda"
+  }
+ }
+}

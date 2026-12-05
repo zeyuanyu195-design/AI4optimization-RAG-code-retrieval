@@ -1,0 +1,90 @@
+{
+ "case_id": "pyomo_examples-depot_siting",
+ "source_dataset": "pyomo_examples",
+ "source_id": "examples/pyomo/sos/DepotSiting.py + DepotSiting.dat",
+ "source_url": "https://github.com/Pyomo/pyomo/tree/main/examples/pyomo/sos",
+ "source_revision": "git 16958cd9f6f03fe02b643996333a1b503fcaf3b6",
+ "license": "BSD-3-Clause (Pyomo LICENSE.md, Copyright NTESS/Sandia); problem reference: H. Paul Williams, Model Building in Mathematical Programming, 4th ed., p. 166",
+ "original": {
+  "tool": "pyomo + gurobi_direct (original/run_original.py) solving unmodified SOS1 model DepotSiting.py + DepotSiting.dat; build_model.py encodes the exact equivalent SOS-free binary selection MILP",
+  "objective": 121.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "C: customers requiring depot service\nS: candidate depot facility locations",
+  "parameters": "cost_{c,s} >= 0: cost of satisfying customer c demand from candidate site s for all c in C, s in S",
+  "variables": "SiteSelected_s in {0, 1} binary: 1 if candidate depot site s is chosen (equivalent to 0 <= SiteSelected_s <= 1 under SOS1 with sum equal to 1), for all s in S",
+  "objective": "minimize total customer satisfaction cost sum_{c in C} sum_{s in S} cost_{c,s} * SiteSelected_s",
+  "constraints": "exactly one depot site selected: sum_{s in S} SiteSelected_s = 1"
+ },
+ "tags": [
+  "facility location",
+  "single-depot siting",
+  "multiple-choice selection",
+  "SOS1 reformulation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "bienst2"
+  ],
+  "verdict": "clear",
+  "note": "Textbook 4-customer 4-site single-depot selection problem from Williams (4th ed., p. 166); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    C = [r[\"customer\"] for r in read_csv(\"data/customers.csv\")]\n    S = [r[\"site\"] for r in read_csv(\"data/sites.csv\")]\n    cost = {(r[\"customer\"], r[\"site\"]): float(r[\"cost\"]) for r in read_csv(\"data/satisfaction_costs.csv\")}\n\n    x = {s: f\"SiteSelected[{s}]\" for s in S}\n    variables = [{\"name\": x[s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for s in S]\n    objective = {\n        \"sense\": \"min\",\n        \"coefficients\": {x[s]: sum(cost[(c, s)] for c in C) for s in S},\n        \"constant\": 0,\n    }\n    constraints = [\n        {\n            \"name\": \"EnforceSiteSelectedBinary\",\n            \"coefficients\": {x[s]: 1 for s in S},\n            \"sense\": \"=\",\n            \"rhs\": 1,\n        }\n    ]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A logistics planner must choose exactly one candidate depot location from a set of potential facility sites to serve all customers in a region. Once a single depot site is selected, the entire demand of every customer is satisfied from that chosen site at a known customer-to-site satisfaction cost.\n\nFormulate a mixed-integer linear program using binary site-selection indicator variables (selecting exactly one candidate site, equivalent to a special ordered set of type 1 over unit-bounded site indicators summing to one) so as to minimize the total cost of satisfying all customers from the selected depot.\n\nAvailable input files (paths relative to working directory):\n- data/customers.csv — customers whose demand must be served. Columns: customer.\n- data/sites.csv — candidate depot locations. Columns: site.\n- data/satisfaction_costs.csv — cost of satisfying each customer's demand from each candidate site. Columns: customer, site, cost.\n",
+ "mathematical_model": "Sets\n- C: customers (data/customers.csv: customer)\n- S: candidate depot sites (data/sites.csv: site)\n\nParameters\n- cost_{c,s} ≥ 0: cost of satisfying customer c from depot site s (data/satisfaction_costs.csv: cost), ∀ c ∈ C, s ∈ S\n\nVariables\n- SiteSelected_s ∈ {0,1}, binary: 1 if candidate depot site s is opened to serve all customers (0 otherwise), ∀ s ∈ S\n\nObjective\n- min Σ_{c ∈ C} Σ_{s ∈ S} cost_{c,s} · SiteSelected_s\n\nConstraints\n- Single depot selection: Σ_{s ∈ S} SiteSelected_s = 1\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 4,
+    "num_constraints": 1,
+    "num_integer": 4
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 121.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 121.0,
+    "original": 121.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 227,
+    "model": 193,
+    "code": 322,
+    "total": 742
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/customers.csv": "03a3e4b2a44148fe371d8f76eba49a17d07a6c01a6ad6061e682c36edc2ecc12",
+   "data/satisfaction_costs.csv": "7ebc026b001e662f4cdf64e0cc4db0d80c147876fa43312edcc2381f6774e335",
+   "data/sites.csv": "25f038302cd9433cbd045fee9b0e4c648ddd022ac7eded8b0e6b8f013b11e83a"
+  }
+ }
+}

@@ -1,0 +1,90 @@
+{
+ "case_id": "python_mip-cuttingstock_kantorovich",
+ "source_dataset": "python_mip",
+ "source_id": "examples/cuttingstock_kantorovich.py",
+ "source_url": "https://github.com/coin-or/python-mip/blob/master/examples/cuttingstock_kantorovich.py",
+ "source_revision": "32fef608be7089deb429ca04df340750ba775851",
+ "license": "EPL-2.0",
+ "original": {
+  "tool": "Pyomo + HiGHS (appsi_highs, mip_rel_gap=0) independent verification of official python-mip Kantorovich cutting-stock formulation with symmetry-breaking constraints (matches optimal bar count 3 asserted in cuttingstock_kantorovich.py)",
+  "objective": 3.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: requested item piece types\nJ = {0, ..., n - 1}: candidate raw stock bars up to upper bound n",
+  "parameters": "w_i, b_i: cut piece length and required integer demand of item i in I\nL: uniform length of each raw stock bar\nn: upper bound on candidate stock bars",
+  "variables": "x_{i,j} >= 0 integer: number of pieces of item i in I cut from bar j in J, for all i in I, j in J\ny_j in {0, 1} binary: 1 if candidate stock bar j in J is used, for all j in J",
+  "objective": "minimize total number of stock bars cut sum_{j in J} y_j",
+  "constraints": "piece demand satisfaction: sum_{j in J} x_{i,j} >= b_i for all i in I\nbar length capacity: sum_{i in I} w_i * x_{i,j} - L * y_j <= 0 for all j in J\nsymmetry-breaking monotone bar activation: y_{j-1} - y_j >= 0 for all j in J \\ {0}"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "one-dimensional cutting stock",
+  "bin packing",
+  "Kantorovich formulation",
+  "symmetry breaking",
+  "cutting and packing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "bppc"
+  ],
+  "verdict": "clear",
+  "note": "4-item, 10-bar Kantorovich one-dimensional cutting-stock example from COIN-OR python-mip; shares packing structure with bppc but no MIPLIB-NL test instance derives from it."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    it_rows = read_csv(\"data/items.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    I = [int(r[\"item\"]) for r in it_rows]\n    w = {int(r[\"item\"]): float(r[\"size\"]) for r in it_rows}\n    b = {int(r[\"item\"]): float(r[\"demand\"]) for r in it_rows}\n    n = int(par[\"max_bars\"])\n    L = par[\"bar_length\"]\n    J = list(range(n))\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in I for j in J}\n    y = {j: f\"y[{j}]\" for j in J}\n\n    variables = [{\"name\": x[i, j], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for i in I for j in J]\n    variables += [{\"name\": y[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J]\n    obj = {y[j]: 1.0 for j in J}\n\n    rows = []\n    for i in I:\n        rows.append(({x[i, j]: 1.0 for j in J}, \">=\", b[i]))\n    for j in J:\n        co = {x[i, j]: w[i] for i in I}\n        co[y[j]] = -L\n        rows.append((co, \"<=\", 0.0))\n    for j in J[1:]:\n        rows.append(({y[j - 1]: 1.0, y[j]: -1.0}, \">=\", 0.0))\n\n    constraints = [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": sn, \"rhs\": rh} for idx, (co, sn, rh) in enumerate(rows)]\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A cutting shop cuts standardized raw stock bars of uniform length into smaller requested item lengths so as to satisfy customer demands for every item type while minimizing the number of stock bars used.\n\nUp to a given maximum number of candidate stock bars (`max_bars`) are indexed sequentially starting from zero, and each used stock bar provides a total cuttable length equal to `bar_length`. Each requested item type has a known piece size and minimum integer demand quantity.\n\nFor each item type and candidate stock bar, a nonnegative integer decision variable specifies how many pieces of that item type are cut from that bar, while a binary indicator specifies whether that stock bar is used. Total pieces cut across all candidate bars must meet or exceed the demand of every item type. On each candidate bar, total cut length across all item types cannot exceed `bar_length` if the bar is used (and must be zero otherwise). In addition, candidate stock bars are ordered monotonically so that bar `j` can only be used if bar `j - 1` is also used, eliminating permutation symmetry among identical stock bars.\n\nDetermine which stock bars to use and how many pieces of each item type to cut from each bar to minimize the total number of stock bars used.\n\nAvailable input files:\n- data/items.csv — requested item piece sizes and demands. Columns: item, size, demand.\n- data/parameters.csv — scalar stock parameters. Columns: parameter, value. Contains max_bars and bar_length.\n",
+ "mathematical_model": "Sets\n- I: requested item types (data/items.csv: item)\n- J = {0, 1, …, n − 1}: candidate stock bars, where n is `max_bars` (data/parameters.csv: max_bars)\n\nParameters\n- w_i, b_i: piece length and required demand of item i ∈ I (data/items.csv: size, demand)\n- L: standard length of each raw stock bar (data/parameters.csv: bar_length)\n- n: maximum number of available stock bars (data/parameters.csv: max_bars)\n\nVariables\n- x_{i,j} ≥ 0, integer: number of pieces of item i ∈ I cut from stock bar j ∈ J, ∀ i ∈ I, j ∈ J\n- y_j ∈ {0, 1}, binary: 1 if stock bar j ∈ J is used, 0 otherwise, ∀ j ∈ J\n\nObjective\n- min Σ_{j∈J} y_j\n\nConstraints\n- Item demand fulfillment: Σ_{j∈J} x_{i,j} ≥ b_i, ∀ i ∈ I\n- Bar length capacity: Σ_{i∈I} w_i · x_{i,j} − L · y_j ≤ 0, ∀ j ∈ J\n- Symmetry-breaking bar usage order: y_{j−1} − y_j ≥ 0, ∀ j ∈ J ∖ {0}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 50,
+    "num_constraints": 23,
+    "num_integer": 50
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3.0,
+    "original": 3.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 363,
+    "model": 359,
+    "code": 592,
+    "total": 1314
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/items.csv": "d5a0aaf3e31780239583804fef9a85ba0221e256d5f48a7101770d6bab0acee4",
+   "data/parameters.csv": "50a3600896cf39cfb4171047659a68d7598b2adbc81e29d6e5bb5cc4224cd568"
+  }
+ }
+}

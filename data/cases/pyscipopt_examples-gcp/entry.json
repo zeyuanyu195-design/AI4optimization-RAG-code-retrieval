@@ -1,0 +1,91 @@
+{
+ "case_id": "pyscipopt_examples-gcp",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/gcp.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/gcp.py",
+ "source_revision": "git 0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP); primary canonical solve in __main__ (random.seed(1), n=20, prob=0.5, K=10) using symmetry-breaking model gcp_low(V, E, K). The subsequent multi-size CPU timing benchmark loop at the end of __main__ is omitted.",
+  "objective": 6.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V: vertices of the undirected conflict graph\nE subset V x V: undirected edges between adjacent vertices\nK_set = {0, ..., K-1}: candidate color indices",
+  "parameters": "K: upper bound on the number of candidate colors",
+  "variables": "x_ik in {0, 1} binary: 1 if vertex i receives color k, for all i in V, k in K_set\ny_k in {0, 1} binary: 1 if color k is used by at least one vertex, for all k in K_set",
+  "objective": "minimize chromatic number sum_{k in K_set} y_k",
+  "constraints": "sum_{k in K_set} x_ik = 1 for all i in V: assign one color to each vertex\nx_ik + x_jk <= y_k for all (i, j) in E, k in K_set: forbid adjacent vertices from sharing color k and activate color k when used\ny_k >= y_{k+1} for all k in {0, ..., K-2}: break color-index symmetry by activating lower-indexed colors first"
+ },
+ "tags": [
+  "graph coloring",
+  "chromatic number",
+  "symmetry breaking",
+  "conflict graph",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "chromaticindex",
+   "graph"
+  ],
+  "verdict": "clear",
+  "note": "Pedroso & Kubo (2012) 20-vertex p=0.5 vertex-coloring tutorial (seed=1, K=10); MIPLIB-NL chromaticindex* (edge coloring) and graph* families come from independent sources and do not derive from this example"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    V = [r[\"node\"] for r in read_csv(\"data/nodes.csv\")]\n    E = [(r[\"node_u\"], r[\"node_v\"]) for r in read_csv(\"data/edges.csv\")]\n    params = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    K = params[\"max_colors\"]\n    KS = list(range(K))\n\n    y = {k: f\"y[{k}]\" for k in KS}\n    x = {(i, k): f\"x[{i},{k}]\" for i in V for k in KS}\n\n    variables = [{\"name\": y[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in KS]\n    variables += [{\"name\": x[i, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in V for k in KS]\n\n    objective = {\"sense\": \"min\", \"coefficients\": {y[k]: 1 for k in KS}, \"constant\": 0}\n\n    constraints = []\n    for i in V:\n        constraints.append({\"name\": f\"assign[{i}]\", \"coefficients\": {x[i, k]: 1 for k in KS}, \"sense\": \"=\", \"rhs\": 1})\n    for u, v in E:\n        for k in KS:\n            constraints.append({\"name\": f\"edge[{u},{v},{k}]\", \"coefficients\": {x[u, k]: 1, x[v, k]: 1, y[k]: -1}, \"sense\": \"<=\", \"rhs\": 0})\n    for k in KS[:-1]:\n        constraints.append({\"name\": f\"low[{k}]\", \"coefficients\": {y[k]: 1, y[k + 1]: -1}, \"sense\": \">=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A network planner must assign discrete frequency channels (colors) from a bounded pool of candidate channels to the nodes of an undirected conflict graph. Every node must receive one channel, and any two nodes joined by an undirected conflict edge are forbidden from sharing the same channel.\n\nA candidate channel is counted as active whenever at least one node is assigned to it. Determine a valid channel assignment across all nodes that respects every pairwise conflict edge and minimizes the total number of distinct active channels used.\n\nAvailable input files (paths relative to working directory):\n- data/nodes.csv — list of graph vertices requiring channel assignment. Columns: node.\n- data/edges.csv — undirected conflict edges between pairs of adjacent vertices. Columns: node_u, node_v.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_colors (upper bound on candidate channels).\n",
+ "mathematical_model": "Sets\n- V: vertices of the undirected graph (data/nodes.csv: node)\n- E \\subset V \\times V: undirected conflict edges (data/edges.csv: node_u, node_v)\n- \\mathcal{K} = \\{0, 1, \\dots, K - 1\\}: candidate color indices, where K = \\text{max\\_colors} (data/parameters.csv)\n\nParameters\n- K: upper bound on the number of available colors (data/parameters.csv: max_colors)\n\nVariables\n- x_{ik} \\in \\{0, 1\\}, binary: 1 if vertex i is assigned color k, \\forall i \\in V,\\; k \\in \\mathcal{K}\n- y_k \\in \\{0, 1\\}, binary: 1 if color k is used by at least one vertex, \\forall k \\in \\mathcal{K}\n\nObjective\n- \\min \\sum_{k \\in \\mathcal{K}} y_k\n\nConstraints\n- Single color per vertex: \\sum_{k \\in \\mathcal{K}} x_{ik} = 1, \\forall i \\in V\n- Adjacent conflict and color activation: x_{ik} + x_{jk} \\le y_k, \\forall (i, j) \\in E,\\; \\forall k \\in \\mathcal{K}\n- Symmetry-breaking color ordering: y_k \\ge y_{k+1}, \\forall k \\in \\{0, \\dots, K - 2\\}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 210,
+    "num_constraints": 959,
+    "num_integer": 210
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6.0,
+    "elapsed_seconds": 0.07,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6.0,
+    "original": 6.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 241,
+    "model": 430,
+    "code": 585,
+    "total": 1256
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/edges.csv": "eeb8f2cc91eb7e12f2217f15dea0fbb0b29924009b0c3ca6bcfe6c91a072805e",
+   "data/nodes.csv": "4ad6ef8344063576cf2c80c245094fa12935dedc1f26899d32dcfb4ebc7d7425",
+   "data/parameters.csv": "6b7f32c99ab222ff8651d7b99b78035e48ce4a091fa273acd5724672ffeacabf"
+  }
+ }
+}

@@ -1,0 +1,96 @@
+{
+ "case_id": "miplib_nl-drayage-25-23",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "drayage-25-23",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/drayage-25-23",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 101282.6470184326,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "O = {0,...,N-1}: container drayage transport orders.\nC = {0,...,M-1}: available chassis, where chassis o is the primary chassis option for order o.\nK: bounded event timestamps for visits and handoffs.\nG subseteq O: subset of orders aggregated in shared-facility chassis timing rules.\nR^{pair}, R^{ch}: pair-time precedence rules and chassis-group timestamp rules.",
+  "parameters": "c_0: baseline assignment cost for unlisted order-chassis pairs.\nc_{o,j}: explicit cost of pairing order o with chassis j (defaults to c_0 when omitted).\nl_k, u_k: lower and upper time window bounds on timestamp k in K.\nsigma^{pair}, M_{big}: comparison direction and big-M constant for pair-time link rules.\nb_r, o_r, a_r, k^{from}_r, k^{to}_r, alpha_r: threshold, order, alternative chassis, from/to timestamps, and primary-chassis coefficient for rule r in R^{pair}.\nsigma^{ch}, b^{ch}, j_q, k_q, beta_q: comparison direction, threshold, chassis, timestamp, and group assignment coefficient for rule q in R^{ch}.",
+  "variables": "x_{o,j} in {0,1}: binary indicator assigning transport order o to chassis j for all o in O, j in C.\nt_k in [l_k, u_k] continuous: scheduled timestamp for event k for all k in K.",
+  "objective": "Minimize total order-to-chassis assignment cost: c_0 * N + sum_{o in O, j in C} (c_{o,j} - c_0) * x_{o,j}.",
+  "constraints": "Bijective order-to-chassis assignment: sum_{j in C} x_{o,j} = 1 for all o in O, and sum_{o in O} x_{o,j} = 1 for all j in C.\nBig-M pair-time difference linking primary vs alternative chassis choices: (t_{k^{to}_r} - t_{k^{from}_r}) + alpha_r * x_{o_r,o_r} - M_{big} * x_{o_r,a_r} >= b_r (per sigma^{pair}) for all r in R^{pair}.\nGroup-aggregated chassis-timestamp coupling: t_{k_q} + beta_q * sum_{o in G} x_{o,j_q} >= b^{ch} (per sigma^{ch}) for all q in R^{ch}.\nEvent timestamp time windows: l_k <= t_k <= u_k for all k in K."
+ },
+ "tags": [
+  "container drayage",
+  "bipartite assignment",
+  "time windows and precedence",
+  "big-M scheduling",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "drayage-100-12",
+   "drayage-100-23",
+   "drayage-25-27",
+   "drayage-25-32"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    kv = {r[\"parameter\"].strip(): r[\"value\"].strip() for r in read_csv(\"data/problem_structure.csv\")}\n    n, m, nt = int(kv[\"N\"]), int(kv[\"M\"]), int(kv[\"num_time_vars\"])\n    base = float(kv[\"baseline_assignment_cost\"])\n    big_m = float(kv[\"pair_time_link_big_m\"])\n    smap = {\"G\": \">=\", \"L\": \"<=\", \"E\": \"=\"}\n    ps = smap[kv[\"pair_time_link_default_sense\"]]\n    cs = smap[kv[\"chassis_time_default_sense\"]]\n    crhs = float(kv[\"chassis_time_default_rhs\"])\n\n    tb = {int(r[\"time_id\"]): (float(r[\"lower_bound\"]), float(r[\"upper_bound\"])) for r in read_csv(\"data/time_bounds.csv\")}\n    tids = sorted(tb) if tb else list(range(nt))\n    grp = sorted({int(r[\"order_id\"]) for r in read_csv(\"data/order_groups.csv\")})\n    ec = {(int(r[\"order_id\"]), int(r[\"chassis_id\"])): float(r[\"cost\"]) for r in read_csv(\"data/assignment_costs.csv\")}\n\n    O, C = list(range(n)), list(range(m))\n    x = {(o, c): f\"x[{o},{c}]\" for o in O for c in C}\n    t = {k: f\"t[{k}]\" for k in tids}\n\n    variables = (\n        [{\"name\": x[o, c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for o in O for c in C]\n        + [{\"name\": t[k], \"type\": \"continuous\", \"lb\": tb[k][0] if k in tb else None, \"ub\": tb[k][1] if k in tb else None} for k in tids]\n    )\n\n    obj = {x[o, c]: cost - base for (o, c), cost in ec.items() if cost != base}\n    rows = []\n    for o in O:\n        rows.append(({x[o, c]: 1.0 for c in C}, \"=\", 1.0))\n    for c in C:\n        rows.append(({x[o, c]: 1.0 for o in O}, \"=\", 1.0))\n    for r in read_csv(\"data/pair_time_link_rules.csv\"):\n        rhs, oid, alt = float(r[\"rhs\"]), int(r[\"order_id\"]), int(r[\"chassis_alternative\"])\n        tfr, tto, fc = int(r[\"time_from\"]), int(r[\"time_to\"]), float(r[\"fixed_choice_coefficient\"])\n        co = {}\n        co[t[tto]] = co.get(t[tto], 0.0) + 1.0\n        co[t[tfr]] = co.get(t[tfr], 0.0) - 1.0\n        co[x[oid, oid]] = co.get(x[oid, oid], 0.0) + fc\n        co[x[oid, alt]] = co.get(x[oid, alt], 0.0) - big_m\n        rows.append((co, ps, rhs))\n    for r in read_csv(\"data/chassis_time_rules.csv\"):\n        cid, tid, cf = int(r[\"chassis_id\"]), int(r[\"time_id\"]), float(r[\"assignment_coefficient\"])\n        co = {t[tid]: 1.0}\n        for o in grp:\n            co[x[o, cid]] = co.get(x[o, cid], 0.0) + cf\n        rows.append((co, cs, crhs))\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": base * n},\n        \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A terminal drayage dispatcher pairs short-haul container transport orders one-to-one with available chassis and schedules bounded event timestamps to minimize total assignment cost.\n\nThere are `N` zero-based orders (`0, ..., N - 1`) and `M` zero-based chassis (`0, ..., M - 1`). Every order must be assigned to one chassis and every chassis must serve one order. Explicit pairing costs are given in `assignment_costs.csv`, while any unlisted `(order_id, chassis_id)` pair incurs `baseline_assignment_cost`. Each event timestamp `time_id` in `time_bounds.csv` is a continuous variable restricted to `[lower_bound, upper_bound]`.\n\nOperational timing policies are specified by two rule tables whose comparison sense codes (`G` for `>=`, `L` for `<=`, `E` for `=`) and shared constants come from `problem_structure.csv`:\n1. Each row in `pair_time_link_rules.csv` links order `o` (`order_id`), its designated primary chassis `o`, an alternative chassis `a` (`chassis_alternative`), and timestamps `time_from`, `time_to` via `(t[time_to] - t[time_from]) + fixed_choice_coefficient * x[o, o] - pair_time_link_big_m * x[o, a]` compared against `rhs` using `pair_time_link_default_sense`.\n2. Each row in `chassis_time_rules.csv` links timestamp `time_id` and total usage of `chassis_id` across the subset of orders listed in `order_groups.csv` via `t[time_id] + assignment_coefficient * sum_{o in G} x[o, chassis_id]` compared against `chassis_time_default_rhs` using `chassis_time_default_sense`.\n\nMinimize total assignment cost across all selected `(order_id, chassis_id)` pairs.\n\nAvailable input files:\n- data/problem_structure.csv: parameter, value (`N`, `M`, `num_time_vars`, `baseline_assignment_cost`, `pair_time_link_default_sense`, `pair_time_link_big_m`, `chassis_time_default_sense`, `chassis_time_default_rhs`, etc.).\n- data/assignment_costs.csv: order_id, chassis_id, cost.\n- data/time_bounds.csv: time_id, lower_bound, upper_bound.\n- data/pair_time_link_rules.csv: rhs, order_id, chassis_alternative, time_from, time_to, fixed_choice_coefficient.\n- data/chassis_time_rules.csv: chassis_id, time_id, assignment_coefficient.\n- data/order_groups.csv: order_id.\n",
+ "mathematical_model": "Sets\n- O = {0, ..., N - 1}: transport orders (data/problem_structure.csv: N)\n- C = {0, ..., M - 1}: available chassis, where chassis o is the primary chassis for order o (data/problem_structure.csv: M)\n- K: event timestamp indices (data/time_bounds.csv: time_id)\n- G subseteq O: referenced order group (data/order_groups.csv: order_id)\n- R^{pair}, R^{ch}: pair-time link rules and chassis-time aggregate rules (data/pair_time_link_rules.csv, data/chassis_time_rules.csv)\n\nParameters\n- c_0: baseline assignment cost for unlisted pairs (data/problem_structure.csv: baseline_assignment_cost)\n- c_{o,j}: assignment cost for pairing order o in O with chassis j in C, equal to c_0 if unlisted (data/assignment_costs.csv: cost)\n- l_k, u_k: lower and upper bounds for timestamp k in K (data/time_bounds.csv: lower_bound, upper_bound)\n- sigma^{pair}, M_{big}: comparison sense (G: >=, L: <=, E: =) and big-M constant for R^{pair} (data/problem_structure.csv: pair_time_link_default_sense, pair_time_link_big_m)\n- b_r, o_r, a_r, k^{from}_r, k^{to}_r, alpha_r: RHS, order, alternative chassis, start/end timestamps, and primary-choice coefficient for r in R^{pair} (data/pair_time_link_rules.csv)\n- sigma^{ch}, b^{ch}: comparison sense and RHS for R^{ch} (data/problem_structure.csv: chassis_time_default_sense, chassis_time_default_rhs)\n- j_q, k_q, beta_q: chassis, timestamp, and assignment coefficient for q in R^{ch} (data/chassis_time_rules.csv)\n\nVariables\n- x_{o,j} in {0, 1}, binary: 1 if order o is paired with chassis j, for all o in O, j in C\n- t_k in [l_k, u_k], continuous: event timestamp k, for all k in K\n\nObjective\n- min c_0 * N + sum_{o in O} sum_{j in C} (c_{o,j} - c_0) * x_{o,j}\n\nConstraints\n- Order coverage: sum_{j in C} x_{o,j} = 1, for all o in O\n- Chassis utilization: sum_{o in O} x_{o,j} = 1, for all j in C\n- Pair-time link rules: (t_{k^{to}_r} - t_{k^{from}_r}) + alpha_r * x_{o_r, o_r} - M_{big} * x_{o_r, a_r} (sigma^{pair}) b_r, for all r in R^{pair}\n- Chassis-time aggregate rules: t_{k_q} + beta_q * sum_{o in G} x_{o, j_q} (sigma^{ch}) b^{ch}, for all q in R^{ch}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 11090,
+    "num_constraints": 4435,
+    "num_integer": 11025
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 101282.64701843262,
+    "elapsed_seconds": 1.07,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 101282.64701843262,
+    "original": 101282.6470184326,
+    "abs_diff": 1.4551915228366852e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 779,
+    "model": 888,
+    "code": 1169,
+    "total": 2836
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/assignment_costs.csv": "cb0021861b5c12c81b193f7754ec0fbac1c1e9ecd716cea6097b2c42ee02d353",
+   "data/chassis_time_rules.csv": "435cef66f11225d108dcf3c71f9888008047a6a20722eeb8cfc8c9d6892852fc",
+   "data/order_groups.csv": "41582af7f401593a07a9a86fa9a34261348cd8b878aaa7c1fad0273f0fda3e01",
+   "data/pair_time_link_rules.csv": "c6eea2d172d4a04eb715d13a542adde720286c6568e52c56e736fe640e538a17",
+   "data/problem_structure.csv": "d724c1977bcc315ed5b4475131bea14a79af86c9a474f29c692cfe7ed36d1dc6",
+   "data/time_bounds.csv": "a1690ca7e8a3428edc6309c9a04d54d2b88f818a91d54bcd8de57754a53789c2"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

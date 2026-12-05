@@ -1,0 +1,83 @@
+{
+ "case_id": "pyomo_gallery-pandas_min_cost_flow",
+ "source_dataset": "pyomo_gallery",
+ "source_id": "pandas_min_cost_flow/min_cost_flow.py (MinCostFlow) with arcs.csv / nodes.csv",
+ "source_url": "https://github.com/Pyomo/PyomoGallery/tree/master/pandas_min_cost_flow",
+ "source_revision": "git 0c00b58439b6465cb30b9bf806519b1ade228ecc",
+ "license": "BSD-3-Clause (PyomoGallery LICENSE.md, Copyright NTESS/Sandia)",
+ "original": {
+  "tool": "pyomo + appsi_highs, faithful re-run of MinCostFlow.createModel (original/run_original.py; source uses removed pandas .ix and gurobi); matches 'Cost: 5.0' logged in the gallery notebook",
+  "objective": 5.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "N: five network nodes A..E\nA: directed arcs, with subsets of arcs that carry explicit upper or lower flow limits (sentinel -1 = no limit)",
+  "parameters": "b_n: node imbalance, inflow minus outflow (negative = supply at A, positive = demand at E)\nc_ij: unit routing cost\nu_ij, l_ij: optional arc flow limits",
+  "variables": "y_ij >= 0 continuous: flow routed on arc (i,j)",
+  "objective": "minimize total routing cost sum_ij c_ij y_ij",
+  "constraints": "flow conservation inflow - outflow = b_n at each node\ny_ij <= u_ij only where an upper limit is given (arc A->B closed with limit 0)\ny_ij >= l_ij only where a lower limit is given"
+ },
+ "tags": [
+  "min cost flow",
+  "network flow",
+  "shortest path",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "textbook min-cost-flow on a 5-node toy network; no MIPLIB-NL family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    arcs = read_csv(\"data/arcs.csv\")\n    nodes = read_csv(\"data/nodes.csv\")\n    N = [r[\"node\"] for r in nodes]\n    imb = {r[\"node\"]: float(r[\"imbalance\"]) for r in nodes}\n    A = [(r[\"start\"], r[\"end\"]) for r in arcs]\n    cost = {(r[\"start\"], r[\"end\"]): float(r[\"cost\"]) for r in arcs}\n    ub = {(r[\"start\"], r[\"end\"]): float(r[\"upper_bound\"]) for r in arcs}\n    lb = {(r[\"start\"], r[\"end\"]): float(r[\"lower_bound\"]) for r in arcs}\n    y = {a: f\"y[{a[0]},{a[1]}]\" for a in A}\n\n    variables = [{\"name\": y[a], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for a in A]\n    objective = {\"sense\": \"min\", \"coefficients\": {y[a]: cost[a] for a in A}, \"constant\": 0}\n    constraints = []\n    for n in N:\n        coefs = {}\n        for (i, j) in A:\n            if j == n:\n                coefs[y[(i, j)]] = coefs.get(y[(i, j)], 0) + 1\n            if i == n:\n                coefs[y[(i, j)]] = coefs.get(y[(i, j)], 0) - 1\n        constraints.append({\"name\": f\"flow_balance[{n}]\", \"coefficients\": coefs, \"sense\": \"=\", \"rhs\": imb[n]})\n    for a in A:\n        if ub[a] >= 0:\n            constraints.append({\"name\": f\"upper[{a[0]},{a[1]}]\", \"coefficients\": {y[a]: 1}, \"sense\": \"<=\", \"rhs\": ub[a]})\n        if lb[a] >= 0:\n            constraints.append({\"name\": f\"lower[{a[0]},{a[1]}]\", \"coefficients\": {y[a]: 1}, \"sense\": \">=\", \"rhs\": lb[a]})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A shipment has to be routed through a small directed network. Each node has a flow imbalance: a negative imbalance means the node injects that much flow into the network (a supply point), a positive imbalance means the node must absorb that much flow (a demand point), and zero means pure transshipment. At every node, total inflow minus total outflow must equal the node's imbalance. Each arc carries a non-negative amount of flow at a given cost per unit. Some arcs also have an upper and/or lower limit on the flow they may carry; in the arc table a value of -1 for a limit means that the arc has no such limit.\n\nDecide how much flow to send along each arc so that all node imbalances are met and all arc limits are respected, at minimum total routing cost.\n\nAvailable input files (paths relative to working directory):\n- data/nodes.csv — one row per node. Columns: node, imbalance (inflow minus outflow required at the node).\n- data/arcs.csv — one row per directed arc. Columns: start, end, cost (per unit of flow), upper_bound (maximum flow, -1 = unbounded), lower_bound (minimum flow, -1 = no explicit lower limit).\n",
+ "mathematical_model": "Sets\n- N: nodes (data/nodes.csv: node)\n- A ⊆ N × N: directed arcs (data/arcs.csv: start, end)\n- A^U = {(i,j) ∈ A : u_ij ≥ 0}: arcs with an upper limit; A^L = {(i,j) ∈ A : l_ij ≥ 0}: arcs with a lower limit\n\nParameters\n- b_n: required inflow minus outflow at node n (nodes.csv: imbalance)\n- c_ij: cost per unit of flow on arc (i,j) (arcs.csv: cost)\n- u_ij: flow upper limit, −1 = none (arcs.csv: upper_bound)\n- l_ij: flow lower limit, −1 = none (arcs.csv: lower_bound)\n\nVariables\n- y_ij ≥ 0, continuous: flow on arc (i,j), ∀ (i,j) ∈ A\n\nObjective\n- min Σ_{(i,j)∈A} c_ij · y_ij\n\nConstraints\n- Flow balance: Σ_{(k,n)∈A} y_kn − Σ_{(n,k)∈A} y_nk = b_n, ∀ n ∈ N\n- Upper limit: y_ij ≤ u_ij, ∀ (i,j) ∈ A^U\n- Lower limit: y_ij ≥ l_ij, ∀ (i,j) ∈ A^L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 7,
+    "num_constraints": 6,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 5.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 5.0,
+    "original": 5.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 299,
+    "model": 364,
+    "code": 677,
+    "total": 1340
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arcs.csv": "dbf8ce7cded2c7b788bb860c6e0c0e1fd64bd1751a54b26b94e1841814995929",
+   "data/nodes.csv": "641fdd1efba2a5445593b8cabead6b593d5f141a0aa920a97608bdfdd5b47e87"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

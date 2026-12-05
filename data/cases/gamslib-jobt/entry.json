@@ -1,0 +1,87 @@
+{
+ "case_id": "gamslib-jobt",
+ "source_dataset": "gamslib",
+ "source_id": "jobt (SEQ=5)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_jobt.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig (1963), Linear Programming and Extensions, Chapter 3.7",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model jobs minimizing phi. Defining variable phi is substituted into the objective.",
+  "objective": 21343.055555555555,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: five ordered weekly periods",
+  "parameters": "weekly commodity demands d_t, initial stock inflows si_t, initial workforce inflows wi_t, end-of-horizon firing salary surcharge sf_t, worker productivity rho, trainer capability alpha, weekly wage, unit storage cost, and unit unmet-demand penalty",
+  "variables": "continuous nonnegative weekly production p_t, ending inventory s_t, unmet demand backlog u_t, active workforce w_t, newly hired trainees h_t, and workers fired f_t",
+  "objective": "minimize total cost summing inventory holding costs, unmet-demand backlog penalties, regular wages, and terminal firing salary surcharges across weeks",
+  "constraints": "intertemporal commodity inventory and backlog balance\nintertemporal workforce hiring/firing balance\nworkforce capacity linking production output and on-the-job trainer requirements"
+ },
+ "tags": [
+  "manpower planning",
+  "on-the-job training",
+  "production-inventory-backlog",
+  "multi-period scheduling",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dantzig (1963) five-week on-the-job training and production LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    p_rows = read_csv(\"data/periods.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    T = [r[\"period\"] for r in p_rows]\n    dem = {r[\"period\"]: float(r[\"demand\"]) for r in p_rows}\n    si = {r[\"period\"]: float(r[\"initial_stock\"]) for r in p_rows}\n    wi = {r[\"period\"]: float(r[\"initial_workers\"]) for r in p_rows}\n    sf = {r[\"period\"]: float(r[\"firing_salary\"]) for r in p_rows}\n\n    rho = params[\"worker_productivity\"]\n    alpha = params[\"trainer_capability\"]\n    wage = params[\"weekly_wage\"]\n    c_store = params[\"storage_cost\"]\n    c_unmet = params[\"unmet_demand_penalty\"]\n\n    p = {t: f\"p[{t}]\" for t in T}\n    s = {t: f\"s[{t}]\" for t in T}\n    u = {t: f\"u[{t}]\" for t in T}\n    w = {t: f\"w[{t}]\" for t in T}\n    h = {t: f\"h[{t}]\" for t in T}\n    f = {t: f\"f[{t}]\" for t in T}\n\n    variables = []\n    for var_map in (p, s, u, w, h, f):\n        for t in T:\n            variables.append({\"name\": var_map[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    obj_coeff = {}\n    for t in T:\n        obj_coeff[s[t]] = c_store\n        obj_coeff[u[t]] = c_unmet\n        obj_coeff[w[t]] = wage + sf[t]\n\n    constraints = []\n    for idx, t in enumerate(T):\n        cb_coeffs = {s[t]: 1.0, p[t]: -1.0, u[t]: -1.0}\n        if idx > 0:\n            prev_t = T[idx - 1]\n            cb_coeffs[s[prev_t]] = -1.0\n            cb_coeffs[u[prev_t]] = 1.0\n        constraints.append({\"name\": f\"cb[{t}]\", \"coefficients\": cb_coeffs, \"sense\": \"=\", \"rhs\": si[t] - dem[t]})\n\n        wb_coeffs = {w[t]: 1.0, h[t]: -1.0, f[t]: 1.0}\n        if idx > 0:\n            wb_coeffs[w[T[idx - 1]]] = -1.0\n        constraints.append({\"name\": f\"wb[{t}]\", \"coefficients\": wb_coeffs, \"sense\": \"=\", \"rhs\": wi[t]})\n\n        wd_coeffs = {w[t]: 1.0, p[t]: -1.0 / rho, h[t]: -(1.0 + 1.0 / alpha)}\n        constraints.append({\"name\": f\"wd[{t}]\", \"coefficients\": wd_coeffs, \"sense\": \">=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj_coeff, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A firm plans weekly hiring, firing, on-the-job training, production, inventory storage, and backlogged demand across an ordered sequence of weekly periods to fulfill a commodity delivery schedule at minimum total cost.\n\nIn each period, commodity inventory carried from the immediately preceding period (zero before the first period) plus any exogenous initial stock inflow and current-period production, minus current-period demand and any prior-period unmet demand backlog (zero before the first period), plus current-period unmet demand backlog must equal ending inventory stored in that period. Similarly, the active workforce in each period equals the prior period's active workforce (zero before the first period) plus any exogenous initial workforce inflow and newly hired trainees, minus workers fired in that period.\n\nNewly hired workers do not produce output during their hiring period and must be trained on the job: one experienced trainer can train up to trainer_capability new hires, so hiring h workers consumes h + h / trainer_capability workers from the active workforce. Each remaining productive worker can produce up to worker_productivity units in that period; equivalently, the active workforce must be at least production divided by worker_productivity plus (1 + 1 / trainer_capability) times new hires. All decision quantities are continuous and nonnegative.\n\nEach stored unit at the end of a period incurs storage_cost dollars, each unit of unmet demand at the end of a period incurs unmet_demand_penalty dollars, and each active worker in a period costs weekly_wage plus that period's firing_salary surcharge (accounting for end-of-horizon severance). Minimize total cost across all periods.\n\nAvailable input files (paths relative to working directory):\n- data/periods.csv — ordered weekly periods. Columns: period, demand (units), initial_stock (units), initial_workers (workers), firing_salary (dollars per worker).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains worker_productivity, trainer_capability, weekly_wage, storage_cost, and unmet_demand_penalty.\n",
+ "mathematical_model": "Sets\n- T: ordered weekly planning periods (data/periods.csv: period), with first period t_0 and predecessor prev(t) for t ≠ t_0\n\nParameters\n- d_t: demand in period t in units (periods.csv: demand)\n- si_t: exogenous initial stock inflow in period t in units (periods.csv: initial_stock)\n- wi_t: exogenous initial worker inflow in period t in workers (periods.csv: initial_workers)\n- sf_t: firing salary surcharge per active worker in period t in dollars (periods.csv: firing_salary)\n- ρ: worker productivity in units per worker per period (parameters.csv: worker_productivity)\n- α: trainer capability in trainees per trainer (parameters.csv: trainer_capability)\n- wage: regular weekly wage in dollars per worker (parameters.csv: weekly_wage)\n- c_s: holding cost per unit stored per period in dollars (parameters.csv: storage_cost)\n- c_u: shortage penalty per unit of unmet demand per period in dollars (parameters.csv: unmet_demand_penalty)\n\nVariables\n- p_t ≥ 0, continuous: production level in period t, ∀ t ∈ T\n- s_t ≥ 0, continuous: goods stored at the end of period t, ∀ t ∈ T\n- u_t ≥ 0, continuous: unmet demand backlog at the end of period t, ∀ t ∈ T\n- w_t ≥ 0, continuous: total active workforce in period t, ∀ t ∈ T\n- h_t ≥ 0, continuous: workers hired in period t, ∀ t ∈ T\n- f_t ≥ 0, continuous: workers fired in period t, ∀ t ∈ T\n\nObjective\n- min Σ_{t∈T} (c_s s_t + c_u u_t + (wage + sf_t) w_t)\n\nConstraints\n- Commodity balance (first period t = t_0): s_{t_0} − p_{t_0} − u_{t_0} = si_{t_0} − d_{t_0}\n- Commodity balance (subsequent periods t ∈ T ∖ {t_0}): s_t − s_{prev(t)} − p_t + u_{prev(t)} − u_t = si_t − d_t, ∀ t ∈ T ∖ {t_0}\n- Workforce balance (first period t = t_0): w_{t_0} − h_{t_0} + f_{t_0} = wi_{t_0}\n- Workforce balance (subsequent periods t ∈ T ∖ {t_0}): w_t − w_{prev(t)} − h_t + f_t = wi_t, ∀ t ∈ T ∖ {t_0}\n- Production and training capacity: w_t − (1/ρ) p_t − (1 + 1/α) h_t ≥ 0, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 30,
+    "num_constraints": 15,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 21343.055555555555,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 21343.055555555555,
+    "original": 21343.055555555555,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 532,
+    "model": 782,
+    "code": 953,
+    "total": 2267
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "d41b4e63ee83169bcac98290b7c8329f173ef10b964b7eded50c7bf9ff9f2600",
+   "data/periods.csv": "0655caaf9676d0cdac7ce35c237c834040ee684d681f70a61d12c669b0ddf7b1"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

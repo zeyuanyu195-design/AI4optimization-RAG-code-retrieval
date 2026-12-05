@@ -1,0 +1,96 @@
+{
+ "case_id": "gamslib-copper",
+ "source_dataset": "gamslib",
+ "source_id": "copper (SEQ=45)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_copper.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dammert & Palaniappan, Modeling Investments in the World Copper Sector (1985)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model copper minimizing phi2 (Base Case year 2000 with tariffs and minimum wire output at installed capacity; accounting cost variables phikm, phiks, phiom, phios, phit, phitf, phiu, phiutf, phi1, phi2 and aggregate scrap slack ssa are substituted directly)",
+  "objective": 71961.22474716057,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: 15 mining/smelting/refining regions\nJ: 13 semi-manufacturing and market regions\nC: 10 primary, intermediate, scrap, and final copper commodities\nP: 11 mining, processing, and fabrication processes\nMM and MS: 3 mining/processing and 3 semi-manufacturing productive unit types\nNTFR: duty-free refined-copper origin-destination pairs",
+  "parameters": "Leontief input-output coefficients a_cp and unit utilization rates b_p\n1980 capacities, base operating costs, ore reserves, scrap usages, and demands compounded to year 2000\nfixed and proportional capital costs with economies-of-scale sizes and capital recovery factor sigma\nsymmetrized and triangle-adjusted sea distances, symmetrized rail distances, freight rate schedules, and import tariff rates",
+  "variables": "zm_pi >= 0 mining/processing activity (bounded by reserve limits on ore grades), zs_pj >= 0 semi-manufacturing activity (wire lower-bounded by existing capacity), xi_cii', xir_ij, xfr_ij, xfs_cjj' >= 0 interregional shipments, ssr_ci and ssm_cj >= 0 scrap supplies, hm_ui, hs_uj >= 0 capacity expansions, sm_ui, ss_uj >= 0 unused scale slacks, and ym_ui, ys_uj binary expansion triggers",
+  "objective": "minimize total annual year-2000 capital charges, operating and scrap collection costs, ocean/rail transport costs, and import tariffs in million US dollars",
+  "constraints": "commodity material balances at mining/processing and semi-manufacturing regions\nregional final product demand satisfaction\nregional fabrication scrap pool bounds\nproductive unit capacity limits\nbinary economies-of-scale upper and lower expansion relations"
+ },
+ "tags": [
+  "copper industry",
+  "international trade",
+  "economies of scale",
+  "capacity expansion",
+  "multi-commodity network",
+  "tariffs",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dammert & Palaniappan (1985) world copper sector investment and trade planning MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cm_r, pr_r, io_r, lc_r, un_r, rs_r, rc_r, ds_r, pa_r = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"commodities\", \"processes\", \"io_matrix\", \"locations\", \"units\", \"reserves\", \"region_commodities\", \"distances\", \"parameters\")]\n    pa = {k: float(v) for k, v in pa_r}\n    rh, lf, ml, H = pa[\"rho\"], pa[\"life\"], pa[\"max_mult\"], pa[\"H\"]\n    sig, K, C = rh * (1 + rh) ** lf / ((1 + rh) ** lf - 1), (\"m\", \"s\"), \"continuous\"\n    Ck, G, tc = {\"m\": [], \"s\": []}, {\"cim\": [], \"cil\": [], \"cfr\": [], \"cfs\": []}, {}\n    for c, im, is_, rl, fx, sv, rv in cm_r:\n        Ck[\"m\"] += [c] * (im == \"1\")\n        Ck[\"s\"] += [c] * (is_ == \"1\")\n        G[rl].append(c)\n        tc[c] = (float(fx), float(sv), float(rv))\n    CM, CL, CR, CS = G[\"cim\"], G[\"cil\"], G[\"cfr\"], G[\"cfs\"]\n    a, res = {(c, p): float(v) for c, p, v in io_r}, {(l, p): float(v) for l, p, v in rs_r}\n    Lk, dg, sg, tfr, tfs = {\"m\": [], \"s\": []}, {}, {}, {}, {}\n    for k, l, g1, g2, s_, tr, ts in lc_r:\n        Lk[k].append(l)\n        sg[k, l] = (1 + float(s_) / 100) ** H\n        dg[l] = ((1 + float(g1) / 100) ** pa[\"y1\"]) * ((1 + float(g2) / 100) ** pa[\"y2\"])\n        tfr[l], tfs[l] = pa[\"p_ref\"] * float(tr) / 100000, pa[\"p_semi\"] * float(ts) / 100000\n    I, J = Lk[\"m\"], Lk[\"s\"]\n    sc = {(l, c): float(s) * sg[k, l] for k, l, c, s, _ in rc_r if float(s) > 0}\n    dem = {(l, c): float(d) * dg[l] for k, l, c, _, d in rc_r if k == \"s\"}\n    ac = {(k, l, c): {} for k in K for l in Lk[k] for c in Ck[k] if c not in CL or (l, c) in sc}\n    ND, s0, rr, nt = list(I) + [j for j in J if j not in I], {}, {}, {}\n    for u, v, s, r, f in ds_r:\n        if float(s):\n            s0[u, v] = s0[v, u] = float(s)\n        if float(r):\n            rr[u, v] = rr[v, u] = float(r)\n        if f == \"1\":\n            nt[u, v] = 1\n    sea = {(u, v): s0.get((u, v), 0) - max([0] + [s0.get((u, v), 0) - s0.get((u, w), 0) - s0.get((w, v), 0) for w in ND]) for u in ND for v in ND}\n    fr = {(c, u, v): ((tc[c][0] if sea[u, v] > 0 else 0) + tc[c][1] * sea[u, v] + tc[c][2] * rr.get((u, v), 0)) / 1000 for c in tc for u in ND for v in ND}\n    pk = [((\"xi\", c, i, q), fr[c, i, q]) for c in CM for i in I for q in I if q != i]\n    pk += [((w, i, j), fr[c, i, j] + (0 if (i, j) in nt else tfr[j])) for c in CR for i in I for j in J for w in (\"xir\", \"xfr\")]\n    pk += [((\"xfs\", c, j, q), fr[c, j, q] + (0 if j == q else tfs[q])) for c in CS for j in J for q in J]\n    sp, rows, cap, u_co = [(q, C, 0, None, v) for q, v in pk], [], {}, {}\n    for _, l, u, cp, bo, fx, vr, ec in un_r:\n        ef, om_u, hk, sk, yk = float(ec), sig * float(fx) / float(ec), (\"h\", u, l), (\"s\", u, l), (\"y\", u, l)\n        cap[l, u], u_co[l, u] = (float(cp), float(bo)), {hk: -1}\n        sp += [(hk, C, 0, None, om_u + sig * float(vr)), (sk, C, 0, None, om_u), (yk, \"binary\", 0, 1, 0)]\n        rows += [(u_co[l, u], \"<=\", float(cp)), ({hk: 1, yk: -ml * ef}, \"<=\", 0), ({hk: 1, sk: 1, yk: -ef}, \">=\", 0)]\n    for p, k, om_, u, bu, sp_p, mc in pr_r:\n        bf, sc_in = float(bu), -sum(a.get((c, p), 0) for c in CL)\n        for l in Lk[k]:\n            if all((k, l, c) in ac for c in CL if a.get((c, p), 0) < 0):\n                cp, bo = cap[l, u]\n                zk = (\"z\", p, l)\n                u_co[l, u][zk] = bf\n                for c in Ck[k]:\n                    if (k, l, c) in ac and (c, p) in a:\n                        ac[k, l, c][zk] = a[c, p]\n                sp.append((zk, C, cp if mc == \"1\" else 0, 1000 * res.get((l, p), 0) / H if om_ == \"1\" else None, bf * (bo / (1000 if k == \"m\" else 1) + sc_in * float(sp_p) / 1000)))\n    for (k, l, c), co in ac.items():\n        if c in CL:\n            sp.append(((\"sr\", c, l), C, 0, sc[l, c] if k == \"m\" else None, 0))\n            co[\"sr\", c, l] = 1\n        if k == \"m\":\n            if c in CM:\n                co.update({(\"xi\", c, q, l): 1 for q in I if q != l})\n                co.update({(\"xi\", c, l, q): -1 for q in I if q != l})\n            if c in CR:\n                co.update({(w, l, j): -1 for j in J for w in (\"xfr\", \"xir\")})\n        else:\n            if c in CR:\n                co.update({(\"xir\", i, l): 1 for i in I})\n            if c in CS:\n                co.update({(\"xfs\", c, l, q): -1 for q in J})\n        rows.append((co, \">=\", 0))\n    for j in J:\n        for c in CR + CS:\n            rows.append(({(\"xfr\", i, j): 1 for i in I} if c in CR else {(\"xfs\", c, q, j): 1 for q in J}, \">=\", dem[j, c]))\n        sc_co = {(\"sr\", c, j): 1 for c in CL if (\"s\", j, c) in ac}\n        if sc_co:\n            rows.append((sc_co, \"<=\", sum(sc.get((j, c), 0) for c in Ck[\"s\"] if c in CL)))\n    return {\"variables\": [{\"name\": str(q), \"type\": t, \"lb\": l, \"ub\": u} for q, t, l, u, _ in sp], \"objective\": {\"sense\": \"min\", \"coefficients\": {str(q): v for q, _, _, _, v in sp if v}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{q}\", \"coefficients\": {str(k): v for k, v in c.items()}, \"sense\": s, \"rhs\": b} for q, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A world copper model plans mining/processing regions (stage m: mines, smelters, refineries) and market/fabrication regions (stage s: wire, tube/rod, sheet plants) in a target year.\n\nDemands (cfr, cfs) compound from base demand over two intervals (y1, y2 years). Base scrap supplies (cil) compound over horizon H; missing base scrap types disable processes using them. Stage-m caps each scrap type; stage-s pools scrap. Ore mining is bounded by 1000 times reserves over H, and stage-s wire output is at least base wire capacity.\n\nStage-m trades ore/blister (cim) and ships refined copper (cfr) to stage-s plants or markets; stage-s ships semi-manufactures (cfs) to markets. Symmetrized sea distances drop their max single-node triangle excess, rail distances are symmetrized, freight sums fixed ocean (when sea > 0), sea, and rail rates, and tariffs (% of reference prices) apply to cross-region semi-manufactures and non-duty-free refined copper. Unit use is at most base capacity plus binary-triggered expansion (capped at max_mult times scale) with an unused-scale slack annualized by capital recovery factor; operating costs scale by utilization plus scrap cost. Minimize annual capital, operating, freight, and tariff costs (million dollars).\n\nAvailable input files:\n- data/commodities.csv (commodity, in_m, in_s, role, t_fix, t_sea, t_rail); data/processes.csv (process, stage, ore_mine, unit, util, scrap_price, min_cap); data/io_matrix.csv (commodity, process, coeff).\n- data/locations.csv (stage, location, g1, g2, scrap_g, t_ref, t_semi); data/units.csv (stage, location, unit, cap0, op0, fix, var, scale); data/reserves.csv (location, process, reserves).\n- data/region_commodities.csv (stage, location, commodity, scrap0, demand0); data/distances.csv (u, v, sea, rail, no_tariff); data/parameters.csv (parameter, value).\n",
+ "mathematical_model": "Sets\n- k ∈ {m, s}; I = L_m, J = L_s (locations.csv), N = I∪J; NT: no_tariff=1 (distances.csv)\n- C (commodities.csv): C_m, C_s (in_m, in_s=1), roles CIM, CIL, CFR, CFS, CF = CFR∪CFS\n- P_k (processes.csv), PM (ore_mine=1), unit u_p, util b_p, scrap price sp_p; U_k (units.csv)\n- AC: l∈L_k, c∈C_k (c∉CIL or s0_lc>0); AP: l∈L_k, p∈P_k with CIL inputs in AC\n\nParameters\n- ρ, Y, M, y1, y2, H, Pr, Ps (parameters.csv), σ = ρ(1+ρ)^Y/((1+ρ)^Y−1); a_cp (io_matrix.csv); rc_ip = 1000·res_ip/H (reserves.csv)\n- g1_j, g2_j, sg_kl, tr_j, ts_j (locations.csv); s0_lc, d0_jc (region_commodities.csv); cap_lu, op0_lu, fx_lu, vr_lu, hb_lu (units.csv)\n- d_jc = d0_jc(1+g1_j/100)^{y1}(1+g2_j/100)^{y2}, sc_lc = s0_lc(1+sg_kl/100)^H, sp_j = Σ_{C_s∩CIL} sc_jc; ω_lu = σ·fx_lu/hb_lu, ν_lu = ω_lu + σ·vr_lu\n- op_lp = b_p[(op0_lu/1000 if k=m else op0_lu) − (sp_p/1000) Σ_{CIL} a_cp]; sea_uv = d0_uv − max_w(0, d0_uv−d0_uw−d0_wv), rail_uv (distances.csv)\n- f_cuv = [t_fix_c(sea_uv>0) + t_sea_c·sea_uv + t_rail_c·rail_uv]/1000; τ_ij = 0 on NT else Pr·tr_j/10^5; η_jq = 0 if j=q else Ps·ts_q/10^5\n\nVariables\n- z_pl ∈ [cap_lu(min_cap_p), rc_lp(PM)] on AP; sr_cl ≥ 0 (≤ sc_lc if k=m) on AC∩CIL\n- xi_ciq ≥ 0 (i≠q); xir_ij, xfr_ij, xfs_cjq ≥ 0; h_ul, s_ul ≥ 0, y_ul ∈ {0,1}\n\nObjective\n- min Σ(ω_lu s_ul + ν_lu h_ul) + Σ op_lp z_pl + Σ f_ciq xi_ciq + Σ(f_rij + τ_ij)(xir_ij + xfr_ij) + Σ(f_cjq + η_jq) xfs_cjq\n\nConstraints\n- Σ_p a_cp z_pi + Σ_{q≠i}(xi_cqi − xi_ciq)(CIM) + sr_ci(CIL) − Σ_j(xfr_ij + xir_ij)(CFR) ≥ 0, ∀ (m,i,c)∈AC\n- Σ_p a_cp z_pj + Σ_i xir_ij(CFR) + sr_cj(CIL) − Σ_q xfs_cjq(CFS) ≥ 0, ∀ (s,j,c)∈AC\n- Σ_i xfr_ij(CFR) + Σ_q xfs_cqj(CFS) ≥ d_jc ∀ j, c∈CF; Σ_{C_s∩CIL} sr_cj ≤ sp_j ∀ j\n- Σ_{u_p=u} b_p z_pl − h_ul ≤ cap_lu, h_ul ≤ M·hb_lu y_ul, h_ul + s_ul ≥ hb_lu y_ul ∀ l, u\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1712,
+    "num_constraints": 428,
+    "num_integer": 84
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 71961.22474716055,
+    "elapsed_seconds": 0.17,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 71961.22474716055,
+    "original": 71961.22474716057,
+    "abs_diff": 1.4551915228366852e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 583,
+    "model": 1063,
+    "code": 2348,
+    "total": 3994
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/commodities.csv": "9b247d588e566148651069258b2eb702babe0552997b473c87b363405d9f54b1",
+   "data/distances.csv": "28481644d77dfacb669e724d3b6699e694c6a52458d8cae960c34384b8856b8f",
+   "data/io_matrix.csv": "f2d3fcebbaad8d9321da2b390e6d6342f5668ffbbe8474f5e97b357a452eeca9",
+   "data/locations.csv": "7148c3db66ca8379bfcd1e402cfd403ca3117ec88d8300fa237f9aa0fa80964d",
+   "data/parameters.csv": "9e5e35e0fc66bc098c2cf6e48f8ff2f8a9d83babb38e13a6232c9bd98f721b6c",
+   "data/processes.csv": "c5ccc72cc41e2b6fce8bef6bd9614d6751696b4b276cbcb4911dddf2119710ea",
+   "data/region_commodities.csv": "2c5e5b257f5e03be3d59ffaa6c8719ba179b06ce3de21e4469f5fa3800827a4d",
+   "data/reserves.csv": "183249baf0ecbee9cd92ef7ec86842c7caded1eb012ae7098e0c9f4f48f299e5",
+   "data/units.csv": "f538cb188bee50061b4992ade5e316d63993b1c51b816ddee2a5ab40a01d51e0"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-araujo2015",
+ "source_dataset": "FrontierOR",
+ "source_id": "araujo2015",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/araujo2015",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 24517.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = {0..num_items-1}: manufactured items\nT = {0..num_periods-1}: discrete planning periods",
+  "parameters": "d_it >= 0: demand of item i in period t\nsc_i, hc_i, vc_i >= 0: per-setup cost, per-unit holding cost, and per-unit variable production cost of item i\nst_i, vt_i >= 0: setup time and per-unit production time of item i\nfc_i >= 0: unit cost of initial inventory for item i\ncap_t > 0: total machine time capacity in period t\nsd_it = sum_{u=t..num_periods-1} d_iu: cumulative remaining demand of item i from period t onward\nM_it = max(0, min((cap_t - st_i) / vt_i, sd_it)): tight single-item production upper bound in period t",
+  "variables": "x_it >= 0 continuous: production quantity of item i in period t\ny_it in {0, 1}: 1 if machine setup is performed for item i in period t\ns_{i,-1} >= 0 continuous: initial inventory of item i before period 0\ns_it >= 0 continuous: end-of-period inventory of item i in period t",
+  "objective": "minimize initial-inventory, setup, production, and holding costs: min sum_{i in I} fc_i * s_{i,-1} + sum_{i in I} sum_{t in T} (sc_i * y_it + vc_i * x_it + hc_i * s_it)",
+  "constraints": "Inventory flow balance: s_{i,t-1} + x_it - s_it = d_it for all i in I, t in T\nShared machine time capacity: sum_{i in I} (st_i * y_it + vt_i * x_it) <= cap_t for all t in T\nTightened setup forcing: x_it <= M_it * y_it for all i in I, t in T\nZero ending stock: s_{i,num_periods-1} = 0 for all i in I"
+ },
+ "tags": [
+  "lot sizing",
+  "capacitated lot sizing",
+  "setup times",
+  "multi-period",
+  "inventory planning",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (de Araujo et al., 2015)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    ni, nt = int(data[\"num_items\"]), int(data[\"num_periods\"])\n    I, T = list(range(ni)), list(range(nt))\n    d = [[float(v) for v in row] for row in data[\"demand\"]]\n    sc = [float(v) for v in data[\"setup_cost\"]]\n    hc = [float(v) for v in data[\"holding_cost\"]]\n    vc = [float(v) for v in data[\"variable_cost\"]]\n    st = [float(v) for v in data[\"setup_time\"]]\n    vt = [float(v) for v in data[\"variable_time\"]]\n    fc = [float(v) for v in data[\"initial_inventory_cost\"]]\n    cap = [float(v) for v in data[\"capacity\"]]\n\n    x = {(i, t): f\"x[{i},{t}]\" for i in I for t in T}\n    y = {(i, t): f\"y[{i},{t}]\" for i in I for t in T}\n    s = {(i, t): f\"s[{i},{t}]\" for i in I for t in range(-1, nt)}\n\n    variables = [{\"name\": x[i, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I for t in T]\n    variables += [{\"name\": y[i, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for t in T]\n    variables += [{\"name\": s[i, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I for t in range(-1, nt)]\n\n    obj = {s[i, -1]: fc[i] for i in I}\n    for i in I:\n        for t in T:\n            obj[y[i, t]] = sc[i]\n            obj[x[i, t]] = vc[i]\n            obj[s[i, t]] = hc[i]\n\n    rows = []\n    for i in I:\n        for t in T:\n            rows.append(({s[i, t - 1]: 1.0, x[i, t]: 1.0, s[i, t]: -1.0}, \"=\", d[i][t]))\n    for t in T:\n        co = {}\n        for i in I:\n            co[y[i, t]] = st[i]\n            co[x[i, t]] = vt[i]\n        rows.append((co, \"<=\", cap[t]))\n    for i in I:\n        for t in T:\n            sd = sum(d[i][u] for u in range(t, nt))\n            ub = min((cap[t] - st[i]) / vt[i], sd) if vt[i] > 0.0 else sd\n            ub = max(ub, 0.0)\n            rows.append(({x[i, t]: 1.0, y[i, t]: -ub}, \"<=\", 0.0))\n    for i in I:\n        rows.append(({s[i, nt - 1]: 1.0}, \"=\", 0.0))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": sn, \"rhs\": b} for k, (co, sn, b) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A manufacturing facility produces multiple items on a single shared machine over a discrete multi-period planning horizon. In each period, the machine has a limited time capacity that is shared across item setups and unit production. Producing any positive amount of an item in a period requires performing a setup for that item in that period, consuming both a fixed setup cost and a fixed setup time, in addition to per-unit variable production time and per-unit variable production cost.\n\nUnmet demand is not allowed, though initial stock may be purchased before the first period at a high per-unit initial inventory cost without consuming machine capacity or setup time. Inventory carried at the end of each period incurs a per-unit holding cost and is available in the next period, while ending inventory after the final period must equal zero. In every period, each item's production when set up is bounded above by the tighter of the remaining single-item machine capacity after its setup time and its cumulative remaining demand through the end of the horizon.\n\nDetermine initial inventory, period setup decisions, production quantities, and end-of-period inventories for all items to satisfy all period demands within machine time capacities at minimum total initial-inventory, setup, production, and holding cost.\n\nAvailable input files:\n- `data/instance.json`: JSON object with `num_items`, `num_periods`, `demand` (`num_items x num_periods` matrix `d[i][t]`), per-item arrays `setup_cost`, `holding_cost`, `variable_cost`, `setup_time`, `variable_time`, `initial_inventory_cost` (each of length `num_items`), and per-period array `capacity` (length `num_periods`).\n",
+ "mathematical_model": "Sets\n- I = {0, ..., num_items - 1}: manufactured items (data/instance.json: num_items).\n- T = {0, ..., num_periods - 1}: planning periods (data/instance.json: num_periods).\n\nParameters\n- d_it: demand of item i in period t (demand[i][t]).\n- sc_i, hc_i, vc_i: setup cost, unit holding cost, and unit variable production cost of item i (setup_cost[i], holding_cost[i], variable_cost[i]).\n- st_i, vt_i: setup time and unit variable production time of item i (setup_time[i], variable_time[i]).\n- fc_i: unit cost of initial inventory for item i (initial_inventory_cost[i]).\n- cap_t: available machine time capacity in period t (capacity[t]).\n- sd_it = sum_{u=t..num_periods-1} d_iu: cumulative remaining demand of item i from period t through the end of the horizon.\n- M_it = max(0, min((cap_t - st_i) / vt_i, sd_it)) if vt_i > 0 else max(0, sd_it): tight per-period production upper bound for item i in period t.\n\nVariables\n- x_it >= 0, continuous: production quantity of item i in period t, for all i in I, t in T.\n- y_it in {0, 1}: 1 if item i is set up in period t, for all i in I, t in T.\n- s_{i,-1} >= 0, continuous: initial inventory of item i before period 0, for all i in I.\n- s_it >= 0, continuous: inventory of item i at the end of period t, for all i in I, t in T.\n\nObjective\n- Minimize total initial-inventory, setup, variable production, and holding costs:\n  min sum_{i in I} fc_i * s_{i,-1} + sum_{i in I} sum_{t in T} (sc_i * y_it + vc_i * x_it + hc_i * s_it)\n\nConstraints\n- Inventory balance:\n  s_{i,t-1} + x_it - s_it = d_it, for all i in I, t in T\n- Machine time capacity:\n  sum_{i in I} (st_i * y_it + vt_i * x_it) <= cap_t, for all t in T\n- Setup forcing:\n  x_it - M_it * y_it <= 0, for all i in I, t in T\n- Zero terminal inventory:\n  s_{i,num_periods-1} = 0, for all i in I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 186,
+    "num_constraints": 136,
+    "num_integer": 60
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 24516.999999999607,
+    "elapsed_seconds": 0.71,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 24516.999999999607,
+    "original": 24517.0,
+    "abs_diff": 3.92901711165905e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 429,
+    "model": 687,
+    "code": 951,
+    "total": 2067
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "d37b1c9133d1a8969c8fc4c9e80fcfc75791e1bcbcc4a6874ab79f91afd2b61b"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

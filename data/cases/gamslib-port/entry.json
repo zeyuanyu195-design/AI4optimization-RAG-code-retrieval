@@ -1,0 +1,87 @@
+{
+ "case_id": "gamslib-port",
+ "source_dataset": "gamslib",
+ "source_id": "port (SEQ=50)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_port.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: CDC, IFPS/OPTIMUM - Users Manual, Control Data Corporation, Minneapolis, 1984",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model 'port' (exact GDX objective 0.29836363636363633; defining variable return substituted into the objective).",
+  "objective": 0.29836363636363633,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "B: five municipal, corporate, and US government bonds\nG subset of B: three corporate and US government bonds subject to a combined minimum allocation",
+  "parameters": "q_b, m_b: credit-rating score and years to maturity of bond b\ny_b, tau_b: pre-tax annual percentage yield and tax rate of bond b, defining after-tax return rate r_b = (y_b / 100) * (1 - tau_b)\ng_min, q_max, m_max, I_max: subgroup investment floor, maximum average rating, maximum average maturity, and total investment cap",
+  "variables": "investment_b >= 0 continuous: capital allocated to bond b\ntinvest <= I_max continuous: total invested capital",
+  "objective": "maximize total annual after-tax portfolio return sum_{b in B} (y_b / 100) * (1 - tau_b) * investment_b",
+  "constraints": "minimum subgroup investment sum_{b in G} investment_b >= g_min\naverage credit-rating cap sum_{b in B} q_b * investment_b <= q_max * tinvest\naverage maturity cap sum_{b in B} m_b * investment_b <= m_max * tinvest\ntotal capital accounting tinvest = sum_{b in B} investment_b"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "portfolio optimization",
+  "bond selection",
+  "ratio constraints",
+  "finance",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic 5-bond portfolio allocation LP from CDC IFPS/OPTIMUM Users Manual (1984); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    bond_rows = read_csv(\"data/bonds.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    B = [r[\"bond\"] for r in bond_rows]\n    G = [r[\"bond\"] for r in bond_rows if r[\"in_group\"] == \"1\"]\n    rating = {r[\"bond\"]: float(r[\"rating\"]) for r in bond_rows}\n    maturity = {r[\"bond\"]: float(r[\"maturity\"]) for r in bond_rows}\n    net_ret = {r[\"bond\"]: (float(r[\"yield_pct\"]) / 100.0) * (1.0 - float(r[\"tax_rate\"])) for r in bond_rows}\n\n    inv = {b: f\"investment[{b}]\" for b in B}\n    variables = [{\"name\": inv[b], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for b in B]\n    variables.append({\"name\": \"tinvest\", \"type\": \"continuous\", \"lb\": None, \"ub\": params[\"max_total_investment\"]})\n\n    objective = {\"sense\": \"max\", \"coefficients\": {inv[b]: net_ret[b] for b in B}, \"constant\": 0.0}\n\n    r_coef = {inv[b]: rating[b] for b in B}\n    r_coef[\"tinvest\"] = -params[\"max_avg_rating\"]\n    m_coef = {inv[b]: maturity[b] for b in B}\n    m_coef[\"tinvest\"] = -params[\"max_avg_maturity\"]\n    t_coef = {inv[b]: -1.0 for b in B}\n    t_coef[\"tinvest\"] = 1.0\n\n    constraints = [\n        {\"name\": \"groupmin\", \"coefficients\": {inv[b]: 1.0 for b in G}, \"sense\": \">=\", \"rhs\": params[\"min_group_investment\"]},\n        {\"name\": \"rdef\", \"coefficients\": r_coef, \"sense\": \"<=\", \"rhs\": 0.0},\n        {\"name\": \"mdef\", \"coefficients\": m_coef, \"sense\": \"<=\", \"rhs\": 0.0},\n        {\"name\": \"tdef\", \"coefficients\": t_coef, \"sense\": \"=\", \"rhs\": 0.0},\n    ]\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An institutional investor allocates capital across a set of municipal, corporate, and government bonds subject to credit-rating, maturity, and category diversification limits.\n\nEach candidate bond has a numerical credit-rating score (where smaller numbers represent stronger credit quality), a time to maturity (in years), an annual pre-tax percentage yield, a marginal tax rate on interest income, and a binary indicator denoting whether the bond belongs to the designated corporate-and-government bond group. Total capital invested across all bonds equals the sum of individual nonnegative bond allocations and may not exceed max_total_investment. Combined investment in bonds belonging to the designated group (in_group = 1) must be at least min_group_investment. In addition, the investment-weighted average credit-rating score across the portfolio cannot exceed max_avg_rating (equivalently, total rating-weighted investment cannot exceed max_avg_rating times total investment), and the investment-weighted average maturity cannot exceed max_avg_maturity (total maturity-weighted investment cannot exceed max_avg_maturity times total investment).\n\nDetermine the nonnegative investment in each bond and total invested capital to maximize total annual after-tax return, where each unit invested in a bond earns (yield_pct / 100) * (1 - tax_rate).\n\nAvailable input files (paths relative to working directory):\n- data/bonds.csv — candidate bonds and attributes. Columns: bond, in_group (1 if in the designated group, 0 otherwise), rating, maturity, yield_pct, tax_rate.\n- data/parameters.csv — scalar portfolio policy limits. Columns: parameter, value. Contains min_group_investment, max_avg_rating, max_avg_maturity, max_total_investment.\n",
+ "mathematical_model": "Sets\n- B: candidate bonds (data/bonds.csv: bond)\n- G = {b ∈ B : in_group = 1}: designated bond subgroup (data/bonds.csv: in_group)\n\nParameters\n- q_b: numerical credit-rating score of bond b (data/bonds.csv: rating)\n- m_b: maturity of bond b in years (data/bonds.csv: maturity)\n- y_b: pre-tax annual percentage yield of bond b (data/bonds.csv: yield_pct)\n- τ_b: tax rate on yield of bond b (data/bonds.csv: tax_rate)\n- r_b = (y_b / 100) · (1 − τ_b): net after-tax return rate per unit invested in bond b (derived)\n- g_min: minimum total investment in subgroup G (data/parameters.csv: min_group_investment)\n- q_max: maximum portfolio-average rating score (data/parameters.csv: max_avg_rating)\n- m_max: maximum portfolio-average maturity (data/parameters.csv: max_avg_maturity)\n- I_max: upper bound on total portfolio investment (data/parameters.csv: max_total_investment)\n\nVariables\n- investment_b ≥ 0, continuous: capital invested in bond b, ∀ b ∈ B\n- tinvest ≤ I_max (free below), continuous: total capital invested across all bonds\n\nObjective\n- max Σ_{b∈B} r_b · investment_b\n\nConstraints\n- Subgroup floor: Σ_{b∈G} investment_b ≥ g_min\n- Average rating limit: Σ_{b∈B} q_b · investment_b − q_max · tinvest ≤ 0\n- Average maturity limit: Σ_{b∈B} m_b · investment_b − m_max · tinvest ≤ 0\n- Total investment definition: tinvest − Σ_{b∈B} investment_b = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6,
+    "num_constraints": 4,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.29836363636363633,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.29836363636363633,
+    "original": 0.29836363636363633,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 437,
+    "model": 492,
+    "code": 719,
+    "total": 1648
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bonds.csv": "adcb445e2c91e673dbff1a388486d3f4aee4ca313edc73f7a6568f2fce1c7498",
+   "data/parameters.csv": "ea2bdd000f15a50e90302506a33fd383a16a8e89db1eaa685c23dd47040f7c87"
+  }
+ }
+}

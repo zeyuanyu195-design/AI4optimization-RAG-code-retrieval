@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-freling2003",
+ "source_dataset": "FrontierOR",
+ "source_id": "freling2003",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/freling2003",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 2085.089084,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = {0..m-1}: combined production-warehouse facilities indexed by i\nJ = {0..n-1}: customers indexed by j\nP = {0..T-1}: discrete planning periods indexed by t",
+  "parameters": "sigma_t >= 0: seasonal demand factor in period t in P\nd_j >= 0: base customer demand of j in J (period-t demand is sigma_t * d_j)\nb_{i,t} >= 0: production capacity of facility i in I in period t in P\nh_{i,t} >= 0: unit inventory holding cost at facility i in I at the end of period t in P\nc_{i,j,t} >= 0: transportation/supply cost of serving customer j in J from facility i in I in period t in P",
+  "variables": "x_{i,j} in {0,1}: binary assignment indicating whether customer j in J is single-sourced from facility i in I across the horizon\nI_{i,t} >= 0: continuous ending inventory held at facility i in I in period t in P",
+  "objective": "minimize sum_{t in P} sum_{i in I} sum_{j in J} c_{i,j,t} * x_{i,j} + sum_{t in P} sum_{i in I} h_{i,t} * I_{i,t}: total multiperiod customer supply cost plus facility inventory holding cost",
+  "constraints": "sigma_t * sum_{j in J} d_j * x_{i,j} + I_{i,t} <= b_{i,t} + I_{i,t-1} (with I_{i,-1} = 0) for all i in I, t in P: facility production capacity and intertemporal inventory carryover\nsum_{i in I} x_{i,j} = 1 for all j in J: horizon-wide single-sourcing assignment of each customer to one facility"
+ },
+ "tags": [
+  "multiperiod single-sourcing",
+  "generalized assignment",
+  "production-inventory distribution",
+  "seasonal demand",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Freling, Romeijn, Romero Morales & Wagelmans 2003, Operations Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    par = d[\"parameters\"]\n    m, n, T = int(par[\"num_facilities\"]), int(par[\"num_customers\"]), int(par[\"num_periods\"])\n    sig = [float(v) for v in d[\"seasonal_factors\"]]\n    dem = [float(v) for v in d[\"demands\"]]\n    cap, hc, tc = d[\"capacities\"], d[\"holding_costs\"], d[\"transportation_costs\"]\n    x = {(i, j): f\"x_{i}_{j}\" for i in range(m) for j in range(n)}\n    Iv = {(i, t): f\"I_{i}_{t}\" for i in range(m) for t in range(T)}\n    V = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in x.values()]\n    V += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in Iv.values()]\n    obj = {**{x[i, j]: sum(float(tc[i][j][t]) for t in range(T)) for i, j in x}, **{Iv[i, t]: float(hc[i][t]) for i, t in Iv}}\n    rows = []\n    for i in range(m):\n        for t in range(T):\n            co = {**{x[i, j]: sig[t] * dem[j] for j in range(n)}, Iv[i, t]: 1.0}\n            if t > 0:\n                co[Iv[i, t - 1]] = -1.0\n            rows.append((co, \"<=\", float(cap[i][t])))\n    for j in range(n):\n        rows.append(({x[i, j]: 1.0 for i in range(m)}, \"=\", 1.0))\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A logistics network consists of `m` facilities (`I = {0, ..., m - 1}`), each acting as a combined production plant and warehouse, serving `n` customers (`J = {0, ..., n - 1}`) across `T` planning periods (`P = {0, ..., T - 1}`), known as the Multiperiod Single-Sourcing Problem (`MPSSP`). Each customer `j in J` has a base demand `d_j >= 0`, and all customers share nonnegative period seasonal factors `sigma_t` (`t in P`) so that customer `j`'s demand in period `t` equals `sigma_t * d_j`. Each facility `i in I` has production capacity `b_{i,t}` and unit ending-inventory holding cost `h_{i,t}` in period `t`, and supplying customer `j`'s period-`t` demand from facility `i` incurs cost `c_{i,j,t}`.\n\nEvery customer must be single-sourced from a single assigned facility across the entire planning horizon (no splitting across facilities and no reassignment across periods). Every facility starts with zero initial inventory (`I_{i,-1} = 0`), stores excess production in unlimited warehouse space, and satisfies in every period `t in P` the capacity-inventory inequality requiring total period-`t` demand of its assigned customers plus period-`t` ending inventory `I_{i,t}` not to exceed period-`t` production capacity `b_{i,t}` plus prior ending inventory `I_{i,t-1}`.\n\nMinimize total customer supply cost summed across all periods, facilities, and customers plus total facility inventory holding cost summed across all periods and facilities.\n\nAvailable input files:\n- `data/instance.json`: `parameters` (`num_facilities`, `num_customers`, `num_periods`), `seasonal_factors` (length `T`, `sigma_t`), `demands` (length `n`, `d_j`), `capacities` (`m x T`, `b_{i,t}`), `holding_costs` (`m x T`, `h_{i,t}`), `transportation_costs` (`m x n x T`, `c_{i,j,t}`), `facility_locations`, `customer_locations`, and `effective_capacities`.\n",
+ "mathematical_model": "Sets\n- I = {0, ..., m - 1}: production-warehouse facilities (`instance.json`: `parameters.num_facilities`)\n- J = {0, ..., n - 1}: customers (`parameters.num_customers`)\n- P = {0, ..., T - 1}: planning periods (`parameters.num_periods`)\n\nParameters (from `data/instance.json`)\n- sigma_t >= 0: seasonal demand multiplier in period t in P (`seasonal_factors[t]`)\n- d_j >= 0: base demand of customer j in J (`demands[j]`)\n- b_{i,t} >= 0: production capacity of facility i in I in period t in P (`capacities[i][t]`)\n- h_{i,t} >= 0: unit ending-inventory holding cost at facility i in I in period t in P (`holding_costs[i][t]`)\n- c_{i,j,t} >= 0: cost of supplying customer j in J from facility i in I in period t in P (`transportation_costs[i][j][t]`)\n\nVariables\n- x_{i,j} in {0, 1}, binary: 1 if customer j in J is permanently assigned to facility i in I, 0 otherwise\n- I_{i,t} >= 0, continuous: ending inventory held at facility i in I in period t in P\n\nObjective\n- Minimize total horizon supply cost plus multiperiod inventory holding cost:\n  min sum_{i in I} sum_{j in J} (sum_{t in P} c_{i,j,t}) * x_{i,j} + sum_{i in I} sum_{t in P} h_{i,t} * I_{i,t}\n\nConstraints\n- Facility capacity and inventory balance (with I_{i,-1} = 0):\n  sigma_t * sum_{j in J} d_j * x_{i,j} + I_{i,t} - I_{i,t-1} <= b_{i,t}, for all i in I, t in P\n- Single-sourcing customer assignment:\n  sum_{i in I} x_{i,j} = 1, for all j in J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 32,
+    "num_constraints": 22,
+    "num_integer": 20
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2085.0890839999997,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2085.0890839999997,
+    "original": 2085.089084,
+    "abs_diff": 4.547473508864641e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 618,
+    "model": 564,
+    "code": 634,
+    "total": 1816
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "81f5b4fbd4f7630ef6a669a107bc77c77f33be12c6a4bc362729311e4dc5606e"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

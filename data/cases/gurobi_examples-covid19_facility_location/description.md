@@ -1,0 +1,11 @@
+Public health planners across a group of counties face a surge of hospitalized patients and must allocate all forecasted county patient demands to healthcare facilities while deciding where to open temporary treatment facilities. Each county is represented by its centroid coordinates (in units of 10 miles) and its forecasted number of hospitalized patients requiring treatment. Facilities fall into two categories: existing hospitals, which are already open and each have coordinates (in units of 10 miles) and a fixed patient capacity, and candidate temporary facility sites, each with coordinates (in units of 10 miles) and a base patient capacity if built.
+
+Travel distance between any county centroid and any facility is the Euclidean distance between their coordinate pairs (in units of 10 miles). Assigning patients from a county to a facility incurs a per-patient driving cost proportional to that Euclidean distance, given by a scalar driving cost per 10 miles. Opening a temporary facility at a candidate site incurs a fixed construction cost and provides its base treatment capacity. In addition, non-negative extra treatment capacity may be added at any candidate temporary site at a high per-patient penalty cost so that overloaded demand remains feasible; total patients assigned to a temporary site cannot exceed its base capacity (if built) plus any extra capacity added there. Patient allocations and extra capacities may be fractional, and every county's demand must be met in full.
+
+Determine which temporary facilities to build, how much extra capacity (if any) to add at each temporary site, and how many patients from each county to assign to each existing or temporary facility so as to minimize total driving, temporary facility construction, and extra-capacity penalty costs.
+
+Available input files (paths relative to working directory):
+- data/counties.csv — one row per county. Columns: county, x_coord, y_coord, demand.
+- data/existing_facilities.csv — one row per existing healthcare facility. Columns: facility, x_coord, y_coord, capacity.
+- data/temporary_facilities.csv — one row per candidate temporary facility site. Columns: facility, x_coord, y_coord, capacity.
+- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains driving_cost_per_10_miles, temp_facility_cost, extra_capacity_penalty.

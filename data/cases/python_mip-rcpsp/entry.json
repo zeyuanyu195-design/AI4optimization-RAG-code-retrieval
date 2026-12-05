@@ -1,0 +1,92 @@
+{
+ "case_id": "python_mip-rcpsp",
+ "source_dataset": "python_mip",
+ "source_id": "examples/rcpsp.py",
+ "source_url": "https://github.com/coin-or/python-mip/blob/master/examples/rcpsp.py",
+ "source_revision": "32fef608be7089deb429ca04df340750ba775851",
+ "license": "EPL-2.0",
+ "original": {
+  "tool": "Pyomo + HiGHS (appsi_highs, mip_rel_gap=0) independent verification of official python-mip start-indexed RCPSP formulation (matches optimal makespan 21 asserted in rcpsp.py)",
+  "objective": 21.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "J: ordered project jobs including dummy source 0, 10 real activities, and dummy sink j_{end}\nR: renewable resource types\nS subseteq J x J: finish-to-start precedence arcs\nT = {0, ..., H - 1}: discrete start-time horizon of length H = sum_{j in J} p_j",
+  "parameters": "p_j: non-preemptive integer processing duration of job j in J\nc_r: per-period available capacity of renewable resource r in R\nu_{j,r}: per-period consumption of resource r by job j while active",
+  "variables": "x_{j,t} in {0, 1} binary: 1 if job j in J begins execution at period t in T, for all j in J, t in T",
+  "objective": "minimize project makespan given by terminal dummy start time sum_{t in T} t * x_{j_{end}, t}",
+  "constraints": "unique job start: sum_{t in T} x_{j,t} = 1 for all j in J\nper-period renewable resource cap: sum_{j in J} sum_{t_2 = max(0, t - p_j + 1)}^{t} u_{j,r} * x_{j,t_2} <= c_r for all r in R, t in T\nfinish-to-start precedence: sum_{t in T} t * x_{s,t} - sum_{t in T} t * x_{j,t} >= p_j for all (j, s) in S"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "resource-constrained project scheduling",
+  "RCPSP",
+  "time-indexed binary formulation",
+  "renewable resources",
+  "makespan minimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched"
+  ],
+  "verdict": "clear",
+  "note": "Small 10-activity (12-job), 2-resource textbook RCPSP instance from COIN-OR python-mip; shares cumulative resource scheduling themes with csched but no MIPLIB-NL test instance derives from it."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    j_rows = read_csv(\"data/jobs.csv\")\n    r_rows = read_csv(\"data/resources.csv\")\n    u_rows = read_csv(\"data/resource_usage.csv\")\n    s_rows = read_csv(\"data/precedences.csv\")\n\n    J = [int(r[\"job\"]) for r in j_rows]\n    p = {int(r[\"job\"]): int(r[\"duration\"]) for r in j_rows}\n    R = [int(r[\"resource\"]) for r in r_rows]\n    cap = {int(r[\"resource\"]): float(r[\"capacity\"]) for r in r_rows}\n    u = {(int(r[\"job\"]), int(r[\"resource\"])): float(r[\"usage\"]) for r in u_rows}\n    S = [(int(r[\"predecessor\"]), int(r[\"successor\"])) for r in s_rows]\n\n    T = list(range(sum(p.values())))\n    j_end = J[-1]\n\n    x = {(j, t): f\"x[{j},{t}]\" for j in J for t in T}\n    variables = [{\"name\": x[j, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J for t in T]\n    obj = {x[j_end, t]: float(t) for t in T if t != 0}\n\n    rows = []\n    for j in J:\n        rows.append(({x[j, t]: 1.0 for t in T}, \"=\", 1.0))\n\n    for r in R:\n        for t in T:\n            co = {}\n            for j in J:\n                ujr = u[j, r]\n                if ujr != 0.0 and p[j] > 0:\n                    lo = t - p[j] + 1 if t - p[j] + 1 > 0 else 0\n                    for t2 in range(lo, t + 1):\n                        co[x[j, t2]] = ujr\n            rows.append((co, \"<=\", cap[r]))\n\n    for j, s in S:\n        co = {x[s, t]: float(t) for t in T if t != 0}\n        for t in T:\n            if t != 0:\n                co[x[j, t]] = -float(t)\n        rows.append((co, \">=\", float(p[j])))\n\n    constraints = [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": sn, \"rhs\": rh} for idx, (co, sn, rh) in enumerate(rows)]\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A project planner schedules a set of non-preemptive project jobs—beginning with a zero-duration dummy start job and ending with a zero-duration dummy terminal job—over discrete time periods so as to minimize overall project makespan subject to finish-to-start precedence relationships and renewable resource capacities.\n\nEach job has a known nonnegative integer duration and requires a constant number of units of each renewable resource during every discrete period in which it is active. The scheduling horizon consists of 0-based discrete time periods `0, 1, ..., H - 1`, where `H` equals the sum of durations across all jobs. Every job must be assigned exactly one start period within this horizon.\n\nA job of duration `p_j` that begins at period `t_2` is active during periods `t_2, t_2 + 1, ..., t_2 + p_j - 1`; equivalently, at period `t`, job `j` is active if its start period `t_2` lies in `[max(0, t - p_j + 1), t]`. In every period and for every renewable resource, total resource usage summed across all active jobs cannot exceed that resource's per-period capacity. For each direct precedence pair `(j, s)`, successor job `s` cannot start before predecessor job `j` has completed (`start_s - start_j >= p_j`).\n\nThe project makespan equals the start period of the final dummy terminal job. Determine the binary start-period assignments for all jobs that satisfy all precedence and resource limits while minimizing makespan.\n\nAvailable input files:\n- data/jobs.csv — ordered project jobs (including dummy first and last jobs) and durations. Columns: job, duration.\n- data/resources.csv — renewable resources and available per-period capacities. Columns: resource, capacity.\n- data/resource_usage.csv — per-period renewable resource requirement of each job while active. Columns: job, resource, usage.\n- data/precedences.csv — finish-to-start precedence pairs `(predecessor, successor)`. Columns: predecessor, successor.\n",
+ "mathematical_model": "Sets\n- J: ordered project jobs (data/jobs.csv: job), with terminal sink job j_{end} = last element of J\n- R: renewable resources (data/resources.csv: resource)\n- S ⊆ J × J: finish-to-start precedence pairs (data/precedences.csv: predecessor, successor)\n- T = {0, 1, …, H − 1}: discrete 0-based time periods, where H = Σ_{j∈J} p_j\n\nParameters\n- p_j: integer processing duration of job j ∈ J (data/jobs.csv: duration)\n- c_r: per-period available capacity of renewable resource r ∈ R (data/resources.csv: capacity)\n- u_{j,r}: per-period consumption of resource r ∈ R by job j ∈ J while active (data/resource_usage.csv: usage)\n\nVariables\n- x_{j,t} ∈ {0, 1}, binary: 1 if job j ∈ J begins at discrete time t ∈ T, 0 otherwise, ∀ j ∈ J, t ∈ T\n\nObjective\n- min Σ_{t∈T} t · x_{j_{end}, t}\n\nConstraints\n- Single start time per job: Σ_{t∈T} x_{j,t} = 1, ∀ j ∈ J\n- Renewable resource capacity: Σ_{j∈J} Σ_{t_2 = max(0, t − p_j + 1)}^{t} u_{j,r} · x_{j,t_2} ≤ c_r, ∀ r ∈ R, t ∈ T\n- Finish-to-start precedence: Σ_{t∈T} t · x_{s,t} − Σ_{t∈T} t · x_{j,t} ≥ p_j, ∀ (j, s) ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 420,
+    "num_constraints": 100,
+    "num_integer": 420
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 21.0,
+    "elapsed_seconds": 0.22,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 21.0,
+    "original": 21.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 538,
+    "model": 473,
+    "code": 747,
+    "total": 1758
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/jobs.csv": "04e51844e23e4261f74e54b97f3827393b7fcbff646bda7d65902e6fa9e71c7a",
+   "data/precedences.csv": "6bb0ceb98794a8394ecc9e31d6e4003ee67554395d788bf09a4f740280d8f4e5",
+   "data/resource_usage.csv": "94b3c8a07301082e791b76a6a5dbf675eef3ad69fca8eb19a52b7ca822001100",
+   "data/resources.csv": "7d320b5873c0f1ce3f333f5aed9686838c5e97b0bc50fa29175f85bdd34158c7"
+  }
+ }
+}

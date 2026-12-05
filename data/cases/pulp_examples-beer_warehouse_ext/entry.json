@@ -1,0 +1,88 @@
+{
+ "case_id": "pulp_examples-beer_warehouse_ext",
+ "source_dataset": "pulp_examples",
+ "source_id": "examples/BeerDistributionProblemWarehouseExtension.py",
+ "source_url": "https://github.com/coin-or/pulp/blob/master/examples/BeerDistributionProblemWarehouseExtension.py",
+ "source_revision": "15ceb811e9e013033c61240967fd408faae5c7f9",
+ "license": "MIT",
+ "original": {
+  "tool": "PuLP 4.3.1 + pulp.HiGHS(msg=False)",
+  "objective": 8600.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "W: beer supply warehouses\nB: demand destinations (customer bars plus dummy surplus sink node)",
+  "parameters": "s_w: crate supply limit at warehouse w\nd_b: crate demand requirement at destination b\nc_{w,b}: unit transportation cost per crate shipped from warehouse w to destination b",
+  "variables": "x_{w,b} >= 0 integer: number of beer crates shipped from warehouse w to destination b for all w in W, b in B",
+  "objective": "minimize total beer transportation cost sum_{w in W} sum_{b in B} c_{w,b} x_{w,b}",
+  "constraints": "warehouse supply cap: sum_{b in B} x_{w,b} <= s_w for all w in W\ndestination demand requirement: sum_{w in W} x_{w,b} >= d_b for all b in B"
+ },
+ "tags": [
+  "transportation",
+  "distribution",
+  "dummy demand sink",
+  "integer flow",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Small tutorial beer distribution transportation MILP with dummy destination; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    wh = read_csv(\"data/warehouses.csv\")\n    br = read_csv(\"data/bars.csv\")\n    sc = read_csv(\"data/shipping_costs.csv\")\n    W = [r[\"warehouse\"] for r in wh]\n    B = [r[\"bar\"] for r in br]\n    sup = {r[\"warehouse\"]: float(r[\"supply\"]) for r in wh}\n    dem = {r[\"bar\"]: float(r[\"demand\"]) for r in br}\n    cost = {(r[\"warehouse\"], r[\"bar\"]): float(r[\"unit_cost\"]) for r in sc}\n    x = {(w, b): f\"x[{w},{b}]\" for w in W for b in B}\n\n    variables = [{\"name\": x[w, b], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for w in W for b in B]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[w, b]: cost[w, b] for w in W for b in B}, \"constant\": 0}\n    constraints = []\n    for w in W:\n        constraints.append({\"name\": f\"supply[{w}]\", \"coefficients\": {x[w, b]: 1 for b in B}, \"sense\": \"<=\", \"rhs\": sup[w]})\n    for b in B:\n        constraints.append({\"name\": f\"demand[{b}]\", \"coefficients\": {x[w, b]: 1 for w in W}, \"sense\": \">=\", \"rhs\": dem[b]})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A brewery distributes integer crates of beer from its supply warehouses to customer bars as well as a dummy demand node representing unshipped warehouse surplus. Each warehouse has a maximum supply of crates available, and each destination node (including the dummy surplus node) has a minimum crate requirement that must be met.\n\nShipping one crate along any warehouse-to-destination route incurs a specified per-crate transportation cost (zero for routes to the dummy surplus destination), and route shipment quantities must be nonnegative integers.\n\nDetermine the integer number of crates to ship from each warehouse to each destination so that warehouse supplies are not exceeded, all destination demands are satisfied, and total transportation cost is minimized.\n\nAvailable input files:\n- data/warehouses.csv — supply warehouses with columns: warehouse, supply.\n- data/bars.csv — demand destinations (bars and dummy surplus node) with columns: bar, demand.\n- data/shipping_costs.csv — per-crate route shipping costs with columns: warehouse, bar, unit_cost.\n",
+ "mathematical_model": "Sets\n- W: supply warehouses (data/warehouses.csv: warehouse)\n- B: demand destinations including bars and dummy surplus node (data/bars.csv: bar)\n\nParameters\n- s_w: supply capacity in crates at warehouse w ∈ W (data/warehouses.csv: supply)\n- d_b: demand requirement in crates at destination b ∈ B (data/bars.csv: demand)\n- c_{w,b}: per-crate transportation cost from warehouse w ∈ W to destination b ∈ B (data/shipping_costs.csv: unit_cost)\n\nVariables\n- x_{w,b} ≥ 0, integer: crates shipped from warehouse w to destination b, ∀ w ∈ W, b ∈ B\n\nObjective\n- min Σ_{w∈W} Σ_{b∈B} c_{w,b} · x_{w,b}\n\nConstraints\n- Warehouse supply limit: Σ_{b∈B} x_{w,b} ≤ s_w, ∀ w ∈ W\n- Destination demand satisfaction: Σ_{w∈W} x_{w,b} ≥ d_b, ∀ b ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 12,
+    "num_constraints": 8,
+    "num_integer": 12
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 8600.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 8600.0,
+    "original": 8600.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 276,
+    "model": 297,
+    "code": 483,
+    "total": 1056
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bars.csv": "34ca50455fb8aa2f1a115e8ee5e208475f3c20aa16dc3fc57ed6259ff16801fd",
+   "data/shipping_costs.csv": "fff4fcfe2986ba59336cb77379b886fd9158cf702d3e218b3f5489df2b3216f1",
+   "data/warehouses.csv": "a225f06c17d95150dadc59690566a2ada67de2ec9370e9f53f83d2fe16d72c75"
+  }
+ }
+}

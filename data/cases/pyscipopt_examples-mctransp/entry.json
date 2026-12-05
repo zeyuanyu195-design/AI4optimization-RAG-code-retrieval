@@ -1,0 +1,89 @@
+{
+ "case_id": "pyscipopt_examples-mctransp",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/mctransp.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/mctransp.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP), canonical __main__ instance make_inst3()",
+  "objective": 17400.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: customers with commodity demands\nJ: capacitated production facilities\nK: demanded commodities and K_all: catalog commodities\nA = {(i, j, k) : i in I, (j, k) in P}: eligible customer-facility-commodity shipment arcs",
+  "parameters": "d_{i,k}: required demand of customer i for commodity k\nM_j: aggregate production and shipping capacity of facility j\nw_k: unit shipping weight of commodity k\nb_{i,j}: base transport rate between customer i and facility j\nc_{i,j,k} = b_{i,j} * w_k: unit shipping cost of commodity k from facility j to customer i",
+  "variables": "x_{i,j,k} >= 0 continuous: shipment quantity of commodity k from facility j to customer i for all (i, j, k) in A",
+  "objective": "minimize total multi-commodity shipping cost sum_{(i,j,k) in A} c_{i,j,k} * x_{i,j,k}",
+  "constraints": "exact customer-commodity demand satisfaction: sum_{j : (i,j,k) in A} x_{i,j,k} = d_{i,k} for all i in I, k in K\nshared facility capacity limits: sum_{(i,k) : (i,j,k) in A} x_{i,j,k} <= M_j for all j in J"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "multi-commodity transportation",
+  "network flow",
+  "capacitated facilities",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Small five-customer, three-facility multi-commodity transportation LP (make_inst3) by Pedroso & Kubo (2012); unrelated to MIPLIB-NL test instances."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    dem_rows = read_csv(\"data/demands.csv\")\n    fac_rows = read_csv(\"data/facilities.csv\")\n    com_rows = read_csv(\"data/commodities.csv\")\n    prod_rows = read_csv(\"data/facility_products.csv\")\n    cost_rows = read_csv(\"data/shipping_costs.csv\")\n\n    d = {(r[\"customer\"], r[\"commodity\"]): float(r[\"demand\"]) for r in dem_rows}\n    I = sorted({i for i, _ in d})\n    K = sorted({k for _, k in d})\n    J = [r[\"facility\"] for r in fac_rows]\n    M = {r[\"facility\"]: float(r[\"capacity\"]) for r in fac_rows}\n    w = {r[\"commodity\"]: float(r[\"weight\"]) for r in com_rows}\n    prod = [(r[\"facility\"], r[\"commodity\"]) for r in prod_rows]\n    base_cost = {(r[\"customer\"], r[\"facility\"]): float(r[\"base_cost\"]) for r in cost_rows}\n\n    c = {(i, j, k): base_cost[i, j] * w[k] for i in I for j, k in prod}\n    A = list(c)\n    x = {t: f\"x[{t[0]},{t[1]},{t[2]}]\" for t in A}\n\n    variables = [{\"name\": x[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in A]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[t]: c[t] for t in A}, \"constant\": 0}\n    constraints = []\n    for i in I:\n        for k in K:\n            constraints.append(\n                {\n                    \"name\": f\"demand[{i},{k}]\",\n                    \"coefficients\": {x[i, j, k]: 1 for j in J if (i, j, k) in x},\n                    \"sense\": \"=\",\n                    \"rhs\": d[i, k],\n                }\n            )\n    for j in J:\n        constraints.append(\n            {\n                \"name\": f\"capacity[{j}]\",\n                \"coefficients\": {x[i, j2, k]: 1 for i, j2, k in A if j2 == j},\n                \"sense\": \"<=\",\n                \"rhs\": M[j],\n            }\n        )\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A distribution planner coordinates shipments of multiple commodities from capacitated production facilities to customers. Each facility can only produce and ship a designated subset of commodities, and total shipments across all producible commodities leaving a facility cannot exceed that facility's overall output capacity. Each commodity has a unit shipping weight, and each customer-facility pair has a base transport rate; the unit shipping cost for sending a commodity from an eligible facility to a customer equals the customer-facility base transport rate multiplied by the commodity's unit weight. Each demanded customer-commodity pair listed in the demand table must receive its exact demand quantity from eligible facilities.\n\nDetermine the nonnegative shipment quantities on all eligible customer-facility-commodity triples so that every listed customer-commodity demand is satisfied exactly and no facility exceeds its total capacity, while minimizing total transportation cost.\n\nAvailable input files (paths relative to working directory):\n- data/demands.csv — customer demand requirements defining customers I and demanded commodities K. Columns: customer, commodity, demand.\n- data/facilities.csv — production facilities and their total output capacities. Columns: facility, capacity.\n- data/commodities.csv — catalog of commodities and their unit shipping weights. Columns: commodity, weight.\n- data/facility_products.csv — eligible facility-commodity production pairs. Columns: facility, commodity.\n- data/shipping_costs.csv — base transport rate between each customer and facility. Columns: customer, facility, base_cost.\n",
+ "mathematical_model": "Sets\n- I: customers appearing in demand records (data/demands.csv: customer)\n- K: demanded commodities appearing in demand records (data/demands.csv: commodity)\n- J: production facilities (data/facilities.csv: facility)\n- K_all: all catalog commodities (data/commodities.csv: commodity)\n- P subseteq J x K_all: eligible facility-commodity production pairs (data/facility_products.csv: facility, commodity)\n- A = {(i, j, k) : i in I, (j, k) in P}: valid customer-facility-commodity shipment triples\n\nParameters\n- d_{i,k}: demand of customer i for commodity k, for i in I, k in K (data/demands.csv: demand)\n- M_j: total shipment capacity of facility j, for j in J (data/facilities.csv: capacity)\n- w_k: unit weight of commodity k, for k in K_all (data/commodities.csv: weight)\n- b_{i,j}: base transport cost between customer i and facility j (data/shipping_costs.csv: base_cost)\n- c_{i,j,k} = b_{i,j} * w_k: unit transportation cost on triple (i, j, k) in A\n\nVariables\n- x_{i,j,k} >= 0, continuous: units of commodity k shipped from facility j to customer i, for all (i, j, k) in A\n\nObjective\n- min sum_{(i,j,k) in A} c_{i,j,k} * x_{i,j,k}\n\nConstraints\n- Customer demand satisfaction: sum_{j in J : (i,j,k) in A} x_{i,j,k} = d_{i,k}, for all i in I, k in K\n- Facility capacity limit: sum_{(i,k) : (i,j,k) in A} x_{i,j,k} <= M_j, for all j in J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 40,
+    "num_constraints": 18,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 17400.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 17400.0,
+    "original": 17400.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 361,
+    "model": 513,
+    "code": 705,
+    "total": 1579
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/commodities.csv": "3560300d3dfa28358c739ad46df4f18622e2b07a818e6fe397d714ae053a3118",
+   "data/demands.csv": "8afac0ab7f45a880185056834d2f9fedd009ef74001f875542dd08f65cb70e4d",
+   "data/facilities.csv": "d746705f27cc8522ba6b31243611d449dcee370561114c26a934964440ef9b86",
+   "data/facility_products.csv": "ddf4e8b6568e6f27301b73ad594845c02d27e65a55cebc6ffba8ed8b8cc7dc03",
+   "data/shipping_costs.csv": "6bc49fe557742162a61e6d7899edee16db88728ed2320aa73f0dbfaa6a75282d"
+  }
+ }
+}

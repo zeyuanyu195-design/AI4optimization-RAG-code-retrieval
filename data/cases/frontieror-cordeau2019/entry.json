@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-cordeau2019",
+ "source_dataset": "FrontierOR",
+ "source_id": "cordeau2019",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/cordeau2019",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 5.000000000000051,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = {0..m-1}: potential facility locations indexed by i\nJ = {0..n-1}: customer demand points indexed by j\nI(j) subseteq I: subset of facilities within the coverage radius able to cover customer j",
+  "parameters": "f_i >= 0: fixed opening cost of facility i in I\nd_j >= 0: demand weight of customer j in J\nD > 0: minimum required covered demand threshold for PSCLP\nB > 0: maximum facility opening budget for MCLP",
+  "variables": "y_i in {0,1}: binary decision indicating whether facility i in I is opened\n0 <= z_j <= 1: continuous customer coverage variable indicating whether customer j in J is covered (LP-relaxed without loss of optimality)",
+  "objective": "minimize sum_{i in I} f_i * y_i: total opening cost of selected facilities in the Partial Set Covering Location Problem (or maximize sum_{j in J} d_j * z_j in the Maximal Covering Location Problem)",
+  "constraints": "sum_{i in I(j)} y_i - z_j >= 0 for all j in J: customer j can only be counted as covered if at least one covering facility in I(j) is opened\nsum_{j in J} d_j * z_j >= D: total demand of covered customers meets the required partial coverage threshold (or sum_{i in I} f_i * y_i <= B under MCLP)"
+ },
+ "tags": [
+  "facility location",
+  "partial set covering",
+  "maximal covering",
+  "demand coverage",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Cordeau, Furini & Ljubic 2019, European Journal of Operational Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    nf, nc = int(d[\"num_facilities\"]), int(d[\"num_customers\"])\n    fc, cd = d[\"facility_cost\"], d[\"customer_demands\"]\n    cf = d[\"customer_to_facilities_coverage\"]\n    ptype = d[\"problem_types\"][0]\n    y = [f\"y_{i}\" for i in range(nf)]\n    z = [f\"z_{j}\" for j in range(nc)]\n    V = [{\"name\": y[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in range(nf)]\n    V += [{\"name\": z[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for j in range(nc)]\n    rows = []\n    for j in range(nc):\n        co = {y[int(i)]: 1.0 for i in set(cf.get(str(j), []))}\n        co[z[j]] = -1.0\n        rows.append((co, \">=\", 0.0))\n    if ptype == \"PSCLP\":\n        rows.append(({z[j]: float(cd[j]) for j in range(nc)}, \">=\", float(d[\"covering_demand_D\"])))\n        obj = {\"sense\": \"min\", \"coefficients\": {y[i]: float(fc[i]) for i in range(nf)}, \"constant\": 0.0}\n    else:\n        rows.append(({y[i]: float(fc[i]) for i in range(nf)}, \"<=\", float(d[\"budget_B\"])))\n        obj = {\"sense\": \"max\", \"coefficients\": {z[j]: float(cd[j]) for j in range(nc)}, \"constant\": 0.0}\n    return {\n        \"variables\": V,\n        \"objective\": obj,\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A service provider selects potential facility locations `I = {0, ..., m - 1}` to open in order to cover demand points (customers) `J = {0, ..., n - 1}`. Each facility `i in I` has a nonnegative opening cost `f_i`, and each customer `j in J` has a nonnegative demand `d_j`. A facility covers a customer whenever their Euclidean distance does not exceed `radius_of_coverage`, inducing for each customer `j` the precomputed neighborhood `I(j) subseteq I` of facilities able to cover `j`. A customer counts as covered if at least one facility in `I(j)` is opened; because facility-opening decisions are binary and demands are nonnegative, each customer coverage indicator `z_j` can be relaxed to the continuous interval `[0, 1]` without loss of optimality.\n\nTwo covering location variants share the same input structure, and the first entry of `problem_types` (`problem_types[0]`) specifies which variant to optimize:\n- **Partial Set Covering Location Problem (`PSCLP`)**: Minimize total facility opening cost while ensuring that total covered customer demand is at least the threshold `covering_demand_D`.\n- **Maximal Covering Location Problem (`MCLP`)**: Maximize total covered customer demand subject to total facility opening cost not exceeding `budget_B`.\n\nIn both variants, customer `j` can be covered (`z_j`) up to at most the number of opened facilities in `I(j)` (`sum_{i in I(j)} y_i >= z_j`).\n\nAvailable input files:\n- `data/instance.json`: `problem_types` (ordered list whose first element selects `\"PSCLP\"` or `\"MCLP\"`), `num_facilities`, `num_customers`, `facility_cost` (`f_i`), `customer_demands` (`d_j`), `covering_demand_D` (`D`), `budget_B` (`B`), `radius_of_coverage`, `facility_coordinates`, `customer_coordinates`, `customer_to_facilities_coverage` (mapping string customer index `\"j\"` to list `I(j)`), and `facility_to_customers_coverage`.\n",
+ "mathematical_model": "Sets\n- I = {0, ..., m - 1}: potential facility locations i (`instance.json`: `num_facilities`)\n- J = {0, ..., n - 1}: customers (demand points) j (`instance.json`: `num_customers`)\n- I(j) subseteq I: facilities within `radius_of_coverage` able to cover customer j (`instance.json`: `customer_to_facilities_coverage[str(j)]`)\n\nParameters (from `data/instance.json`)\n- mode = `problem_types[0]`: primary problem variant (`\"PSCLP\"` or `\"MCLP\"`)\n- f_i >= 0: opening cost of facility i in I (`facility_cost[i]`)\n- d_j >= 0: demand of customer j in J (`customer_demands[j]`)\n- D > 0: minimum required covered demand for PSCLP (`covering_demand_D`)\n- B > 0: facility opening budget for MCLP (`budget_B`)\n\nVariables\n- y_i in {0, 1}, binary: 1 if facility i in I is opened, 0 otherwise\n- 0 <= z_j <= 1, continuous: coverage indicator for customer j in J (integrality relaxed without loss of optimality when y is binary)\n\nObjective\n- If mode = `\"PSCLP\"`, minimize total facility opening cost:\n  min sum_{i in I} f_i * y_i\n- If mode = `\"MCLP\"`, maximize total covered customer demand:\n  max sum_{j in J} d_j * z_j\n\nConstraints\n- Coverage linking: sum_{i in I(j)} y_i - z_j >= 0, for all j in J\n- Minimum covered demand (when mode = `\"PSCLP\"`): sum_{j in J} d_j * z_j >= D\n- Opening budget limit (when mode = `\"MCLP\"`): sum_{i in I} f_i * y_i <= B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 10100,
+    "num_constraints": 10001,
+    "num_integer": 100
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 5.00000000000005,
+    "elapsed_seconds": 5.23,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 5.00000000000005,
+    "original": 5.000000000000051,
+    "abs_diff": 8.881784197001252e-16
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 594,
+    "model": 510,
+    "code": 599,
+    "total": 1703
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "9f418bde54e2073fdeae171485acbabaafd9969ccf43be5c7c7f0487dd0d9fd7"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

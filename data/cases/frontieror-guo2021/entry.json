@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-guo2021",
+ "source_dataset": "FrontierOR",
+ "source_id": "guo2021",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/guo2021",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": -38094.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "P: surgery patients partitioned into mandatory subset P_mand and non-mandatory subset P_opt\nH: collaborating hospitals\nD: planning days\nR: identical operating rooms per hospital\nS: equally likely surgery-duration scenarios",
+  "parameters": "G_{h,d}: surgical suite opening cost at hospital h on day d\nF_{h,d}: operating room opening cost at hospital h on day d\nB_{h,d}: operating time limit per OR at hospital h on day d\nc^{sched}_{d,p} <= 0: scheduling cost adjustment (negative benefit) for patient p on day d\nc^{unsched}_p: postponement penalty for non-mandatory patient p\nc^{cancel}_p: surgery cancellation penalty for patient p\nT_{s,p}: realized surgery duration of patient p in scenario s",
+  "variables": "u_{h,d} in {0,1}: binary hospital surgical suite opening indicator for all h in H, d in D\ny_{h,d,r} in {0,1}: binary OR opening indicator for all h in H, d in D, r in R\nx_{h,d,p,r} in {0,1}: binary first-stage patient-to-OR assignment for all h in H, d in D, p in P, r in R\nw_p in {0,1}: binary postponement indicator for all p in P_opt\nz_{s,h,d,p,r} in {0,1}: binary second-stage indicator that scheduled surgery is performed in scenario s for all s in S, h in H, d in D, p in P, r in R",
+  "objective": "minimize sum_{h,d} G_{h,d} u_{h,d} + sum_{h,d,r} F_{h,d} y_{h,d,r} + sum_{h,d,p,r} c^{sched}_{d,p} x_{h,d,p,r} + sum_{p in P_opt} c^{unsched}_p w_p + (1/|S|) sum_{s,h,d,p,r} c^{cancel}_p (x_{h,d,p,r} - z_{s,h,d,p,r})",
+  "constraints": "mandatory assignment: sum_{h,d,r} x_{h,d,p,r} = 1 for all p in P_mand\nnon-mandatory assignment or postponement: sum_{h,d,r} x_{h,d,p,r} + w_p = 1 for all p in P_opt\nOR opening and cancellation-weight symmetry breaking: y_{h,d,r} <= y_{h,d,r-1} and sum_p c^{cancel}_p x_{h,d,p,r} <= sum_p c^{cancel}_p x_{h,d,p,r-1} for all h in H, d in D, r > 0\nhierarchical opening and assignment activation: y_{h,d,r} <= u_{h,d} and x_{h,d,p,r} <= y_{h,d,r} for all h, d, p, r\nscenario OR operating time capacity: sum_p T_{s,p} z_{s,h,d,p,r} <= B_{h,d} y_{h,d,r} for all s, h, d, r\nscenario recourse linking: z_{s,h,d,p,r} <= x_{h,d,p,r} for all s, h, d, p, r"
+ },
+ "tags": [
+  "healthcare scheduling",
+  "operating room scheduling",
+  "two-stage stochastic programming",
+  "deterministic equivalent",
+  "symmetry breaking",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Guo et al., 2021)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    P = list(range(data[\"num_patients\"]))\n    H = list(range(data[\"num_hospitals\"]))\n    D = list(range(data[\"num_days\"]))\n    R = list(range(data[\"num_ors_per_hospital\"]))\n    S = list(range(data[\"num_scenarios\"]))\n    inv_S = 1.0 / data[\"num_scenarios\"]\n\n    patients = data[\"patients\"]\n    P_mand = [p[\"patient_id\"] for p in patients if p[\"is_mandatory\"]]\n    P_opt = [p[\"patient_id\"] for p in patients if not p[\"is_mandatory\"]]\n    c_sched = {(int(k) - 1, p[\"patient_id\"]): float(v) for p in patients for k, v in p[\"c_sched_per_day\"].items()}\n    c_unsched = {p[\"patient_id\"]: float(p[\"c_unsched\"]) for p in patients}\n    c_cancel = {p[\"patient_id\"]: float(p[\"c_cancel\"]) for p in patients}\n\n    B, F, G = {}, {}, {}\n    for h_data in data[\"hospitals\"]:\n        hid = h_data[\"hospital_id\"]\n        for d_data in h_data[\"days\"]:\n            did = d_data[\"day_id\"]\n            B[hid, did] = float(d_data[\"B_hd\"])\n            F[hid, did] = float(d_data[\"F_hd\"])\n            G[hid, did] = float(d_data[\"G_hd\"])\n\n    T_s = {(sc[\"scenario_id\"], p): float(sc[\"surgery_durations_minutes\"][p]) for sc in data[\"scenarios\"] for p in P}\n\n    u = {(h, d): f\"u_{h}_{d}\" for h in H for d in D}\n    y = {(h, d, r): f\"y_{h}_{d}_{r}\" for h in H for d in D for r in R}\n    x = {(h, d, p, r): f\"x_{h}_{d}_{p}_{r}\" for h in H for d in D for p in P for r in R}\n    w = {p: f\"w_{p}\" for p in P_opt}\n    z = {(s, h, d, p, r): f\"z_{s}_{h}_{d}_{p}_{r}\" for s in S for h in H for d in D for p in P for r in R}\n\n    names = [u[h, d] for h in H for d in D] + [y[h, d, r] for h in H for d in D for r in R]\n    names += [x[h, d, p, r] for h in H for d in D for p in P for r in R] + [w[p] for p in P_opt]\n    names += [z[s, h, d, p, r] for s in S for h in H for d in D for p in P for r in R]\n    variables = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in names]\n\n    obj = {u[h, d]: G[h, d] for h in H for d in D}\n    obj.update({y[h, d, r]: F[h, d] for h in H for d in D for r in R})\n    obj.update({x[h, d, p, r]: c_sched[d, p] + c_cancel[p] for h in H for d in D for p in P for r in R})\n    obj.update({w[p]: c_unsched[p] for p in P_opt})\n    obj.update({z[s, h, d, p, r]: -inv_S * c_cancel[p] for s in S for h in H for d in D for p in P for r in R})\n\n    rows = []\n    for p in P_mand:\n        rows.append(({x[h, d, p, r]: 1.0 for h in H for d in D for r in R}, \"=\", 1.0))\n    for p in P_opt:\n        co = {x[h, d, p, r]: 1.0 for h in H for d in D for r in R}\n        co[w[p]] = 1.0\n        rows.append((co, \"=\", 1.0))\n    for h in H:\n        for d in D:\n            for r in R:\n                if r > 0:\n                    rows.append(({y[h, d, r]: 1.0, y[h, d, r - 1]: -1.0}, \"<=\", 0.0))\n                    co = {x[h, d, p, r]: c_cancel[p] for p in P}\n                    co.update({x[h, d, p, r - 1]: -c_cancel[p] for p in P})\n                    rows.append((co, \"<=\", 0.0))\n                rows.append(({y[h, d, r]: 1.0, u[h, d]: -1.0}, \"<=\", 0.0))\n                for p in P:\n                    rows.append(({x[h, d, p, r]: 1.0, y[h, d, r]: -1.0}, \"<=\", 0.0))\n    for s in S:\n        for h in H:\n            for d in D:\n                for r in R:\n                    co = {z[s, h, d, p, r]: T_s[s, p] for p in P}\n                    co[y[h, d, r]] = -B[h, d]\n                    rows.append((co, \"<=\", 0.0))\n                    for p in P:\n                        rows.append(({z[s, h, d, p, r]: 1.0, x[h, d, p, r]: -1.0}, \"<=\", 0.0))\n\n    constraints = [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A network of collaborating hospitals shares a waiting list of surgery patients and schedules them into operating rooms (ORs) over a multi-day planning horizon under uncertain surgery durations. Each hospital has the same number of identical ORs. Patients whose health status score meets or exceeds a given threshold are mandatory; all remaining patients are non-mandatory. Uncertainty in surgery durations is represented by a finite set of equally likely scenarios.\n\nFirst-stage decisions, made before durations are realized, determine which hospital surgical suites to open on each day, which individual ORs to open within opened suites, which OR-hospital-day slot each scheduled patient receives, and which non-mandatory patients are postponed to a future horizon. Every mandatory patient must be scheduled into exactly one OR on one day at one hospital; every non-mandatory patient is either scheduled once or postponed. An OR may open only if its hospital's surgical suite is open that day, and a patient may be assigned only to an open OR. Within each hospital and day, identical ORs are ordered to break symmetry: higher-indexed ORs cannot open unless the preceding OR is open, and total cancellation-penalty weight assigned to an OR cannot exceed that of the preceding OR.\n\nSecond-stage recourse decisions are made independently in each duration scenario: for each scheduled patient, decide whether to perform or cancel the surgery so that total realized duration of performed surgeries in each open OR does not exceed that hospital-day OR operating time limit.\n\nMinimize total first-stage suite opening costs, OR opening costs, day-specific scheduling cost adjustments (negative values representing scheduling benefits), postponement penalties for unscheduled non-mandatory patients, plus the expected scenario cancellation penalty across all scenarios.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing scalar dimensions (`num_patients`, `num_hospitals`, `num_days`, `num_ors_per_hospital`, `num_scenarios`), `global_parameters` (`Gamma` threshold and generation metadata), `patients` (`patient_id`, `is_mandatory`, `c_sched_per_day` keyed by 1-based day string, `c_unsched`, `c_cancel`), `hospitals` (`hospital_id`, `num_ors`, and `days` list with 0-based `day_id`, OR time limit `B_hd`, OR opening cost `F_hd`, suite opening cost `G_hd`), and `scenarios` (`scenario_id`, `surgery_durations_minutes` indexed by `patient_id`).\n",
+ "mathematical_model": "Sets\n- `P = {0, ..., num_patients - 1}`: patients (`instance.json: patients`), partitioned into mandatory `P_mand` (`is_mandatory = true`) and non-mandatory `P_opt = P \\ P_mand`\n- `H = {0, ..., num_hospitals - 1}`: hospitals (`instance.json: hospitals`)\n- `D = {0, ..., num_days - 1}`: planning days (`hospitals[].days[].day_id`)\n- `R = {0, ..., num_ors_per_hospital - 1}`: operating rooms per hospital (`num_ors_per_hospital`)\n- `S = {0, ..., num_scenarios - 1}`: equally likely surgery-duration scenarios (`instance.json: scenarios`)\n\nParameters\n- `G_{h,d}`: surgical suite opening cost at hospital `h` on day `d` (`hospitals[h].days[d].G_hd`)\n- `F_{h,d}`: operating room opening cost at hospital `h` on day `d` (`hospitals[h].days[d].F_hd`)\n- `B_{h,d}`: operating time limit in minutes per OR at hospital `h` on day `d` (`hospitals[h].days[d].B_hd`)\n- `c^{sched}_{d,p}`: scheduling cost adjustment (<= 0 benefit) for patient `p` on day `d` (`patients[p].c_sched_per_day[str(d+1)]`)\n- `c^{unsched}_p`: postponement penalty for patient `p` (`patients[p].c_unsched`)\n- `c^{cancel}_p`: surgery cancellation penalty for patient `p` (`patients[p].c_cancel`)\n- `T_{s,p}`: realized surgery duration in minutes of patient `p` in scenario `s` (`scenarios[s].surgery_durations_minutes[p]`)\n\nVariables\n- `u_{h,d} in {0, 1}`: 1 if surgical suite of hospital `h` opens on day `d`, `for all h in H, d in D`\n- `y_{h,d,r} in {0, 1}`: 1 if OR `r` of hospital `h` opens on day `d`, `for all h in H, d in D, r in R`\n- `x_{h,d,p,r} in {0, 1}`: 1 if patient `p` is scheduled in OR `r` of hospital `h` on day `d`, `for all h in H, d in D, p in P, r in R`\n- `w_p in {0, 1}`: 1 if non-mandatory patient `p` is postponed, `for all p in P_opt`\n- `z_{s,h,d,p,r} in {0, 1}`: 1 if patient `p` is operated in OR `r` of hospital `h` on day `d` in scenario `s`, `for all s in S, h in H, d in D, p in P, r in R`\n\nObjective\n- `min sum_{h in H, d in D} G_{h,d} u_{h,d} + sum_{h in H, d in D, r in R} F_{h,d} y_{h,d,r} + sum_{h in H, d in D, p in P, r in R} c^{sched}_{d,p} x_{h,d,p,r} + sum_{p in P_opt} c^{unsched}_p w_p + (1/|S|) sum_{s in S, h in H, d in D, p in P, r in R} c^{cancel}_p (x_{h,d,p,r} - z_{s,h,d,p,r})`\n\nConstraints\n- Mandatory scheduling: `sum_{h in H, d in D, r in R} x_{h,d,p,r} = 1, for all p in P_mand`\n- Non-mandatory scheduling or postponement: `sum_{h in H, d in D, r in R} x_{h,d,p,r} + w_p = 1, for all p in P_opt`\n- OR opening symmetry-breaking: `y_{h,d,r} <= y_{h,d,r-1}, for all h in H, d in D, r in R \\ {0}`\n- OR assignment symmetry-breaking: `sum_{p in P} c^{cancel}_p x_{h,d,p,r} <= sum_{p in P} c^{cancel}_p x_{h,d,p,r-1}, for all h in H, d in D, r in R \\ {0}`\n- Suite-OR linking: `y_{h,d,r} <= u_{h,d}, for all h in H, d in D, r in R`\n- OR-patient assignment linking: `x_{h,d,p,r} <= y_{h,d,r}, for all h in H, d in D, p in P, r in R`\n- Scenario OR time capacity: `sum_{p in P} T_{s,p} z_{s,h,d,p,r} <= B_{h,d} y_{h,d,r}, for all s in S, h in H, d in D, r in R`\n- Scenario operation linking: `z_{s,h,d,p,r} <= x_{h,d,p,r}, for all s in S, h in H, d in D, p in P, r in R`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1257,
+    "num_constraints": 1501,
+    "num_integer": 1257
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": -38094.000000000175,
+    "elapsed_seconds": 14.58,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": -38094.000000000175,
+    "original": -38094.0,
+    "abs_diff": 1.7462298274040222e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 650,
+    "model": 1480,
+    "code": 1635,
+    "total": 3765
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "e5dfa101c1dc1202729b983baa6c1163755b7ce07913b8ad74d37ea90e4b9db4"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-bike_rebalancing",
+ "source_dataset": "gurobi_examples",
+ "source_id": "optimization101/bike_share/bike_rebalancing_complete.ipynb (Model Enhancement, 2022-08-01 morning rush hours 7-9)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/optimization101/bike_share",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE); Citi Bike NYC / Jersey City trip data",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license) with MIPGap=0 -> base model 40.0, final Model Enhancement MILP 49.0; see original/run_log.txt and original/run_summary.json",
+  "objective": 49.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP",
+  "note": "encodes the notebook's final Model Enhancement MILP on 2022-08-01 hours 7..9 (num_bikes=25, big_m=1000); Gurobi's general constraint q[i,t] == max_(a[i,t], 0) is represented by its exact MILP linearization using binary indicator u[i,t] and tight implied bounds -max(0, s[i,t-1]-e[i,t-1]) <= a[i,t] <= c[i]"
+ },
+ "five_elements": {
+  "sets": "I: 45 high-demand Citi Bike stations\nT: morning rush hours {7, 8, 9} on 2022-08-01, with initial hour t_0 = 7 and post-initial hours T_+ = {8, 9}",
+  "parameters": "c_i: dock capacity of station i\ns_{i,t}: forecast hourly bike departures (demand) at station i in hour t\ne_{i,t}: forecast hourly bike arrivals (supply) at station i in hour t\nN: hourly reserve fleet limit on total bikes added across stations\nM: big-M constant linking bike additions and removals to binary transfer indicators\nL_{i,t} = max(0, s_{i,t-1} - e_{i,t-1}): lower-bound magnitude on prior-hour net balance a_{i,t}",
+  "variables": "y_{i,t} >= 0 continuous: bikes added to station i in hour t\nz_{i,t} >= 0 continuous: bikes removed from station i in hour t\nq_{i,t} >= 0 continuous: beginning-of-hour bike inventory at station i in hour t\nl_{i,t} >= 0 continuous: lost bike rentals at station i in hour t\na_{i,t} free continuous and u_{i,t} in {0, 1} binary: prior-hour net balance and positive-balance indicator for q_{i,t} = max(0, a_{i,t}) on t in T_+\nx_{i,t}, w_{i,t} in {0, 1} binary: 1 if bikes are added to or removed from station i in hour t",
+  "objective": "minimize total lost sales plus addition and removal transfer events sum_{i in I, t in T} (l_{i,t} + x_{i,t} + w_{i,t})",
+  "constraints": "addition and removal bounds: y_{i,t} <= c_i, z_{i,t} >= e_{i,t} - s_{i,t} - c_i, z_{i,t} <= max(0, e_{i,t} - s_{i,t}) for all i, t\nzero initial inventory: q_{i,t_0} = 0 for all i in I\ninventory transition q_{i,t} = max(0, a_{i,t}) with a_{i,t} = e_{i,t-1} + y_{i,t-1} + q_{i,t-1} - s_{i,t-1} - z_{i,t-1} and q_{i,t} <= c_i\nlost sales lower bound: l_{i,t} >= s_{i,t} + z_{i,t} - e_{i,t} - y_{i,t} - q_{i,t} for all i, t\nhourly reserve fleet cap: sum_{i in I} y_{i,t} <= N for all t in T\ntransfer indicator linking: y_{i,t} <= M * x_{i,t} and z_{i,t} <= M * w_{i,t} for all i, t"
+ },
+ "tags": [
+  "bike-sharing rebalancing",
+  "inventory management",
+  "lost sales",
+  "fixed-charge transfers",
+  "piecewise-linear max constraint",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "drayage-25-27",
+   "irp"
+  ],
+  "verdict": "clear",
+  "note": "Citi Bike NYC 45-station 3-hour rush-hour inventory rebalancing MILP; unrelated in structure and origin to MIPLIB-NL test instances"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    st_rows = read_csv(\"data/top_stations.csv\")\n    fl_rows = read_csv(\"data/stations_flow.csv\")\n    p_raw = {r[\"parameter\"]: r[\"value\"] for r in read_csv(\"data/parameters.csv\")}\n    day = p_raw[\"target_date\"]\n    t0 = int(float(p_raw[\"start_hour\"]))\n    t_end = int(float(p_raw[\"end_hour\"]))\n    N = float(p_raw[\"num_bikes\"])\n    M = float(p_raw[\"transfer_big_m\"])\n\n    I = [r[\"station\"] for r in st_rows]\n    cap = {r[\"station\"]: float(r[\"capacity\"]) for r in st_rows}\n    T = list(range(t0, t_end + 1))\n\n    s = {}\n    e = {}\n    ST = []\n    for r in fl_rows:\n        parts = r[\"datetime\"].split(\" \")\n        if parts[0] == day:\n            hr = int(parts[1].split(\":\")[0])\n            if t0 <= hr <= t_end:\n                i = r[\"station\"]\n                ST.append((i, hr))\n                s[(i, hr)] = float(r[\"start_forecast\"])\n                e[(i, hr)] = float(r[\"end_forecast\"])\n\n    V = []\n    obj = {}\n    for (i, t) in ST:\n        for vn in (\"y\", \"z\", \"q\", \"l\"):\n            V.append({\"name\": f\"{vn}[{i},{t}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        for vn in (\"x\", \"w\"):\n            V.append({\"name\": f\"{vn}[{i},{t}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            obj[f\"{vn}[{i},{t}]\"] = 1\n        obj[f\"l[{i},{t}]\"] = 1\n        if t != t0:\n            V.append({\"name\": f\"a[{i},{t}]\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n            V.append({\"name\": f\"u[{i},{t}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n\n    R = []\n    for i in I:\n        R.append({\"name\": f\"init[{i}]\", \"coefficients\": {f\"q[{i},{t0}]\": 1}, \"sense\": \"=\", \"rhs\": 0})\n    for (i, t) in ST:\n        R.append({\"name\": f\"ub_y[{i},{t}]\", \"coefficients\": {f\"y[{i},{t}]\": 1}, \"sense\": \"<=\", \"rhs\": cap[i]})\n        R.append({\"name\": f\"lb_z[{i},{t}]\", \"coefficients\": {f\"z[{i},{t}]\": 1}, \"sense\": \">=\", \"rhs\": e[(i, t)] - s[(i, t)] - cap[i]})\n        R.append({\"name\": f\"ub_z[{i},{t}]\", \"coefficients\": {f\"z[{i},{t}]\": 1}, \"sense\": \"<=\", \"rhs\": max(0.0, e[(i, t)] - s[(i, t)])})\n        R.append({\"name\": f\"ub_q[{i},{t}]\", \"coefficients\": {f\"q[{i},{t}]\": 1}, \"sense\": \"<=\", \"rhs\": cap[i]})\n        R.append({\"name\": f\"loss[{i},{t}]\", \"coefficients\": {f\"l[{i},{t}]\": 1, f\"z[{i},{t}]\": -1, f\"y[{i},{t}]\": 1, f\"q[{i},{t}]\": 1}, \"sense\": \">=\", \"rhs\": s[(i, t)] - e[(i, t)]})\n        R.append({\"name\": f\"rel_yx[{i},{t}]\", \"coefficients\": {f\"y[{i},{t}]\": 1, f\"x[{i},{t}]\": -M}, \"sense\": \"<=\", \"rhs\": 0})\n        R.append({\"name\": f\"rel_zw[{i},{t}]\", \"coefficients\": {f\"z[{i},{t}]\": 1, f\"w[{i},{t}]\": -M}, \"sense\": \"<=\", \"rhs\": 0})\n        if t != t0:\n            tp = t - 1\n            L = max(0.0, s[(i, tp)] - e[(i, tp)])\n            R.append({\"name\": f\"aux[{i},{t}]\", \"coefficients\": {f\"a[{i},{t}]\": 1, f\"y[{i},{tp}]\": -1, f\"q[{i},{tp}]\": -1, f\"z[{i},{tp}]\": 1}, \"sense\": \"=\", \"rhs\": e[(i, tp)] - s[(i, tp)]})\n            R.append({\"name\": f\"inv_ge[{i},{t}]\", \"coefficients\": {f\"q[{i},{t}]\": 1, f\"a[{i},{t}]\": -1}, \"sense\": \">=\", \"rhs\": 0})\n            R.append({\"name\": f\"inv_u0[{i},{t}]\", \"coefficients\": {f\"q[{i},{t}]\": 1, f\"u[{i},{t}]\": -cap[i]}, \"sense\": \"<=\", \"rhs\": 0})\n            R.append({\"name\": f\"inv_u1[{i},{t}]\", \"coefficients\": {f\"q[{i},{t}]\": 1, f\"a[{i},{t}]\": -1, f\"u[{i},{t}]\": L}, \"sense\": \"<=\", \"rhs\": L})\n    for t in T:\n        R.append({\"name\": f\"tot_bikes[{t}]\", \"coefficients\": {f\"y[{i},{t}]\": 1 for (i, tt) in ST if tt == t}, \"sense\": \"<=\", \"rhs\": N})\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": R}\n",
+ "description": "A municipal bike-sharing operator rebalances bicycles across its busiest stations during the morning rush-hour window on a given target operating date. Each station has a fixed dock capacity, and hourly trip forecasts give the number of trips starting at the station (hourly bike demand) and the number of trips ending at the station (hourly bike supply) for every hour from start_hour through end_hour inclusive on target_date.\n\nAt the start of the first rush hour (start_hour), every station holds zero bikes in initial inventory. During each hour, the operator may add bikes to a station from a central reserve fleet or remove bikes from a station, subject to operating bounds: bikes added at a station cannot exceed its dock capacity, bikes removed cannot exceed the nonnegative hourly trip surplus max(0, arrivals - departures) and must be at least arrivals - departures - capacity so arriving bikes never overflow the docks, and the total bikes added across all stations in each hour cannot exceed the hourly reserve fleet limit (num_bikes).\n\nAt every hour after start_hour, a station's beginning-of-hour inventory equals the nonnegative net balance left from the preceding hour, max(0, arrivals + bikes_added + beginning_inventory - departures - bikes_removed), and beginning inventory at any hour cannot exceed the station's dock capacity. Lost sales at a station in an hour equal at least departures + bikes_removed - arrivals - bikes_added - beginning_inventory (and are nonnegative). Adding any positive number of bikes at a station in an hour triggers a binary addition-transfer event (capped via transfer_big_m), and removing any positive number of bikes triggers a binary removal-transfer event (also capped via transfer_big_m).\n\nDetermine the hourly bike additions, bike removals, station inventories, lost sales, and transfer events to minimize the sum of total lost sales plus the total number of addition and removal transfer events across all stations and rush hours.\n\nAvailable input files (paths relative to working directory):\n- data/top_stations.csv — one row per bike-share station. Columns: station, capacity, lat, lon, region.\n- data/stations_flow.csv — hourly trip forecasts across dates and hours. Columns: station, datetime (YYYY-MM-DD HH:MM:SS), start_forecast, end_forecast.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains target_date, start_hour, end_hour, num_bikes, transfer_big_m.\n",
+ "mathematical_model": "Sets\n- I: bike-share stations (data/top_stations.csv: station)\n- T = {t_0, …, t_end}: rush-hour integers from start_hour to end_hour on target_date (data/parameters.csv, data/stations_flow.csv: datetime); T_+ = T ∖ {t_0}\n\nParameters\n- c_i: dock capacity of station i (data/top_stations.csv: capacity)\n- s_{i,t}: forecast trip departures at station i in hour t on target_date (data/stations_flow.csv: start_forecast)\n- e_{i,t}: forecast trip arrivals at station i in hour t on target_date (data/stations_flow.csv: end_forecast)\n- N: hourly reserve bikes available to add across all stations (data/parameters.csv: num_bikes)\n- M: transfer activation big-M constant (data/parameters.csv: transfer_big_m)\n- L_{i,t} = max(0, s_{i,t−1} − e_{i,t−1}): tight magnitude bound for negative net balance a_{i,t}, ∀ i ∈ I, t ∈ T_+\n\nVariables\n- y_{i,t}, z_{i,t}, q_{i,t}, l_{i,t} ≥ 0, continuous: bikes added, bikes removed, beginning inventory, and lost sales at station i in hour t, ∀ i ∈ I, t ∈ T\n- a_{i,t} ∈ ℝ, continuous: net prior-hour bike balance before truncation at zero, ∀ i ∈ I, t ∈ T_+\n- u_{i,t} ∈ {0, 1}, binary: positive-balance indicator linearizing q_{i,t} = max(0, a_{i,t}), ∀ i ∈ I, t ∈ T_+\n- x_{i,t}, w_{i,t} ∈ {0, 1}, binary: 1 if bikes are added to or removed from station i in hour t, ∀ i ∈ I, t ∈ T\n\nObjective\n- min Σ_{i∈I} Σ_{t∈T} (l_{i,t} + x_{i,t} + w_{i,t})\n\nConstraints\n- Addition and removal bounds: y_{i,t} ≤ c_i, z_{i,t} ≥ e_{i,t} − s_{i,t} − c_i, and z_{i,t} ≤ max(0, e_{i,t} − s_{i,t}), ∀ i ∈ I, t ∈ T\n- Initial inventory: q_{i,t_0} = 0, ∀ i ∈ I\n- Prior-hour net balance: a_{i,t} − y_{i,t−1} − q_{i,t−1} + z_{i,t−1} = e_{i,t−1} − s_{i,t−1}, ∀ i ∈ I, t ∈ T_+\n- Nonnegative inventory transition (q_{i,t} = max(0, a_{i,t})): q_{i,t} − a_{i,t} ≥ 0, q_{i,t} − c_i · u_{i,t} ≤ 0, and q_{i,t} − a_{i,t} + L_{i,t} · u_{i,t} ≤ L_{i,t}, ∀ i ∈ I, t ∈ T_+\n- Inventory capacity: q_{i,t} ≤ c_i, ∀ i ∈ I, t ∈ T\n- Lost sales: l_{i,t} − z_{i,t} + y_{i,t} + q_{i,t} ≥ s_{i,t} − e_{i,t}, ∀ i ∈ I, t ∈ T\n- Hourly reserve limit: Σ_{i∈I} y_{i,t} ≤ N, ∀ t ∈ T\n- Transfer triggers: y_{i,t} − M · x_{i,t} ≤ 0 and z_{i,t} − M · w_{i,t} ≤ 0, ∀ i ∈ I, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 990,
+    "num_constraints": 1353,
+    "num_integer": 360
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 48.99999999991802,
+    "elapsed_seconds": 1.12,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 48.99999999991802,
+    "original": 49.0,
+    "abs_diff": 8.198242085200036e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 643,
+    "model": 1101,
+    "code": 1926,
+    "total": 3670
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "d6060344d15fe9e97d61df33e07720a3ae2c2729cba6beedb03c898bf7b467ce",
+   "data/stations_flow.csv": "5ebc8b1f56b9869f8e12858679fa5351b1ef3faa1ccee14aa1c863d520b76c6c",
+   "data/top_stations.csv": "c215468985265472d8cdc5a36b96fa50945e3c1598f064d9a9990fbbf05e38b4"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

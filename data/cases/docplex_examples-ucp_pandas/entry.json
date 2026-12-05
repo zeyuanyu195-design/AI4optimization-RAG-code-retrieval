@@ -1,0 +1,92 @@
+{
+ "case_id": "docplex_examples-ucp_pandas",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/ucp_pandas.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/master/examples/mp/jupyter/ucp_pandas.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex model.export_as_lp + HiGHS (highspy, mip_rel_gap=0); primary UCP MILP in Step 4 minimizing combined fixed, variable, startup, and CO2 costs (matches notebook CPLEX objective 14213082.064; post-solve sensitivity/tradeoff runs in Step 5 omitted)",
+  "objective": 14213082.0639,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "E: energy generation technologies\nU: thermal power generating units\nT = {1, ..., |T|}: ordered discrete planning periods",
+  "parameters": "e_u in E: energy technology of unit u and kappa_e: CO2 cost per unit generated for technology e (c^co2_u = kappa_{e_u})\np^0_u: initial pre-horizon power output of unit u\nP^min_u, P^max_u: minimum and maximum generation output when unit u is online\nL_u, D_u: minimum uptime and minimum downtime durations in periods for unit u\nR^up_u, R^dn_u: per-period ramp-up and ramp-down limits for unit u\nc^st_u, c^fx_u, c^var_u: startup cost, fixed per-period commitment cost, and variable generation cost of unit u\nd_t: system electricity demand in period t",
+  "variables": "x_{u,t} in {0,1} binary: 1 if generating unit u is online in period t, for all u in U, t in T\nv_{u,t} in {0,1} binary: 1 if unit u starts up in period t, for all u in U, t in T\nw_{u,t} in [0,1] continuous: 1 if unit u shuts down in period t, for all u in U, t in T\np_{u,t} >= 0 continuous: electricity output of unit u in period t, for all u in U, t in T",
+  "objective": "minimize total commitment, startup, variable generation, and CO2 emission cost sum_{u in U} sum_{t in T} [c^fx_u x_{u,t} + c^st_u v_{u,t} + (c^var_u + c^co2_u) p_{u,t}]",
+  "constraints": "dispatch capacity bounds: P^min_u x_{u,t} <= p_{u,t} <= P^max_u x_{u,t} for all u in U, t in T\nperiod-1 boundary transitions: v_{u,1} = 0 and w_{u,1} + x_{u,1} = 1 if p^0_u > 0, else v_{u,1} - x_{u,1} = 0 and w_{u,1} = 0 for all u in U\nramp-up and ramp-down limits: -R^dn_u <= p_{u,1} - p^0_u <= R^up_u for all u in U, and -R^dn_u <= p_{u,t} - p_{u,t-1} <= R^up_u for all u in U, t >= 2\nstartup and shutdown state transitions: x_{u,t} - x_{u,t-1} <= v_{u,t} and x_{u,t-1} - x_{u,t} + v_{u,t} = w_{u,t} for all u in U, t >= 2\nminimum uptime and downtime windows: sum_{k=t-L_u+1..t} v_{u,k} <= x_{u,t} for all t >= L_u+1 and sum_{k=t-D_u+1..t} w_{u,k} <= 1 - x_{u,t} for all t >= D_u+1, for all u in U\nsystem demand satisfaction: sum_{u in U} p_{u,t} >= d_t for all t in T"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "unit commitment",
+  "power generation",
+  "economic dispatch",
+  "minimum uptime and downtime",
+  "ramping constraints",
+  "multi-period",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase"
+  ],
+  "verdict": "clear",
+  "note": "IBM DOcplex 10-unit 192-period tutorial thermal unit commitment model; shares standard UCP mechanism with MIPLIB uccase* instances but uses independent synthetic unit and demand data."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    co2 = {r[\"energy\"]: float(r[\"co2_cost\"]) for r in read_csv(\"data/energies.csv\")}\n    urows = read_csv(\"data/units.csv\")\n    drows = read_csv(\"data/demands.csv\")\n    U = [r[\"unit\"] for r in urows]\n    T = [int(r[\"period\"]) for r in drows]\n    nT = len(T)\n    dem = {int(r[\"period\"]): float(r[\"demand\"]) for r in drows}\n    up = {r[\"unit\"]: r for r in urows}\n\n    x = {(u, t): f\"x[{u},{t}]\" for u in U for t in T}\n    v = {(u, t): f\"v[{u},{t}]\" for u in U for t in T}\n    w = {(u, t): f\"w[{u},{t}]\" for u in U for t in T}\n    p = {(u, t): f\"p[{u},{t}]\" for u in U for t in T}\n\n    V = [{\"name\": x[u, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for u in U for t in T]\n    V += [{\"name\": v[u, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for u in U for t in T]\n    V += [{\"name\": w[u, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for u in U for t in T]\n    V += [{\"name\": p[u, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for u in U for t in T]\n\n    obj = {}\n    rows = []\n    for u in U:\n        r = up[u]\n        p0, pmin, pmax = float(r[\"initial\"]), float(r[\"min_gen\"]), float(r[\"max_gen\"])\n        lu, ld = int(r[\"min_uptime\"]), int(r[\"min_downtime\"])\n        rup, rdn = float(r[\"ramp_up\"]), float(r[\"ramp_down\"])\n        cst, cfx = float(r[\"start_cost\"]), float(r[\"fixed_cost\"])\n        cvar = float(r[\"variable_cost\"]) + co2[r[\"energy\"]]\n        for t in T:\n            obj[x[u, t]] = cfx\n            obj[v[u, t]] = cst\n            obj[p[u, t]] = cvar\n            rows.append(({p[u, t]: 1, x[u, t]: -pmax}, \"<=\", 0))\n            rows.append(({p[u, t]: 1, x[u, t]: -pmin}, \">=\", 0))\n        if p0 > 0:\n            rows.append(({v[u, T[0]]: 1}, \"=\", 0))\n            rows.append(({w[u, T[0]]: 1, x[u, T[0]]: 1}, \"=\", 1))\n        else:\n            rows.append(({v[u, T[0]]: 1, x[u, T[0]]: -1}, \"=\", 0))\n            rows.append(({w[u, T[0]]: 1}, \"=\", 0))\n        rows.append(({p[u, T[0]]: 1}, \"<=\", p0 + rup))\n        rows.append(({p[u, T[0]]: -1}, \"<=\", rdn - p0))\n        for tc, tn in zip(T, T[1:]):\n            rows.append(({p[u, tn]: 1, p[u, tc]: -1}, \"<=\", rup))\n            rows.append(({p[u, tc]: 1, p[u, tn]: -1}, \"<=\", rdn))\n            rows.append(({x[u, tn]: 1, x[u, tc]: -1, v[u, tn]: -1}, \"<=\", 0))\n            rows.append(({x[u, tc]: 1, x[u, tn]: -1, v[u, tn]: 1, w[u, tn]: -1}, \"=\", 0))\n        for idx in range(lu, nT):\n            co = {v[u, T[k]]: 1 for k in range(idx - lu + 1, idx + 1)}\n            co[x[u, T[idx]]] = -1\n            rows.append((co, \"<=\", 0))\n        for idx in range(ld, nT):\n            co = {w[u, T[k]]: 1 for k in range(idx - ld + 1, idx + 1)}\n            co[x[u, T[idx]]] = 1\n            rows.append((co, \"<=\", 1))\n    for t in T:\n        rows.append(({p[u, t]: 1 for u in U}, \">=\", dem[t]))\n\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A power utility schedules thermal generating units across an ordered multi-period planning horizon to meet electricity demand in every period at minimum combined economic and carbon-emission cost.\n\nEach generating unit belongs to an energy technology that carries a technology-specific carbon cost per unit of power produced. Every unit is characterized by its pre-horizon initial power output, minimum and maximum generation capacities when online (along with a reference operating maximum column in the unit table, while active dispatch is bounded by minimum and maximum generation), minimum uptime and minimum downtime durations (in periods), per-period ramp-up and ramp-down limits, per-startup cost, fixed per-period commitment cost while online, and variable fuel/generation cost per unit of output.\n\nIn each period and for each unit, the planner decides whether the unit is online (binary), whether it starts up (binary), whether it shuts down (modeled as a continuous indicator bounded between zero and one), and how much electricity it produces (nonnegative continuous). Whenever a unit is online, its output must lie between its minimum and maximum generation capacities; when offline, its output is zero.\n\nPeriod-one commitment transitions depend on pre-horizon output: if a unit's initial output is strictly positive, it is already running before period one, so it cannot start up in period one and its shutdown indicator plus online indicator in period one must equal one; otherwise it starts offline, so its startup indicator equals its online indicator in period one and its shutdown indicator in period one is zero. Output changes from initial output to period one and between every pair of consecutive periods cannot exceed the unit's ramp-up limit upward or ramp-down limit downward. Across consecutive periods after period one, turning online forces the startup indicator on, and the balance between prior commitment, current commitment, startup, and shutdown fixes the shutdown indicator. Once started, a unit must remain online across its minimum uptime window (enforced from each unit's minimum-uptime-plus-one period onward over the trailing minimum-uptime startups); once shut down, it must remain offline across its minimum downtime window (enforced from each unit's minimum-downtime-plus-one period onward over the trailing minimum-downtime shutdowns). Total generation across all units must meet or exceed system demand in every period.\n\nMinimize total cost over all units and periods, equal to the sum of fixed online costs, startup costs, variable generation costs, and technology carbon costs.\n\nAvailable input files:\n- data/energies.csv — carbon cost by energy technology. Columns: energy, co2_cost.\n- data/units.csv — generating unit parameters. Columns: unit, energy, initial, min_gen, max_gen, operating_max_gen, min_uptime, min_downtime, ramp_up, ramp_down, start_cost, fixed_cost, variable_cost.\n- data/demands.csv — electricity demand per period in chronological order. Columns: period, demand.\n",
+ "mathematical_model": "Sets\n- E: energy technologies (data/energies.csv: energy)\n- U: generating units (data/units.csv: unit)\n- T = {1, …, |T|}: ordered planning periods indexed by 1-based position t (data/demands.csv: period)\n\nParameters\n- e_u ∈ E: energy technology of unit u (units.csv: energy)\n- κ_e: CO2 emission cost per unit of generation for technology e (energies.csv: co2_cost), giving unit CO2 rate c^{co2}_u = κ_{e_u}\n- p^0_u: initial pre-horizon generation of unit u (units.csv: initial)\n- P^{min}_u, P^{max}_u: minimum and maximum generation of unit u when online (units.csv: min_gen, max_gen; operating_max_gen is unused)\n- L_u, D_u: minimum uptime and minimum downtime in periods (units.csv: min_uptime, min_downtime)\n- R^{up}_u, R^{dn}_u: maximum ramp-up and ramp-down per period (units.csv: ramp_up, ramp_down)\n- c^{st}_u, c^{fx}_u, c^{var}_u: startup cost, fixed per-period online cost, and variable generation cost of unit u (units.csv: start_cost, fixed_cost, variable_cost)\n- d_t: electricity demand in period t (demands.csv: demand)\n\nVariables\n- x_{u,t} ∈ {0, 1}: 1 if unit u is online in period t, ∀ u ∈ U, t ∈ T\n- v_{u,t} ∈ {0, 1}: 1 if unit u is turned on in period t, ∀ u ∈ U, t ∈ T\n- w_{u,t} ∈ [0, 1], continuous: 1 if unit u is turned off in period t, ∀ u ∈ U, t ∈ T\n- p_{u,t} ≥ 0, continuous: power output of unit u in period t, ∀ u ∈ U, t ∈ T\n\nObjective\n- min Σ_{u∈U} Σ_{t∈T} [c^{fx}_u · x_{u,t} + c^{st}_u · v_{u,t} + (c^{var}_u + c^{co2}_u) · p_{u,t}]\n\nConstraints\n- Generation limits: P^{min}_u · x_{u,t} ≤ p_{u,t} ≤ P^{max}_u · x_{u,t}, ∀ u ∈ U, t ∈ T\n- Initial state (p^0_u > 0): v_{u,1} = 0 and w_{u,1} + x_{u,1} = 1, ∀ u ∈ U with p^0_u > 0\n- Initial state (p^0_u = 0): v_{u,1} − x_{u,1} = 0 and w_{u,1} = 0, ∀ u ∈ U with p^0_u = 0\n- Initial ramping: p_{u,1} − p^0_u ≤ R^{up}_u and p^0_u − p_{u,1} ≤ R^{dn}_u, ∀ u ∈ U\n- Inter-period ramping: p_{u,t} − p_{u,t−1} ≤ R^{up}_u and p_{u,t−1} − p_{u,t} ≤ R^{dn}_u, ∀ u ∈ U, t ∈ {2, …, |T|}\n- Startup/shutdown logic: x_{u,t} − x_{u,t−1} − v_{u,t} ≤ 0 and x_{u,t−1} − x_{u,t} + v_{u,t} − w_{u,t} = 0, ∀ u ∈ U, t ∈ {2, …, |T|}\n- Minimum uptime: Σ_{k=t−L_u+1}^{t} v_{u,k} ≤ x_{u,t}, ∀ u ∈ U, t ∈ {L_u + 1, …, |T|}\n- Minimum downtime: Σ_{k=t−D_u+1}^{t} w_{u,k} ≤ 1 − x_{u,t}, ∀ u ∈ U, t ∈ {D_u + 1, …, |T|}\n- Period demand: Σ_{u∈U} p_{u,t} ≥ d_t, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 7680,
+    "num_constraints": 15455,
+    "num_integer": 3840
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 14213082.063899994,
+    "elapsed_seconds": 0.78,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 14213082.063899994,
+    "original": 14213082.0639,
+    "abs_diff": 5.587935447692871e-09
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 708,
+    "model": 1187,
+    "code": 1469,
+    "total": 3364
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demands.csv": "f9ff7eb8adad4932a6db4711d4fa672c940c86f77f1865989d23df46f5da5d3d",
+   "data/energies.csv": "101a08e78c76a4342522de0c9c0b6992ec61509d392f94aabb2dfb26a35cf318",
+   "data/units.csv": "dabae2d69931c5b5487f2c8ed6020caa654207f0ae65a852a24b534fe497715b"
+  }
+ }
+}

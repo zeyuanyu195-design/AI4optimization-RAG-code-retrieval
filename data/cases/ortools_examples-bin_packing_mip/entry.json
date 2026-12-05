@@ -1,0 +1,89 @@
+{
+ "case_id": "ortools_examples-bin_packing_mip",
+ "source_dataset": "ortools_examples",
+ "source_id": "ortools/linear_solver/samples/bin_packing_mip.py",
+ "source_url": "https://github.com/google/or-tools/blob/9c35065ebccecaebfa80bacc171439dbcb7f68e5/ortools/linear_solver/samples/bin_packing_mip.py",
+ "source_revision": "9c35065ebccecaebfa80bacc171439dbcb7f68e5",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "Google OR-Tools 9.15.6755 pywraplp + SCIP 10.0.0 [LP: SoPlex 8.0.0]",
+  "objective": 4.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: weighted items to pack\nB: candidate bins",
+  "parameters": "w_i: weight of item i in I\nC: uniform weight capacity of each candidate bin",
+  "variables": "x_{i,j} in {0,1}: binary decision equal to 1 if item i is placed into bin j, for all i in I, j in B\ny_j in {0,1}: binary indicator equal to 1 if bin j is opened, for all j in B",
+  "objective": "minimize total number of opened bins sum_{j in B} y_j",
+  "constraints": "exact single-bin assignment per item: sum_{j in B} x_{i,j} = 1 for all i in I\nbin weight capacity linked to bin usage: sum_{i in I} w_i x_{i,j} - C y_j <= 0 for all j in B"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "bin packing",
+  "1D packing",
+  "fixed capacity",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "bppc"
+  ],
+  "verdict": "clear",
+  "note": "Canonical 11-item 1D bin packing tutorial from Google OR-Tools; shares only general bin-packing mechanism with MIPLIB-NL bppc (bin packing with conflicts) family."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    item_rows = read_csv(\"data/items.csv\")\n    I = [r[\"item\"] for r in item_rows]\n    weight = {r[\"item\"]: float(r[\"weight\"]) for r in item_rows}\n    B = [r[\"bin\"] for r in read_csv(\"data/bins.csv\")]\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    cap = params[\"bin_capacity\"]\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in I for j in B}\n    y = {j: f\"y[{j}]\" for j in B}\n\n    variables = (\n        [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in B]\n        + [{\"name\": y[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in B]\n    )\n    objective = {\"sense\": \"min\", \"coefficients\": {y[j]: 1 for j in B}, \"constant\": 0}\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"item_pack[{i}]\", \"coefficients\": {x[i, j]: 1 for j in B}, \"sense\": \"=\", \"rhs\": 1})\n    for j in B:\n        co = {x[i, j]: weight[i] for i in I}\n        co[y[j]] = -cap\n        constraints.append({\"name\": f\"bin_cap[{j}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A warehouse operator packs a collection of weighted items into identical candidate bins of uniform weight capacity. Every item must be placed in exactly one bin, and items cannot be split across multiple bins. A candidate bin is marked as used if any item is placed into it, and the total weight of items assigned to a used bin cannot exceed the uniform bin capacity (an unused bin holds zero weight).\n\nDetermine which candidate bins to open and how to assign every item to an opened bin so that the total number of bins used is minimized.\n\nAvailable input files:\n- data/items.csv — one row per item with its weight. Columns: item, weight.\n- data/bins.csv — one row per candidate bin. Columns: bin.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (contains bin_capacity).\n",
+ "mathematical_model": "Sets\n- I: items to pack (data/items.csv: item)\n- B: candidate bins (data/bins.csv: bin)\n\nParameters\n- w_i: weight of item i ∈ I (data/items.csv: weight)\n- C: weight capacity of each bin (data/parameters.csv: bin_capacity)\n\nVariables\n- x_{i,j} ∈ {0, 1}: 1 if item i is packed in candidate bin j, ∀ i ∈ I, j ∈ B\n- y_j ∈ {0, 1}: 1 if candidate bin j is used, ∀ j ∈ B\n\nObjective\n- min Σ_{j∈B} y_j\n\nConstraints\n- Item assignment: Σ_{j∈B} x_{i,j} = 1, ∀ i ∈ I\n- Bin capacity and activation: Σ_{i∈I} w_i · x_{i,j} - C · y_j ≤ 0, ∀ j ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 132,
+    "num_constraints": 22,
+    "num_integer": 132
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4.0,
+    "original": 4.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 202,
+    "model": 243,
+    "code": 512,
+    "total": 957
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bins.csv": "10e0ed2bb263331ef11c3e9fb46a5fa08675537ca58e798d4d813946f46f1a01",
+   "data/items.csv": "56a63a50f29a4ffb9dff00385e7b0071931696a8832618b0052afdafbc5ca774",
+   "data/parameters.csv": "6923ca1085d6d70599b66ff92af64d3f56889271a9af98ce44920af15646527e"
+  }
+ }
+}

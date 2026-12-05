@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-wang2019",
+ "source_dataset": "FrontierOR",
+ "source_id": "wang2019",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/wang2019",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 4113.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: terminal nodes indexed by i; A: directed service arcs (i, j) with outgoing neighbors N_i^+ and incoming neighbors N_i^-\nK: freight commodities indexed by k\nF: heterogeneous vehicle fleet types indexed by f",
+  "parameters": "c_{ij}: unit commodity flow cost on directed arc (i, j) in A\no_k, t_k, d_k: origin terminal, destination terminal, and shipment demand of commodity k in K, defining net node supply w^k_i in {+d_k, -d_k, 0}\nu_f, h_f: per-vehicle freight capacity and per-arc fixed deployment cost of fleet type f in F",
+  "variables": "x^k_{ij} >= 0: continuous flow quantity of commodity k in K on directed arc (i, j) in A\ny^f_{ij} in Z_{>= 0}: integer number of vehicles of fleet type f in F deployed on directed arc (i, j) in A",
+  "objective": "minimize sum_{k in K} sum_{(i,j) in A} c_{ij} * x^k_{ij} + sum_{f in F} sum_{(i,j) in A} h_f * y^f_{ij}: total commodity flow cost plus fixed vehicle deployment cost",
+  "constraints": "sum_{j in N_i^+} x^k_{ij} - sum_{j in N_i^-} x^k_{ji} = w^k_i for all k in K, i in N: multicommodity flow conservation from origins to destinations\nsum_{j in N_i^+} y^f_{ij} - sum_{j in N_i^-} y^f_{ji} = 0 for all f in F, i in N: per-type fleet circulation design-balance at every terminal\nsum_{k in K} x^k_{ij} <= sum_{f in F} u_f * y^f_{ij} for all (i, j) in A: bundled arc capacity linking commodity flows to deployed heterogeneous vehicles"
+ },
+ "tags": [
+  "service network design",
+  "multicommodity network flow",
+  "heterogeneous fleet",
+  "design-balance constraints",
+  "capacitated network design",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Wang, Qi, Cheng & Zhang 2019, EJOR)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    nodes, arcs, comms, fleets = [int(n) for n in d[\"nodes\"]], d[\"arcs\"], d[\"commodities\"], d[\"fleet_types\"]\n    succ = {n: [] for n in nodes}\n    pred = {n: [] for n in nodes}\n    for a in arcs:\n        succ[int(a[\"from\"])].append(int(a[\"to\"]))\n        pred[int(a[\"to\"])].append(int(a[\"from\"]))\n\n    x = {(int(kd[\"id\"]), int(a[\"from\"]), int(a[\"to\"])): f\"x_{kd['id']}_{a['from']}_{a['to']}\" for kd in comms for a in arcs}\n    y = {(int(fd[\"id\"]), int(a[\"from\"]), int(a[\"to\"])): f\"y_{fd['id']}_{a['from']}_{a['to']}\" for fd in fleets for a in arcs}\n\n    V = [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in x.values()]\n    V += [{\"name\": nm, \"type\": \"integer\", \"lb\": 0, \"ub\": None} for nm in y.values()]\n\n    obj = {\n        **{x[int(kd[\"id\"]), int(a[\"from\"]), int(a[\"to\"])]: float(a[\"flow_cost\"]) for kd in comms for a in arcs},\n        **{y[int(fd[\"id\"]), int(a[\"from\"]), int(a[\"to\"])]: float(fd[\"fixed_cost\"]) for fd in fleets for a in arcs},\n    }\n\n    rows = []\n    for kd in comms:\n        k, orig, dest, dem = int(kd[\"id\"]), int(kd[\"origin\"]), int(kd[\"destination\"]), float(kd[\"demand\"])\n        for i in nodes:\n            w = dem if i == orig else (-dem if i == dest else 0.0)\n            co = {**{x[k, i, j]: 1 for j in succ[i] if j != i}, **{x[k, j, i]: -1 for j in pred[i] if j != i}}\n            rows.append((co, \"=\", w))\n\n    for fd in fleets:\n        f = int(fd[\"id\"])\n        for i in nodes:\n            co = {**{y[f, i, j]: 1 for j in succ[i] if j != i}, **{y[f, j, i]: -1 for j in pred[i] if j != i}}\n            rows.append((co, \"=\", 0.0))\n\n    for a in arcs:\n        i, j = int(a[\"from\"]), int(a[\"to\"])\n        co = {**{x[int(kd[\"id\"]), i, j]: 1 for kd in comms}, **{y[int(fd[\"id\"]), i, j]: -float(fd[\"capacity\"]) for fd in fleets}}\n        rows.append((co, \"<=\", 0.0))\n\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for idx, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A freight carrier operates a service network represented as a directed graph `(N, A)` of terminal `nodes` and directed service `arcs`. A set of `commodities` must be routed through the network, where each commodity `k` has a known `origin` terminal, `destination` terminal, and `demand` quantity to be shipped in full. Shipping one unit of any commodity along arc `(i, j)` incurs unit `flow_cost`.\n\nThe carrier simultaneously assigns vehicles from an unlimited heterogeneous fleet of `fleet_types` to the directed arcs. Deploying one vehicle of fleet type `f` on an arc provides `capacity` units of freight space on that arc and incurs `fixed_cost`.\n\nThree operational conditions govern the design and routing plan:\n1. Commodity flow conservation: at every terminal `i` and for every commodity `k`, total outgoing flow minus total incoming flow equals `+demand` if `i` is `k`'s origin, `-demand` if `i` is `k`'s destination, and `0` otherwise.\n2. Fleet design balance: at every terminal `i` and for every fleet type `f`, the integer number of vehicles of type `f` departing `i` equals the integer number of vehicles of type `f` arriving at `i`, ensuring fleet circulation.\n3. Arc capacity linking: on every directed arc `(i, j)`, total flow summed across all commodities cannot exceed the combined capacity of all vehicles assigned to `(i, j)`.\n\nMinimize the sum of total commodity flow costs and total fixed vehicle deployment costs across all arcs.\n\nAvailable input files:\n- data/instance.json: `num_nodes`, `num_arcs`, `num_commodities`, `num_fleet_types`, `nodes` (list of terminal IDs), `arcs` (list of `{id, from, to, flow_cost}`), `commodities` (list of `{id, origin, destination, demand}`), and `fleet_types` (list of `{id, capacity, fixed_cost}`).\n",
+ "mathematical_model": "Sets\n- N: terminal nodes i (instance.json: nodes)\n- A: directed service arcs (i, j) (arcs[].from, arcs[].to); N_i^+ = {j in N : (i, j) in A}, N_i^- = {j in N : (j, i) in A}\n- K: commodities k (commodities[].id)\n- F: heterogeneous vehicle fleet types f (fleet_types[].id)\n\nParameters (from data/instance.json)\n- c_{ij}: unit commodity flow cost on arc (i, j) in A (arcs[].flow_cost)\n- o_k, t_k, d_k: origin node, destination node, and shipment demand of commodity k in K (commodities); net node supply w^k_i = d_k if i = o_k, -d_k if i = t_k, and 0 otherwise\n- u_f, h_f: per-vehicle freight capacity and per-arc fixed deployment cost of fleet type f in F (fleet_types[].capacity, fixed_cost)\n\nVariables\n- x^k_{ij} >= 0 (continuous): flow quantity of commodity k in K routed on arc (i, j) in A\n- y^f_{ij} in Z_{>= 0} (integer): number of vehicles of fleet type f in F deployed on arc (i, j) in A\n\nObjective\n- Minimize total commodity routing cost plus fixed vehicle deployment cost:\n  min sum_{k in K} sum_{(i,j) in A} c_{ij} * x^k_{ij} + sum_{f in F} sum_{(i,j) in A} h_f * y^f_{ij}\n\nConstraints\n- Commodity flow conservation: sum_{j in N_i^+} x^k_{ij} - sum_{j in N_i^-} x^k_{ji} = w^k_i, for all k in K, i in N\n- Fleet design balance: sum_{j in N_i^+} y^f_{ij} - sum_{j in N_i^-} y^f_{ji} = 0, for all f in F, i in N\n- Arc capacity linking: sum_{k in K} x^k_{ij} - sum_{f in F} u_f * y^f_{ij} <= 0, for all (i, j) in A\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 750,
+    "num_constraints": 280,
+    "num_integer": 150
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4112.999999999993,
+    "elapsed_seconds": 5.12,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4112.999999999993,
+    "original": 4113.0,
+    "abs_diff": 7.275957614183426e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 540,
+    "model": 625,
+    "code": 1028,
+    "total": 2193
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "6f00584c11a07a5319a319149cd44b4682d7a37b5a194b8b38018a5663ac28f3"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

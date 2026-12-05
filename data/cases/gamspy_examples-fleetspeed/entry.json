@@ -1,0 +1,89 @@
+{
+ "case_id": "gamspy_examples-fleetspeed",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/fleetspeed/fleetspeed.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/main/models/fleetspeed/fleetspeed.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license; MIP model fleet with formulations.maximum over vehicle speeds",
+  "objective": 352.22222222222223,
+  "sense": "max",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: candidate express delivery vehicle types",
+  "parameters": "p_i, c_i, v_i: unit purchase price (thousand dollars), daily parcel capacity, and top speed (km/h) of vehicle type i\nB, D, w: fleet capital budget, required daily parcel demand, and marketing weight on flagship top speed\nM = max_{i in I} v_i: tight big-M upper bound for exact maximum selection",
+  "variables": "buy_i >= 0 integer: number of vehicles of type i purchased for all i in I\nin_fleet_i binary in {0, 1}: indicator that vehicle type i is purchased in the fleet for all i in I\nselect_i binary in {0, 1}: indicator selecting vehicle type i as the maximum-speed operand for all i in I\ntopspeed free continuous: advertised top speed max_{i in I} (v_i * in_fleet_i)",
+  "objective": "maximize weighted overall delivery speed plus flagship top speed sum_{i in I} (c_i * v_i / D) * buy_i + w * topspeed",
+  "constraints": "budget cap: sum_{i in I} p_i * buy_i <= B\ndaily parcel delivery floor: sum_{i in I} c_i * buy_i >= D\nfleet presence activation: in_fleet_i - buy_i <= 0 for all i in I\nexact maximum linearization: topspeed >= v_i * in_fleet_i, topspeed - v_i * in_fleet_i <= M * (1 - select_i) for all i in I, and sum_{i in I} select_i = 1"
+ },
+ "tags": [
+  "fleet planning",
+  "express delivery",
+  "knapsack-like",
+  "maximum operator linearization",
+  "big-M",
+  "logistics",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "GAMSPy official fleetspeed express delivery fleet procurement MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    veh_rows = read_csv(\"data/vehicles.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    I = [r[\"vehicle\"] for r in veh_rows]\n    price = {r[\"vehicle\"]: float(r[\"price\"]) for r in veh_rows}\n    cap = {r[\"vehicle\"]: float(r[\"capacity\"]) for r in veh_rows}\n    spd = {r[\"vehicle\"]: float(r[\"speed\"]) for r in veh_rows}\n\n    B, D, w = par[\"budget\"], par[\"parcels\"], par[\"weight\"]\n    M = max(spd.values())\n\n    buy = {i: f\"buy[{i}]\" for i in I}\n    inf = {i: f\"in_fleet[{i}]\" for i in I}\n    sel = {i: f\"select[{i}]\" for i in I}\n\n    variables = [{\"name\": buy[i], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for i in I]\n    variables += [{\"name\": inf[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I]\n    variables += [{\"name\": sel[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I]\n    variables.append({\"name\": \"topspeed\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n\n    obj_coeff = {buy[i]: cap[i] * spd[i] / D for i in I}\n    obj_coeff[\"topspeed\"] = w\n\n    constraints = [\n        {\"name\": \"spend\", \"coefficients\": {buy[i]: price[i] for i in I}, \"sense\": \"<=\", \"rhs\": B},\n        {\"name\": \"deliver\", \"coefficients\": {buy[i]: cap[i] for i in I}, \"sense\": \">=\", \"rhs\": D},\n        {\"name\": \"pick_one\", \"coefficients\": {sel[i]: 1.0 for i in I}, \"sense\": \"=\", \"rhs\": 1.0},\n    ]\n    for i in I:\n        constraints.append({\"name\": f\"is_in_fleet[{i}]\", \"coefficients\": {inf[i]: 1.0, buy[i]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"max_lb[{i}]\", \"coefficients\": {\"topspeed\": 1.0, inf[i]: -spd[i]}, \"sense\": \">=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"max_ub[{i}]\", \"coefficients\": {\"topspeed\": 1.0, inf[i]: -spd[i], sel[i]: M}, \"sense\": \"<=\", \"rhs\": M})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj_coeff, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A logistics firm decides how many vehicles of each candidate type to purchase for an express parcel delivery fleet within a capital budget. Each vehicle type has a unit purchase price (in thousands of dollars), a daily parcel delivery capacity (parcels per day), and a top operating speed (in km/h). Vehicle purchases are nonnegative integers, total expenditure across all purchased vehicles cannot exceed the capital budget, and total daily delivery capacity of the purchased fleet must meet or exceed the required daily parcel demand.\n\nA vehicle type belongs to the active fleet only if at least one vehicle of that type is purchased, enforced via a binary fleet-presence indicator bounded above by the integer quantity purchased. Fleet speed performance combines two metrics:\n- Overall parcel-weighted fleet speed: the sum across vehicle types of daily capacity times quantity purchased times vehicle speed, divided by the required daily parcel demand.\n- Advertised flagship top speed: the exact maximum of vehicle speed times the binary fleet-presence indicator over all candidate vehicle types, so only purchased vehicle types can set the advertised top speed (linearized by selecting one maximum-attaining vehicle type via binary selection indicators).\n\nDetermine the integer quantities of each vehicle type to purchase so as to maximize the overall parcel-weighted fleet speed plus the specified marketing weight multiplied by the advertised flagship top speed.\n\nAvailable input files (paths relative to working directory):\n- data/vehicles.csv — candidate express delivery vehicle types. Columns: vehicle, price, capacity, speed.\n- data/parameters.csv — scalar planning parameters. Columns: parameter, value. Contains budget, parcels, weight.\n",
+ "mathematical_model": "Sets\n- I: candidate delivery vehicle types (data/vehicles.csv: vehicle)\n\nParameters\n- p_i: unit purchase price of vehicle type i in thousand dollars (data/vehicles.csv: price)\n- c_i: daily parcel capacity of vehicle type i in parcels/day (data/vehicles.csv: capacity)\n- v_i: top speed of vehicle type i in km/h (data/vehicles.csv: speed)\n- B: capital purchase budget in thousand dollars (data/parameters.csv: budget)\n- D: required daily parcel delivery demand (data/parameters.csv: parcels)\n- w: marketing importance weight on advertised top speed (data/parameters.csv: weight)\n- M = max_{i∈I} v_i: tight upper bound on fleet top speed for exact maximum selection\n\nVariables\n- buy_i ≥ 0, integer: number of vehicles of type i purchased, ∀ i ∈ I\n- in_fleet_i ∈ {0, 1}, binary: 1 if vehicle type i is present in the fleet, ∀ i ∈ I\n- select_i ∈ {0, 1}, binary: 1 if vehicle type i is selected as the maximum-speed operand, ∀ i ∈ I\n- topspeed ∈ ℝ, continuous: advertised top speed of the purchased fleet\n\nObjective\n- max Σ_{i∈I} ((c_i · v_i) / D) · buy_i + w · topspeed\n\nConstraints\n- Capital budget limit (spend): Σ_{i∈I} p_i · buy_i ≤ B\n- Daily parcel delivery requirement (deliver): Σ_{i∈I} c_i · buy_i ≥ D\n- Fleet membership link (is_in_fleet): in_fleet_i − buy_i ≤ 0, ∀ i ∈ I\n- Maximum lower bound (max_lb): topspeed − v_i · in_fleet_i ≥ 0, ∀ i ∈ I\n- Maximum upper bound on selected type (max_ub): topspeed − v_i · in_fleet_i + M · select_i ≤ M, ∀ i ∈ I\n- Unique maximum operand selection (pick_one): Σ_{i∈I} select_i = 1\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 22,
+    "num_constraints": 24,
+    "num_integer": 21
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 352.22222222222223,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 352.22222222222223,
+    "original": 352.22222222222223,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 392,
+    "model": 546,
+    "code": 914,
+    "total": 1852
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "f21ccbc6565b43e60262107aaff66b891d3666be48b8f4021e4a02a4f3850ecb",
+   "data/vehicles.csv": "3153e7791a68cdf2a6153262e3ba4c933a0dc022e33bd47619639cd180fbc47d"
+  }
+ }
+}

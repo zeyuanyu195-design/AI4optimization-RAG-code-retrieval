@@ -1,0 +1,93 @@
+{
+ "case_id": "gamspy_examples-StochDedicationBL",
+ "source_dataset": "gamspy_examples",
+ "source_id": "StochDedicationBL",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/StochDedicationBL/StochDedicationBL.py",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "Pyomo + HiGHS independent verification of official GAMS/GAMSPy formulation (StochDedicationBL exceeds GAMS demo license 2000-column limit)",
+  "objective": 1015976.4431690066,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: ordered annual periods (with elapsed-time tau_t = 0 at initial date, positive thereafter, and pre-horizon borrowing subset TB = {t in T : tau_t < H})\nL: interest-rate and liability scenarios\nI: candidate fixed-income bonds",
+  "parameters": "H: planning horizon length\ns: borrowing spread over the risk-free short rate\ntau_t: elapsed years at period t\nP_i: initial market purchase price per unit face value of bond i\nr_{t,l}: one-period risk-free reinvestment short rate at period t in scenario l\nL_{t,l}: stochastic liability payout due at period t (tau_t > 0) in scenario l\nF_{t,i,l}: coupon and principal cashflow per unit face value of bond i at period t in scenario l",
+  "variables": "v0 free continuous: upfront initial portfolio outlay\nx_i >= 0 continuous: face value of bond i bought at t_0 for all i in I\nsurplus_{t,l} >= 0 continuous: cash surplus reinvested at period t in scenario l for all t in T, l in L\nborrow_{t,l} >= 0 continuous: one-period borrowing at period t in scenario l for all t in TB, l in L",
+  "objective": "minimize initial upfront cash investment v0",
+  "constraints": "initial cashflow balance (tau_t = 0): v0 - sum_{i in I} P_i * x_i + borrow_{t,l} = surplus_{t,l} for all l in L\npost-initial cashflow balance (tau_t > 0, predecessor p): sum_{i in I} F_{t,i,l} * x_i + (1 + r_{p,l}) * surplus_{p,l} + borrow_{t,l} * 1_{tau_t < H} - surplus_{t,l} - (1 + r_{p,l} + s) * borrow_{p,l} = L_{t,l} for all t in T with tau_t > 0, l in L"
+ },
+ "tags": [
+  "stochastic programming",
+  "asset-liability management",
+  "bond dedication",
+  "borrowing and lending",
+  "multi-period cashflow",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) financial stochastic dedication LP with borrowing and lending; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    H, spread = par[\"horizon\"], par[\"spread\"]\n    pe = read_csv_rows(\"data/periods.csv\")[1:]\n    T = [t for t, _ in pe]\n    tau = {t: float(v) for t, v in pe}\n    TB = [t for t in T if tau[t] < H]\n    TB_set = set(TB)\n    L = [l for (l,) in read_csv_rows(\"data/scenarios.csv\")[1:]]\n    bo = read_csv_rows(\"data/bonds.csv\")[1:]\n    I = [i for i, _ in bo]\n    price = {i: float(p) for i, p in bo}\n    srf = {(t, l): float(r) for t, l, r in read_csv_rows(\"data/short_rates.csv\")[1:]}\n    liab = {(t, l): float(v) for t, l, v in read_csv_rows(\"data/liabilities.csv\")[1:]}\n    sf = {(t, i, l): float(v) for t, i, l, v in read_csv_rows(\"data/bond_cashflows.csv\")[1:]}\n\n    vx = {i: f\"x[{i}]\" for i in I}\n    vs = {(t, l): f\"surplus[{t},{l}]\" for t in T for l in L}\n    vb = {(t, l): f\"borrow[{t},{l}]\" for t in TB for l in L}\n\n    variables = (\n        [{\"name\": \"v0\", \"type\": \"continuous\", \"lb\": None, \"ub\": None}]\n        + [{\"name\": vx[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n        + [{\"name\": vs[t, l], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T for l in L]\n        + [{\"name\": vb[t, l], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in TB for l in L]\n    )\n\n    constraints = []\n    for idx, t in enumerate(T):\n        tt = tau[t]\n        p = T[idx - 1] if idx > 0 else None\n        has_bor = t in TB_set\n        for l in L:\n            co = {vs[t, l]: -1.0}\n            if tt == 0.0:\n                co[\"v0\"] = 1.0\n                for i in I:\n                    co[vx[i]] = -price[i]\n            if tt > 0.0:\n                for i in I:\n                    fval = sf.get((t, i, l), 0.0)\n                    if fval != 0.0:\n                        co[vx[i]] = fval\n                if p is not None:\n                    r_prev = srf.get((p, l), 0.0)\n                    co[vs[p, l]] = 1.0 + r_prev\n                    if p in TB_set:\n                        co[vb[p, l]] = -(1.0 + r_prev + spread)\n            if has_bor:\n                co[vb[t, l]] = 1.0\n            rhs = liab.get((t, l), 0.0) if tt > 0.0 else 0.0\n            constraints.append({\"name\": f\"cf[{t},{l}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": rhs})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {\"v0\": 1.0}, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An institutional investor constructs a dedicated fixed-income bond portfolio to fund a stream of scenario-dependent future liabilities over an ordered multi-period planning horizon. At the initial period (elapsed time zero), the investor commits an upfront cash outlay to purchase non-negative face-value positions across a universe of fixed-income bonds at their current market prices, and may also borrow or invest cash surplus in each scenario.\n\nIn every subsequent period (positive elapsed time) and under every scenario, incoming cash consists of scenario-specific bond coupon and principal payments generated by the initial bond holdings, principal plus interest reinvested from the previous period's cash surplus at the previous period's scenario short rate, and any new one-period borrowing (permitted only in periods strictly prior to the planning horizon end). Outgoing cash in each scenario must cover that period's stochastic liability requirement, repay any previous-period borrowing at the previous period's short rate plus a fixed borrowing spread, and leave a non-negative ending cash surplus. Minimize the initial upfront investment required to satisfy the cashflow balance equations across all periods and scenarios.\n\nAvailable input files:\n- data/parameters.csv — scalar parameters. Columns: parameter, value (contains horizon, spread).\n- data/periods.csv — ordered time periods and elapsed years from the initial date. Columns: period, tau.\n- data/scenarios.csv — scenario identifiers. Columns: scenario.\n- data/bonds.csv — candidate bonds and initial unit market prices per unit face value. Columns: bond, price.\n- data/short_rates.csv — one-period risk-free reinvestment rates by period and scenario. Columns: period, scenario, short_rate.\n- data/liabilities.csv — required liability payouts in post-initial periods by period and scenario. Columns: period, scenario, liability.\n- data/bond_cashflows.csv — bond cashflows per unit face value by period, bond, and scenario. Columns: period, bond, scenario, cashflow.\n",
+ "mathematical_model": "Sets\n- T: ordered time periods t ∈ T (data/periods.csv: period), with predecessor lag p = prev(t) for periods after the first\n- L: scenarios l ∈ L (data/scenarios.csv: scenario)\n- I: candidate fixed-income bonds i ∈ I (data/bonds.csv: bond)\n- TB = {t ∈ T : τ_t < H}: periods where one-period borrowing is permitted\n\nParameters\n- H: planning horizon length (data/parameters.csv: horizon)\n- s: borrowing spread over the risk-free short rate (data/parameters.csv: spread)\n- τ_t: elapsed horizon time at period t (data/periods.csv: tau)\n- P_i: initial purchase price per unit face value of bond i (data/bonds.csv: price)\n- r_{t,l}: one-period risk-free short rate in period t under scenario l (data/short_rates.csv: short_rate)\n- L_{t,l}: liability payout due in period t (τ_t > 0) under scenario l (data/liabilities.csv: liability; 0 if absent)\n- F_{t,i,l}: cashflow per unit face value of bond i in period t under scenario l (data/bond_cashflows.csv: cashflow; 0 if absent)\n\nVariables\n- v0 ∈ (-∞, +∞), continuous: upfront initial cash investment\n- x_i ≥ 0, continuous: face value of bond i purchased initially, ∀ i ∈ I\n- surplus_{t,l} ≥ 0, continuous: cash surplus reinvested at period t under scenario l, ∀ t ∈ T, l ∈ L\n- borrow_{t,l} ≥ 0, continuous: cash borrowed for one period at period t under scenario l, ∀ t ∈ TB, l ∈ L\n\nObjective\n- min v0\n\nConstraints\n- Initial cashflow balance (∀ t ∈ T with τ_t = 0, ∀ l ∈ L):\n  v0 − Σ_{i∈I} P_i · x_i + borrow_{t,l} · 1_{t∈TB} = surplus_{t,l}\n- Subsequent-period cashflow balance (∀ t ∈ T with τ_t > 0, predecessor p = prev(t), ∀ l ∈ L):\n  Σ_{i∈I} F_{t,i,l} · x_i + (1 + r_{p,l}) · surplus_{p,l} + borrow_{t,l} · 1_{t∈TB} − surplus_{t,l} − (1 + r_{p,l} + s) · borrow_{p,l} = L_{t,l}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 3161,
+    "num_constraints": 1650,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1015976.4431690067,
+    "elapsed_seconds": 0.04,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1015976.4431690067,
+    "original": 1015976.4431690066,
+    "abs_diff": 1.1641532182693481e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 512,
+    "model": 692,
+    "code": 967,
+    "total": 2171
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bond_cashflows.csv": "1a1e775327b9cc373e3520594116d4adbfba902abadcbe3fb38037e265078006",
+   "data/bonds.csv": "8145833b02982c28378a5276d6244859f1f16f5070479d3530041e0e90ac79f5",
+   "data/liabilities.csv": "0b8a5a3750606fe5b5760548b533b9be695d843f8c918deda787e2e785ee66e8",
+   "data/parameters.csv": "4bc793f8085221dc7be4a3d8540e6eee197948bcfe3ba2d9b7aa44ca7d9d78a9",
+   "data/periods.csv": "34bc09ccdda47213854abb575396444a05573cb08ee617d0a7a120d2f92dd2d8",
+   "data/scenarios.csv": "fed2190d180ee273ccb00e1c21cce2b305ff4df51f1a1b90c9644139da68b94b",
+   "data/short_rates.csv": "08515169f8508294234cec92ad56ad911b6c9275736934244b45fe64d54b05ca"
+  }
+ }
+}

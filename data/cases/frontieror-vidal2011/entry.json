@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-vidal2011",
+ "source_dataset": "FrontierOR",
+ "source_id": "vidal2011",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/vidal2011",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 5113.6304286212735,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V_DEP = {0..d-1}: depot vertices\nV_CST = {d..d+n-1}: customer vertices\nV = V_DEP union V_CST: complete graph vertices with directed arcs (i, j), i != j\nL_i: feasible visit-day pattern indices p for customer i in V_CST\nK = {1..m}: identical vehicles stationed at each depot\nT_per = {1..t}: planning days\nS subseteq V_CST, |S| >= 2: customer subsets for subtour elimination",
+  "parameters": "(X_i, Y_i): planar coordinates of vertex i in V\nc_ij = sqrt((X_i - X_j)^2 + (Y_i - Y_j)^2): Euclidean travel cost and time on arc (i, j)\nq_i >= 0: per-visit customer demand (0 at depots)\ntau_i >= 0: service duration at vertex i (0 at depots)\na_ipl in {0, 1}: indicator that day l belongs to pattern p in L_i of customer i\nQ: vehicle load capacity\nT: maximum daily route duration (travel plus service time)",
+  "variables": "y_ipo in {0, 1}: 1 if customer i in V_CST is assigned to visit pattern p in L_i and home depot o in V_DEP\nx_ijklo in {0, 1}: 1 if vehicle k in K from depot o in V_DEP traverses arc (i, j) on day l in T_per",
+  "objective": "minimize total Euclidean routing cost across the horizon: min sum_{o in V_DEP} sum_{l in T_per} sum_{k in K} sum_{i in V} sum_{j != i} c_ij * x_ijklo",
+  "constraints": "Joint depot-pattern assignment: sum_{p in L_i} sum_{o in V_DEP} y_ipo = 1 for all i in V_CST\nPattern-consistent daily visits: sum_{k in K} sum_{j != i} x_ijklo - sum_{p in L_i} a_ipl * y_ipo = 0 for all i in V_CST, o in V_DEP, l in T_per\nHome depot departure cap: sum_{j != o} x_ojklo <= 1 for all o in V_DEP, k in K, l in T_per\nNo foreign-depot visits: sum_{j != i} x_ijklo = 0 for all o in V_DEP, i in V_DEP (i != o), k in K, l in T_per\nFlow conservation: sum_{j != i} x_jiklo - sum_{j != i} x_ijklo = 0 for all i in V, o in V_DEP, k in K, l in T_per\nVehicle capacity: sum_{i in V} sum_{j != i} q_i * x_ijklo <= Q for all o in V_DEP, k in K, l in T_per\nRoute duration limit: sum_{i in V} sum_{j != i} (c_ij + tau_i) * x_ijklo <= T for all o in V_DEP, k in K, l in T_per\nSubtour elimination: sum_{i in S} sum_{j in S, j != i} x_ijklo <= |S| - 1 for all S subseteq V_CST with |S| >= 2, o in V_DEP, k in K, l in T_per"
+ },
+ "tags": [
+  "vehicle routing",
+  "multi-depot",
+  "periodic routing",
+  "visit patterns",
+  "subtour elimination",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Vidal et al., 2011)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    n, d, t, m = int(data[\"n\"]), int(data[\"d\"]), int(data[\"t\"]), int(data[\"m\"])\n    Q, T = float(data[\"vehicle_capacity\"]), float(data[\"route_duration_limit\"])\n    D, C, V = list(range(d)), list(range(d, d + n)), list(range(d + n))\n    K, L = list(range(1, m + 1)), list(range(1, t + 1))\n\n    coords, q, tau, pats = {}, {}, {}, {}\n    for dep in data[\"depots\"]:\n        o = int(dep[\"id\"])\n        coords[o], q[o], tau[o] = (float(dep[\"x\"]), float(dep[\"y\"])), 0.0, 0.0\n    for cust in data[\"customers\"]:\n        vi = d + int(cust[\"id\"])\n        coords[vi] = (float(cust[\"x\"]), float(cust[\"y\"]))\n        q[vi], tau[vi] = float(cust[\"demand\"]), float(cust[\"service_duration\"])\n        pats[vi] = [set(pat) for pat in cust[\"pattern_list\"]]\n\n    c = {(i, j): ((coords[i][0] - coords[j][0]) ** 2 + (coords[i][1] - coords[j][1]) ** 2) ** 0.5 for i in V for j in V if i != j}\n\n    y = {(i, p, o): f\"y[{i},{p},{o}]\" for i in C for p in range(len(pats[i])) for o in D}\n    x = {(i, j, k, l, o): f\"x[{i},{j},{k},{l},{o}]\" for o in D for l in L for k in K for i in V for j in V if i != j}\n\n    variables = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in list(y.values()) + list(x.values())]\n    objective = {\"sense\": \"min\", \"coefficients\": {nm: c[i, j] for (i, j, k, l, o), nm in x.items()}, \"constant\": 0.0}\n\n    rows = []\n    for i in C:\n        rows.append(({y[i, p, o]: 1.0 for p in range(len(pats[i])) for o in D}, \"=\", 1.0))\n        for o in D:\n            for l in L:\n                co = {x[i, j, k, l, o]: 1.0 for k in K for j in V if j != i}\n                for p, pat in enumerate(pats[i]):\n                    if l in pat:\n                        co[y[i, p, o]] = -1.0\n                rows.append((co, \"=\", 0.0))\n\n    subsets = [[C[b] for b in range(n) if (mask >> b) & 1] for mask in range(3, 1 << n)]\n    subsets = [S for S in subsets if len(S) >= 2]\n\n    for o in D:\n        for k in K:\n            for l in L:\n                rows.append(({x[o, j, k, l, o]: 1.0 for j in V if j != o}, \"<=\", 1.0))\n                for i in D:\n                    if i != o:\n                        rows.append(({x[i, j, k, l, o]: 1.0 for j in V if j != i}, \"=\", 0.0))\n                for i in V:\n                    co = {x[j, i, k, l, o]: 1.0 for j in V if j != i}\n                    co.update({x[i, j, k, l, o]: -1.0 for j in V if j != i})\n                    rows.append((co, \"=\", 0.0))\n                rows.append(({x[i, j, k, l, o]: q[i] for i in C for j in V if i != j and q[i] != 0.0}, \"<=\", Q))\n                rows.append(({x[i, j, k, l, o]: c[i, j] + tau[i] for i in V for j in V if i != j}, \"<=\", T))\n                for S in subsets:\n                    rows.append(({x[i, j, k, l, o]: 1.0 for i in S for j in S if i != j}, \"<=\", float(len(S) - 1)))\n\n    constraints = [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": s, \"rhs\": rhs} for idx, (co, s, rhs) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A distribution company operates a fleet of identical vehicles across multiple depots to serve geographically dispersed customers over a multi-day planning horizon. A fixed number of identical vehicles is stationed at each depot, each subject to a load capacity and a maximum daily route duration (total Euclidean travel time plus customer service durations; service duration at depots is zero).\n\nEvery customer has planar coordinates, a per-visit delivery demand, a service duration, a required visit frequency over the horizon, and a list of feasible visit patterns (subsets of 1-indexed planning days). Travel cost (equal to travel time) between any two vertices is the Euclidean distance between their coordinates on the complete directed graph of depots and customers.\n\nEach customer must be jointly assigned to a single home depot and a single feasible visit pattern for the entire horizon; all visits to that customer must originate from its assigned depot. On each day and at each depot, routes are designed for the stationed vehicles. Each vehicle departs from its home depot at most once per day, never visits or departs from any other depot, conserves flow at every vertex, returns to its home depot, forms a simple connected tour without customer subtours, and obeys both the vehicle load capacity and the route duration limit. On any day included in a customer's chosen pattern, exactly one vehicle from its assigned depot visits that customer; otherwise, no vehicle visits it. Minimize total Euclidean travel cost across all depots, vehicles, and days.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `d` (number of depots), `n` (number of customers), `t` (number of days, indexed `1..t`), `m` (vehicles per depot, indexed `1..m`), `vehicle_capacity`, `route_duration_limit`, `depots` (list of `{id, x, y}` for `0..d-1`), and `customers` (list of `{id, x, y, demand, service_duration, frequency, pattern_list}` for `0..n-1`, where each entry in `pattern_list` is a list of 1-based day indices).\n",
+ "mathematical_model": "Sets\n- D = {0, ..., d - 1}: depot vertices (data/instance.json: d, depots).\n- C = {d, ..., d + n - 1}: customer vertices shifted by d (data/instance.json: n, customers).\n- V = D union C: all vertices; directed arcs (i, j) with i != j.\n- L_i = {0, ..., |pattern_list_i| - 1}: feasible visit-pattern indices for customer i in C (customers[].pattern_list).\n- K = {1, ..., m}: identical vehicles stationed at each depot (data/instance.json: m).\n- P = {1, ..., t}: planning days (data/instance.json: t).\n- S_sub = {S subseteq C : |S| >= 2}: customer subsets of size at least 2.\n\nParameters\n- (X_i, Y_i): coordinates of vertex i in V (depots[].x, y and customers[].x, y).\n- c_ij = sqrt((X_i - X_j)^2 + (Y_i - Y_j)^2): Euclidean travel cost and time for i != j in V.\n- q_i: delivery demand at vertex i in V, with q_o = 0 for o in D (customers[].demand).\n- tau_i: service duration at vertex i in V, with tau_o = 0 for o in D (customers[].service_duration).\n- a_ipl in {0, 1}: 1 if day l in P belongs to pattern p in L_i of customer i in C, else 0 (customers[].pattern_list).\n- Q: vehicle load capacity (vehicle_capacity).\n- T: maximum daily route duration (route_duration_limit).\n\nVariables\n- y_ipo in {0, 1}: 1 if customer i in C is assigned to pattern p in L_i and depot o in D, for all i in C, p in L_i, o in D.\n- x_ijklo in {0, 1}: 1 if vehicle k in K from depot o in D traverses arc (i, j) on day l in P, for all o in D, l in P, k in K, i != j in V.\n\nObjective\n- Minimize total routing cost:\n  min sum_{o in D} sum_{l in P} sum_{k in K} sum_{i in V} sum_{j in V: j != i} c_ij * x_ijklo\n\nConstraints\n- Depot and pattern assignment:\n  sum_{p in L_i} sum_{o in D} y_ipo = 1, for all i in C\n- Daily customer visit consistency:\n  sum_{k in K} sum_{j in V: j != i} x_ijklo - sum_{p in L_i} a_ipl * y_ipo = 0, for all i in C, o in D, l in P\n- Single daily departure from home depot:\n  sum_{j in V: j != o} x_ojklo <= 1, for all o in D, k in K, l in P\n- No departures from non-home depots:\n  sum_{j in V: j != i} x_ijklo = 0, for all o in D, i in D (i != o), k in K, l in P\n- Route flow conservation:\n  sum_{j in V: j != i} x_jiklo - sum_{j in V: j != i} x_ijklo = 0, for all i in V, o in D, k in K, l in P\n- Vehicle load capacity:\n  sum_{i in V} sum_{j in V: j != i} q_i * x_ijklo <= Q, for all o in D, k in K, l in P\n- Route duration limit:\n  sum_{i in V} sum_{j in V: j != i} (c_ij + tau_i) * x_ijklo <= T, for all o in D, k in K, l in P\n- Customer subtour elimination:\n  sum_{i in S} sum_{j in S: j != i} x_ijklo <= |S| - 1, for all S in S_sub, o in D, k in K, l in P\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 900,
+    "num_constraints": 4181,
+    "num_integer": 900
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 5113.630428619899,
+    "elapsed_seconds": 27.81,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 5113.630428619899,
+    "original": 5113.6304286212735,
+    "abs_diff": 1.3742464943788946e-09
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 551,
+    "model": 1063,
+    "code": 1316,
+    "total": 2930
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "3a0563122a1191464b5929cce1aa2b320ffef39360d11f4bf831ec678e546c4e"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

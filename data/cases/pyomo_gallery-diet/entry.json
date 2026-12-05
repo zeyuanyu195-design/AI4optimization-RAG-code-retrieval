@@ -1,0 +1,90 @@
+{
+ "case_id": "pyomo_gallery-diet",
+ "source_dataset": "pyomo_gallery",
+ "source_id": "diet/diet.py + diet.dat",
+ "source_url": "https://github.com/Pyomo/PyomoGallery/tree/master/diet",
+ "source_revision": "git 0c00b58439b6465cb30b9bf806519b1ade228ecc",
+ "license": "BSD-3-Clause (PyomoGallery LICENSE.md, Copyright NTESS/Sandia); reference: Dantzig, Interfaces 20(4), 1990",
+ "original": {
+  "tool": "pyomo AbstractModel + appsi_highs (original/run_original.py); matches gallery results.yml objective 15.05",
+  "objective": 15.05,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP",
+  "note": "food servings x[i] are NonNegativeIntegers in diet.py; Carbo has both lower and upper bounds while the remaining 6 nutrients have only lower bounds"
+ },
+ "five_elements": {
+  "sets": "F: fast-food menu items\nN: tracked daily nutrients, with upper-bounded subset N_U",
+  "parameters": "c_i: unit cost per serving of food i\nV_i: physical volume per serving of food i\na_ij: nutrient j content per serving of food i\nNmin_j: minimum required daily intake of nutrient j\nNmax_j: maximum allowed daily intake of nutrient j for j in N_U\nVmax: maximum total daily food volume",
+  "variables": "x_i >= 0 integer: number of servings of food i consumed, for all i in F",
+  "objective": "minimize total daily food cost sum_{i in F} c_i * x_i",
+  "constraints": "nutrient lower bounds: sum_{i in F} a_ij * x_i >= Nmin_j for all j in N\nnutrient upper bounds: sum_{i in F} a_ij * x_i <= Nmax_j for all j in N_U\ndaily volume capacity: sum_{i in F} V_i * x_i <= Vmax"
+ },
+ "tags": [
+  "diet problem",
+  "blending",
+  "knapsack-like",
+  "integer programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic 9-food 7-nutrient integer diet example from PyomoGallery; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    foods = read_csv(\"data/foods.csv\")\n    nutrients = read_csv(\"data/nutrients.csv\")\n    fn_rows = read_csv(\"data/food_nutrients.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    vmax = params[\"max_volume\"]\n\n    F = [r[\"food\"] for r in foods]\n    cost = {r[\"food\"]: float(r[\"cost\"]) for r in foods}\n    vol = {r[\"food\"]: float(r[\"volume\"]) for r in foods}\n    amt = {(r[\"food\"], r[\"nutrient\"]): float(r[\"amount\"]) for r in fn_rows}\n    x = {i: f\"x[{i}]\" for i in F}\n\n    variables = [{\"name\": x[i], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for i in F]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[i]: cost[i] for i in F}, \"constant\": 0}\n\n    constraints = []\n    for r in nutrients:\n        j = r[\"nutrient\"]\n        coefs = {x[i]: amt[(i, j)] for i in F if amt.get((i, j), 0.0) != 0.0}\n        if r[\"min_intake\"].strip() != \"\":\n            constraints.append({\"name\": f\"nutrient_min[{j}]\", \"coefficients\": coefs.copy(), \"sense\": \">=\", \"rhs\": float(r[\"min_intake\"])})\n        if r[\"max_intake\"].strip() != \"\":\n            constraints.append({\"name\": f\"nutrient_max[{j}]\", \"coefficients\": coefs.copy(), \"sense\": \"<=\", \"rhs\": float(r[\"max_intake\"])})\n\n    constraints.append({\"name\": \"volume_limit\", \"coefficients\": {x[i]: vol[i] for i in F}, \"sense\": \"<=\", \"rhs\": vmax})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A daily meal plan must be selected from a menu of fast-food items to satisfy nutritional requirements at minimum total cost. Each menu item has a unit price per serving, a physical volume per serving, and known amounts of tracked nutrients per serving. Servings must be purchased in nonnegative integer quantities.\n\nEvery tracked nutrient has a required minimum daily intake, and some nutrients also impose a finite maximum daily intake; when the maximum intake entry is blank, no upper limit applies to that nutrient. In addition, the total volume of all consumed servings cannot exceed a specified maximum daily volume capacity.\n\nDetermine the integer number of servings of each food item to consume so that all minimum and maximum nutrient bounds and the total volume limit are satisfied at minimum total daily food cost.\n\nAvailable input files (paths relative to working directory):\n- data/foods.csv — one row per food item. Columns: food, cost (cost per serving), volume (volume per serving).\n- data/nutrients.csv — one row per tracked nutrient. Columns: nutrient, min_intake (minimum required daily intake), max_intake (maximum allowed daily intake, or empty if unbounded above).\n- data/food_nutrients.csv — nutrient content table. Columns: food, nutrient, amount (amount of nutrient per serving of food).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_volume (maximum total volume consumed).\n",
+ "mathematical_model": "Sets\n- F: candidate food items (data/foods.csv: food)\n- N: tracked nutrients (data/nutrients.csv: nutrient), with subset N_U = {j ∈ N : Nmax_j is finite} having an explicit upper intake bound\n\nParameters\n- c_i: cost per serving of food i (data/foods.csv: cost)\n- V_i: volume per serving of food i (data/foods.csv: volume)\n- a_ij: amount of nutrient j in one serving of food i (data/food_nutrients.csv: amount)\n- Nmin_j: minimum daily intake of nutrient j (data/nutrients.csv: min_intake)\n- Nmax_j: maximum daily intake of nutrient j for j ∈ N_U (data/nutrients.csv: max_intake)\n- Vmax: maximum total daily volume of food consumed (data/parameters.csv: max_volume)\n\nVariables\n- x_i ∈ ℤ_{≥0}, integer: number of servings of food i consumed, ∀ i ∈ F\n\nObjective\n- min Σ_{i∈F} c_i · x_i\n\nConstraints\n- Minimum nutrient intake: Σ_{i∈F} a_ij · x_i ≥ Nmin_j, ∀ j ∈ N\n- Maximum nutrient intake: Σ_{i∈F} a_ij · x_i ≤ Nmax_j, ∀ j ∈ N_U\n- Total volume limit: Σ_{i∈F} V_i · x_i ≤ Vmax\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 9,
+    "num_constraints": 9,
+    "num_integer": 9
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 15.05,
+    "elapsed_seconds": 0.02,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 15.05,
+    "original": 15.05,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 368,
+    "model": 390,
+    "code": 654,
+    "total": 1412
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/food_nutrients.csv": "7f3cc4ef98c5be87c07261736dc11215b0e93bc607ad7f0b15b422caaffaf606",
+   "data/foods.csv": "7c122fc197a71fb9077fd9f5b4bda5f7b2bfaf23b6d07b80a6363b89a6dd6eb6",
+   "data/nutrients.csv": "91877bcd032467dcc0842f9242d50b221096a998e26aa8c05cd38e646a51226e",
+   "data/parameters.csv": "db9fc2539e0efdf3463ecfe5fa541300e105fa4f22e283b25c758b24eb105fa9"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

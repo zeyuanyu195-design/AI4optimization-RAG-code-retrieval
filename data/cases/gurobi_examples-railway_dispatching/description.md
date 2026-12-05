@@ -1,0 +1,13 @@
+A railway dispatcher must reschedule the trains currently in a small railway network after a disruption. The network consists of resources: stations and the tracks connecting them. Each resource has a minimum occupation time (the time a train needs to traverse the track or to dwell in the station) and a capacity (the number of trains that may occupy it at the same time); tracks are single-track sections with capacity one, stations may hold one or more trains. Each route is a fixed sequence of resources from one end of the network to another. Every train follows a given route but is currently located on a given resource of that route (its starting position); it is present in the network from time zero and must traverse the remaining resources of its route, from its starting position to the end.
+
+For every train and every remaining resource on its path, the dispatcher decides the time at which the train enters that resource; the train is already on its starting resource at time zero. A train may enter the next resource only after spending at least the occupation time on the current resource (waiting longer is allowed), and it leaves the network exactly the occupation time after entering the last resource of its route. Leaving a resource coincides with entering the next one (or leaving the network).
+
+For every resource and every pair of trains that both use it, exactly one of three situations holds: the first train leaves the resource before the second enters it, the second leaves before the first enters, or the two trains are on the resource at overlapping times. Overlapping is impossible on a resource with capacity one when more trains use it than its capacity; on a resource with larger capacity, among any group of trains one more than the capacity, not all pairs may overlap (so that the capacity is never exceeded).
+
+The delay of a train is its exit time minus the sum of the occupation times of the resources on its remaining path. Decide the entry times so as to minimize the total delay of all trains.
+
+Available input files (paths relative to working directory):
+- data/stations.csv — one row per station. Columns: id (resource id), duration (minimum dwell time), capacity (trains at a time), y (drawing coordinate, not needed for the schedule).
+- data/tracks.csv — one row per track. Columns: id (resource id), duration (traversal time), capacity, start, end (ids of the stations at both ends).
+- data/routes.csv — one row per route. Columns: id, resources (resource ids in travel order, separated by "-").
+- data/trains.csv — one row per train. Columns: id, start (resource id of the train's current position), route (route id).

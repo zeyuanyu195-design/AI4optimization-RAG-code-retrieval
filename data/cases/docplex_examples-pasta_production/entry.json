@@ -1,0 +1,90 @@
+{
+ "case_id": "docplex_examples-pasta_production",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/pasta_production.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/jupyter/pasta_production.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex 2.31 export_as_lp + HiGHS 1.16.1; matches notebook solve output (372.0)",
+  "objective": 372.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "P: pasta product varieties\nR: constrained internal raw-material resources",
+  "parameters": "d_p: customer demand for pasta variety p\nc^in_p, c^out_p: unit in-house manufacturing cost and unit external outsourcing cost for variety p\nb_r: available capacity of internal resource r\na_{p,r}: amount of resource r consumed per unit of variety p produced in-house",
+  "variables": "x^in_p >= 0 continuous: in-house production quantity of pasta variety p, for all p in P\nx^out_p >= 0 continuous: outsourced external production quantity of pasta variety p, for all p in P",
+  "objective": "minimize combined in-house and external production cost sum_{p in P} (c^in_p * x^in_p + c^out_p * x^out_p)",
+  "constraints": "demand fulfillment: x^in_p + x^out_p >= d_p for all p in P\nin-house resource capacity: sum_{p in P} a_{p,r} * x^in_p <= b_r for all r in R"
+ },
+ "tags": [
+  "production planning",
+  "make-or-buy",
+  "outsourcing",
+  "resource allocation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod"
+  ],
+  "verdict": "clear",
+  "note": "Small textbook make-or-buy pasta production LP from DOcplex tutorials; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    prods = read_csv(\"data/products.csv\")\n    res = read_csv(\"data/resources.csv\")\n    cons = read_csv(\"data/consumptions.csv\")\n\n    P = [r[\"product\"] for r in prods]\n    R = [r[\"resource\"] for r in res]\n    dem = {r[\"product\"]: float(r[\"demand\"]) for r in prods}\n    cin = {r[\"product\"]: float(r[\"inside_cost\"]) for r in prods}\n    cout = {r[\"product\"]: float(r[\"outside_cost\"]) for r in prods}\n    cap = {r[\"resource\"]: float(r[\"capacity\"]) for r in res}\n    use = {(r[\"product\"], r[\"resource\"]): float(r[\"consumption\"]) for r in cons}\n\n    xin = {p: f\"inside[{p}]\" for p in P}\n    xout = {p: f\"outside[{p}]\" for p in P}\n\n    variables = [{\"name\": xin[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P]\n    variables.extend([{\"name\": xout[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P])\n\n    obj = {**{xin[p]: cin[p] for p in P}, **{xout[p]: cout[p] for p in P}}\n    constraints = []\n    for p in P:\n        constraints.append({\"name\": f\"demand[{p}]\", \"coefficients\": {xin[p]: 1.0, xout[p]: 1.0}, \"sense\": \">=\", \"rhs\": dem[p]})\n    for r in R:\n        constraints.append({\"name\": f\"resource[{r}]\", \"coefficients\": {xin[p]: use[p, r] for p in P}, \"sense\": \"<=\", \"rhs\": cap[r]})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A food manufacturer produces several varieties of pasta to satisfy customer demand using a combination of in-house manufacturing and external subcontracting. Each pasta product has a required customer demand, a unit in-house production cost, and a higher unit external production cost.\n\nIn-house production consumes limited company raw-material resources (such as flour and eggs): each unit of a pasta product manufactured in-house requires a specified amount of each resource, and total in-house consumption of any resource cannot exceed that resource's available capacity. External subcontracted production does not consume the company's internal resources and has no upper capacity limit. Production quantities may be fractional.\n\nDetermine the nonnegative in-house and external production quantities for each pasta variety so that total production of every variety meets or exceeds its customer demand without exceeding any internal resource capacity, at minimum total production and subcontracting cost.\n\nAvailable input files (paths relative to working directory):\n- data/products.csv — one row per pasta variety. Columns: product, demand, inside_cost, outside_cost.\n- data/resources.csv — one row per internal raw-material resource. Columns: resource, capacity.\n- data/consumptions.csv — one row per product–resource pair. Columns: product, resource, consumption.\n",
+ "mathematical_model": "Sets\n- P: pasta varieties (data/products.csv: product)\n- R: internal raw-material resources (data/resources.csv: resource)\n\nParameters\n- d_p: customer demand for pasta variety p (data/products.csv: demand)\n- c^in_p: unit in-house production cost for variety p (data/products.csv: inside_cost)\n- c^out_p: unit external production cost for variety p (data/products.csv: outside_cost)\n- b_r: available capacity of internal resource r (data/resources.csv: capacity)\n- a_{p,r}: consumption of resource r per unit of variety p produced in-house (data/consumptions.csv: consumption)\n\nVariables\n- x^in_p ≥ 0, continuous: quantity of pasta variety p produced in-house, ∀ p ∈ P\n- x^out_p ≥ 0, continuous: quantity of pasta variety p produced externally, ∀ p ∈ P\n\nObjective\n- min Σ_{p∈P} (c^in_p · x^in_p + c^out_p · x^out_p)\n\nConstraints\n- Demand satisfaction: x^in_p + x^out_p ≥ d_p, ∀ p ∈ P\n- Internal resource capacity: Σ_{p∈P} a_{p,r} · x^in_p ≤ b_r, ∀ r ∈ R\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6,
+    "num_constraints": 5,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 372.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 372.0,
+    "original": 372.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 306,
+    "model": 350,
+    "code": 613,
+    "total": 1269
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/consumptions.csv": "d58401ed908e06626f8ad74edcdda7c75d3695e8a000a1e959e9230579ff5ada",
+   "data/products.csv": "8465b1412e689a80169e2d5616db1b435565bcde3e9591eccd3b2bd0aa5d8d7b",
+   "data/resources.csv": "09cb564aaa63cb9b2e9998d5e97ec968062ffd2537a6da6b416bb0fd8b9d403f"
+  }
+ }
+}

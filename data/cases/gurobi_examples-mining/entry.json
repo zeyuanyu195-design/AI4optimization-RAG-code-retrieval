@@ -1,0 +1,92 @@
+{
+ "case_id": "gurobi_examples-mining",
+ "source_dataset": "gurobi_examples",
+ "source_id": "mining/mining.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/mining",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 7",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run with MIPGap=0 (see original/run_log.txt, original/run_summary.json)",
+  "objective": 146861974.36422837,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: ordered planning years\nM: candidate mines in the operating area",
+  "parameters": "R_m: annual royalty in USD for keeping mine m open\nK_m: maximum annual ore extraction capacity of mine m in tons\nq_m: ore quality grade of mine m\nQ_t: target quality grade of blended ore in year t\nN_max: maximum number of operating mines per year\np: selling price per ton of blended ore in USD\nr: annual discount rate, with present-value factor delta_t = (1 / (1 + r))^(t - 1)",
+  "variables": "blend_t >= 0 continuous: tons of blended ore produced and sold in year t, for all t in T\nextract_tm >= 0 continuous: tons of ore extracted from mine m in year t, for all t in T, m in M\nworking_tm in {0, 1} binary: 1 if mine m actively operates in year t, for all t in T, m in M\navailable_tm in {0, 1} binary: 1 if mine m remains open in year t, for all t in T, m in M",
+  "objective": "maximize discounted profit sum_{t in T} p * delta_t * blend_t - sum_{t in T} sum_{m in M} R_m * delta_t * available_tm",
+  "constraints": "sum_{m in M} working_tm <= N_max for all t in T: annual cap on actively operating mines\nsum_{m in M} q_m * extract_tm = Q_t * blend_t for all t in T: blended ore meets annual quality target\nsum_{m in M} extract_tm = blend_t for all t in T: blended tonnage equals total extracted tonnage\nextract_tm <= K_m * working_tm for all t in T, m in M: extraction bounded by mine capacity when working\nworking_tm <= available_tm for all t in T, m in M: mine can operate only if open\navailable_{t+1,m} <= available_tm for all t < max(T), m in M: closed mines cannot reopen"
+ },
+ "tags": [
+  "mine scheduling",
+  "blending",
+  "multi-period",
+  "royalties",
+  "permanent closure",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "opm2-z10-s4",
+   "opm2-z12-s8"
+  ],
+  "verdict": "clear",
+  "note": "classic Williams 4-mine 5-year blending and closure scheduling MILP; opm2* in MIPLIB-NL are open-pit block precedence instances from a different source"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    mine_rows = read_csv(\"data/mines.csv\")\n    year_rows = read_csv(\"data/years.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    M = [int(r[\"mine\"]) for r in mine_rows]\n    T = [int(r[\"year\"]) for r in year_rows]\n    royalties = {int(r[\"mine\"]): float(r[\"royalties\"]) for r in mine_rows}\n    capacity = {int(r[\"mine\"]): float(r[\"capacity\"]) for r in mine_rows}\n    quality = {int(r[\"mine\"]): float(r[\"quality\"]) for r in mine_rows}\n    target = {int(r[\"year\"]): float(r[\"quality_target\"]) for r in year_rows}\n\n    max_mines = params[\"max_mines\"]\n    price = params[\"selling_price\"]\n    rate = params[\"discount_rate\"]\n    disc = {t: (1.0 / (1.0 + rate)) ** (t - 1) for t in T}\n\n    variables = [{\"name\": f\"blend[{t}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    for t in T:\n        for m in M:\n            variables.append({\"name\": f\"extract[{t},{m}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"working[{t},{m}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            variables.append({\"name\": f\"available[{t},{m}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n\n    obj_coefs = {f\"blend[{t}]\": price * disc[t] for t in T}\n    for t in T:\n        for m in M:\n            obj_coefs[f\"available[{t},{m}]\"] = -royalties[m] * disc[t]\n    objective = {\"sense\": \"max\", \"coefficients\": obj_coefs, \"constant\": 0}\n\n    constraints = []\n    for t in T:\n        constraints.append({\n            \"name\": f\"operating_mines[{t}]\",\n            \"coefficients\": {f\"working[{t},{m}]\": 1 for m in M},\n            \"sense\": \"<=\",\n            \"rhs\": max_mines,\n        })\n        q_coef = {f\"extract[{t},{m}]\": quality[m] for m in M}\n        q_coef[f\"blend[{t}]\"] = -target[t]\n        constraints.append({\"name\": f\"quality[{t}]\", \"coefficients\": q_coef, \"sense\": \"=\", \"rhs\": 0})\n\n        m_coef = {f\"extract[{t},{m}]\": 1 for m in M}\n        m_coef[f\"blend[{t}]\"] = -1\n        constraints.append({\"name\": f\"mass_conservation[{t}]\", \"coefficients\": m_coef, \"sense\": \"=\", \"rhs\": 0})\n\n        for m in M:\n            constraints.append({\n                \"name\": f\"capacity[{t},{m}]\",\n                \"coefficients\": {f\"extract[{t},{m}]\": 1, f\"working[{t},{m}]\": -capacity[m]},\n                \"sense\": \"<=\",\n                \"rhs\": 0,\n            })\n            constraints.append({\n                \"name\": f\"open_to_operate[{t},{m}]\",\n                \"coefficients\": {f\"working[{t},{m}]\": 1, f\"available[{t},{m}]\": -1},\n                \"sense\": \"<=\",\n                \"rhs\": 0,\n            })\n\n    for t, t_next in zip(T[:-1], T[1:]):\n        for m in M:\n            constraints.append({\n                \"name\": f\"shutdown[{t},{m}]\",\n                \"coefficients\": {f\"available[{t_next},{m}]\": 1, f\"available[{t},{m}]\": -1},\n                \"sense\": \"<=\",\n                \"rhs\": 0,\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A mining company must create a multi-year operating and closure plan for a group of mines in a single region. In each year, at most a specified maximum number of mines may actively operate (extract ore). Even if a mine does not operate in a given year, the company must keep it open and pay its annual royalty (in USD) if it intends to operate that mine in a subsequent year; once a mine is permanently closed, it cannot be reopened in any later year, and no further royalties are owed for it.\n\nEach operating mine can extract up to its annual production capacity (in tons), whereas a non-operating mine extracts nothing. Every mine produces ore of a fixed quality grade, and blending extracted ores yields a linear tonnage-weighted combination of their grades. All ore extracted across the mines in a given year is blended together into a single product whose average grade must equal that year's required quality target.\n\nBlended ore is sold at a fixed selling price per ton (in USD). Both sales revenues and royalty payments in year t (starting from year 1 with discount factor 1) are discounted to present value at a fixed annual discount rate r using the factor 1 / (1 + r)^(t − 1). Decide which mines remain open and which mines actively operate each year, as well as the annual extraction and blended sales tonnages, to maximize total discounted net profit (in USD) over the planning horizon.\n\nAvailable input files (paths relative to working directory):\n- data/mines.csv — one row per mine. Columns: mine, royalties (annual royalty in USD when open), capacity (maximum annual extraction in tons), quality (ore grade).\n- data/years.csv — one row per planning year in chronological order. Columns: year, quality_target (required blended ore grade).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_mines (maximum operating mines per year), selling_price (USD per ton of blended ore), discount_rate (annual discount rate).\n",
+ "mathematical_model": "Sets\n- T: ordered planning years (data/years.csv: year), starting at t_1 = 1\n- M: mines (data/mines.csv: mine)\n\nParameters\n- R_m: annual royalty in USD for keeping mine m open (mines.csv: royalties)\n- K_m: annual extraction capacity of mine m in tons (mines.csv: capacity)\n- q_m: ore quality grade of mine m (mines.csv: quality)\n- Q_t: required blended ore quality grade in year t (years.csv: quality_target)\n- N_max: maximum number of operating mines per year (parameters.csv: max_mines)\n- p: selling price in USD per ton of blended ore (parameters.csv: selling_price)\n- r: annual discount rate (parameters.csv: discount_rate)\n- δ_t = (1 / (1 + r))^{t − 1}: present-value discount factor in year t\n\nVariables\n- blend_t ≥ 0, continuous: tons of blended ore produced and sold in year t, ∀ t ∈ T\n- extract_{t,m} ≥ 0, continuous: tons of ore extracted from mine m in year t, ∀ t ∈ T, m ∈ M\n- working_{t,m} ∈ {0, 1}: 1 if mine m actively operates in year t, 0 otherwise, ∀ t ∈ T, m ∈ M\n- available_{t,m} ∈ {0, 1}: 1 if mine m is open (royalty-paying) in year t, 0 otherwise, ∀ t ∈ T, m ∈ M\n\nObjective\n- max Σ_{t∈T} p · δ_t · blend_t − Σ_{t∈T} Σ_{m∈M} R_m · δ_t · available_{t,m}\n\nConstraints\n- Operating mines limit: Σ_{m∈M} working_{t,m} ≤ N_max, ∀ t ∈ T\n- Blended quality target: Σ_{m∈M} q_m · extract_{t,m} = Q_t · blend_t, ∀ t ∈ T\n- Mass conservation: Σ_{m∈M} extract_{t,m} = blend_t, ∀ t ∈ T\n- Extraction capacity: extract_{t,m} ≤ K_m · working_{t,m}, ∀ t ∈ T, m ∈ M\n- Open to operate: working_{t,m} ≤ available_{t,m}, ∀ t ∈ T, m ∈ M\n- Permanent closure: available_{t+1,m} ≤ available_{t,m}, ∀ t ∈ T \\ {max(T)}, m ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 65,
+    "num_constraints": 71,
+    "num_integer": 40
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 146861974.3642283,
+    "elapsed_seconds": 0.09,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 146861974.3642283,
+    "original": 146861974.36422837,
+    "abs_diff": 5.960464477539063e-08
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 489,
+    "model": 665,
+    "code": 1249,
+    "total": 2403
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/mines.csv": "929a5706f28a2c41d3808d29325b6de571a4ba9ad43b217403b41faa561b37cd",
+   "data/parameters.csv": "4640b68302a737fb8fc8a1660829b0a70796d7e11809dc0255f92f26f1acea54",
+   "data/years.csv": "eedbb246ca788fa26951e5057d179e02becf56e6e0b1e47dc926325b9455b24b"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

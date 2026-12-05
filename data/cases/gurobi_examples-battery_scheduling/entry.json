@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-battery_scheduling",
+ "source_dataset": "gurobi_examples",
+ "source_id": "battery_scheduling/battery_scheduling.ipynb (Storage model S, default active modelVariant='S')",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/battery_scheduling",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license) running the notebook's active default modelVariant='S' (Storage price-arbitrage LP build_s) -> 1.5662499999999997 (original/gurobi_log.txt, original/run_summary.json); verified via highspy on exported MPS -> 1.56625. Note: the notebook also defines a non-optimization baseline LG and an optional nonlinear degradation variant LGS with power-law exponent beta=1.5",
+  "objective": 1.56625,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T = {0..23}: ordered hourly scheduling steps over a 24-hour operating day",
+  "parameters": "p^{imp}_t, p^{exp}_t: grid electricity import and export tariffs in EUR/kWh at step t in T\ndt: time-step duration in hours\nE_max: usable battery energy storage capacity in kWh\nP_max: maximum battery charging and discharging power in kW\neta_ch, eta_dis: charging and discharging conversion efficiencies\nE_0, E_term: initial and minimum terminal state of charge in kWh",
+  "variables": "0 <= x^{ch}_t <= P_max continuous: battery charging power in kW at step t, for all t in T\n0 <= x^{dis}_t <= P_max continuous: battery discharging power in kW at step t, for all t in T\n0 <= E_t <= E_max continuous: end-of-step battery state of charge in kWh at step t, for all t in T",
+  "objective": "maximize total daily electricity arbitrage profit sum_{t in T} dt * (p^{exp}_t * x^{dis}_t - p^{imp}_t * x^{ch}_t)",
+  "constraints": "E_0_var = E_0 + eta_ch * dt * x^{ch}_0 - (dt / eta_dis) * x^{dis}_0: first-step battery energy balance from initial state of charge\nE_t = E_{t-1} + eta_ch * dt * x^{ch}_t - (dt / eta_dis) * x^{dis}_t for all t in T \\ {0}: intertemporal state-of-charge conservation\nE_{T-1} >= E_term: minimum end-of-horizon state of charge requirement"
+ },
+ "tags": [
+  "energy storage",
+  "battery scheduling",
+  "price arbitrage",
+  "multi-period",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "uccase8",
+   "uccase9",
+   "uccase10",
+   "uccase12"
+  ],
+  "verdict": "clear",
+  "note": "24-hour single-battery tariff arbitrage LP (default Storage variant S in Gurobi tutorial); unrelated in origin and data to MIPLIB-NL unit-commitment instances"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    tariffs = read_csv(\"data/tariffs.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    dt_h = par[\"dt_h\"]\n    e_max = par[\"e_max_kwh\"]\n    p_max = par[\"p_max_kw\"]\n    eta_ch = par[\"eta_ch\"]\n    eta_dis = par[\"eta_dis\"]\n    soc0 = par[\"soc_initial_kwh\"]\n    soc_term = par[\"soc_terminal_kwh\"]\n\n    T = [r[\"period\"] for r in tariffs]\n    imp = {r[\"period\"]: float(r[\"import_price\"]) for r in tariffs}\n    exp = {r[\"period\"]: float(r[\"export_price\"]) for r in tariffs}\n\n    x_ch = {t: f\"x_ch[{t}]\" for t in T}\n    x_dis = {t: f\"x_dis[{t}]\" for t in T}\n    soc = {t: f\"SoC[{t}]\" for t in T}\n\n    variables = [{\"name\": x_ch[t], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": p_max} for t in T]\n    variables += [{\"name\": x_dis[t], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": p_max} for t in T]\n    variables += [{\"name\": soc[t], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": e_max} for t in T]\n\n    obj = {}\n    for t in T:\n        obj[x_dis[t]] = exp[t] * dt_h\n        obj[x_ch[t]] = -imp[t] * dt_h\n\n    cons = []\n    for k, t in enumerate(T):\n        coef = {\n            soc[t]: 1.0,\n            x_ch[t]: -eta_ch * dt_h,\n            x_dis[t]: dt_h / eta_dis,\n        }\n        if k == 0:\n            cons.append({\"name\": f\"soc_balance[{t}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": soc0})\n        else:\n            coef[soc[T[k - 1]]] = -1.0\n            cons.append({\"name\": f\"soc_balance[{t}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0.0})\n\n    cons.append({\"name\": \"terminal_soc\", \"coefficients\": {soc[T[-1]]: 1.0}, \"sense\": \">=\", \"rhs\": soc_term})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": cons}\n",
+ "description": "A grid-connected battery storage operator schedules charging and discharging over a discrete multi-period horizon to maximize electricity price-arbitrage profit. Each time step in `tariffs.csv` has duration `dt_h` hours, a grid electricity purchase tariff `import_price` (in monetary units per kWh charged from the grid), and a grid electricity feed-in tariff `export_price` (in monetary units per kWh discharged to the grid).\n\nDuring each time step `t`, battery charging power `x_ch[t]` and discharging power `x_dis[t]` (both in kW) are non-negative and each bounded above by `p_max_kw`. The battery's end-of-step state of charge `SoC[t]` (in kWh) must remain between zero and usable energy capacity `e_max_kwh`. Charging converts grid power into stored energy with efficiency `eta_ch`, while discharging draws stored energy at factor `1 / eta_dis` per unit of delivered power: starting from initial stored energy `soc_initial_kwh` prior to the first time step, the state of charge satisfies `SoC[0] = soc_initial_kwh + eta_ch * x_ch[0] * dt_h - (1 / eta_dis) * x_dis[0] * dt_h` in the first step and `SoC[t] = SoC[t-1] + eta_ch * x_ch[t] * dt_h - (1 / eta_dis) * x_dis[t] * dt_h` in every subsequent step. At the end of the final time step, `SoC` must be at least `soc_terminal_kwh`.\n\nDetermine the charging power, discharging power, and state of charge in every time step so as to maximize total net arbitrage profit over the horizon.\n\nAvailable input files (paths relative to working directory):\n- data/tariffs.csv — time-step electricity tariffs in chronological order. Columns: period, import_price, export_price.\n- data/parameters.csv — scalar parameters (parameter, value): dt_h, e_max_kwh, p_max_kw, eta_ch, eta_dis, soc_initial_kwh, soc_terminal_kwh.\n",
+ "mathematical_model": "Sets\n- T = {0, …, |T| − 1}: ordered discrete time steps (data/tariffs.csv: period), with final step t_last = |T| − 1\n\nParameters\n- p_t^{imp}: grid import price in €/kWh at step t ∈ T (tariffs.csv: import_price)\n- p_t^{exp}: grid export price in €/kWh at step t ∈ T (tariffs.csv: export_price)\n- Δt: step duration in hours (parameters.csv: dt_h)\n- E_{max}: usable battery energy capacity in kWh (parameters.csv: e_max_kwh)\n- P_{max}: maximum charging and discharging power in kW (parameters.csv: p_max_kw)\n- η_{ch}, η_{dis}: charging and discharging efficiencies (parameters.csv: eta_ch, eta_dis)\n- E_0: initial battery state of charge in kWh (parameters.csv: soc_initial_kwh)\n- E_{term}: minimum terminal battery state of charge in kWh (parameters.csv: soc_terminal_kwh)\n\nVariables\n- 0 ≤ x_t^{ch} ≤ P_{max}, continuous: battery charging power in kW at step t, ∀ t ∈ T\n- 0 ≤ x_t^{dis} ≤ P_{max}, continuous: battery discharging power in kW at step t, ∀ t ∈ T\n- 0 ≤ E_t ≤ E_{max}, continuous: end-of-step battery state of charge in kWh at step t, ∀ t ∈ T\n\nObjective\n- max Σ_{t∈T} Δt · (p_t^{exp} · x_t^{dis} − p_t^{imp} · x_t^{ch})\n\nConstraints\n- Initial state-of-charge balance: E_0^{var} − η_{ch} · Δt · x_0^{ch} + (Δt / η_{dis}) · x_0^{dis} = E_0 (for t = 0)\n- Intertemporal state-of-charge balance: E_t − E_{t−1} − η_{ch} · Δt · x_t^{ch} + (Δt / η_{dis}) · x_t^{dis} = 0, ∀ t ∈ T ∖ {0}\n- Terminal state-of-charge floor: E_{t_last} ≥ E_{term}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 72,
+    "num_constraints": 25,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1.5662499999999997,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1.5662499999999997,
+    "original": 1.56625,
+    "abs_diff": 2.220446049250313e-16
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 582,
+    "model": 633,
+    "code": 774,
+    "total": 1989
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "589dad5dcf5d3dfc027452736a460e9b09b95d28fbc88b7b614e6748c25e7f1a",
+   "data/tariffs.csv": "08eb792d64fd100719f6902c963e2538201e69d7ac65bdd93d04de809ef410c5"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,90 @@
+{
+ "case_id": "gurobi_examples-efficiency_analysis",
+ "source_dataset": "gurobi_examples",
+ "source_id": "efficiency_analysis/efficiency_analysis.ipynb (solve_DEA on final DMU 'Ringwood')",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/efficiency_analysis",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 22",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run unchanged (loops solve_DEA(h) across the 28 garages; this case encodes the final solve in the loop, target = 'Ringwood', solve 28 of 28 -> 0.9075018208302985; see original/gurobi_log.txt, original/run_summary.json). Note: display equation (LP1) in the notebook markdown has a subscript typo invalue_{i,k} instead of invalue_{i,j}, whereas the executed Python code correctly uses inputs[h][i] for every garage h.",
+  "objective": 0.9075018208302985,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "H: franchised car dealership garages, with singleton target subset H*\nI: garage input metrics\nR: garage output metrics",
+  "parameters": "x_{h,i}: observed input i at garage h\ny_{h,r}: observed output r at garage h\ngamma: normalizing constant for target garage weighted input",
+  "variables": "v_i >= 0 continuous: multiplier weight for input metric i for all i in I\nu_r >= 0 continuous: multiplier weight for output metric r for all r in R",
+  "objective": "maximize target garage weighted output efficiency score sum_{k in H*, r in R} y_{k,r} * u_r",
+  "constraints": "peer efficiency ceiling: sum_{r in R} y_{h,r} * u_r - sum_{i in I} x_{h,i} * v_i <= 0 for all h in H\ntarget weighted-input normalization: sum_{i in I} x_{k,i} * v_i = gamma for all k in H*"
+ },
+ "tags": [
+  "data envelopment analysis",
+  "DEA",
+  "efficiency evaluation",
+  "Charnes-Cooper linearization",
+  "constant returns to scale",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "28-garage Charnes-Cooper CRS Data Envelopment Analysis LP from H.P. Williams textbook (Example 22); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    garages = read_csv(\"data/garages.csv\")\n    metrics = read_csv(\"data/metrics.csv\")\n    obs = read_csv(\"data/garage_data.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    H = [r[\"garage\"] for r in garages]\n    target = [r[\"garage\"] for r in garages if r[\"is_target\"] == \"1\"][0]\n    I = [r[\"metric\"] for r in metrics if r[\"category\"] == \"input\"]\n    R = [r[\"metric\"] for r in metrics if r[\"category\"] == \"output\"]\n    val = {(r[\"garage\"], r[\"metric\"]): float(r[\"value\"]) for r in obs}\n\n    u = {r: f\"u[{r}]\" for r in R}\n    v = {i: f\"v[{i}]\" for i in I}\n    variables = [{\"name\": u[r], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for r in R]\n    variables += [{\"name\": v[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n\n    objective = {\"sense\": \"max\", \"coefficients\": {u[r]: val[target, r] for r in R}, \"constant\": 0}\n    constraints = []\n    for h in H:\n        co = {u[r]: val[h, r] for r in R}\n        co.update({v[i]: -val[h, i] for i in I})\n        constraints.append({\"name\": f\"ratio[{h}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0})\n    constraints.append({\n        \"name\": f\"norm[{target}]\",\n        \"coefficients\": {v[i]: val[target, i] for i in I},\n        \"sense\": \"=\",\n        \"rhs\": par[\"normalizing_constant\"],\n    })\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An automobile manufacturer evaluates the relative operational efficiency of a designated target franchised dealership garage against its peer network of franchised garages using constant-returns-to-scale Data Envelopment Analysis (DEA). Every garage consumes multiple measurable resource and market inputs (such as staffing, showroom space, local population categories, and model enquiries) and generates multiple measurable sales and profit outputs.\n\nTo evaluate the designated target garage (`is_target = 1`), nonnegative continuous multiplier weights must be chosen for each input metric and each output metric. Applying the Charnes-Cooper fractional linearization, the weighted sum of inputs of the target garage is fixed equal to a normalizing constant, while for every garage in the peer network (including the target garage itself) its weighted sum of outputs cannot exceed its weighted sum of inputs.\n\nDetermine nonnegative input and output multiplier weights that maximize the target garage's weighted sum of outputs (its relative efficiency score).\n\nAvailable input files (paths relative to working directory):\n- data/garages.csv — one row per franchised garage. Columns: garage, is_target (1 for the target garage under evaluation, 0 otherwise).\n- data/metrics.csv — input and output performance metrics. Columns: metric, category ('input' or 'output').\n- data/garage_data.csv — observed metric values for every garage. Columns: garage, metric, value.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains normalizing_constant.\n",
+ "mathematical_model": "Sets\n- H: franchised garages (data/garages.csv: garage), with singleton target subset H* = {h ∈ H : is_target_h = 1}\n- I: input metrics, where category = 'input' (data/metrics.csv: metric, category)\n- R: output metrics, where category = 'output' (data/metrics.csv: metric, category)\n\nParameters\n- x_hi: observed value of input metric i at garage h (garage_data.csv: value for i ∈ I)\n- y_hr: observed value of output metric r at garage h (garage_data.csv: value for r ∈ R)\n- γ: target weighted-input normalizing constant (parameters.csv: normalizing_constant)\n\nVariables\n- v_i ≥ 0, continuous: multiplier weight assigned to input metric i, ∀ i ∈ I\n- u_r ≥ 0, continuous: multiplier weight assigned to output metric r, ∀ r ∈ R\n\nObjective\n- max Σ_{k∈H*} Σ_{r∈R} y_kr · u_r\n\nConstraints\n- Peer efficiency ratio bound: Σ_{r∈R} y_hr · u_r − Σ_{i∈I} x_hi · v_i ≤ 0, ∀ h ∈ H\n- Target input normalization: Σ_{i∈I} x_ki · v_i = γ, ∀ k ∈ H*\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 9,
+    "num_constraints": 29,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.9075018208302985,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.9075018208302985,
+    "original": 0.9075018208302985,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 385,
+    "model": 359,
+    "code": 616,
+    "total": 1360
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/garage_data.csv": "ae9dac86c683ced4627918d5caa47c3fda5d9761c1061bd6560122983a5138e5",
+   "data/garages.csv": "2d5208486f3d330328280c883d3612e9e5a3b4a2d3abe74e5ceeda4f12d91302",
+   "data/metrics.csv": "70f9ed8bb6461a43b146b3697e39d08a113ee284d8d6eb935ad5a61e9d9c07a7",
+   "data/parameters.csv": "3edf8165d94956637a4ab02bbae7b51984a2547910d45af540bdff3ebf5144cd"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,10 @@
+A dynamic Korean oil-refining and petrochemical model coordinates crude imports, refining, blending, interplant transfers, regional shipments, trade, and capacity expansion over periods T (yr years each; TE has expand=1, mid-year my_t = my0 + yr * ord(t)).
+
+Plants import crude (cr) at p_imp and run processes at operating cost op_cost. Intermediates split into blending streams (cb) and petrochemical streams (ci); ship=1 streams transfer between plants where transport cost > 0. Allowed (product, cb) pairs blend into refinery products (cfr), whose plant blend total equals regional shipments and meets linear oc, va, and su bounds (using period rf_su_max when use_period_max=1). Petrochemical products (cfp) come from processes (excess may be disposed), ship to regions, import up to imu per period at p_imp, or export up to eu per period at p_exp.
+
+Regional demands (cfr, cfp) equal (tq0 * share_pct / 100) * (1 + growth)^(my_t - y0). Per plant and period, unit use is at most cap0 * (1 + exp_t1) plus cumulative capacity added over TE up to t. On TE, each unit and plant picks four segment weights summing to binary y at knots (0, cost*(0.5^(scale-1)-1)), (size, cost), (s3*size, s3*cost), (s4*size, s4*pen4*cost), scaled by site and capital recovery factor. Minimize discounted crude, operating, transport, capital, and cfp import costs minus export revenue (thousand dollars).
+
+Available input files:
+- data/periods.csv (period, expand, rf_su_max); data/locations.csv (kind, location, exp_t1, site); data/units.csv (unit, size, cost, scale); data/capacities.csv (unit, plant, cap0).
+- data/processes.csv (process, unit, util, op_cost); data/io_matrix.csv (commodity, process, coeff); data/commodities.csv (commodity, role, ship, tq0, growth, p_imp, p_exp, oc, va, su).
+- data/blending.csv (product, component); data/quality_bounds.csv (product, attr, sense, bound, use_period_max); data/demand_shares.csv (commodity, region, share_pct); data/transport_costs.csv (plant, dest, cost); data/parameters.csv (parameter, value).

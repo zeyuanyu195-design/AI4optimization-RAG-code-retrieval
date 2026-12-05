@@ -1,0 +1,90 @@
+{
+ "case_id": "python_mip-jssp",
+ "source_dataset": "python_mip",
+ "source_id": "examples/jssp.py",
+ "source_url": "https://github.com/coin-or/python-mip/blob/master/examples/jssp.py",
+ "source_revision": "32fef608be7089deb429ca04df340750ba775851",
+ "license": "EPL-2.0",
+ "original": {
+  "tool": "Pyomo + HiGHS (appsi_highs, mip_rel_gap=0) independent verification of official python-mip disjunctive JSSP formulation (matches optimal makespan 7 asserted in jssp.py; unused self-pair binaries y[j,j,i] omitted)",
+  "objective": 7.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "J: manufacturing jobs to schedule\nI: dedicated shop machines\nS = {0, ..., |I| - 1}: ordered machine routing stages per job",
+  "parameters": "p_{j,i}: non-preemptive processing duration of job j in J on machine i in I\nmu_{j,s} in I: machine visited by job j in J at stage s in S\nM = sum_{j in J} sum_{i in I} p_{j,i}: total processing duration big-M bound",
+  "variables": "C >= 0 continuous: overall job-shop makespan\nx_{j,i} >= 0 continuous: start time of job j in J on machine i in I, for all j in J, i in I\ny_{j,k,i} in {0, 1} binary: disjunctive sequencing indicator for ordered distinct jobs j != k in J on machine i in I",
+  "objective": "minimize schedule completion makespan C",
+  "constraints": "routing sequence precedence: x_{j, mu_{j,s}} - x_{j, mu_{j,s-1}} >= p_{j, mu_{j,s-1}} for all j in J and s in S \\ {0}\ndisjunctive machine non-overlap (branch 1): x_{j,i} - x_{k,i} + M * y_{j,k,i} >= p_{k,i} for all j != k in J, i in I\ndisjunctive machine non-overlap (branch 2): -x_{j,i} + x_{k,i} - M * y_{j,k,i} >= p_{j,i} - M for all j != k in J, i in I\njob completion makespan bound: C - x_{j, mu_{j,|I|-1}} >= p_{j, mu_{j,|I|-1}} for all j in J"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "job shop scheduling",
+  "disjunctive scheduling",
+  "makespan minimization",
+  "big-M",
+  "sequencing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched"
+  ],
+  "verdict": "clear",
+  "note": "Classic 3x3 ft03 disjunctive job-shop scheduling example from COIN-OR python-mip; no MIPLIB-NL test instance derives from ft03."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pt_rows = read_csv(\"data/processing_times.csv\")\n    rt_rows = read_csv(\"data/machine_routes.csv\")\n\n    J = sorted({int(r[\"job\"]) for r in pt_rows})\n    I = sorted({int(r[\"machine\"]) for r in pt_rows})\n    S = sorted({int(r[\"stage\"]) for r in rt_rows})\n\n    dur = {(int(r[\"job\"]), int(r[\"machine\"])): float(r[\"duration\"]) for r in pt_rows}\n    route = {(int(r[\"job\"]), int(r[\"stage\"])): int(r[\"machine\"]) for r in rt_rows}\n    M = sum(dur.values())\n\n    x = {(j, i): f\"x[{j},{i}]\" for j in J for i in I}\n    y = {(j, k, i): f\"y[{j},{k},{i}]\" for j in J for k in J if k != j for i in I}\n\n    variables = [{\"name\": \"C\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None}]\n    variables += [{\"name\": x[j, i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j in J for i in I]\n    variables += [{\"name\": y[j, k, i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J for k in J if k != j for i in I]\n\n    rows = []\n    for j in J:\n        for s in S[1:]:\n            mc, mp = route[j, s], route[j, s - 1]\n            rows.append(({x[j, mc]: 1.0, x[j, mp]: -1.0}, \">=\", dur[j, mp]))\n\n    for j in J:\n        for k in J:\n            if k != j:\n                for i in I:\n                    rows.append(({x[j, i]: 1.0, x[k, i]: -1.0, y[j, k, i]: M}, \">=\", dur[k, i]))\n                    rows.append(({x[j, i]: -1.0, x[k, i]: 1.0, y[j, k, i]: -M}, \">=\", dur[j, i] - M))\n\n    s_last = S[-1]\n    for j in J:\n        ml = route[j, s_last]\n        rows.append(({\"C\": 1.0, x[j, ml]: -1.0}, \">=\", dur[j, ml]))\n\n    constraints = [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": sn, \"rhs\": rh} for idx, (co, sn, rh) in enumerate(rows)]\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {\"C\": 1.0}, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A manufacturing shop schedules a set of multi-operation jobs across a set of dedicated machines so as to minimize the overall completion time (makespan) of all jobs.\n\nEvery job must visit every machine once according to its own fixed sequence of technological routing stages, and each operation of a job on a machine requires a known nonnegative processing duration without preemption. All jobs are available at time zero, and start times as well as overall makespan are nonnegative continuous quantities.\n\nWithin each job's routing sequence, the start time of the job on the machine assigned to stage s (for every stage after the first) cannot occur before the job finishes processing on the machine assigned to stage s - 1. On every machine, at most one job can be processed at any point in time: for every ordered pair of distinct jobs (j, k) on machine i, binary disjunctive sequencing variables with big-M constant equal to the sum of all operation durations across all jobs and machines enforce that either job j finishes on machine i before job k starts on machine i, or job k finishes on machine i before job j starts on machine i.\n\nThe overall makespan must be at least the completion time of every job on the final machine of its routing sequence. Determine the start times of all jobs on all machines and the machine sequencing decisions to minimize the makespan.\n\nAvailable input files:\n- data/processing_times.csv — processing duration of each job on each machine. Columns: job, machine, duration.\n- data/machine_routes.csv — ordered machine visitation route of each job by 0-based stage index. Columns: job, stage, machine.\n",
+ "mathematical_model": "Sets\n- J: jobs to schedule (data/processing_times.csv: job)\n- I: machines in the shop (data/processing_times.csv: machine)\n- S = {0, 1, …, |I| − 1}: ordered routing stage indices per job (data/machine_routes.csv: stage)\n\nParameters\n- p_{j,i}: processing duration of job j ∈ J on machine i ∈ I (data/processing_times.csv: duration)\n- μ_{j,s} ∈ I: machine visited by job j ∈ J at routing stage s ∈ S (data/machine_routes.csv: machine)\n- M = Σ_{j∈J} Σ_{i∈I} p_{j,i}: horizon upper-bound constant for disjunctive non-overlap constraints\n\nVariables\n- C ≥ 0, continuous: overall schedule makespan\n- x_{j,i} ≥ 0, continuous: start time of job j ∈ J on machine i ∈ I, ∀ j ∈ J, i ∈ I\n- y_{j,k,i} ∈ {0, 1}, binary: disjunctive sequencing indicator for ordered distinct jobs j, k ∈ J (j ≠ k) on machine i ∈ I\n\nObjective\n- min C\n\nConstraints\n- Technological routing precedence: x_{j, μ_{j,s}} − x_{j, μ_{j,s−1}} ≥ p_{j, μ_{j,s−1}}, ∀ j ∈ J, ∀ s ∈ S ∖ {0}\n- Machine non-overlap (k precedes j unless y_{j,k,i} = 1): x_{j,i} − x_{k,i} + M · y_{j,k,i} ≥ p_{k,i}, ∀ j, k ∈ J (k ≠ j), ∀ i ∈ I\n- Machine non-overlap (j precedes k when y_{j,k,i} = 1): −x_{j,i} + x_{k,i} − M · y_{j,k,i} ≥ p_{j,i} − M, ∀ j, k ∈ J (k ≠ j), ∀ i ∈ I\n- Makespan completion bound: C − x_{j, μ_{j,|I|−1}} ≥ p_{j, μ_{j,|I|−1}}, ∀ j ∈ J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 28,
+    "num_constraints": 45,
+    "num_integer": 18
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 7.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 7.0,
+    "original": 7.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 391,
+    "model": 614,
+    "code": 830,
+    "total": 1835
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/machine_routes.csv": "41bc90e7ba283c587ab3fd499973ebcfc8ac8a0b59f15901b845ce23e595245e",
+   "data/processing_times.csv": "9484bd46c3edc71bdee1d198f6fb96c9fa4c4f100147c0b3c2a655bdc60e7a7f"
+  }
+ }
+}

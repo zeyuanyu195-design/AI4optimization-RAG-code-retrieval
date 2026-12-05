@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-colombi2017",
+ "source_dataset": "FrontierOR",
+ "source_id": "colombi2017",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/colombi2017",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 2844.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V: road network nodes indexed by j, with depot node d in V\nA: directed arcs (i, j) with profitable-arc subset R subseteq A\nE_1, E_2: strong and weak incompatibility pairs {i, j} over tail-node subset V_bar subseteq V_I",
+  "parameters": "c_{ij}: per-traversal travel cost on directed arc (i, j) in A\np_{ij}: one-time collectible service profit on profitable arc (i, j) in R\ncbar_{ij}: penalty cost to override weak incompatibility {i, j} in E_2\nt_a in V \\ {d}: designated non-depot endpoint of profitable arc a in R, and M = |R| connectivity flow bound",
+  "variables": "x_{ij} in Z_{>= 0}: integer number of traversals of directed arc (i, j) in A\ny_{ij} in {0,1}: binary indicator that profitable arc (i, j) in R is served\n0 <= z_i <= 1: continuous tail-node activity indicator for i in V_bar\n0 <= u_{ij} <= 1: continuous weak-incompatibility override indicator for {i, j} in E_2\nf_{ij} >= 0: continuous depot-connectivity flow on directed arc (i, j) in A",
+  "objective": "maximize sum_{(i,j) in R} p_{ij} * y_{ij} - sum_{(i,j) in A} c_{ij} * x_{ij} - sum_{{i,j} in E_2} cbar_{ij} * u_{ij}: net tour profit minus travel and incompatibility penalty costs",
+  "constraints": "x_{ij} >= y_{ij} for all (i, j) in R: served profitable arcs must be traversed at least once\nsum_{(j,k) in delta^+(j)} x_{jk} - sum_{(i,j) in delta^-(j)} x_{ij} = 0 for all j in V: directed Eulerian flow balance at every node\ny_{ij} <= z_i for all i in V_bar, (i, j) in R, with z_i + z_j <= 1 for all {i, j} in E_1 and z_i + z_j - u_{ij} <= 1 for all {i, j} in E_2: strong and penalized weak tail-node incompatibilities\nsum_{(i,j) in delta^-(j)} f_{ij} - sum_{(j,k) in delta^+(j)} f_{jk} = sum_{a in R : t_a = j} y_a for all j in V \\ {d} and f_{ij} <= M * x_{ij} for all (i, j) in A: single-commodity depot connectivity of all served profitable arcs"
+ },
+ "tags": [
+  "rural postman problem",
+  "profitable arc routing",
+  "incompatibility constraints",
+  "directed Eulerian tour",
+  "single-commodity connectivity flow",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Colombi, Corberan, Mansini, Plana & Sanchis 2017, Networks)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    nV, dep = int(d[\"num_nodes\"]), int(d[\"depot\"])\n    V = list(range(nV))\n    cost = {(int(a[0]), int(a[1])): float(a[2]) for a in d[\"arcs\"]}\n    A = list(cost.keys())\n    prof = {(int(a[0]), int(a[1])): float(a[2]) for a in d[\"profitable_arcs\"]}\n    R = list(prof.keys())\n    M = float(len(R))\n\n    E1 = [(int(e[0]), int(e[1])) for e in d[\"strong_incompatibilities\"]]\n    val = {i: 0.0 for i in V}\n    for (i, j), p in prof.items():\n        val[i] += p - cost.get((i, j), 0.0)\n    gamma = float(d.get(\"generation_parameters\", {}).get(\"gamma\", 0.01))\n    E2, wpen = [], {}\n    for e in d[\"weak_incompatibilities\"]:\n        i, j = int(e[0]), int(e[1])\n        E2.append((i, j))\n        wpen[i, j] = float(e[2]) if len(e) >= 3 else float(-int(-(gamma * (val[i] + val[j])) // 1))\n\n    vbar = sorted({i for pair in E1 + E2 for i in pair})\n    out_a = {i: [] for i in V}\n    in_a = {i: [] for i in V}\n    for i, j in A:\n        out_a[i].append(j)\n        in_a[j].append(i)\n    prof_from = {i: [] for i in vbar}\n    for i, j in R:\n        if i in prof_from:\n            prof_from[i].append(j)\n    tgt = {(i, j): (j if i == dep else i) for i, j in R}\n\n    x = {(i, j): f\"x_{i}_{j}\" for i, j in A}\n    y = {(i, j): f\"y_{i}_{j}\" for i, j in R}\n    z = {i: f\"z_{i}\" for i in vbar}\n    u = {(i, j): f\"u_{i}_{j}\" for i, j in E2}\n    f = {(i, j): f\"f_{i}_{j}\" for i, j in A}\n\n    vars_list = [{\"name\": nm, \"type\": \"integer\", \"lb\": 0, \"ub\": None} for nm in x.values()]\n    vars_list += [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in y.values()]\n    vars_list += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for nm in (*z.values(), *u.values())]\n    vars_list += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in f.values()]\n\n    obj = {\n        **{y[i, j]: prof[i, j] for i, j in R},\n        **{x[i, j]: -cost[i, j] for i, j in A},\n        **{u[i, j]: -wpen[i, j] for i, j in E2},\n    }\n\n    rows = []\n    for i, j in R:\n        rows.append(({x[i, j]: 1, y[i, j]: -1}, \">=\", 0))\n    for j in V:\n        co = {**{x[j, k]: 1 for k in out_a[j] if k != j}, **{x[i, j]: -1 for i in in_a[j] if i != j}}\n        rows.append((co, \"=\", 0))\n        if j != dep:\n            cf = {y[a]: -1 for a in R if tgt[a] == j}\n            for i in in_a[j]:\n                if i != j:\n                    cf[f[i, j]] = 1\n            for k in out_a[j]:\n                if k != j:\n                    cf[f[j, k]] = -1\n            rows.append((cf, \"=\", 0))\n    for i in vbar:\n        for j in prof_from[i]:\n            rows.append(({y[i, j]: 1, z[i]: -1}, \"<=\", 0))\n    for i, j in E1:\n        rows.append(({z[i]: 1, z[j]: 1}, \"<=\", 1))\n    for i, j in E2:\n        rows.append(({z[i]: 1, z[j]: 1, u[i, j]: -1}, \"<=\", 1))\n    for i, j in A:\n        rows.append(({f[i, j]: 1, x[i, j]: -M}, \"<=\", 0))\n\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A hauler plans a closed tour starting and ending at a `depot` node (`0`) on a strongly connected directed road network of `num_nodes` nodes (`0..|V|-1`) and `num_arcs` directed `arcs`. Each entry `[i, j, cost]` in `arcs` gives the traversal cost of directed arc `(i, j)` incurred every time it is traversed. A subset `profitable_arcs` of entries `[i, j, profit]` yields positive `profit` collected at most once, when the arc is served (which requires traversing `(i, j)` at least once).\n\nCertain tail nodes of profitable arcs (`VI_nodes`) participate in pairwise incompatibilities of two kinds:\n- `strong_incompatibilities` (`[i, j]`): tail nodes `i` and `j` cannot both be active (at least one must have zero served outgoing profitable arcs).\n- `weak_incompatibilities` (`[i, j, penalty]`): tail nodes `i` and `j` may both have served outgoing profitable arcs only if the associated `penalty` cost is paid.\n\nThe tour must satisfy flow balance (equal incoming and outgoing traversals at every node) and depot connectivity (every served profitable arc must belong to a connected component of traversed arcs containing the `depot`). Maximize net profit: total profit of served profitable arcs minus total arc traversal costs minus total weak-incompatibility penalties paid.\n\nAvailable input files:\n- data/instance.json: `num_nodes`, `depot`, `num_arcs`, `num_profitable_arcs`, `num_VI_nodes`, `num_strong_incompatibilities`, `num_weak_incompatibilities`, `arcs` (list of `[i, j, cost]`), `profitable_arcs` (list of `[i, j, profit]`), `VI_nodes`, `strong_incompatibilities` (list of `[i, j]`), and `weak_incompatibilities` (list of `[i, j, penalty]`).\n",
+ "mathematical_model": "Sets\n- V = {0..|V|-1}: directed network nodes j (instance.json: num_nodes), with depot d in V (depot)\n- A: directed arcs (i, j) (arcs); delta^+(j) = {(j, k) in A}, delta^-(j) = {(i, j) in A}\n- R subseteq A: profitable directed arcs (i, j) (profitable_arcs)\n- E_1, E_2: strong and weak incompatibility pairs {i, j} (strong_incompatibilities, weak_incompatibilities); V_bar = {i in V : exists j with {i, j} in E_1 U E_2}\n\nParameters (from data/instance.json)\n- c_{ij}: traversal cost of directed arc (i, j) in A (arcs[][2])\n- p_{ij}: one-time service profit of profitable arc (i, j) in R (profitable_arcs[][2])\n- cbar_{ij}: penalty cost of overriding weak incompatibility {i, j} in E_2 (weak_incompatibilities[][2])\n- t_a in V \\ {d}: non-depot endpoint of profitable arc a = (k_a, s_a) in R (s_a if k_a = d else k_a); M = |R|\n\nVariables\n- x_{ij} in Z_{>= 0} (integer): number of traversals of arc (i, j) in A\n- y_{ij} in {0,1}: 1 if profitable arc (i, j) in R is served\n- 0 <= z_i <= 1 (continuous): activity indicator equal to 1 if any profitable arc leaving i in V_bar is served\n- 0 <= u_{ij} <= 1 (continuous): penalty indicator equal to 1 if weak incompatibility {i, j} in E_2 is overridden\n- f_{ij} >= 0 (continuous): auxiliary depot-connectivity flow on directed arc (i, j) in A\n\nObjective\n- Maximize net tour profit (service profit minus travel cost minus weak-incompatibility penalties):\n  max sum_{(i,j) in R} p_{ij} * y_{ij} - sum_{(i,j) in A} c_{ij} * x_{ij} - sum_{{i,j} in E_2} cbar_{ij} * u_{ij}\n\nConstraints\n- Service traversal: x_{ij} - y_{ij} >= 0, for all (i, j) in R\n- Tour Eulerian balance: sum_{(j,k) in delta^+(j)} x_{jk} - sum_{(i,j) in delta^-(j)} x_{ij} = 0, for all j in V\n- Tail-node activation: y_{ij} - z_i <= 0, for all i in V_bar, (i, j) in R\n- Strong incompatibilities: z_i + z_j <= 1, for all {i, j} in E_1\n- Weak incompatibilities: z_i + z_j - u_{ij} <= 1, for all {i, j} in E_2\n- Depot connectivity flow balance: sum_{(i,j) in delta^-(j)} f_{ij} - sum_{(j,k) in delta^+(j)} f_{jk} - sum_{a in R : t_a = j} y_a = 0, for all j in V \\ {d}\n- Connectivity flow capacity: f_{ij} - M * x_{ij} <= 0, for all (i, j) in A\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 224,
+    "num_constraints": 198,
+    "num_integer": 130
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2844.0,
+    "elapsed_seconds": 0.13,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2844.0,
+    "original": 2844.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 558,
+    "model": 917,
+    "code": 1442,
+    "total": 2917
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "bbceae331cc99b5f81b6fad7e85b8d6937a5248d01e2ce31ebf7d87087ee4037"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

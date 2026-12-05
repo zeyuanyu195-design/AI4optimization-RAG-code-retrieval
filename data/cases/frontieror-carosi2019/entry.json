@@ -1,0 +1,89 @@
+{
+ "case_id": "frontieror-carosi2019",
+ "source_dataset": "FrontierOR",
+ "source_id": "carosi2019",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/carosi2019",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 24254.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "D: bus line service directions\nT = union_{d in D} T_d: candidate trips with initial/final subsets T_d^{ini}, T_d^{fin}\nG_d^{TT} = (N_d^{TT}, A_d^{TT}): acyclic timetable compatibility graph per direction d with source O_d^-, sink O_d^+, and trip backward stars B(i)\nG^{VS} = (N^{VS}, A^{VS}): vehicle scheduling circulation graph with depot nodes O^-, O^+ and trip start/end nodes i^-, i^+",
+  "parameters": "alpha: weight on vehicle scheduling cost relative to timetable headway penalty\nM, K: per-vehicle deployment cost and maximum fleet size on return arc (O^+, O^-)\nst_i, et_i, a_i, sn_i, en_i, h_i: terminal start/end times, main-stop time, terminals, and time window of trip i\nl_hat_h, l_min_h, l_max_h: ideal, minimum, and maximum headways in window h\ndelta_min_{n,h}, delta_max_{n,h}, t^+_{n,h}, t^-_{n,h}: terminal/depot dwell bounds and depot pull-out/pull-in travel times\nc^d_{u,v}: squared headway deviation (a_j - a_i - l_hat_{h_i})^2 on timetable arc (i, j) in A_d^{TT}\nc_{u,v}, u_{u,v}: vehicle arc costs (extra terminal waiting, deadhead pull-in/out, or fleet cost M) and capacities",
+  "variables": "y^d_{u,v} in {0,1}: binary timetable path arc selection for all d in D, (u,v) in A_d^{TT}\n0 <= x_{u,v} <= u_{u,v}: continuous vehicle circulation flow on arc (u,v) in A^{VS}",
+  "objective": "minimize alpha sum_{(u,v) in A^{VS}} c_{u,v} x_{u,v} + sum_{d in D} sum_{(u,v) in A_d^{TT}} c^d_{u,v} y^d_{u,v}",
+  "constraints": "timetable unit path flow conservation: sum_{(u,n) in A_d^{TT}} y^d_{u,n} - sum_{(n,v) in A_d^{TT}} y^d_{n,v} = b^d_n for all d in D, n in N_d^{TT}\nvehicle schedule circulation conservation: sum_{(u,n) in A^{VS}} x_{u,n} - sum_{(n,v) in A^{VS}} x_{n,v} = 0 for all n in N^{VS}\ntimetable-to-vehicle trip coverage linking: sum_{(u,i) in B(i)} y^{d(i)}_{u,i} = x_{i^-,i^+} for all i in T"
+ },
+ "tags": [
+  "public transit",
+  "timetabling",
+  "vehicle scheduling",
+  "integrated planning",
+  "network flow",
+  "circulation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Carosi et al., 2019)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    raw = read_json(\"data/instance.json\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    M, wbuf, sm = raw.get(\"M\", par[\"vehicle_cost_M\"]), par[\"outline_wait_buffer_minutes\"], par[\"minutes_per_hour\"]\n    mf = raw.get(\"max_fleet\")\n    cap_K = mf if (mf is not None and mf > 0) else par[\"default_max_fleet\"]\n    alpha = raw.get(\"objective_function\", {}).get(\"alpha\", 1.0)\n    dirs = [d[\"pattern_id\"] for d in raw[\"directions\"]]\n    st_lk = {(tm, e[\"time_window_index\"]): (e[\"min_stopping_time_minutes\"], e[\"max_stopping_time_minutes\"]) for tm, es in raw[\"stopping_times\"].items() for e in es}\n    pl_lk = {(tm, e[\"time_window_index\"]): (e[\"pull_out_time_minutes\"], e[\"pull_in_time_minutes\"]) for tm, es in raw[\"pull_in_out_times\"].items() for e in es}\n    dp_lk = {e[\"time_window_index\"]: e[\"min_stopping_time_minutes\"] for e in raw[\"stopping_times\"].get(\"O\", [])}\n    hw_lk = {w[\"index\"]: (w[\"ideal_headway_seconds\"] / sm, w[\"min_headway_seconds\"] / sm, w[\"max_headway_seconds\"] / sm) for w in raw[\"time_windows\"]}\n    trips, itw, ftw = raw[\"potential_trips\"], raw.get(\"initial_trip_time_windows\", {}), raw.get(\"final_trip_time_windows\", {})\n    V, obj, rows, bs = [], {}, [], {t[\"id\"]: [] for t in trips}\n    for d in dirs:\n        td = [t for t in trips if t[\"pattern_id\"] == d]\n        ini = {t[\"id\"] for t in td if t[\"time_window_index\"] == itw[d]} if d in itw else {t[\"id\"] for t in td}\n        fin = {t[\"id\"] for t in td if t[\"time_window_index\"] == ftw[d]} if d in ftw else {t[\"id\"] for t in td}\n        src, snk = (\"s\", d), (\"t\", d)\n        ad = {(src, t[\"id\"]): 0 for t in td if t[\"id\"] in ini}\n        std = [t for _, _, t in sorted((t[\"main_stop_arrival_time_minutes\"], p, t) for p, t in enumerate(td))]\n        for ii, ti in enumerate(std):\n            lh, lmn, lmx = hw_lk[ti[\"time_window_index\"]]\n            ai, i = ti[\"main_stop_arrival_time_minutes\"], ti[\"id\"]\n            for jj in range(ii + 1, len(std)):\n                hw = std[jj][\"main_stop_arrival_time_minutes\"] - ai\n                if hw > lmx:\n                    break\n                if hw >= lmn:\n                    ad[i, std[jj][\"id\"]] = (hw - lh) ** 2\n        ad.update({(t[\"id\"], snk): 0 for t in td if t[\"id\"] in fin})\n        nd = [src, snk] + [t[\"id\"] for t in td]\n        inc = {n: {} for n in nd}\n        for (u, v), cst in ad.items():\n            nm = str((\"y\", d, u, v))\n            V.append({\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            if cst:\n                obj[nm] = cst\n            inc[v][nm], inc[u][nm] = 1, -1\n            if v in bs:\n                bs[v].append(nm)\n        for n in nd:\n            rows.append((inc[n], \"=\", -1 if n == src else (1 if n == snk else 0)))\n    om, op, va = \"O-\", \"O+\", {}\n    for t in trips:\n        i, tw = t[\"id\"], t[\"time_window_index\"]\n        va[(i, 0), (i, 1)] = (0, 1)\n        va[om, (i, 0)] = (pl_lk.get((t[\"start_terminal\"], tw), (0, 0))[0], 1)\n        va[(i, 1), op] = (pl_lk.get((t[\"end_terminal\"], tw), (0, 0))[1], 1)\n    sst = [t for _, _, t in sorted((t[\"departure_time_minutes\"], p, t) for p, t in enumerate(trips))]\n    for ii, ti in enumerate(sst):\n        i, twi, eni, eti = ti[\"id\"], ti[\"time_window_index\"], ti[\"end_terminal\"], ti[\"arrival_time_minutes\"]\n        mnd, mxd = st_lk.get((eni, twi), (0, 9999))\n        pii, ddi = pl_lk.get((eni, twi), (0, 0))[1], dp_lk.get(twi, 0)\n        mxw = max(mxd, pii + ddi + wbuf)\n        for jj in range(ii + 1, len(sst)):\n            tj = sst[jj]\n            wt = tj[\"departure_time_minutes\"] - eti\n            if wt < 0:\n                continue\n            if wt > mxw:\n                break\n            j, snj = tj[\"id\"], tj[\"start_terminal\"]\n            poj = pl_lk.get((snj, tj[\"time_window_index\"]), (0, 0))[0]\n            if eni == snj:\n                if mnd <= wt <= mxd:\n                    va[(i, 1), (j, 0)] = (wt - mnd, 1)\n            elif wt >= pii + ddi + poj:\n                va[(i, 1), (j, 0)] = (pii + poj, 1)\n    va[op, om] = (M, cap_K)\n    vn = [om, op] + [(t[\"id\"], s) for t in trips for s in (0, 1)]\n    vinc = {n: {} for n in vn}\n    for (u, v), (cst, cap) in va.items():\n        nm = str((\"x\", u, v))\n        V.append({\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": cap})\n        if alpha * cst:\n            obj[nm] = alpha * cst\n        vinc[v][nm], vinc[u][nm] = 1, -1\n    for n in vn:\n        rows.append((vinc[n], \"=\", 0))\n    for t in trips:\n        i = t[\"id\"]\n        rows.append(({**{nm: 1 for nm in bs[i]}, str((\"x\", (i, 0), (i, 1))): -1}, \"=\", 0))\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for k, (c, s, r) in enumerate(rows)]}\n",
+ "description": "A transit agency jointly designs a bidirectional bus timetable and vehicle schedule between terminals A and B from central depot O across discrete daily time windows. Candidate trips specify direction pattern, start/end terminals, departure/arrival minutes, main-stop arrival minutes, and window index. Each window defines ideal/min/max headways (seconds converted to minutes), terminal min/max dwell times, depot min dwell, and depot pull-out/pull-in travel times. Initial/final window maps specify admissible first/last trips per direction.\n\nPer direction, timetable selection chooses a unit path from dummy source to dummy sink in an acyclic compatibility graph: zero-cost source/sink arcs connect admissible initial/final trips, and trip-to-trip arcs link earlier-to-later trips whose main-stop headway falls in [min_headway, max_headway] of the earlier trip's window, costing squared deviation (actual_headway - ideal_headway)^2.\n\nVehicle scheduling chooses a continuous circulation on a compatibility graph with start/end nodes per trip plus depot nodes O^- and O^+: unit-capacity zero-cost trip arcs, depot pull-out start arcs and pull-in end arcs, unit-capacity inter-trip arcs within bounded wait max(max_dwell, pull_in + depot_min_dwell + outline_wait_buffer_minutes), and return arc (O^+, O^-) with per-vehicle cost M and fleet cap K. Same-terminal inter-trip arcs require dwell in [min_dwell, max_dwell] and cost extra dwell above min_dwell; cross-terminal arcs require gap at least pull_in + depot_min_dwell + pull_out and cost pull_in + pull_out. Selected timetable trips equal flow on their vehicle trip arcs. Minimize alpha times vehicle scheduling cost plus total timetable headway penalty.\n\nAvailable input files:\n- data/instance.json: directions (pattern_id, start_terminal, end_terminal), time_windows (index, ideal_headway_seconds, min_headway_seconds, max_headway_seconds), stopping_times, pull_in_out_times, initial_trip_time_windows, final_trip_time_windows, objective_function (alpha), potential_trips (id, pattern_id, start_terminal, end_terminal, departure_time_minutes, arrival_time_minutes, main_stop_arrival_time_minutes, time_window_index).\n- data/parameters.csv: parameter, value (vehicle_cost_M, default_max_fleet, outline_wait_buffer_minutes, minutes_per_hour).\n",
+ "mathematical_model": "Sets\n- D: directions d (directions[].pattern_id); T = ⋃_{d∈D} T_d: trips (potential_trips), initial/final subsets T_d^{ini}, T_d^{fin}\n- G_d^{TT} = (N_d^{TT}, A_d^{TT}): timetable graph per d, N_d^{TT} = T_d ∪ {O_d^-, O_d^+}, backward star B(i) = {(u,i) ∈ A_d^{TT}}\n- G^{VS} = (N^{VS}, A^{VS}): vehicle circulation graph, N^{VS} = {O^-, O^+} ∪ {i^-, i^+ : i ∈ T}\n\nParameters\n- α (objective_function.alpha); M, K, β, s_m (parameters.csv: vehicle_cost_M, default_max_fleet, outline_wait_buffer_minutes, minutes_per_hour)\n- st_i, et_i, a_i, sn_i, en_i, h_i: start/end/main-stop times, terminals, window of trip i ∈ T\n- l̂_h, lmin_h, lmax_h: ideal/min/max headways in minutes (time_windows seconds / s_m)\n- δmin_{n,h}, δmax_{n,h}: dwell bounds (stopping_times); t^+_{n,h}, t^-_{n,h}: depot pull-out/in times (pull_in_out_times)\n- A_d^{TT} costs c^d_{uv}: 0 on (O_d^-, i) (i ∈ T_d^{ini}) and (i, O_d^+) (i ∈ T_d^{fin}); (a_j − a_i − l̂_{h_i})^2 on (i,j) with lmin_{h_i} ≤ a_j − a_i ≤ lmax_{h_i}; supply b^d_n = −1 (O_d^-), +1 (O_d^+), 0 (T_d)\n- A^{VS} (cost c_{uv}, cap u_{uv}): (i^-,i^+) (0, 1); (O^-,i^-) (t^+_{sn_i,h_i}, 1); (i^+,O^+) (t^-_{en_i,h_i}, 1); (O^+,O^-) (M, K); inter-trip (i^+,j^-) with 0 ≤ w_{ij} = st_j − et_i ≤ max(δmax_{en_i,h_i}, t^-_{en_i,h_i} + δmin_{O,h_i} + β): in-line (en_i = sn_j, δmin_{en_i,h_i} ≤ w_{ij} ≤ δmax_{en_i,h_i}) → (w_{ij} − δmin_{en_i,h_i}, 1); out-line (en_i ≠ sn_j, w_{ij} ≥ t^-_{en_i,h_i} + δmin_{O,h_i} + t^+_{sn_j,h_j}) → (t^-_{en_i,h_i} + t^+_{sn_j,h_j}, 1)\n\nVariables\n- y^d_{uv} ∈ {0,1} ∀ d ∈ D, (u,v) ∈ A_d^{TT}; 0 ≤ x_{uv} ≤ u_{uv} continuous ∀ (u,v) ∈ A^{VS}\n\nObjective\n- min α Σ_{(u,v)∈A^{VS}} c_{uv} x_{uv} + Σ_{d∈D} Σ_{(u,v)∈A_d^{TT}} c^d_{uv} y^d_{uv}\n\nConstraints\n- Timetable path: Σ_{(u,n)∈A_d^{TT}} y^d_{un} − Σ_{(n,v)∈A_d^{TT}} y^d_{nv} = b^d_n, ∀ d ∈ D, n ∈ N_d^{TT}\n- Vehicle circulation: Σ_{(u,n)∈A^{VS}} x_{un} − Σ_{(n,v)∈A^{VS}} x_{nv} = 0, ∀ n ∈ N^{VS}\n- Trip linking: Σ_{(u,i)∈B(i)} y^{d(i)}_{ui} − x_{i^-,i^+} = 0, ∀ i ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 10834,
+    "num_constraints": 1686,
+    "num_integer": 3838
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 24254.0,
+    "elapsed_seconds": 0.43,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 24254.0,
+    "original": 24254.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 690,
+    "model": 1224,
+    "code": 2078,
+    "total": 3992
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "d028c61e9423c97854cd6784c8644556f67d45c591d1f85349c4c21176c37a88",
+   "data/parameters.csv": "24131d1db1555f494813790fdebeacacaaf2ba2832e3e2fef532b523dbe88b25"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

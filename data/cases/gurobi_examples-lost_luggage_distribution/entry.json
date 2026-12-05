@@ -1,0 +1,89 @@
+{
+ "case_id": "gurobi_examples-lost_luggage_distribution",
+ "source_dataset": "gurobi_examples",
+ "source_id": "lost_luggage_distribution/lost_luggage_distribution.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/lost_luggage_distribution",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (notebook code run unchanged: hierarchical multi-objective, priority 1 = number of vans, priority 0 = max travel time; subtour-elimination constraints added lazily by callback; locations generated with random.seed(1), exported to data/locations.csv). Result: vans = 2, max travel time = 105.4165478153551 min. The DSL uses the equivalent weighted objective 1000*vans + max travel time (lexicographically exact because max travel time <= 120 < 1000) and replaces the lazy subtour cuts with MTZ order constraints; original.objective = 1000*2 + 105.4165478153551. See original/run_summary.json, original/gurobi_log.txt",
+  "objective": 2105.416547815355,
+  "sense": "min",
+  "model_status": "OPTIMAL (Gurobi status 2, both objectives gap 0)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: airport depot plus customer locations awaiting delayed luggage\nK: available vans\nA: directed travel arcs between distinct locations",
+  "parameters": "planar coordinates in km giving Euclidean distances\nvan speed converting distance to minutes\nmaximum route duration excluding the return leg\nfleet size\nweight making the number of vans the primary objective",
+  "variables": "binary x_ijk: van k drives arc i->j\nbinary y_ik: van k visits location i\nbinary z_k: van k used\ncontinuous t_k: route time of van k without return to depot\ncontinuous s: longest route time\ncontinuous MTZ visit order o_i of customers",
+  "objective": "lexicographic: first minimize number of vans used, then minimize the longest van route time (weighted sum W*sum_k z_k + s)",
+  "constraints": "customer visited only by used van\nroute time definition excluding return arcs, capped per van\nevery customer served by exactly one van\nused van leaves and returns to the depot\narc in/out degree equals visit\nvans used in index order (symmetry breaking)\ns bounds every route time\nMTZ order constraints eliminate subtours"
+ },
+ "tags": [
+  "vehicle routing",
+  "min-max routing",
+  "multi-objective",
+  "MTZ subtour elimination",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "eil33-2",
+   "eilA101-2",
+   "eilC76-2",
+   "drayage-25-27"
+  ],
+  "verdict": "clear",
+  "note": "16-customer min-max multi-vehicle routing example with seeded random coordinates; VRP mechanism like the eil families but not their origin"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    rows = read_csv(\"data/locations.csv\")\n    p = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    N = [r[\"location\"] for r in rows]\n    xy = {r[\"location\"]: (float(r[\"x_km\"]), float(r[\"y_km\"])) for r in rows}\n    dep = [r[\"location\"] for r in rows if r[\"is_depot\"] == \"1\"][0]\n    C = [i for i in N if i != dep]\n    K = list(range(int(p[\"num_vans\"])))\n    kmpm = p[\"speed_km_per_hour\"] / 60.0\n    A = [(i, j) for i in N for j in N if i != j]\n    tm = {(i, j): ((xy[i][0] - xy[j][0]) ** 2 + (xy[i][1] - xy[j][1]) ** 2) ** 0.5 / kmpm for (i, j) in A}\n    W = p[\"van_count_weight\"]\n    nC = len(C)\n    V = []\n    for k in K:\n        V.extend([{\"name\": f\"x[{i},{j},{k}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for (i, j) in A])\n        V.extend([{\"name\": f\"y[{i},{k}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in N])\n        V.append({\"name\": f\"z[{k}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n        V.append({\"name\": f\"t[{k}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": p[\"max_route_minutes\"]})\n    V.append({\"name\": \"s\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    V.extend([{\"name\": f\"o[{i}]\", \"type\": \"continuous\", \"lb\": 1, \"ub\": nC} for i in C])\n    obj = {f\"z[{k}]\": W for k in K}\n    obj[\"s\"] = 1\n    R = []\n    for k in K:\n        for i in C:\n            R.append({\"name\": f\"visitCustomer[{i},{k}]\", \"coefficients\": {f\"y[{i},{k}]\": 1, f\"z[{k}]\": -1}, \"sense\": \"<=\", \"rhs\": 0})\n        a = {f\"x[{i},{j},{k}]\": tm[(i, j)] for (i, j) in A if j != dep}\n        a[f\"t[{k}]\"] = -1\n        R.append({\"name\": f\"travelTime[{k}]\", \"coefficients\": a, \"sense\": \"=\", \"rhs\": 0})\n        R.append({\"name\": f\"depot[{k}]\", \"coefficients\": {f\"y[{dep},{k}]\": 1, f\"z[{k}]\": -1}, \"sense\": \"=\", \"rhs\": 0})\n        for j in N:\n            a = {f\"x[{i},{j},{k}]\": 1 for i in N if i != j}\n            a[f\"y[{j},{k}]\"] = -1\n            R.append({\"name\": f\"arrive[{j},{k}]\", \"coefficients\": a, \"sense\": \"=\", \"rhs\": 0})\n            a = {f\"x[{j},{i},{k}]\": 1 for i in N if i != j}\n            a[f\"y[{j},{k}]\"] = -1\n            R.append({\"name\": f\"leave[{j},{k}]\", \"coefficients\": a, \"sense\": \"=\", \"rhs\": 0})\n        if k > 0:\n            a = {f\"y[{i},{k - 1}]\": 1 for i in N}\n            for i in N:\n                a[f\"y[{i},{k}]\"] = -1\n            R.append({\"name\": f\"breakSymm[{k}]\", \"coefficients\": a, \"sense\": \">=\", \"rhs\": 0})\n        R.append({\"name\": f\"maxTime[{k}]\", \"coefficients\": {f\"t[{k}]\": 1, \"s\": -1}, \"sense\": \"<=\", \"rhs\": 0})\n    for i in C:\n        R.append({\"name\": f\"visitAll[{i}]\", \"coefficients\": {f\"y[{i},{k}]\": 1 for k in K}, \"sense\": \"=\", \"rhs\": 1})\n    for (i, j) in A:\n        if i != dep and j != dep:\n            a = {f\"x[{i},{j},{k}]\": nC for k in K}\n            a[f\"o[{i}]\"] = 1\n            a[f\"o[{j}]\"] = -1\n            R.append({\"name\": f\"subtour[{i},{j}]\", \"coefficients\": a, \"sense\": \"<=\", \"rhs\": nC - 1})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": R}\n",
+ "description": "An airline must deliver delayed (lost) luggage from the airport to the customers' homes using its fleet of identical vans. The airport is the depot, every customer location is given by planar coordinates in kilometres, and driving between two locations takes the straight-line distance divided by the van speed. Every customer must be visited by exactly one van. Each van that is used leaves the depot once, visits its customers one after another and returns to the depot, without any closed loop that avoids the depot. A van's route time is the driving time from leaving the depot up to its last customer (the return trip to the airport is not counted), and it may not exceed a maximum number of minutes. Vans are numbered, and a van may only be used if every lower-numbered van serves at least as many locations.\n\nThe airline has two goals in strict priority order: first use as few vans as possible; then, among plans with that minimum number of vans, minimize the longest route time of any van. Express this as a single cost: each van used costs a large weight (larger than any possible route time), plus the longest route time in minutes.\n\nAvailable input files (paths relative to working directory):\n- data/locations.csv — one row per location. Columns: location, x_km, y_km, is_depot (1 for the airport, 0 for customers).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains num_vans (fleet size), speed_km_per_hour, max_route_minutes, van_count_weight.\n",
+ "mathematical_model": "Sets\n- N: locations (data/locations.csv: location); depot 0 (is_depot = 1); C = N ∖ {0}: customers\n- A = {(i, j) ∈ N × N : i ≠ j}: arcs; K: vans 0, …, num_vans − 1 (parameters.csv)\n\nParameters\n- (X_i, Y_i): coordinates (locations.csv: x_km, y_km); v: speed (parameters.csv: speed_km_per_hour)\n- τ_ij = √((X_i − X_j)² + (Y_i − Y_j)²) / (v / 60): travel minutes\n- T: max route minutes; W: van weight (parameters.csv: max_route_minutes, van_count_weight); n = |C|\n\nVariables\n- x_ijk ∈ {0, 1}: van k drives arc (i, j); y_ik ∈ {0, 1}: van k visits i; z_k ∈ {0, 1}: van k used\n- 0 ≤ t_k ≤ T: route time of van k; s ≥ 0: longest route time\n- 1 ≤ o_i ≤ n: visiting order of customer i (sub-tour elimination)\n\nObjective\n- min W · Σ_{k∈K} z_k + s\n\nConstraints\n- y_ik ≤ z_k, ∀ i ∈ C, k ∈ K\n- t_k = Σ_{(i,j)∈A: j≠0} τ_ij · x_ijk, ∀ k ∈ K\n- Σ_{k∈K} y_ik = 1, ∀ i ∈ C\n- y_0k = z_k, ∀ k ∈ K\n- Σ_{i:(i,j)∈A} x_ijk = y_jk and Σ_{i:(j,i)∈A} x_jik = y_jk, ∀ j ∈ N, k ∈ K\n- Σ_{i∈N} y_{i,k−1} ≥ Σ_{i∈N} y_ik, ∀ k ∈ K, k ≥ 1\n- t_k ≤ s, ∀ k ∈ K\n- o_i − o_j + n · Σ_{k∈K} x_ijk ≤ n − 1, ∀ i, j ∈ C, i ≠ j\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1763,
+    "num_constraints": 579,
+    "num_integer": 1740
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2105.416547815351,
+    "elapsed_seconds": 8.98,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2105.416547815351,
+    "original": 2105.416547815355,
+    "abs_diff": 4.092726157978177e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 379,
+    "model": 577,
+    "code": 1521,
+    "total": 2477
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/locations.csv": "f11c6f61257d7662219c531bda5ef127ab4b31989f25250104c057b88850a7c9",
+   "data/parameters.csv": "506e4755d8b8529a6f25ae54ff3f4ca42b0978d602179d52cda5116073e8bb89"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

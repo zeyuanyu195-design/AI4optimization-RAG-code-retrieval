@@ -1,0 +1,91 @@
+{
+ "case_id": "pyomo_gallery-multi_commodity_flow_interdict",
+ "source_dataset": "pyomo_gallery",
+ "source_id": "network_interdiction/multi_commodity_flow/multi_commodity_flow_interdict.py (MultiCommodityInterdiction.createInterdictionDual, attacks=1)",
+ "source_url": "https://github.com/Pyomo/PyomoGallery/tree/master/network_interdiction/multi_commodity_flow",
+ "source_revision": "git 0c00b58439b6465cb30b9bf806519b1ade228ecc",
+ "license": "BSD-3-Clause (PyomoGallery LICENSE.md, Copyright NTESS/Sandia)",
+ "original": {
+  "tool": "pyomo + appsi_highs, faithful re-run of createInterdictionDual and createPrimal (original/run_original.py; source script uses removed pandas .ix and cplex); primal and dual objectives match at 3600 / 9600 / 143000 for attacks 0 / 1 / 2",
+  "objective": 9600.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP",
+  "note": "source solves the multicommodity interdiction-dual MILP for attacks = 0, 1, 2 on sample data; the attacks=1 run (non-trivial optimum 9600.0, interdicting shared arc C->B) is encoded here with attack_budget in parameters.csv and nCmax derived in build_model.py; dummy UnusedExampleColumn in sample_nodes_data.csv is dropped"
+ },
+ "five_elements": {
+  "sets": "N: directed network nodes\nK: transported commodities\nNC: nonzero node-commodity imbalance pairs partitioned into supply NC_S (b_nk < 0) and demand NC_D (b_nk > 0)\nA: directed arcs (i, j) with jointly capacitated subset A_J (u_ij >= 0)\nAC: allowed arc-commodity routing triples (i, j, k) with individually capacitated subset AC_S (u_ijk >= 0)",
+  "parameters": "b_nk: signed supply/demand imbalance of commodity k at node n\nu_ij: shared joint capacity across all commodities on arc (i, j) when u_ij >= 0\na_ij in {0, 1}: indicator whether arc (i, j) can be attacked\nc_ijk: unit shipping cost of commodity k on arc (i, j)\nu_ijk: individual capacity of commodity k on arc (i, j) when u_ijk >= 0\nB: maximum number of attacked arcs\nM = |N| * max_{(i,j,k) in AC} c_ijk: unit penalty on unsatisfied supply/demand, with interdiction surcharge 2*M + 1",
+  "variables": "rho_nk free continuous: dual node potential for commodity k at node n, for all n in N, k in K\npi_joint_ij <= 0 continuous: dual price of shared capacity on arc (i, j), for all (i, j) in A_J\npi_single_ijk <= 0 continuous: dual price of individual commodity capacity, for all (i, j, k) in AC_S\nx_ij in {0, 1} binary: 1 if arc (i, j) is interdicted, for all (i, j) in A",
+  "objective": "maximize post-attack minimum multicommodity routing and shortfall cost sum_{(i,j) in A_J} u_ij * pi_joint_ij + sum_{(i,j,k) in AC_S} u_ijk * pi_single_ijk + sum_{(n,k) in NC} b_nk * rho_nk via LP duality",
+  "constraints": "dual arc-commodity feasibility: rho_jk - rho_ik + pi_single_ijk (if u_ijk >= 0) + pi_joint_ij (if u_ij >= 0) - (2*M + 1) * a_ij * x_ij <= c_ijk for all (i, j, k) in AC\nunsatisfied supply dual bound: -rho_nk <= M for all (n, k) in NC_S\nunsatisfied demand dual bound: rho_nk <= M for all (n, k) in NC_D\nattack budget limit: sum_{(i,j) in A} x_ij <= B"
+ },
+ "tags": [
+  "network interdiction",
+  "multicommodity flow",
+  "bilevel optimization",
+  "LP duality",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "5-node 2-commodity sample multicommodity-flow interdiction MILP from PyomoGallery; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    node_rows = read_csv(\"data/nodes.csv\")\n    nc_rows = read_csv(\"data/node_commodities.csv\")\n    arc_rows = read_csv(\"data/arcs.csv\")\n    ac_rows = read_csv(\"data/arc_commodities.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    budget = params[\"attack_budget\"]\n\n    N = [r[\"node\"] for r in node_rows]\n    K = []\n    for r in nc_rows:\n        if r[\"commodity\"] not in K:\n            K.append(r[\"commodity\"])\n    b = {(r[\"node\"], r[\"commodity\"]): float(r[\"supply_demand\"]) for r in nc_rows}\n\n    A = [(r[\"start_node\"], r[\"end_node\"]) for r in arc_rows]\n    u_joint = {(r[\"start_node\"], r[\"end_node\"]): float(r[\"capacity\"]) for r in arc_rows}\n    att = {(r[\"start_node\"], r[\"end_node\"]): int(r[\"attackable\"]) for r in arc_rows}\n    A_cap = [e for e in A if u_joint[e] >= 0]\n\n    AC = [(r[\"start_node\"], r[\"end_node\"], r[\"commodity\"]) for r in ac_rows]\n    cost = {(r[\"start_node\"], r[\"end_node\"], r[\"commodity\"]): float(r[\"cost\"]) for r in ac_rows}\n    u_single = {(r[\"start_node\"], r[\"end_node\"], r[\"commodity\"]): float(r[\"capacity\"]) for r in ac_rows}\n    AC_cap = [t for t in AC if u_single[t] >= 0]\n\n    M = len(N) * max(cost.values())\n    surcharge = 2.0 * M + 1.0\n\n    rho = {(n, k): f\"rho[{n},{k}]\" for n in N for k in K}\n    pi_j = {e: f\"pi_joint[{e[0]},{e[1]}]\" for e in A_cap}\n    pi_s = {t: f\"pi_single[{t[0]},{t[1]},{t[2]}]\" for t in AC_cap}\n    x = {e: f\"x[{e[0]},{e[1]}]\" for e in A}\n\n    variables = [{\"name\": rho[(n, k)], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for n in N for k in K]\n    variables += [{\"name\": pi_j[e], \"type\": \"continuous\", \"lb\": None, \"ub\": 0} for e in A_cap]\n    variables += [{\"name\": pi_s[t], \"type\": \"continuous\", \"lb\": None, \"ub\": 0} for t in AC_cap]\n    variables += [{\"name\": x[e], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for e in A]\n\n    obj_coefs = {}\n    for e in A_cap:\n        obj_coefs[pi_j[e]] = u_joint[e]\n    for t in AC_cap:\n        obj_coefs[pi_s[t]] = u_single[t]\n    for nk, val in b.items():\n        if val != 0:\n            obj_coefs[rho[nk]] = val\n    objective = {\"sense\": \"max\", \"coefficients\": obj_coefs, \"constant\": 0}\n\n    constraints = []\n    for (i, j, k) in AC:\n        coefs = {rho[(j, k)]: 1, rho[(i, k)]: -1}\n        if (i, j, k) in pi_s:\n            coefs[pi_s[(i, j, k)]] = 1\n        if (i, j) in pi_j:\n            coefs[pi_j[(i, j)]] = 1\n        if att[(i, j)] != 0:\n            coefs[x[(i, j)]] = -surcharge * att[(i, j)]\n        constraints.append({\"name\": f\"dual_arc[{i},{j},{k}]\", \"coefficients\": coefs, \"sense\": \"<=\", \"rhs\": cost[(i, j, k)]})\n\n    for (n, k), val in b.items():\n        if val < 0:\n            constraints.append({\"name\": f\"unsat_supply[{n},{k}]\", \"coefficients\": {rho[(n, k)]: -1}, \"sense\": \"<=\", \"rhs\": M})\n        elif val > 0:\n            constraints.append({\"name\": f\"unsat_demand[{n},{k}]\", \"coefficients\": {rho[(n, k)]: 1}, \"sense\": \"<=\", \"rhs\": M})\n\n    constraints.append({\"name\": \"attack_budget\", \"coefficients\": {x[e]: 1 for e in A}, \"sense\": \"<=\", \"rhs\": budget})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An adversary wants to disrupt a directed multicommodity transportation network in which an operator routes several commodities simultaneously at minimum total cost. Each directed arc has a shared joint flow capacity across all commodities (negative if uncapacitated) and a binary flag indicating whether the arc can be attacked. Allowed arc–commodity pairs specify a commodity-specific unit shipping cost and an optional individual arc–commodity capacity (negative if uncapacitated); a commodity cannot traverse an arc unless that arc–commodity pair is listed. Nonzero signed commodity imbalances at nodes specify net supply (negative) or net demand (positive), with unlisted node–commodity pairs having zero imbalance.\n\nThe adversary may attack at most a given budget of arcs; attacking an arc affects every commodity using that arc. After observing the attacks, the operator chooses nonnegative commodity flows on allowed arc–commodity pairs, nonnegative unsatisfied supply at supply node–commodity pairs, and nonnegative unsatisfied demand at demand node–commodity pairs to satisfy per-commodity flow balance at every node (total inflow minus total outflow equals signed imbalance plus unsatisfied supply minus unsatisfied demand) while respecting all nonnegative individual and joint arc capacities. Let M equal the number of network nodes multiplied by the maximum unit shipping cost across all allowed arc–commodity pairs. Each unit of unsatisfied supply or demand incurs a penalty of M, and each unit of any commodity routed across an attacked attackable arc incurs an additional surcharge of 2M + 1.\n\nFormulate the bilevel multicommodity interdiction problem as a single maximization mixed-integer linear program by taking the linear programming dual of the operator's inner multicommodity minimum-cost flow problem (free node–commodity potentials and nonpositive dual prices on capacitated joint arcs and capacitated arc–commodity pairs) combined with binary arc-attack decisions.\n\nAvailable input files (paths relative to working directory):\n- data/nodes.csv — one row per network node. Columns: node.\n- data/node_commodities.csv — nonzero node–commodity imbalances. Columns: node, commodity, supply_demand (negative for net supply, positive for net demand).\n- data/arcs.csv — one row per directed arc. Columns: start_node, end_node, capacity (shared joint capacity across commodities, or negative if uncapacitated), attackable (1 if attackable, 0 otherwise).\n- data/arc_commodities.csv — allowed arc–commodity routing triples. Columns: start_node, end_node, commodity, cost (unit shipping cost), capacity (individual commodity capacity, or negative if uncapacitated).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains attack_budget (maximum number of attacked arcs).\n",
+ "mathematical_model": "Sets\n- N: network nodes (data/nodes.csv: node)\n- K: commodities appearing in data/node_commodities.csv (commodity)\n- NC ⊆ N × K: node–commodity pairs with nonzero imbalance (data/node_commodities.csv: node, commodity), partitioned into NC_S = {(n,k) ∈ NC : b_nk < 0} and NC_D = {(n,k) ∈ NC : b_nk > 0}\n- A ⊆ N × N: directed arcs (data/arcs.csv: start_node, end_node), with jointly capacitated subset A_J = {(i,j) ∈ A : u_ij ≥ 0}\n- AC ⊆ A × K: allowed arc–commodity triples (data/arc_commodities.csv: start_node, end_node, commodity), with individually capacitated subset AC_S = {(i,j,k) ∈ AC : u_ijk ≥ 0}\n\nParameters\n- b_nk: signed imbalance of commodity k at node n (data/node_commodities.csv: supply_demand)\n- u_ij: joint flow capacity on arc (i,j) when u_ij ≥ 0 (data/arcs.csv: capacity)\n- a_ij ∈ {0,1}: 1 if arc (i,j) is attackable (data/arcs.csv: attackable)\n- c_ijk: unit shipping cost of commodity k on arc (i,j) (data/arc_commodities.csv: cost)\n- u_ijk: individual capacity of commodity k on arc (i,j) when u_ijk ≥ 0 (data/arc_commodities.csv: capacity)\n- B: maximum number of attacked arcs (data/parameters.csv: attack_budget)\n- M = |N| · max_{(i,j,k)∈AC} c_ijk: derived unit penalty on unsatisfied supply or demand; interdiction surcharge is 2M + 1\n\nVariables\n- ρ_nk ∈ ℝ, continuous (free): dual potential for flow balance of commodity k at node n, ∀ n ∈ N, k ∈ K\n- π^J_ij ≤ 0, continuous: dual price of joint capacity on arc (i,j), ∀ (i,j) ∈ A_J\n- π^S_ijk ≤ 0, continuous: dual price of individual capacity for (i,j,k), ∀ (i,j,k) ∈ AC_S\n- x_ij ∈ {0,1}, binary: 1 if arc (i,j) is interdicted, ∀ (i,j) ∈ A\n\nObjective\n- max Σ_{(i,j)∈A_J} u_ij · π^J_ij + Σ_{(i,j,k)∈AC_S} u_ijk · π^S_ijk + Σ_{(n,k)∈NC} b_nk · ρ_nk\n\nConstraints\n- Dual arc–commodity feasibility: ρ_jk − ρ_ik + π^S_ijk · 𝕀[(i,j,k)∈AC_S] + π^J_ij · 𝕀[(i,j)∈A_J] − (2M + 1) · a_ij · x_ij ≤ c_ijk, ∀ (i,j,k) ∈ AC\n- Unsatisfied supply dual bound: −ρ_nk ≤ M, ∀ (n,k) ∈ NC_S\n- Unsatisfied demand dual bound: ρ_nk ≤ M, ∀ (n,k) ∈ NC_D\n- Interdiction budget: Σ_{(i,j)∈A} x_ij ≤ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 24,
+    "num_constraints": 19,
+    "num_integer": 7
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 9600.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 9600.0,
+    "original": 9600.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 731,
+    "model": 914,
+    "code": 1492,
+    "total": 3137
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arc_commodities.csv": "004b49f46853bf362c03a67c356965641635bd44df40c8c67bb630a0c0fbb92b",
+   "data/arcs.csv": "9c4badf17f1149d54871559db7f9b30f16afd64353a0f584ebec123b392c7a49",
+   "data/node_commodities.csv": "abb851b4cffad58b5b62d968687aee708dcf521b27566b975350d807ebc3f3b0",
+   "data/nodes.csv": "99992d4215fe044c5076cdafce0771a9563c7afa62e97e8190d45734247e2ff5",
+   "data/parameters.csv": "577c2a8366e15163982ed2e05bb0061ea1f78299fadfd2af9b9e5fd513e24b13"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

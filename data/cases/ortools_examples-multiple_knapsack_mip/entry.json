@@ -1,0 +1,89 @@
+{
+ "case_id": "ortools_examples-multiple_knapsack_mip",
+ "source_dataset": "ortools_examples",
+ "source_id": "ortools/linear_solver/samples/multiple_knapsack_mip.py",
+ "source_url": "https://github.com/google/or-tools/blob/9c35065ebccecaebfa80bacc171439dbcb7f68e5/ortools/linear_solver/samples/multiple_knapsack_mip.py",
+ "source_revision": "9c35065ebccecaebfa80bacc171439dbcb7f68e5",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "Google OR-Tools 9.15.6755 pywraplp + SCIP 10.0.0 [LP: SoPlex 8.0.0]",
+  "objective": 395.0,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: indivisible items\nB: capacity-limited bins (knapsacks)",
+  "parameters": "w_i: weight of item i in I\nv_i: profit value of item i in I\nC_b: weight capacity of bin b in B",
+  "variables": "x_{i,b} in {0,1}: binary decision equal to 1 if item i is packed into bin b, for all i in I, b in B",
+  "objective": "maximize total packed item value sum_{i in I} sum_{b in B} v_i x_{i,b}",
+  "constraints": "at most one bin per item: sum_{b in B} x_{i,b} <= 1 for all i in I\nknapsack weight capacity: sum_{i in I} w_i x_{i,b} <= C_b for all b in B"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "multiple knapsack",
+  "0-1 knapsack",
+  "packing",
+  "resource allocation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "f2gap"
+  ],
+  "verdict": "clear",
+  "note": "Canonical 15-item, 5-bin 0-1 multiple knapsack tutorial from Google OR-Tools; no MIPLIB-NL test instance derives from it."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    item_rows = read_csv(\"data/items.csv\")\n    I = [r[\"item\"] for r in item_rows]\n    weight = {r[\"item\"]: float(r[\"weight\"]) for r in item_rows}\n    value = {r[\"item\"]: float(r[\"value\"]) for r in item_rows}\n    bin_rows = read_csv(\"data/bins.csv\")\n    B = [r[\"bin\"] for r in bin_rows]\n    cap = {r[\"bin\"]: float(r[\"capacity\"]) for r in bin_rows}\n\n    x = {(i, b): f\"x[{i},{b}]\" for i in I for b in B}\n    variables = [{\"name\": x[i, b], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for b in B]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[i, b]: value[i] for i in I for b in B}, \"constant\": 0}\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"item_once[{i}]\", \"coefficients\": {x[i, b]: 1 for b in B}, \"sense\": \"<=\", \"rhs\": 1})\n    for b in B:\n        constraints.append({\"name\": f\"bin_cap[{b}]\", \"coefficients\": {x[i, b]: weight[i] for i in I}, \"sense\": \"<=\", \"rhs\": cap[b]})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A planner selects items from a candidate set and packs them into a fixed collection of capacity-limited bins to maximize the total value of packed items. Each item has a given weight and value and may be placed in at most one bin (items cannot be split, and an item may remain unpacked). Each bin has an individual weight capacity, and the total weight of items placed inside any bin cannot exceed that bin's capacity.\n\nDecide which items to pack into each bin so that no item is assigned to more than one bin, every bin respects its weight capacity, and the total value of all packed items is maximized.\n\nAvailable input files:\n- data/items.csv — one row per item with its weight and value. Columns: item, weight, value.\n- data/bins.csv — one row per bin with its weight capacity. Columns: bin, capacity.\n",
+ "mathematical_model": "Sets\n- I: candidate items (data/items.csv: item)\n- B: available bins (data/bins.csv: bin)\n\nParameters\n- w_i: weight of item i ∈ I (data/items.csv: weight)\n- v_i: value of item i ∈ I (data/items.csv: value)\n- C_b: weight capacity of bin b ∈ B (data/bins.csv: capacity)\n\nVariables\n- x_{i,b} ∈ {0, 1}: 1 if item i is packed into bin b, ∀ i ∈ I, b ∈ B\n\nObjective\n- max Σ_{i∈I} Σ_{b∈B} v_i · x_{i,b}\n\nConstraints\n- Single-assignment per item: Σ_{b∈B} x_{i,b} ≤ 1, ∀ i ∈ I\n- Bin weight capacity: Σ_{i∈I} w_i · x_{i,b} ≤ C_b, ∀ b ∈ B\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 75,
+    "num_constraints": 20,
+    "num_integer": 75
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 395.0,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 395.0,
+    "original": 395.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 199,
+    "model": 251,
+    "code": 470,
+    "total": 920
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bins.csv": "903d99d45d8c6711b230ccc0b600db2c1378864048317ee320210f3fedd18c1d",
+   "data/items.csv": "a691201c5b059d4a0071629fca815cda4331452b870333bfe31a7912b75fd529"
+  }
+ }
+}

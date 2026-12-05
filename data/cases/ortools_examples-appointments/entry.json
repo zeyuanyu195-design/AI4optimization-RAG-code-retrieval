@@ -1,0 +1,88 @@
+{
+ "case_id": "ortools_examples-appointments",
+ "source_dataset": "ortools_examples",
+ "source_id": "examples/python/appointments.py",
+ "source_url": "https://github.com/google/or-tools/blob/9c35065ebccecaebfa80bacc171439dbcb7f68e5/examples/python/appointments.py",
+ "source_revision": "9c35065ebccecaebfa80bacc171439dbcb7f68e5",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "Google OR-Tools 9.15.6755 (CP-SAT pattern enumeration + pywraplp SCIP 10.0.0 MIP in aggregate_item_collections_optimally). Feasible single-worker bounded knapsack day patterns are enumerated combinatorially in build_model.",
+  "objective": 347.20000000000005,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "T: installation appointment types\nJ: enumerated feasible single-worker daily schedule patterns satisfying [L_min, L_max] total service-plus-commute duration",
+  "parameters": "tau_t: service duration in minutes for appointment type t in T\nr_t: target share fraction (ideal_ratio_pct / 100) of appointment type t in T\nc_comm: per-appointment commute time in minutes\nL_min, L_max: minimum and maximum acceptable daily worker load in minutes\nW: total number of installer workers to assign\na_{j,t}: multiplicity of appointment type t in feasible daily pattern j in J\nU: upper bound W * max_{j in J} sum_{t in T} a_{j,t} on total appointments",
+  "variables": "s_j in {0,...,W} integer: number of workers assigned daily schedule pattern j for all j in J\ny_t in {0,...,U} integer: aggregated count of scheduled appointments of type t for all t in T\nz in {0,...,U} integer: grand total count of scheduled appointments across all types\nd_t in [0,U] continuous: L1 deviation |y_t - r_t z| of type t count from its ideal share for all t in T",
+  "objective": "maximize total scheduled appointments minus L1 mix deviations z - sum_{t in T} d_t",
+  "constraints": "type count aggregation: sum_{j in J} a_{j,t} s_j - y_t = 0 for all t in T\ntotal appointment summation: sum_{t in T} y_t - z = 0\nfull workforce schedule selection: sum_{j in J} s_j = W\nlinearized absolute mix deviations: d_t >= y_t - r_t z and d_t >= r_t z - y_t for all t in T"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "appointment scheduling",
+  "pattern selection",
+  "workforce scheduling",
+  "L1 mix deviation",
+  "knapsack patterns",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Google OR-Tools installer appointment template aggregation example; no MIPLIB-NL test instance derives from it."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    type_rows = read_csv(\"data/appointment_types.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    l_min, l_max = int(params[\"load_min\"]), int(params[\"load_max\"])\n    commute, n_workers = int(params[\"commute_time\"]), int(params[\"num_workers\"])\n    T = [r[\"type\"] for r in type_rows]\n    ratios = {r[\"type\"]: float(r[\"ideal_ratio_pct\"]) / 100.0 for r in type_rows}\n    eff = [int(float(r[\"duration_minutes\"])) + commute for r in type_rows]\n\n    partials = [((), 0)]\n    for sz in eff:\n        partials = [(c + (k,), ld + k * sz) for c, ld in partials for k in range(l_max // sz + 1) if ld + k * sz <= l_max]\n    patterns = [c for c, ld in partials if ld >= l_min]\n    J = list(range(len(patterns)))\n    ub = max([sum(c) for c in patterns] + [0]) * n_workers\n\n    s = {j: f\"s[{j}]\" for j in J}\n    y = {t: f\"y[{t}]\" for t in T}\n    z = \"num_all_items\"\n    d = {t: f\"dev[{t}]\" for t in T}\n\n    variables = (\n        [{\"name\": s[j], \"type\": \"integer\", \"lb\": 0, \"ub\": n_workers} for j in J]\n        + [{\"name\": y[t], \"type\": \"integer\", \"lb\": 0, \"ub\": ub} for t in T]\n        + [{\"name\": z, \"type\": \"integer\", \"lb\": 0, \"ub\": ub}]\n        + [{\"name\": d[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": ub} for t in T]\n    )\n    obj_co = {z: 1.0}\n    for t in T:\n        obj_co[d[t]] = -1.0\n    objective = {\"sense\": \"max\", \"coefficients\": obj_co, \"constant\": 0}\n\n    constraints = []\n    for idx, t in enumerate(T):\n        co = {s[j]: patterns[j][idx] for j in J if patterns[j][idx] != 0}\n        co[y[t]] = -1\n        constraints.append({\"name\": f\"type_total[{t}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0})\n\n    co_all = {y[t]: 1 for t in T}\n    co_all[z] = -1\n    constraints.append({\"name\": \"all_items_def\", \"coefficients\": co_all, \"sense\": \"=\", \"rhs\": 0})\n    constraints.append({\"name\": \"worker_count\", \"coefficients\": {s[j]: 1 for j in J}, \"sense\": \"=\", \"rhs\": n_workers})\n\n    for t in T:\n        constraints.append({\"name\": f\"dev_pos[{t}]\", \"coefficients\": {d[t]: 1, y[t]: -1, z: ratios[t]}, \"sense\": \">=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"dev_neg[{t}]\", \"coefficients\": {d[t]: 1, y[t]: 1, z: -ratios[t]}, \"sense\": \">=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A field-service dispatcher plans daily installation schedules for a fixed crew of workers across several appointment types. Each appointment type has an on-site service duration (in minutes) and a target percentage share of the overall scheduled appointments. Every appointment also incurs a fixed per-appointment commute time (in minutes), so an appointment of a given type consumes its service duration plus the commute time from a worker's workday.\n\nA single worker's feasible daily schedule is any nonnegative integer combination of appointment counts across the appointment types whose total time (including commute time for every appointment) falls within the inclusive acceptable workday load window from minimum load to maximum load. All distinct feasible single-worker daily schedules are enumerated first, and every worker in the crew must be assigned to one of these feasible daily schedules (allowing multiple workers to follow the same schedule template).\n\nFor each appointment type, an absolute deviation measures the discrepancy between the total scheduled appointments of that type and its ideal share (target percentage divided by 100) of the grand total of scheduled appointments across all types. Determine integer worker counts assigned to each feasible daily schedule to maximize the grand total number of scheduled appointments minus the sum across all appointment types of their absolute count deviations from ideal shares.\n\nAvailable input files:\n- data/appointment_types.csv — one row per installation appointment type. Columns: type, ideal_ratio_pct, duration_minutes.\n- data/parameters.csv — scalar scheduling parameters. Columns: parameter, value (contains load_min, load_max, commute_time, num_workers).\n",
+ "mathematical_model": "Sets\n- T: appointment types (data/appointment_types.csv: type)\n- J: feasible single-worker daily schedule patterns, enumerated as all integer tuples (a_{j,t})_{t∈T} ∈ Z_+^{|T|} satisfying L_min ≤ Σ_{t∈T} (τ_t + c_comm) · a_{j,t} ≤ L_max\n\nParameters\n- τ_t: service duration in minutes of appointment type t ∈ T (data/appointment_types.csv: duration_minutes)\n- r_t = p_t / 100: ideal fraction of total appointments for type t ∈ T, from percentage p_t (data/appointment_types.csv: ideal_ratio_pct)\n- L_min, L_max: minimum and maximum acceptable daily worker load in minutes (data/parameters.csv: load_min, load_max)\n- c_comm: commute time in minutes added to every appointment (data/parameters.csv: commute_time)\n- W: total number of workers to schedule (data/parameters.csv: num_workers)\n- a_{j,t}: count of type-t appointments in feasible daily pattern j ∈ J\n- U = W · max_{j∈J} Σ_{t∈T} a_{j,t}: upper bound on total scheduled appointments\n\nVariables\n- s_j ∈ {0, 1, …, W}, integer: number of workers assigned daily schedule pattern j, ∀ j ∈ J\n- y_t ∈ {0, 1, …, U}, integer: total scheduled appointments of type t across all workers, ∀ t ∈ T\n- z ∈ {0, 1, …, U}, integer: grand total scheduled appointments across all types\n- d_t ∈ [0, U], continuous: absolute deviation |y_t - r_t · z| for appointment type t, ∀ t ∈ T\n\nObjective\n- max z - Σ_{t∈T} d_t\n\nConstraints\n- Type count aggregation: Σ_{j∈J} a_{j,t} · s_j - y_t = 0, ∀ t ∈ T\n- Total appointment count: Σ_{t∈T} y_t - z = 0\n- Full crew assignment: Σ_{j∈J} s_j = W\n- Positive ratio deviation bound: d_t - y_t + r_t · z ≥ 0, ∀ t ∈ T\n- Negative ratio deviation bound: d_t + y_t - r_t · z ≥ 0, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 13,
+    "num_constraints": 11,
+    "num_integer": 10
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 347.20000000000005,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 347.20000000000005,
+    "original": 347.20000000000005,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 393,
+    "model": 652,
+    "code": 1051,
+    "total": 2096
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/appointment_types.csv": "0b88ccd70afd3a680855b1f08947bb5117ce0306e3ae4f44e430a7248de53243",
+   "data/parameters.csv": "ae423d46f407065a225358030d5ad11c25b67d3c45de69447ea9c08ab0bf9a10"
+  }
+ }
+}

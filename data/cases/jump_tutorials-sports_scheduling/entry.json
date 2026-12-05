@@ -1,0 +1,89 @@
+{
+ "case_id": "jump_tutorials-sports_scheduling",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/sports_scheduling.jl (Basic model)",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/sports_scheduling.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MIT (file header: Copyright (c) 2026 Oscar Dowson and contributors; adapted from Eli Towle 2016); JuMP.jl repository MPL-2.0",
+ "original": {
+  "tool": "independent re-implementation of the Basic model in pyomo + appsi_highs (original/run_original.py); tutorial asserts assert_is_solved_and_feasible(model) on this pure feasibility BIP (objective 0.0) and Julia is not installed",
+  "objective": 0.0,
+  "sense": "min",
+  "model_status": "optimal (feasible)",
+  "type": "MILP",
+  "note": "encodes the Basic model (round-robin feasibility BIP, lines 48-145), which is the only model solved to optimality in the tutorial. The follow-up back-to-back away minimization section (lines 156-207) explicitly sets a 30s time limit and asserts termination_status(model) == TIME_LIMIT without proving optimality. For symmetry breaking, the tutorial picks m = rand(M); because all teams in M are symmetric, fixing the first team ('Ill') yields an isomorphic problem"
+ },
+ "five_elements": {
+  "sets": "M: 14 Big Ten conference teams in list order, with first team f fixed for symmetry breaking\nW = {1..T} with T = |M|-1 = 13 season weeks",
+  "parameters": "T = |M|-1 number of weeks\nminimum home games floor(T/2) = 6 and maximum 7\nordered opponent list M \\ {f} for team f",
+  "variables": "x_mnt binary: 1 if team m hosts team n in week t, over all team pairs (m,n) and weeks t",
+  "objective": "feasibility problem (minimize 0) to construct a valid single round-robin home/away schedule",
+  "constraints": "no self-play x_mmt = 0\nat most one game per team per week\ntotal home games per team in [floor(T/2), floor(T/2)+1]\nat most 2 away games in any 3 consecutive weeks\neach distinct pair meets once across the season\nsymmetry-breaking fixed alternating home/away schedule for the first team"
+ },
+ "tags": [
+  "sports scheduling",
+  "round-robin tournament",
+  "timetabling",
+  "symmetry breaking",
+  "feasibility",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "b-ball",
+   "comp07-2idx",
+   "timtab1"
+  ],
+  "verdict": "clear",
+  "note": "14-team Big Ten round-robin sports scheduling feasibility BIP adapted from an Eli Towle (2016) UW-Madison course example; unrelated in origin to MIPLIB-NL b-ball or timetabling families"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    teams = read_csv(\"data/teams.csv\")\n    M = [r[\"team\"] for r in teams]\n    T = len(M) - 1\n    W = list(range(1, T + 1))\n    x = {(m, n, t): f\"x[{m},{n},{t}]\" for m in M for n in M for t in W}\n\n    variables = [{\"name\": x[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in x]\n    objective = {\"sense\": \"min\", \"coefficients\": {}, \"constant\": 0}\n    constraints = []\n    for m in M:\n        for t in W:\n            constraints.append({\"name\": f\"no_self[{m},{t}]\", \"coefficients\": {x[m, m, t]: 1}, \"sense\": \"=\", \"rhs\": 0})\n            c = {}\n            for n in M:\n                c[x[m, n, t]] = c.get(x[m, n, t], 0) + 1\n                c[x[n, m, t]] = c.get(x[n, m, t], 0) + 1\n            constraints.append({\"name\": f\"one_game[{m},{t}]\", \"coefficients\": c, \"sense\": \"<=\", \"rhs\": 1})\n        home = {x[m, n, t]: 1 for n in M for t in W}\n        constraints.append({\"name\": f\"home_min[{m}]\", \"coefficients\": home, \"sense\": \">=\", \"rhs\": T // 2})\n        constraints.append({\"name\": f\"home_max[{m}]\", \"coefficients\": home, \"sense\": \"<=\", \"rhs\": T // 2 + 1})\n        for t in range(1, T - 1):\n            constraints.append({\"name\": f\"away_window[{m},{t}]\", \"coefficients\": {x[n, m, s]: 1 for n in M for s in range(t, t + 3)}, \"sense\": \"<=\", \"rhs\": 2})\n    for m in M:\n        for n in M:\n            if m != n:\n                c = {}\n                for t in W:\n                    c[x[m, n, t]] = 1\n                    c[x[n, m, t]] = 1\n                constraints.append({\"name\": f\"meet_once[{m},{n}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": 1})\n    f = M[0]\n    others = [n for n in M if n != f]\n    for t in W:\n        n = others[t - 1]\n        k = (f, n, t) if t % 2 == 1 else (n, f, t)\n        constraints.append({\"name\": f\"fixed_schedule[{t}]\", \"coefficients\": {x[k]: 1}, \"sense\": \"=\", \"rhs\": 1})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A sports conference needs a single round-robin season schedule for its teams: with an even number of teams, the season has one week fewer than the number of teams, and every pair of distinct teams must meet exactly once, with one of the two teams hosting the game. Each team plays at most one game per week and never plays itself. Every team must host roughly half of its games: the total number of home games of each team across the season must be at least half the number of weeks (rounded down) and at most one more than that. To protect players from long road trips, no team may play more than two away games in any window of three consecutive weeks.\n\nTo remove equivalent relabelings of the schedule, the first team in the team list has a fixed schedule: it plays the remaining teams in the order they appear in the list, one per week, hosting in odd-numbered weeks and playing away in even-numbered weeks.\n\nConstruct any valid home-and-away season schedule satisfying all of these rules (a pure feasibility problem with zero objective cost).\n\nAvailable input files (paths relative to working directory):\n- data/teams.csv — one row per team, in list order. Columns: team (short code), institution.\n",
+ "mathematical_model": "Sets\n- M: teams in list order (data/teams.csv: team); f = first team in M\n- W = {1, …, T} with T = |M| − 1: weeks of the season (derived)\n\nParameters\n- T = |M| − 1: number of weeks (derived)\n- h = ⌊T/2⌋: minimum home games per team (derived)\n- o_1, …, o_T: the teams of M \\ {f} in list order (opponents in the fixed schedule of team f)\n\nVariables\n- x_mnt ∈ {0,1}: 1 if team m hosts team n in week t, ∀ m, n ∈ M, t ∈ W\n\nObjective\n- min 0 (feasibility; equivalently 0 · Σ_{m∈M} Σ_{n∈M} Σ_{t∈W} x_mnt)\n\nConstraints\n- No self-play: x_mmt = 0, ∀ m ∈ M, t ∈ W\n- One game per week: Σ_{n∈M} x_mnt + Σ_{n∈M} x_nmt ≤ 1, ∀ m ∈ M, t ∈ W\n- Home balance: h ≤ Σ_{n∈M} Σ_{t∈W} x_mnt ≤ h + 1, ∀ m ∈ M\n- Away window: Σ_{n∈M} Σ_{s=t}^{t+2} x_nms ≤ 2, ∀ m ∈ M, t = 1, …, T − 2\n- Meet once: Σ_{t∈W} (x_mnt + x_nmt) = 1, ∀ m, n ∈ M, m ≠ n\n- Fixed team schedule: x_{f,o_t,t} = 1 for odd t, x_{o_t,f,t} = 1 for even t, ∀ t ∈ W\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 2548,
+    "num_constraints": 741,
+    "num_integer": 2548
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0,
+    "elapsed_seconds": 0.05,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0,
+    "original": 0.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 277,
+    "model": 451,
+    "code": 829,
+    "total": 1557
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/teams.csv": "69261cbb6326baaa7125983da4077bb94d7dd876d90e100e5f6704781c4705af"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

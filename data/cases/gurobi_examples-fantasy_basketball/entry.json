@@ -1,0 +1,90 @@
+{
+ "case_id": "gurobi_examples-fantasy_basketball",
+ "source_dataset": "gurobi_examples",
+ "source_id": "fantasy_basketball/fantasy_basketball_part1.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/fantasy_basketball",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "Saved Gurobi 10.0.2 log in fantasy_basketball_part1.ipynb -> 171.91892913632245; re-verified in gurobipy 14.0.0 (MIPGap=0) and highspy MPS using the official repository forecast file results_target_advanced.csv merged with target_games.csv -> 171.91892914 (original/gurobi_log.txt, original/run_summary.json). Note: cell 44 of the notebook loops over player_results.Pos (96 rows) rather than unique positions, adding 91 duplicate position constraints removed in presolve; the DSL adds each unique position constraint once (6 constraints total)",
+  "objective": 171.91892914,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: eligible basketball players on the target game slate\nP: distinct court positions (PG, SG, SF, PF, C) with position-specific player subsets I_j subseteq I",
+  "parameters": "p_i: predicted fantasy points for player i in I\ns_i: contest salary of player i in I\nS: total team salary cap",
+  "variables": "y_i binary: 1 if player i is selected into the starting fantasy lineup, for all i in I",
+  "objective": "maximize total predicted lineup fantasy points sum_{i in I} p_i * y_i",
+  "constraints": "sum_{i in I_j} y_i = 1 for all j in P: select exactly one eligible player per court position\nsum_{i in I} s_i * y_i <= S: total selected roster salary within budget cap"
+ },
+ "tags": [
+  "multiple-choice knapsack",
+  "sports analytics",
+  "fantasy lineup selection",
+  "binary",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "b-ball"
+  ],
+  "verdict": "clear",
+  "note": "96-player NBA Christmas 2017 5-position fantasy lineup multiple-choice knapsack MILP; unrelated in origin and data to MIPLIB-NL b-ball"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    salary_cap = par[\"salary_cap\"]\n\n    pred = {r[\"Player\"]: float(r[\"PredictedFantasyPoints\"]) for r in read_csv(\"data/results_target_advanced.csv\")}\n\n    I = []\n    pos_of = {}\n    sal = {}\n    pts = {}\n    positions = []\n    by_pos = {}\n    for r in read_csv(\"data/target_games.csv\"):\n        pl = r[\"Player\"]\n        if pl in pred:\n            I.append(pl)\n            ps = r[\"Pos\"]\n            pos_of[pl] = ps\n            sal[pl] = float(r[\"Salary\"])\n            pts[pl] = pred[pl]\n            if ps not in by_pos:\n                positions.append(ps)\n                by_pos[ps] = []\n            by_pos[ps].append(pl)\n\n    y = {i: f\"y[{i}]\" for i in I}\n    variables = [{\"name\": y[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I]\n    obj = {y[i]: pts[i] for i in I}\n\n    cons = []\n    for j in positions:\n        cons.append({\"name\": f\"pos[{j}]\", \"coefficients\": {y[i]: 1.0 for i in by_pos[j]}, \"sense\": \"=\", \"rhs\": 1.0})\n    cons.append({\"name\": \"salary\", \"coefficients\": {y[i]: sal[i] for i in I}, \"sense\": \"<=\", \"rhs\": salary_cap})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": cons}\n",
+ "description": "A fantasy basketball participant must assemble an optimal lineup of professional basketball players from a single-day slate of scheduled games so as to maximize total predicted fantasy points. Candidate players on the target slate are listed in `target_games.csv` along with each player's designated court position `Pos` and contest `Salary`. Player performance forecasts are provided in `results_target_advanced.csv` under `PredictedFantasyPoints`; retain the players appearing in `target_games.csv` and match each player by exact `Player` name to `results_target_advanced.csv` to obtain their predicted fantasy points.\n\nA valid lineup must select exactly one eligible player for each distinct court position `Pos` present in `target_games.csv`, and the combined `Salary` of all selected players may not exceed the total budget `salary_cap`. Each player on the slate may be either selected once or left off the roster.\n\nDecide which players to select for the lineup to maximize the sum of predicted fantasy points across the chosen roster while respecting position-eligibility and salary-cap constraints.\n\nAvailable input files (paths relative to working directory):\n- data/target_games.csv — eligible players on the target game slate. Columns: Player, Pos, Team, Opp, Salary.\n- data/results_target_advanced.csv — player fantasy-point forecasts. Columns: Player, MainPosition, AlternativePosition, Team, Opp, Salary, PredictedFantasyPoints, Points/Salary Ratio.\n- data/parameters.csv — scalar parameters (parameter, value): salary_cap.\n",
+ "mathematical_model": "Sets\n- I: candidate players in target_games.csv also present in results_target_advanced.csv (matched on Player)\n- P: distinct court positions appearing among i ∈ I (target_games.csv: Pos), with I_j = {i ∈ I : Pos_i = j} for each j ∈ P\n\nParameters\n- p_i: predicted fantasy points of player i ∈ I (results_target_advanced.csv: PredictedFantasyPoints)\n- s_i: contest salary of player i ∈ I (target_games.csv: Salary)\n- S: total lineup salary cap (parameters.csv: salary_cap)\n\nVariables\n- y_i ∈ {0, 1}: 1 if player i is selected for the lineup, ∀ i ∈ I\n\nObjective\n- max Σ_{i∈I} p_i · y_i\n\nConstraints\n- Position requirement: Σ_{i∈I_j} y_i = 1, ∀ j ∈ P\n- Salary cap: Σ_{i∈I} s_i · y_i ≤ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 96,
+    "num_constraints": 6,
+    "num_integer": 96
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 171.91892914,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 171.91892914,
+    "original": 171.91892914,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 417,
+    "model": 275,
+    "code": 524,
+    "total": 1216
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "ed89a07f47fb403fc7962d882b017223b093af84da59149f3571a87abceb1d32",
+   "data/results_target_advanced.csv": "3c0e68182d60f16dd2f0749df6c8ea5d06190a7acf968b2766f09bcc345d411b",
+   "data/target_games.csv": "f8d348ab8bfc8c9eeeea82d497a47a833ba79d21549d4ef41dc2a61c254492df"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

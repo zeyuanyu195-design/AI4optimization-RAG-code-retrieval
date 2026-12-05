@@ -1,0 +1,84 @@
+{
+ "case_id": "gamslib-trnsport",
+ "source_dataset": "gamslib",
+ "source_id": "trnsport (SEQ=1)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_trnsport.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig 1963",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license)",
+  "objective": 153.675,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: canning plants\nJ: markets",
+  "parameters": "a_i: plant capacity in cases\nb_j: market demand in cases\nd_ij: plant-market distance in thousand miles\nf: freight rate per case per thousand miles\nc_ij = f*d_ij/1000 unit shipping cost",
+  "variables": "x_ij >= 0 continuous: cases shipped from plant i to market j",
+  "objective": "minimize total shipping cost sum_ij c_ij x_ij",
+  "constraints": "supply: sum_j x_ij <= a_i for each plant\ndemand: sum_i x_ij >= b_j for each market"
+ },
+ "tags": [
+  "transportation",
+  "network flow",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic transportation LP; no MIPLIB-NL family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    plants = read_csv(\"data/plants.csv\")\n    markets = read_csv(\"data/markets.csv\")\n    dist_rows = read_csv(\"data/distances.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    freight = params[\"freight_per_case_per_thousand_miles\"]\n    I = [r[\"plant\"] for r in plants]\n    J = [r[\"market\"] for r in markets]\n    cap = {r[\"plant\"]: float(r[\"capacity\"]) for r in plants}\n    dem = {r[\"market\"]: float(r[\"demand\"]) for r in markets}\n    cost = {(r[\"plant\"], r[\"market\"]): freight * float(r[\"distance_thousand_miles\"]) / 1000.0 for r in dist_rows}\n    x = {(i, j): f\"x[{i},{j}]\" for i in I for j in J}\n\n    variables = [{\"name\": x[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I for j in J]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[i, j]: cost[(i, j)] for i in I for j in J}, \"constant\": 0}\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"supply[{i}]\", \"coefficients\": {x[i, j]: 1 for j in J}, \"sense\": \"<=\", \"rhs\": cap[i]})\n    for j in J:\n        constraints.append({\"name\": f\"demand[{j}]\", \"coefficients\": {x[i, j]: 1 for i in I}, \"sense\": \">=\", \"rhs\": dem[j]})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A canning company ships cases of canned goods from its canning plants to regional markets. Each plant can ship at most its capacity (in cases), and each market must receive at least its demand (in cases). Shipping cost is proportional to distance: every case shipped costs a fixed freight rate (in dollars per case per thousand miles) multiplied by the plant-to-market distance (in thousands of miles), and the total cost is reported in thousands of dollars. Shipment quantities may be fractional.\n\nDecide how many cases to ship from each plant to each market so that all market demands are met without exceeding any plant capacity, at minimum total transportation cost (in thousands of dollars).\n\nAvailable input files (paths relative to working directory):\n- data/plants.csv — one row per canning plant. Columns: plant, capacity (cases).\n- data/markets.csv — one row per market. Columns: market, demand (cases).\n- data/distances.csv — one row per plant–market pair. Columns: plant, market, distance_thousand_miles.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains freight_per_case_per_thousand_miles.\n",
+ "mathematical_model": "Sets\n- I: canning plants (data/plants.csv: plant)\n- J: markets (data/markets.csv: market)\n\nParameters\n- a_i: capacity of plant i in cases (plants.csv: capacity)\n- b_j: demand of market j in cases (markets.csv: demand)\n- d_ij: distance from plant i to market j in thousand miles (distances.csv)\n- f: freight in dollars per case per thousand miles (parameters.csv)\n- c_ij = f · d_ij / 1000: cost in thousand dollars per case shipped\n\nVariables\n- x_ij ≥ 0, continuous: cases shipped from plant i to market j, ∀ i ∈ I, j ∈ J\n\nObjective\n- min Σ_{i∈I} Σ_{j∈J} c_ij · x_ij\n\nConstraints\n- Supply: Σ_{j∈J} x_ij ≤ a_i, ∀ i ∈ I\n- Demand: Σ_{i∈I} x_ij ≥ b_j, ∀ j ∈ J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6,
+    "num_constraints": 5,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 153.675,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 153.675,
+    "original": 153.675,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 293,
+    "model": 257,
+    "code": 565,
+    "total": 1115
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/distances.csv": "ebc820dfc84539a1aceeba352a26da8cf3133b47e589304fb91c049f5e8e0e87",
+   "data/markets.csv": "daee349e1d412a627a04c53c861e22aac11e45efda85c9eeb433720be3a53ec8",
+   "data/parameters.csv": "df58fa69ca8b47c40cba1d5a8fe3721b20a79e0fd400add9b127b494c0322d55",
+   "data/plants.csv": "3b8c506b4c2ebfb05af8540b06e386b498b695e39b5832778031c440f253855a"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

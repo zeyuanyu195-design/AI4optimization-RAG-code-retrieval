@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-Regret",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/Regret/Regret.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/Regret/Regret.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS 54.7.0 (demo license); primary expected-regret minimization LP model MinRegret evaluated at the midpoint step k=10 of the 21-point return frontier (MU_TARGET = MIN_MU + 10 * MU_STEP, Budget=100, TargetIndex=1.01; companion MaxReturn re-solves the inverse frontier using MinRegret's optimal value).",
+  "objective": 0.4236898517854832,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: 14 regional equity market indices\nL: 154 equally likely historical return scenarios",
+  "parameters": "r_{i,l}: periodic net return of asset i in scenario l, defining gross value factor P_{i,l} = 1 + r_{i,l}\npr_l = 1/|L|: uniform probability of scenario l\nEP_i = sum_{l in L} pr_l * P_{i,l}: expected gross value factor of asset i\nT_l: target benchmark gross return factor in scenario l\nB: nominal investment budget\nmu_target = min_i EP_i + k_step * (max_i EP_i - min_i EP_i) / N_step: target portfolio gross return factor on the frontier grid",
+  "variables": "x_i >= 0 continuous: long-only monetary holding in asset i for all i in I\nRegrets_l >= 0 continuous: downside shortfall below target benchmark value in scenario l for all l in L",
+  "objective": "minimize expected portfolio regret sum_{l in L} pr_l * Regrets_l",
+  "constraints": "BudgetCon: sum_{i in I} x_i = B allocates the full monetary budget\nReturnCon: sum_{i in I} EP_i * x_i >= mu_target * B enforces the target expected final portfolio value\nRegretCon_l: Regrets_l + sum_{i in I} P_{i,l} * x_i >= T_l * B lower-bounds scenario shortfall below benchmark for all l in L"
+ },
+ "tags": [
+  "portfolio optimization",
+  "expected regret minimization",
+  "downside risk",
+  "benchmark tracking",
+  "efficient frontier",
+  "financial optimization",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) Section 5.4 expected-regret portfolio frontier LP on 14 MSCI indices and 154 scenarios; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    assets = [r[\"asset\"] for r in read_csv(\"data/assets.csv\")]\n    scen_rows = read_csv(\"data/scenarios.csv\")\n    scenarios = [r[\"scenario\"] for r in scen_rows]\n    target = {r[\"scenario\"]: float(r[\"target_index\"]) for r in scen_rows}\n    ret = {(r[\"asset\"], r[\"scenario\"]): float(r[\"asset_return\"]) for r in read_csv(\"data/asset_returns.csv\")}\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    budget = par[\"budget\"]\n    n_steps = par[\"num_frontier_steps\"]\n    k_step = par[\"frontier_step\"]\n    pr = 1.0 / len(scenarios)\n\n    P = {(i, l): 1.0 + ret[i, l] for i in assets for l in scenarios}\n    EP = {i: sum(pr * P[i, l] for l in scenarios) for i in assets}\n    min_mu = min(EP[i] for i in assets)\n    max_mu = max(EP[i] for i in assets)\n    mu_target = min_mu + k_step * ((max_mu - min_mu) / n_steps)\n\n    x = {i: f\"x[{i}]\" for i in assets}\n    reg = {l: f\"Regrets[{l}]\" for l in scenarios}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for i in assets]\n    variables.extend([{\"name\": reg[l], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for l in scenarios])\n\n    obj = {reg[l]: pr for l in scenarios}\n    constraints = [\n        {\"name\": \"BudgetCon\", \"coefficients\": {x[i]: 1.0 for i in assets}, \"sense\": \"=\", \"rhs\": budget},\n        {\"name\": \"ReturnCon\", \"coefficients\": {x[i]: EP[i] for i in assets}, \"sense\": \">=\", \"rhs\": mu_target * budget},\n    ]\n    for l in scenarios:\n        co = {x[i]: P[i, l] for i in assets}\n        co[reg[l]] = 1.0\n        constraints.append({\"name\": f\"RegretCon[{l}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": target[l] * budget})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An investment manager allocates a nominal monetary budget across a universe of regional equity market indices without short selling over a discrete set of equally likely historical scenarios in order to minimize expected benchmark shortfall (regret) subject to a target expected portfolio value.\n\nEach asset has a known periodic net return in each scenario, so one monetary unit invested in an asset yields a final gross value factor of one plus its scenario return. Every scenario occurs with uniform probability equal to the reciprocal of the scenario count. Using these uniform probabilities, each asset's expected gross value factor is the probability-weighted average of its scenario gross value factors across all scenarios.\n\nAcross the investable asset universe, the minimum and maximum single-asset expected gross value factors define an efficient-frontier grid partitioned into a specified number of equal return steps; the required portfolio gross return factor is set to the minimum single-asset expected factor plus a designated step index times the step size. Total monetary holdings across all assets must equal the nominal budget, and the expected final portfolio value must be at least the required portfolio gross return factor multiplied by the budget.\n\nEach scenario also specifies a benchmark gross return factor. In every scenario, portfolio regret is nonnegative and must be at least the scenario benchmark target value (the scenario benchmark factor multiplied by the budget) minus the realized portfolio final value in that scenario. Determine the nonnegative monetary asset holdings and scenario regret values that minimize probability-weighted expected regret.\n\nAvailable input files:\n- data/assets.csv — investable equity market indices. Columns: asset.\n- data/scenarios.csv — historical return scenarios and scenario benchmark gross return factors. Columns: scenario, target_index.\n- data/asset_returns.csv — periodic net return of each asset in each scenario. Columns: asset, scenario, asset_return.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (budget, num_frontier_steps, frontier_step).\n",
+ "mathematical_model": "Sets\n- I: investable equity market indices (data/assets.csv: asset)\n- L: historical return scenarios (data/scenarios.csv: scenario)\n\nParameters\n- r_{i,l}: periodic net return of asset i in scenario l (data/asset_returns.csv: asset_return)\n- P_{i,l} = 1 + r_{i,l}: gross value factor of asset i in scenario l, ∀ i ∈ I, l ∈ L\n- pr_l = 1 / |L|: uniform scenario probability, ∀ l ∈ L\n- EP_i = Σ_{l∈L} pr_l · P_{i,l}: expected gross value factor of asset i, ∀ i ∈ I\n- T_l: target benchmark gross return factor in scenario l (data/scenarios.csv: target_index)\n- B: nominal investment budget (data/parameters.csv: budget)\n- N_step, k_step: number of frontier intervals and selected frontier step index (data/parameters.csv: num_frontier_steps, frontier_step)\n- μ_min = min_{i∈I} EP_i, μ_max = max_{i∈I} EP_i, μ_target = μ_min + k_step · (μ_max − μ_min) / N_step\n\nVariables\n- x_i ≥ 0, continuous: monetary holding invested in asset i, ∀ i ∈ I\n- Regrets_l ≥ 0, continuous: downside shortfall below the benchmark target value in scenario l, ∀ l ∈ L\n\nObjective\n- min Σ_{l∈L} pr_l · Regrets_l\n\nConstraints\n- Budget allocation (BudgetCon): Σ_{i∈I} x_i = B\n- Expected return floor (ReturnCon): Σ_{i∈I} EP_i · x_i ≥ μ_target · B\n- Scenario regret bound (RegretCon): Regrets_l + Σ_{i∈I} P_{i,l} · x_i ≥ T_l · B, ∀ l ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 168,
+    "num_constraints": 156,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.4236898517854484,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.4236898517854484,
+    "original": 0.4236898517854832,
+    "abs_diff": 3.480549182199866e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 465,
+    "model": 519,
+    "code": 749,
+    "total": 1733
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/asset_returns.csv": "1f4af991fbb2d7e4811ef81a82d94e7fccfb48d9402b9a8598b0c76e130cd465",
+   "data/assets.csv": "513c0ac90a0b488c58e5c0f8c61280c361485a70d12de0c5bb5bbdddf67d37d1",
+   "data/parameters.csv": "3638c85456a5ffe50f786742aba49c26798a7f03e91d926a443711a3e5172879",
+   "data/scenarios.csv": "f5691c4c790051b3951ed9ef07f1bd882ed69992808527cdf26e5ab5538efb20"
+  }
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "case_id": "jump_tutorials-network_flows",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/network_flows.jl (max_flow model)",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/network_flows.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MIT (file header: Copyright (c) 2019 Arpit Bhatia and contributors); JuMP.jl repository MPL-2.0",
+ "original": {
+  "tool": "independent re-implementation of the max_flow model in pyomo + appsi_highs (original/run_original.py); the tutorial asserts assert_is_solved_and_feasible(max_flow) without a numeric @test and Julia is not installed",
+  "objective": 6.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "LP",
+  "note": "the tutorial illustrates three standalone network models; the final and largest model max_flow (8-node maximum flow LP, lines 149-171, 64 variables and 70 constraints) is encoded, while the two smaller introductory examples (5-node shortest path, cost 55; 4x4 assignment, benefit 20) are omitted per converter rules"
+ },
+ "five_elements": {
+  "sets": "V: directed network nodes including source node s and sink node t",
+  "parameters": "c_ij: maximum flow capacity on ordered node pair (i, j) (0 when absent)\ns: designated source node\nt: designated sink node",
+  "variables": "f_ij >= 0 continuous: flow sent along directed pair (i, j), for all i in V, j in V",
+  "objective": "maximize total flow leaving the source node sum_{j in V} f_sj",
+  "constraints": "arc capacity: f_ij <= c_ij for all i in V, j in V\nintermediate flow conservation: sum_{j in V} f_ij - sum_{j in V} f_ji = 0 for all i in V \\ {s, t}"
+ },
+ "tags": [
+  "maximum flow",
+  "network flow",
+  "flow conservation",
+  "capacitated network",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic 8-node textbook maximum-flow LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cap_rows = read_csv(\"data/capacities.csv\")\n    params = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    s = params[\"source_node\"]\n    t = params[\"sink_node\"]\n\n    V = sorted(set([int(r[\"from_node\"]) for r in cap_rows] + [int(r[\"to_node\"]) for r in cap_rows]))\n    cap = {(int(r[\"from_node\"]), int(r[\"to_node\"])): float(r[\"capacity\"]) for r in cap_rows}\n    f = {(i, j): f\"f[{i},{j}]\" for i in V for j in V}\n\n    variables = [{\"name\": f[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in V for j in V]\n    objective = {\"sense\": \"max\", \"coefficients\": {f[s, j]: 1 for j in V}, \"constant\": 0}\n    constraints = []\n    for i in V:\n        for j in V:\n            constraints.append({\"name\": f\"cap[{i},{j}]\", \"coefficients\": {f[i, j]: 1}, \"sense\": \"<=\", \"rhs\": cap[(i, j)]})\n    for i in V:\n        if i != s and i != t:\n            coef = {}\n            for j in V:\n                if j != i:\n                    coef[f[i, j]] = 1\n                    coef[f[j, i]] = -1\n            constraints.append({\"name\": f\"balance[{i}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A directed flow network connects a designated source node to a designated sink node through a set of intermediate nodes. Every ordered pair of nodes has a nonnegative arc capacity (zero when no usable arc exists from the first node to the second), and flow along each ordered pair is continuous and nonnegative.\n\nFlow cannot exceed the capacity of any ordered node pair. At every intermediate node (every node other than the source node and the sink node), flow conservation holds: total outgoing flow leaving the node must equal total incoming flow entering the node.\n\nDetermine the nonnegative flow on every ordered pair of nodes so as to maximize the total flow leaving the source node toward the sink node while respecting all arc capacities and intermediate flow-conservation balances.\n\nAvailable input files (paths relative to working directory):\n- data/capacities.csv — one row per ordered pair of nodes in the directed network. Columns: from_node, to_node, capacity (maximum permissible flow; 0 indicates no capacity on that directed pair).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains source_node and sink_node.\n",
+ "mathematical_model": "Sets\n- V: network nodes (unique node IDs in data/capacities.csv: from_node, to_node)\n\nParameters\n- c_{i,j}: flow capacity on ordered pair (i, j) (data/capacities.csv: capacity)\n- s: source node (data/parameters.csv: source_node)\n- t: sink node (data/parameters.csv: sink_node)\n\nVariables\n- f_{i,j} ≥ 0, continuous: flow sent from node i to node j, ∀ i ∈ V, j ∈ V\n\nObjective\n- max Σ_{j∈V} f_{s,j}\n\nConstraints\n- Arc capacity: f_{i,j} ≤ c_{i,j}, ∀ i ∈ V, j ∈ V\n- Flow conservation: Σ_{j∈V} f_{i,j} − Σ_{j∈V} f_{j,i} = 0, ∀ i ∈ V \\ {s, t}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 64,
+    "num_constraints": 70,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6.0,
+    "original": 6.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 302,
+    "model": 257,
+    "code": 530,
+    "total": 1089
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/capacities.csv": "bba51c97140483c20c236c811b1184fb6c89827d6bdc9e02fbf35ae87934a5b1",
+   "data/parameters.csv": "7505906432a7be565ff9322e82ba580f1cc060683549a31d6f1a9b7c8b4e22e9"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

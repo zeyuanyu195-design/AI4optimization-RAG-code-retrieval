@@ -1,0 +1,89 @@
+{
+ "case_id": "gurobi_examples-economic_planning",
+ "source_dataset": "gurobi_examples",
+ "source_id": "economic_planning/economic_planning.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/economic_planning",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 9 (after Wagner 1957)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run unchanged: second model 'EconomicPlanning' maximizing employment (the preprocessing 3x3 linear Leontief system 'StaticModel' for post-horizon steady-state production static_prod is solved directly via Gauss-Jordan elimination in build_model.py; see original/run_log.txt, original/run_summary.json)",
+  "objective": 1902.2169104530858,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: interdependent industrial sectors (coal, steel, transport)\nH: ordered horizon years split into active planning years T = {1..5} (interior years T_mid = {2..4}) and post-horizon steady-state year 6",
+  "parameters": "s0_i: initial inventory stock of industry i at start of year 1\nK0_i: initial annual productive capacity of industry i\nd_i: constant annual exogenous consumption demand of industry i\nl^P_j, l^C_j: labor required per unit of output and per unit of extra capacity in industry j\na_ij: input of industry i in year t per unit of output of industry j in year t+1\nb_ij: input of industry i in year t per unit of permanent extra capacity of industry j in year t+2\nx_i: static steady-state post-horizon output solving x_i - sum_{j in I} a_ij * x_j = d_i for all i in I",
+  "variables": "production_it >= 0 continuous (fixed to 0 at t = 1): output of industry i available in year t, for all i in I, t in H\nstock_it >= 0 continuous: ending inventory stock of industry i in year t, for all i in I, t in T\nextra_cap_it >= 0 continuous (fixed to 0 for t in {1, 2, 6}): permanent capacity expansion in industry i effective in year t, for all i in I, t in H",
+  "objective": "maximize total active-horizon labor employment sum_{t in T} sum_{j in I} (l^P_j * production_jt + l^C_j * extra_cap_jt)",
+  "constraints": "sum_{j in I} a_ij * production_{j,2} + sum_{j in I} b_ij * extra_cap_{j,3} + stock_{i,1} = s0_i - d_i for all i in I: year-1 stock allocation\nproduction_it + stock_{i,t-1} = sum_{j in I} a_ij * production_{j,t+1} + sum_{j in I} b_ij * extra_cap_{j,t+2} + d_i + stock_it for all i in I, t in T_mid: intermediate-year Leontief balance\nproduction_{i,5} + stock_{i,4} = sum_{j in I} a_ij * production_{j,6} + d_i + stock_{i,5} for all i in I: final-active-year Leontief balance\nproduction_{j,6} >= x_j for all j in I: post-horizon steady-state output floor\nproduction_jt - sum_{tau <= t} extra_cap_{j,tau} <= K0_j for all j in I, t in T: annual productive capacity limit"
+ },
+ "tags": [
+  "macroeconomic planning",
+  "dynamic Leontief model",
+  "input-output",
+  "capacity expansion",
+  "multi-period",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic Williams 3-sector 5-year dynamic Leontief LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    ind_rows = read_csv(\"data/industries.csv\")\n    io_rows = read_csv(\"data/io_coefficients.csv\")\n    yr_rows = read_csv(\"data/years.csv\")\n\n    I = [r[\"industry\"] for r in ind_rows]\n    stock0 = {r[\"industry\"]: float(r[\"initial_stock\"]) for r in ind_rows}\n    cap0 = {r[\"industry\"]: float(r[\"initial_capacity\"]) for r in ind_rows}\n    demand = {r[\"industry\"]: float(r[\"annual_demand\"]) for r in ind_rows}\n    labor_p = {r[\"industry\"]: float(r[\"labor_prod\"]) for r in ind_rows}\n    labor_c = {r[\"industry\"]: float(r[\"labor_extra_cap\"]) for r in ind_rows}\n\n    a = {(r[\"input_industry\"], r[\"output_industry\"]): float(r[\"prod_coeff\"]) for r in io_rows}\n    b = {(r[\"input_industry\"], r[\"output_industry\"]): float(r[\"cap_coeff\"]) for r in io_rows}\n\n    H = [int(r[\"year\"]) for r in yr_rows]\n    T = [int(r[\"year\"]) for r in yr_rows if int(r[\"is_active\"]) == 1]\n    t1, t2, t3 = T[0], T[1], T[2]\n    t_last = T[-1]\n    t_post = H[-1]\n    T_mid = T[1:-1]\n\n    n = len(I)\n    mat = [[(1.0 if r == c else 0.0) - a.get((I[r], I[c]), 0.0) for c in range(n)] + [demand[I[r]]] for r in range(n)]\n    for col in range(n):\n        piv = col\n        for r in range(col + 1, n):\n            if abs(mat[r][col]) > abs(mat[piv][col]):\n                piv = r\n        mat[col], mat[piv] = mat[piv], mat[col]\n        pv = mat[col][col]\n        for r in range(n):\n            if r != col:\n                fac = mat[r][col] / pv\n                for c in range(col, n + 1):\n                    mat[r][c] -= fac * mat[col][c]\n    static_prod = {I[r]: mat[r][n] / mat[r][r] for r in range(n)}\n\n    variables = []\n    for i in I:\n        for t in H:\n            variables.append({\n                \"name\": f\"production[{i},{t}]\",\n                \"type\": \"continuous\",\n                \"lb\": 0,\n                \"ub\": 0 if t == t1 else None,\n            })\n        for t in T:\n            variables.append({\"name\": f\"stock[{i},{t}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        for t in H:\n            variables.append({\n                \"name\": f\"extra_cap[{i},{t}]\",\n                \"type\": \"continuous\",\n                \"lb\": 0,\n                \"ub\": 0 if (t < t3 or t == t_post) else None,\n            })\n\n    obj_coefs = {}\n    for j in I:\n        for t in T:\n            obj_coefs[f\"production[{j},{t}]\"] = labor_p[j]\n            obj_coefs[f\"extra_cap[{j},{t}]\"] = labor_c[j]\n    objective = {\"sense\": \"max\", \"coefficients\": obj_coefs, \"constant\": 0}\n\n    constraints = []\n    for i in I:\n        c1 = {f\"stock[{i},{t1}]\": 1}\n        for j in I:\n            c1[f\"production[{j},{t2}]\"] = a[(i, j)]\n            c1[f\"extra_cap[{j},{t3}]\"] = b[(i, j)]\n        constraints.append({\"name\": f\"balance1[{i}]\", \"coefficients\": c1, \"sense\": \"=\", \"rhs\": stock0[i] - demand[i]})\n\n    for i in I:\n        for t in T_mid:\n            ct = {f\"production[{i},{t}]\": 1, f\"stock[{i},{t - 1}]\": 1, f\"stock[{i},{t}]\": -1}\n            for j in I:\n                ct[f\"production[{j},{t + 1}]\"] = ct.get(f\"production[{j},{t + 1}]\", 0) - a[(i, j)]\n                ct[f\"extra_cap[{j},{t + 2}]\"] = ct.get(f\"extra_cap[{j},{t + 2}]\", 0) - b[(i, j)]\n            constraints.append({\"name\": f\"balance[{i},{t}]\", \"coefficients\": ct, \"sense\": \"=\", \"rhs\": demand[i]})\n\n    for i in I:\n        c5 = {f\"production[{i},{t_last}]\": 1, f\"stock[{i},{t_last - 1}]\": 1, f\"stock[{i},{t_last}]\": -1}\n        for j in I:\n            c5[f\"production[{j},{t_post}]\"] = -a[(i, j)]\n        constraints.append({\"name\": f\"balance_last[{i}]\", \"coefficients\": c5, \"sense\": \"=\", \"rhs\": demand[i]})\n\n    for j in I:\n        constraints.append({\n            \"name\": f\"steady_prod[{j}]\",\n            \"coefficients\": {f\"production[{j},{t_post}]\": 1},\n            \"sense\": \">=\",\n            \"rhs\": static_prod[j],\n        })\n\n    for j in I:\n        for t in T:\n            cc = {f\"production[{j},{t}]\": 1}\n            for tau in T:\n                if tau <= t:\n                    cc[f\"extra_cap[{j},{tau}]\"] = -1\n            constraints.append({\"name\": f\"capacity[{j},{t}]\", \"coefficients\": cc, \"sense\": \"<=\", \"rhs\": cap0[j]})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A national macroeconomic planner coordinates production, inventory stocks, and permanent capacity expansion across interdependent industrial sectors over an ordered sequence of active planning years followed by a post-horizon steady-state year (all quantities measured in millions of dollars).\n\nBecause of production and construction lags, industrial inputs committed in year t yield finished output available in year t + 1, and investment inputs committed in year t create permanent additional annual productive capacity becoming effective at the beginning of year t + 2. Consequently, no newly produced output becomes available in the first active year, and no newly constructed capacity can take effect in the first two active years or in the post-horizon year (those quantities are fixed to zero).\n\nEach industry starts at the beginning of the first active year with a given initial stock and initial annual productive capacity, and must satisfy a constant annual exogenous consumption demand in every active year:\n- In the first active year, each industry's initial stock must cover exogenous demand, production inputs required for the second active year's output across all industries, capacity-expansion inputs required for the third active year's new capacity across all industries, and ending first-year stock.\n- In each intermediate active year (all active years except the first and last), available output in year t plus prior-year ending stock must cover exogenous demand, production inputs for year t + 1 output, capacity-expansion inputs for year t + 2 new capacity, and ending year t stock.\n- In the final active year, available output plus prior-year ending stock must cover exogenous demand, production inputs for post-horizon output, and ending stock (no capacity additions occur beyond the active horizon).\n- Beyond the active horizon, the economy enters a static Leontief steady state in which steady-state output x_i of each industry satisfies x_i − Σ_j prod_coeff_{i,j} · x_j = annual_demand_i; post-horizon output in each industry must be at least x_i.\n- In every active year, each industry's output cannot exceed its initial productive capacity plus cumulative capacity additions effective up to and including that year.\n\nEach unit of output becoming available in an active year and each unit of extra capacity becoming effective in an active year require fixed industry-specific labor inputs. Find a feasible dynamic plan that maximizes total labor employment across all industries over the active planning years.\n\nAvailable input files (paths relative to working directory):\n- data/industries.csv — one row per industry. Columns: industry, initial_stock, initial_capacity, annual_demand, labor_prod (labor per unit of output), labor_extra_cap (labor per unit of added capacity).\n- data/io_coefficients.csv — one row per (input_industry, output_industry) pair. Columns: input_industry, output_industry, prod_coeff (input in year t per unit of output in year t+1), cap_coeff (input in year t per unit of extra capacity effective in year t+2).\n- data/years.csv — ordered model years. Columns: year, is_active (1 for active planning years, 0 for the post-horizon steady-state year).\n",
+ "mathematical_model": "Sets\n- I: industrial sectors (data/industries.csv: industry)\n- H: ordered horizon years (data/years.csv: year), partitioned into active years T = {t ∈ H : is_active = 1} = {t_1, ..., t_K} and post-horizon year t_{K+1} (is_active = 0), with interior active years T_mid = {t_2, ..., t_{K−1}}\n\nParameters\n- s^0_i: initial stock of industry i at the start of t_1 (industries.csv: initial_stock)\n- K^0_i: initial annual productive capacity of industry i (industries.csv: initial_capacity)\n- d_i: annual exogenous consumption demand of industry i (industries.csv: annual_demand)\n- l^P_j: labor requirement per unit of production in industry j (industries.csv: labor_prod)\n- l^C_j: labor requirement per unit of extra capacity in industry j (industries.csv: labor_extra_cap)\n- a_{i,j}: input of industry i in year t per unit of industry j output in year t+1 (io_coefficients.csv: prod_coeff)\n- b_{i,j}: input of industry i in year t per unit of industry j extra capacity in year t+2 (io_coefficients.csv: cap_coeff)\n- x_i: static Leontief steady-state output solving x_i − Σ_{j∈I} a_{i,j} · x_j = d_i, ∀ i ∈ I\n\nVariables\n- production_{i,t} ≥ 0, continuous (with production_{i,t_1} = 0): output of industry i available in year t, ∀ i ∈ I, t ∈ H\n- stock_{i,t} ≥ 0, continuous: ending inventory stock of industry i in year t, ∀ i ∈ I, t ∈ T\n- extra_cap_{i,t} ≥ 0, continuous (with extra_cap_{i,t} = 0 for t ∈ {t_1, t_2, t_{K+1}}): permanent capacity addition in industry i effective at the start of year t, ∀ i ∈ I, t ∈ H\n\nObjective\n- max Σ_{t∈T} Σ_{j∈I} (l^P_j · production_{j,t} + l^C_j · extra_cap_{j,t})\n\nConstraints\n- Initial-year material balance: Σ_{j∈I} a_{i,j} · production_{j,t_2} + Σ_{j∈I} b_{i,j} · extra_cap_{j,t_3} + stock_{i,t_1} = s^0_i − d_i, ∀ i ∈ I\n- Intermediate-year material balance: production_{i,t} + stock_{i,t−1} − Σ_{j∈I} a_{i,j} · production_{j,t+1} − Σ_{j∈I} b_{i,j} · extra_cap_{j,t+2} − stock_{i,t} = d_i, ∀ i ∈ I, t ∈ T_mid\n- Final-active-year material balance: production_{i,t_K} + stock_{i,t_{K−1}} − Σ_{j∈I} a_{i,j} · production_{j,t_{K+1}} − stock_{i,t_K} = d_i, ∀ i ∈ I\n- Steady-state post-horizon production: production_{j,t_{K+1}} ≥ x_j, ∀ j ∈ I\n- Productive capacity: production_{j,t} − Σ_{τ∈T: τ≤t} extra_cap_{j,τ} ≤ K^0_j, ∀ j ∈ I, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 51,
+    "num_constraints": 33,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1902.2169104530863,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1902.2169104530863,
+    "original": 1902.2169104530858,
+    "abs_diff": 4.547473508864641e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 747,
+    "model": 955,
+    "code": 1741,
+    "total": 3443
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/industries.csv": "4caa7d12f304d407507a9ff89c355ee56ca4d56591d8693328d3fc1a783c136f",
+   "data/io_coefficients.csv": "4f90026c04cd1f5d1aa22833b3e5951f2d5ddc34dde5875122e386128c81a48a",
+   "data/years.csv": "8190fbbe188b964b2d43921838535fb6a623d17e2192f27ece1828933887db02"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

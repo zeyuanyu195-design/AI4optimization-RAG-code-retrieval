@@ -1,0 +1,90 @@
+{
+ "case_id": "gamspy_examples-DedicationMip",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/DedicationMip/DedicationMip.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/main/models/DedicationMip/DedicationMip.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license, relative_optimality_gap=0; fourth and complete MILP model DedicationMIPAll combining cashflow dedication, even-lot multiples, and fixed plus variable transaction costs (Consiglio, Nielsen & Zenios 2008, Section 4.3.2)",
+  "objective": 806200.4712491019,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: candidate fixed-income bonds\nT: ordered annual planning periods with 0-based offset tau_t in {0..H} and pre-horizon borrowing subset T_B = {t in T : tau_t < H}",
+  "parameters": "P_i, C_i, M_i: unit bond price, unit annual coupon, and maturity offset in years derived from quoted bond data and initial year y_0\nL_t, r_t: scheduled liability stream and short-term reinvestment rate in year t\ns: borrowing spread over the reinvestment rate\nQ, c_fix, c_var: even-lot face-value size, fixed transaction fee per traded bond, and proportional transaction cost\nF_{t,i}: ex-coupon principal plus coupon cashflow of bond i in year t; Y_bar_i = ceil(sum_t L_t / (P_i * Q)) and X_bar_i = Q * Y_bar_i upper bounds",
+  "variables": "0 <= x_i <= X_bar_i continuous: face value purchased of bond i for all i in I\n0 <= Y_i <= Y_bar_i integer: number of even lots purchased of bond i for all i in I\nZ_i binary: indicator for including bond i in the portfolio for all i in I\nsurplus_t >= 0 continuous: reinvested cash surplus in year t for all t in T; borrow_t >= 0 continuous: short-term borrowing in year t for all t in T_B\nv0, TransCosts, TotalCost free continuous: upfront investment outlay, total transaction costs, and combined total cost",
+  "objective": "minimize combined upfront investment and transaction cost TotalCost",
+  "constraints": "initial cashflow balance (tau_t = 0): v0 + sum_{i in I} (F_{t,i} - P_i) x_i + borrow_t - surplus_t = 0\npost-initial cashflow balance (tau_t > 0): sum_{i in I} F_{t,i} x_i + borrow_t (for tau_t < H) + (1 + r_{t-1}) surplus_{t-1} - surplus_t - (1 + r_{t-1} + s) borrow_{t-1} = L_t for all t in T\neven-lot multiples: x_i - Q * Y_i = 0 for all i in I\nfixed-charge upper bounds: x_i - X_bar_i * Z_i <= 0 for all i in I\ncost accounting: TransCosts = sum_{i in I} (c_fix Z_i + c_var x_i) and TotalCost = v0 + TransCosts"
+ },
+ "tags": [
+  "bond dedication",
+  "asset-liability management",
+  "cash flow matching",
+  "fixed-charge transaction costs",
+  "lot sizing",
+  "finance",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) Danish bond dedication MILP with even-lot and transaction-cost constraints; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    bonds = read_csv(\"data/bonds.csv\")\n    periods = read_csv(\"data/periods.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    now, fpar = par[\"now_year\"], par[\"face_value_par\"]\n    spread, lot = par[\"borrowing_spread\"], par[\"lot_size\"]\n    fc, vc = par[\"fixed_cost\"], par[\"variable_cost\"]\n\n    I = [r[\"bond\"] for r in bonds]\n    T = [r[\"year\"] for r in periods]\n    price = {r[\"bond\"]: float(r[\"price\"]) / fpar for r in bonds}\n    coupon = {r[\"bond\"]: float(r[\"coupon\"]) / fpar for r in bonds}\n    mat = {r[\"bond\"]: int(round(float(r[\"maturity\"]) - now)) for r in bonds}\n    liab = {r[\"year\"]: float(r[\"liability\"]) for r in periods}\n    rf = {r[\"year\"]: float(r[\"reinvestment_rate\"]) for r in periods}\n\n    tau = {t: k for k, t in enumerate(T)}\n    H = len(T) - 1\n    TB = [t for t in T if tau[t] < H]\n    F = {(t, i): (1.0 if tau[t] == mat[i] else 0.0) + (coupon[i] if 0 < tau[t] <= mat[i] else 0.0) for t in T for i in I}\n\n    tot_liab = sum(liab[t] for t in T)\n    yup = {}\n    for i in I:\n        q = tot_liab / price[i] / lot\n        yup[i] = int(q) + (1 if q > int(q) else 0)\n    xup = {i: lot * yup[i] for i in I}\n\n    x = {i: f\"x[{i}]\" for i in I}\n    Y = {i: f\"Y[{i}]\" for i in I}\n    Z = {i: f\"Z[{i}]\" for i in I}\n    sur = {t: f\"surplus[{t}]\" for t in T}\n    bor = {t: f\"borrow[{t}]\" for t in TB}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": xup[i]} for i in I]\n    variables += [{\"name\": Y[i], \"type\": \"integer\", \"lb\": 0, \"ub\": yup[i]} for i in I]\n    variables += [{\"name\": Z[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I]\n    variables += [{\"name\": sur[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables += [{\"name\": bor[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in TB]\n    for nm in (\"v0\", \"TransCosts\", \"TotalCost\"):\n        variables.append({\"name\": nm, \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n\n    constraints = []\n    for k, t in enumerate(T):\n        co = {sur[t]: -1.0}\n        for i in I:\n            val = F[t, i] - (price[i] if k == 0 else 0.0)\n            if val != 0.0:\n                co[x[i]] = val\n        if k == 0:\n            co[\"v0\"] = 1.0\n        if k < H:\n            co[bor[t]] = 1.0\n        if k > 0:\n            tp = T[k - 1]\n            co[sur[tp]] = 1.0 + rf[tp]\n            co[bor[tp]] = -(1.0 + rf[tp] + spread)\n        constraints.append({\"name\": f\"CashFlowCon[{t}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": liab[t] if k > 0 else 0.0})\n\n    for i in I:\n        constraints.append({\"name\": f\"EvenLot[{i}]\", \"coefficients\": {x[i]: 1.0, Y[i]: -lot}, \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"UpBounds[{i}]\", \"coefficients\": {x[i]: 1.0, Z[i]: -xup[i]}, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    tr_co = {\"TransCosts\": 1.0}\n    for i in I:\n        tr_co[Z[i]] = -fc\n        tr_co[x[i]] = -vc\n    constraints.append({\"name\": \"TransDef\", \"coefficients\": tr_co, \"sense\": \"=\", \"rhs\": 0.0})\n    constraints.append({\"name\": \"CostDef\", \"coefficients\": {\"TotalCost\": 1.0, \"v0\": -1.0, \"TransCosts\": -1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {\"TotalCost\": 1.0}, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A fixed-income manager constructs a dedicated bond portfolio at the initial planning year to fund a deterministic stream of annual liabilities over a multi-year horizon under even-lot trading restrictions and fixed plus proportional transaction costs. Each candidate bond has a quoted clean price per par value, an annual coupon per par value, and a calendar maturity year. Dividing quoted price and coupon by the face-value par unit yields the unit price and unit annual coupon per monetary unit of face value, while subtracting the initial year from the maturity year gives the bond's maturity offset in years.\n\nAt time index zero (the initial year), purchasing face value of bonds requires paying their unit prices; in each subsequent year up to a bond's maturity offset, the bond pays its unit annual coupon, plus 1 unit of principal redemption in its exact maturity year (and zero if a bond were to mature at time zero, where only any maturity redemption applies). In every year, cash inflows and outflows must balance:\n- At time zero, upfront cash invested plus any time-zero bond cashflows plus short-term borrowing equals bond purchase outlay plus cash surplus reinvested.\n- In intermediate years (after time zero and before the final horizon year), bond cashflows plus matured surplus from the prior year with interest at the prior year's reinvestment rate plus new short-term borrowing equal the year's liability plus repayment of prior-year borrowing at the prior year's reinvestment rate plus the borrowing spread, plus new surplus reinvested.\n- In the final horizon year, no new borrowing is permitted; bond cashflows plus matured prior surplus equal the final liability plus repayment of prior borrowing with interest and spread, plus terminal surplus.\n\nPurchases of each bond must occur in integer multiples of the specified even-lot size. An upper bound on lots for each bond is given by the ceiling of total horizon liabilities divided by the bond's unit price and lot size, defining a corresponding face-value cap equal to lot size times that lot bound. Including any positive quantity of a bond requires activating its binary inclusion indicator and incurs a fixed transaction fee per traded bond issue plus a variable transaction cost per unit of face value purchased.\n\nDetermine the bond lot purchases, portfolio inclusion indicators, short-term borrowing, and surplus reinvestments that minimize total cost (upfront cash investment plus total fixed and variable transaction costs).\n\nAvailable input files (paths relative to working directory):\n- data/bonds.csv — candidate fixed-income bonds. Columns: bond, price, maturity, coupon.\n- data/periods.csv — ordered annual planning years, scheduled liabilities, and short-term reinvestment rates. Columns: year, liability, reinvestment_rate.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains now_year, face_value_par, borrowing_spread, lot_size, fixed_cost, variable_cost.\n",
+ "mathematical_model": "Sets\n- I: candidate bonds (data/bonds.csv: bond)\n- T: ordered planning years (data/periods.csv: year), with 0-based year offset τ_t ∈ {0, …, H} where H = |T| − 1, and pre-horizon borrowing subset T_B = {t ∈ T : τ_t < H}\n\nParameters\n- y_0: initial calendar year (data/parameters.csv: now_year)\n- Π: par quotation denominator (data/parameters.csv: face_value_par)\n- s: borrowing spread over the reinvestment rate (data/parameters.csv: borrowing_spread)\n- Q: even-lot face-value multiple (data/parameters.csv: lot_size)\n- c_fix, c_var: fixed fee per traded bond and variable cost per unit face value (data/parameters.csv: fixed_cost, variable_cost)\n- P_i = price_i / Π, C_i = coupon_i / Π, M_i = maturity_i − y_0: unit price, unit coupon, and maturity offset in years of bond i (data/bonds.csv: price, coupon, maturity)\n- L_t, r_t: scheduled liability and reinvestment rate in year t (data/periods.csv: liability, reinvestment_rate)\n- F_{t,i} = 𝟙(τ_t = M_i) + C_i · 𝟙(0 < τ_t ≤ M_i): unit ex-coupon cashflow of bond i in year t, ∀ t ∈ T, i ∈ I\n- Ȳ_i = ⌈(Σ_{t∈T} L_t) / (P_i · Q)⌉, X̄_i = Q · Ȳ_i: lot upper bound and face-value upper bound for bond i, ∀ i ∈ I\n\nVariables\n- 0 ≤ x_i ≤ X̄_i, continuous: face value purchased of bond i, ∀ i ∈ I\n- 0 ≤ Y_i ≤ Ȳ_i, integer: number of even lots purchased of bond i, ∀ i ∈ I\n- Z_i ∈ {0, 1}, binary: 1 if bond i is included in the portfolio, ∀ i ∈ I\n- surplus_t ≥ 0, continuous: cash surplus reinvested at year t, ∀ t ∈ T\n- borrow_t ≥ 0, continuous: cash borrowed at year t, ∀ t ∈ T_B\n- v0, TransCosts, TotalCost ∈ ℝ, continuous: upfront cash outlay, total transaction cost, and combined total cost\n\nObjective\n- min TotalCost\n\nConstraints\n- Initial cashflow balance (τ_t = 0): v0 + Σ_{i∈I} (F_{t,i} − P_i) · x_i + borrow_t − surplus_t = 0\n- Intermediate cashflow balance (∀ t ∈ T with 0 < τ_t < H, predecessor t−1): Σ_{i∈I} F_{t,i} · x_i + borrow_t + (1 + r_{t−1}) · surplus_{t−1} − surplus_t − (1 + r_{t−1} + s) · borrow_{t−1} = L_t\n- Horizon cashflow balance (τ_t = H, predecessor t−1): Σ_{i∈I} F_{t,i} · x_i + (1 + r_{t−1}) · surplus_{t−1} − surplus_t − (1 + r_{t−1} + s) · borrow_{t−1} = L_t\n- Even-lot requirement (EvenLot): x_i − Q · Y_i = 0, ∀ i ∈ I\n- Trade activation bound (UpBounds): x_i − X̄_i · Z_i ≤ 0, ∀ i ∈ I\n- Transaction cost definition (TransDef): TransCosts − Σ_{i∈I} (c_fix · Z_i + c_var · x_i) = 0\n- Total cost definition (CostDef): TotalCost − v0 − TransCosts = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 54,
+    "num_constraints": 33,
+    "num_integer": 20
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 806200.4712491019,
+    "elapsed_seconds": 0.23,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 806200.4712491019,
+    "original": 806200.4712491019,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 735,
+    "model": 1046,
+    "code": 1451,
+    "total": 3232
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bonds.csv": "42a7607646970fdfb984cf39b2035f8f546897d122122fb89c0b1ce1c5ff9499",
+   "data/parameters.csv": "868858661aad79b8bf392316af55c4291ea9e5c062e714ee2f19229523292370",
+   "data/periods.csv": "17722eb062a33032ce0f341d25969254d0a23af82d913edd1bef715b3ba70a28"
+  }
+ }
+}

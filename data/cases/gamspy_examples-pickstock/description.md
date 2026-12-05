@@ -1,0 +1,7 @@
+An asset manager constructs a sparse index-tracking portfolio from a universe of constituent stocks observed over an ordered sequence of trading dates. First, a price-averages benchmark index is defined from the full historical price series: each stock's mean price is its arithmetic average closing price across all trading dates in the dataset, each stock's benchmark weight equals its mean price divided by the sum of mean prices across all stocks, and the benchmark index value on any trading date equals the benchmark-weighted sum of stock prices on that date.
+
+Using the first training_days trading dates (in the chronological order they appear in the price table) as the training window, select at most max_stocks stocks and assign each stock a nonnegative continuous portfolio weight. A stock's portfolio weight cannot exceed its binary selection indicator (no unit-sum constraint is imposed on the tracking weights). On every training date, represent the difference between the tracking portfolio value and the benchmark index value via nonnegative positive and negative deviation slacks, and minimize the total L1 tracking error across all training dates.
+
+Available input files:
+- data/prices.csv — daily stock closing prices in chronological date order. Columns: date, symbol, price.
+- data/parameters.csv — scalar parameters. Columns: parameter, value (contains training_days, max_stocks).

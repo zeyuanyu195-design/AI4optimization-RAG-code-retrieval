@@ -1,0 +1,89 @@
+{
+ "case_id": "pyscipopt_examples-lo_wines",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/lo_wines.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/lo_wines.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP)",
+  "objective": 1230.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: pure-grape wine varieties available in stock\nJ: commercial wine blends produced for sale",
+  "parameters": "inv_i: available inventory of pure-grape wine variety i\nprof_j: unit profit per unit of wine blend j produced\nuse_{i,j}: pure-grape wine variety i consumed per unit of wine blend j",
+  "variables": "x_j >= 0 continuous: production volume of wine blend j for all j in J",
+  "objective": "maximize total blending profit sum_{j in J} prof_j * x_j",
+  "constraints": "grape stock limits: sum_{j in J} use_{i,j} * x_j <= inv_i for all i in I"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "blending",
+  "production planning",
+  "resource allocation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod"
+  ],
+  "verdict": "clear",
+  "note": "Classic three-blend, three-grape wine blending LP example by Pedroso & Kubo (2012); unrelated to MIPLIB-NL test instances."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    grapes = read_csv(\"data/grapes.csv\")\n    blends = read_csv(\"data/blends.csv\")\n    usage = read_csv(\"data/grape_usage.csv\")\n    I = [r[\"grape\"] for r in grapes]\n    J = [r[\"blend\"] for r in blends]\n    inv = {r[\"grape\"]: float(r[\"inventory\"]) for r in grapes}\n    prof = {r[\"blend\"]: float(r[\"profit\"]) for r in blends}\n    use = {(r[\"grape\"], r[\"blend\"]): float(r[\"usage\"]) for r in usage}\n    x = {j: f\"x[{j}]\" for j in J}\n\n    variables = [{\"name\": x[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j in J]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[j]: prof[j] for j in J}, \"constant\": 0}\n    constraints = [\n        {\n            \"name\": f\"use[{i}]\",\n            \"coefficients\": {x[j]: use[i, j] for j in J if use[i, j] != 0},\n            \"sense\": \"<=\",\n            \"rhs\": inv[i],\n        }\n        for i in I\n    ]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A winery produces commercial wine blends by mixing stocks of pure single-varietal grape wines. Each pure-grape wine variety is available in a limited stock quantity, and producing one unit of a given wine blend consumes specified amounts of each pure-grape variety according to fixed blending recipes. Each unit of a wine blend sold generates a known unit profit, and production quantities of each blend may be fractional and nonnegative.\n\nDetermine the nonnegative production quantity of each wine blend so that total consumption of every pure-grape wine variety stays within its available inventory while maximizing total profit across all blends.\n\nAvailable input files (paths relative to working directory):\n- data/grapes.csv — one row per pure-grape wine variety. Columns: grape, inventory.\n- data/blends.csv — one row per commercial wine blend. Columns: blend, profit.\n- data/grape_usage.csv — recipe consumption per pure-grape variety and wine blend pair. Columns: grape, blend, usage.\n",
+ "mathematical_model": "Sets\n- I: pure-grape wine varieties (data/grapes.csv: grape)\n- J: commercial wine blends (data/blends.csv: blend)\n\nParameters\n- inv_i: available stock of pure-grape wine i (data/grapes.csv: inventory)\n- prof_j: unit profit from producing wine blend j (data/blends.csv: profit)\n- use_{i,j}: units of pure-grape wine i required per unit of wine blend j (data/grape_usage.csv: usage)\n\nVariables\n- x_j >= 0, continuous: production quantity of wine blend j, for all j in J\n\nObjective\n- max sum_{j in J} prof_j * x_j\n\nConstraints\n- Grape inventory limit: sum_{j in J} use_{i,j} * x_j <= inv_i, for all i in I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 3,
+    "num_constraints": 3,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1230.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1230.0,
+    "original": 1230.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 252,
+    "model": 222,
+    "code": 393,
+    "total": 867
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/blends.csv": "b53120c867507fb07d0b8239f4fe0f56121a995e64c1bde775e9485a4499e282",
+   "data/grape_usage.csv": "d3155cac6ada7e3cebada7ae29bbbd235bff30c11036f07b0c6fde37e05776d4",
+   "data/grapes.csv": "de77a23f80c5b49dd6ec5b1f83aba11ca406633505ffef791da7effa0ed78029"
+  }
+ }
+}

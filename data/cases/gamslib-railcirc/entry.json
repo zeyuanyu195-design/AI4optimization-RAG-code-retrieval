@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-railcirc",
+ "source_dataset": "gamslib",
+ "source_id": "railcirc (SEQ=220)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_railcirc.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Schrijver, Minimum Circulation of Railway Stock, CWI Quarterly 3 (1993) 205-217",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; third (final) solve of model nscirc with both train unit types tu1+tu2, maxcars=15 and the single-type lower-bound tightening removed (f.lo=0). Earlier solves: tu1 only (88) and tu2 only with maxcars=16 (85).",
+  "objective": 80.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "U: two train unit types\nC: first and second class\nE: station-time events of a Dutch intercity timetable (Amsterdam-Rotterdam-Roosendaal-Vlissingen)\narcs = service legs, waiting arcs between consecutive events at a station, and one overnight arc per station",
+  "parameters": "per-leg first/second-class passenger demand\nseats per class, cars and daily cost per unit type\nmaximum cars per train",
+  "variables": "f_ua integer >= 0: number of units of type u on arc a of the daily circulation network",
+  "objective": "minimize the cost of units on the overnight arcs, i.e. the fleet needed to run the timetable",
+  "constraints": "flow conservation per unit type at every station event\nseat capacity per class covers demand on each service leg\ntotal cars per leg <= maximum train length"
+ },
+ "tags": [
+  "railway",
+  "rolling stock circulation",
+  "integer multicommodity flow",
+  "fleet sizing",
+  "network design",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "rail (rail507)",
+   "timtab",
+   "traininstance"
+  ],
+  "verdict": "clear",
+  "note": "rolling-stock circulation flow model; rail507 is crew set covering, timtab is periodic timetabling and traininstance is train timetabling - none is derived from GAMS railcirc"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    trips = read_csv(\"data/trips.csv\")\n    units = read_csv(\"data/train_unit_types.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    U = [r[\"unit_type\"] for r in units]\n    seats = {(r[\"unit_type\"], \"first\"): float(r[\"first_class_seats\"]) for r in units}\n    seats.update({(r[\"unit_type\"], \"second\"): float(r[\"second_class_seats\"]) for r in units})\n    cars = {r[\"unit_type\"]: float(r[\"cars\"]) for r in units}\n    cost = {r[\"unit_type\"]: float(r[\"cost\"]) for r in units}\n    dem = {}\n    events = {}\n    for r in trips:\n        a = (r[\"from_station\"], r[\"departure\"], r[\"to_station\"], r[\"arrival\"])\n        old = dem.get(a, (0.0, 0.0))\n        dem[a] = (old[0] + float(r[\"first_class_demand\"]), old[1] + float(r[\"second_class_demand\"]))\n        events[(a[0], a[1])] = 1\n        events[(a[2], a[3])] = 1\n    service = sorted(dem.keys())\n    station_arcs = []\n    overnight = []\n    for st in sorted(set(e[0] for e in events)):\n        times = sorted(e[1] for e in events if e[0] == st)\n        for k in range(len(times) - 1):\n            station_arcs.append((st, times[k], st, times[k + 1]))\n        overnight.append((st, times[-1], st, times[0]))\n    arcs = service + station_arcs + overnight\n    f = {(u, a): f\"f[{u},{a[0]}.{a[1]}-{a[2]}.{a[3]}]\" for u in U for a in arcs}\n\n    V = [{\"name\": f[u, a], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for u in U for a in arcs]\n    obj = {f[u, a]: cost[u] for u in U for a in overnight}\n    C = []\n    for u in U:\n        for ev in sorted(events):\n            c = {}\n            for a in arcs:\n                if (a[2], a[3]) == ev:\n                    c[f[u, a]] = c.get(f[u, a], 0) + 1\n                if (a[0], a[1]) == ev:\n                    c[f[u, a]] = c.get(f[u, a], 0) - 1\n            C.append({\"name\": f\"flow[{u},{ev[0]}.{ev[1]}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": 0})\n    for a in service:\n        for ci, cl in enumerate([\"first\", \"second\"]):\n            C.append({\"name\": f\"seats_{cl}[{a[0]}.{a[1]}]\", \"coefficients\": {f[u, a]: seats[(u, cl)] for u in U},\n                      \"sense\": \">=\", \"rhs\": dem[a][ci]})\n        C.append({\"name\": f\"maxcars[{a[0]}.{a[1]}]\", \"coefficients\": {f[u, a]: cars[u] for u in U},\n                  \"sense\": \"<=\", \"rhs\": par[\"max_cars_per_trip\"]})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "A railway operator runs an intercity line through several stations with a fixed daily timetable. Each train in the timetable consists of one or more consecutive trip legs; each leg departs a station at a given minute and arrives at the next station at a given minute, and has a forecast demand for first-class and for second-class seats. Trains are formed from self-propelled train units of a few types; each type offers a number of first-class seats and second-class seats, has a number of cars, and has a daily cost per unit owned.\n\nModel the day as a circulation network. Its nodes are the station events (a station at a minute when some leg departs or arrives). Arcs are: (i) the service legs of the timetable; (ii) waiting arcs at each station from each event to the next later event at the same station; and (iii) one overnight arc per station from its last event of the day back to its first event, closing the daily cycle. For each unit type, the number of units on each arc is a nonnegative integer, and at every station event the number of units of each type arriving must equal the number departing. Units of each type flowing on the overnight arcs are the units the operator needs to own.\n\nOn every service leg, the units assigned must together supply at least the first-class demand and at least the second-class demand, and the total number of cars may not exceed the maximum train length allowed. If two trains used exactly the same leg (same stations and minutes), their demands would be added.\n\nDecide the number of units of each type on every arc to minimize the total daily cost of the units needed overnight.\n\nAvailable input files (paths relative to working directory):\n- data/trips.csv — one row per timetable leg. Columns: train, from_station, departure (hhmm), to_station, arrival (hhmm), first_class_demand, second_class_demand (passengers).\n- data/train_unit_types.csv — one row per unit type. Columns: unit_type, first_class_seats, second_class_seats, cars, cost.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains max_cars_per_trip.\n",
+ "mathematical_model": "Sets\n- U: train unit types (data/train_unit_types.csv: unit_type)\n- C = {first, second}: service classes\n- E: station events (s, τ) = endpoints of the legs in data/trips.csv\n- A^S: service arcs, one per distinct leg (from_station, departure) → (to_station, arrival)\n- A^W: waiting arcs (s, τ_k) → (s, τ_{k+1}) between consecutive events of each station s\n- A^O: overnight arcs (s, τ_last) → (s, τ_first), one per station\n- A = A^S ∪ A^W ∪ A^O; δ⁻(v), δ⁺(v): arcs entering / leaving event v\n\nParameters\n- D_ac: demand of class c on service arc a, summed over trains (trips.csv: first_class_demand, second_class_demand)\n- q_uc: seats of class c in a unit of type u (train_unit_types.csv: first_class_seats, second_class_seats)\n- n_u: cars per unit; κ_u: cost per unit (train_unit_types.csv: cars, cost)\n- N^max: maximum cars on a service arc (parameters.csv: max_cars_per_trip)\n\nVariables\n- f_ua ∈ ℤ, f_ua ≥ 0: number of units of type u on arc a, ∀ u ∈ U, a ∈ A\n\nObjective\n- min Σ_{u∈U} Σ_{a∈A^O} κ_u · f_ua\n\nConstraints\n- Circulation: Σ_{a∈δ⁻(v)} f_ua = Σ_{a∈δ⁺(v)} f_ua, ∀ u ∈ U, v ∈ E\n- Seat demand: Σ_{u∈U} q_uc · f_ua ≥ D_ac, ∀ a ∈ A^S, c ∈ C\n- Train length: Σ_{u∈U} n_u · f_ua ≤ N^max, ∀ a ∈ A^S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 594,
+    "num_constraints": 693,
+    "num_integer": 594
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 79.99999999999997,
+    "elapsed_seconds": 4.76,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 79.99999999999997,
+    "original": 80.0,
+    "abs_diff": 2.842170943040401e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 550,
+    "model": 529,
+    "code": 1043,
+    "total": 2122
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "ef179ff2a4b16525e7b021debe246c5ebb0e4b362c157d01cecbc0d614d33431",
+   "data/train_unit_types.csv": "ab1c04f607715fc1d6d0f37e1684216c39cd470ddc2d354203a3666838866523",
+   "data/trips.csv": "8e9c3c61443978717c3344fc22c29105a17dd8651eef12ee1639464c5b6f1dc0"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

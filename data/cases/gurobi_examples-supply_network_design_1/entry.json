@@ -1,0 +1,89 @@
+{
+ "case_id": "gurobi_examples-supply_network_design_1",
+ "source_dataset": "gurobi_examples",
+ "source_id": "supply_network_design/supply_network_design_1.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/supply_network_design",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 19",
+ "original": {
+  "tool": "gurobipy 14.0.0 (notebook code run unchanged; see original/run_summary.json and original/gurobi_log.txt). Note: the notebook prose writes N^+ for flow_{s,t}, whereas the executed Python code creates continuous variables via addVars(arcs, obj=cost) (LP, 29 continuous vars, integral extreme points by network unimodularity).",
+  "objective": 198500.0,
+  "sense": "min",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "F: production factories\nD: intermediate transshipment depots\nC: end customers\nA: permitted directed shipping arcs (u, v) connecting factories, depots, and customers",
+  "parameters": "S_f: maximum production supply of factory f in tons\nT_d: maximum throughput capacity of depot d in tons\nB_c: required demand of customer c in tons\nc_{u,v}: unit shipping cost per ton along permitted arc (u, v) in A",
+  "variables": "flow_{u,v} >= 0 continuous: tons of product shipped along permitted arc (u, v) for all (u, v) in A",
+  "objective": "minimize total shipping cost sum_{(u,v) in A} c_{u,v} * flow_{u,v}",
+  "constraints": "factory supply capacity: sum_{v:(f,v) in A} flow_{f,v} <= S_f for all f in F\ncustomer demand satisfaction: sum_{u:(u,c) in A} flow_{u,c} = B_c for all c in C\ndepot flow conservation: sum_{v:(d,v) in A} flow_{d,v} = sum_{u:(u,d) in A} flow_{u,d} for all d in D\ndepot throughput limit: sum_{u:(u,d) in A} flow_{u,d} <= T_d for all d in D"
+ },
+ "tags": [
+  "supply network design",
+  "transshipment",
+  "minimum-cost network flow",
+  "transportation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "H.P. Williams textbook Distribution 1 transshipment LP (example 19); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    fac_rows = read_csv(\"data/factories.csv\")\n    dep_rows = read_csv(\"data/depots.csv\")\n    cus_rows = read_csv(\"data/customers.csv\")\n    arc_rows = read_csv(\"data/arcs.csv\")\n\n    factories = [r[\"factory\"] for r in fac_rows]\n    supply = {r[\"factory\"]: float(r[\"supply_tons\"]) for r in fac_rows}\n    depots = [r[\"depot\"] for r in dep_rows]\n    through = {r[\"depot\"]: float(r[\"throughput_tons\"]) for r in dep_rows}\n    customers = [r[\"customer\"] for r in cus_rows]\n    demand = {r[\"customer\"]: float(r[\"demand_tons\"]) for r in cus_rows}\n    arcs = [(r[\"source\"], r[\"destination\"]) for r in arc_rows]\n    cost = {(r[\"source\"], r[\"destination\"]): float(r[\"shipping_cost_per_ton\"]) for r in arc_rows}\n\n    variables = [{\"name\": f\"flow[{u},{v}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for u, v in arcs]\n    obj = {f\"flow[{u},{v}]\": cost[(u, v)] for u, v in arcs}\n\n    constraints = []\n    for f in factories:\n        constraints.append({\n            \"name\": f\"factory[{f}]\",\n            \"coefficients\": {f\"flow[{u},{v}]\": 1 for u, v in arcs if u == f},\n            \"sense\": \"<=\",\n            \"rhs\": supply[f],\n        })\n    for c in customers:\n        constraints.append({\n            \"name\": f\"customer[{c}]\",\n            \"coefficients\": {f\"flow[{u},{v}]\": 1 for u, v in arcs if v == c},\n            \"sense\": \"=\",\n            \"rhs\": demand[c],\n        })\n    for d in depots:\n        bal = {f\"flow[{u},{v}]\": 1 for u, v in arcs if u == d}\n        for u, v in arcs:\n            if v == d:\n                bal[f\"flow[{u},{v}]\"] = -1\n        constraints.append({\"name\": f\"depot_balance[{d}]\", \"coefficients\": bal, \"sense\": \"=\", \"rhs\": 0})\n        constraints.append({\n            \"name\": f\"depot_capacity[{d}]\",\n            \"coefficients\": {f\"flow[{u},{v}]\": 1 for u, v in arcs if v == d},\n            \"sense\": \"<=\",\n            \"rhs\": through[d],\n        })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A distribution company ships a single bulk product from its factories to end customers either directly or via intermediate transshipment depots over a set of permitted shipping lanes. Each factory has a maximum production supply capacity (in tons), and each customer has a known demand (in tons) that must be satisfied exactly. Depots neither produce nor consume the product: total tonnage shipped into every depot must equal total tonnage shipped out of that depot, and total inflow through each depot cannot exceed its throughput capacity (in tons).\n\nOnly listed origin–destination shipping lanes are available, and each permitted lane incurs a known unit transportation cost per ton shipped. Shipment quantities are continuous.\n\nDetermine the tonnage shipped along each permitted lane so that all customer demands are met, factory supply and depot throughput limits are respected, flow is conserved at every depot, and total shipping cost is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/factories.csv — one row per factory. Columns: factory, supply_tons (maximum production supply in tons).\n- data/depots.csv — one row per transshipment depot. Columns: depot, throughput_tons (maximum throughput in tons).\n- data/customers.csv — one row per customer. Columns: customer, demand_tons (required demand in tons).\n- data/arcs.csv — permitted directed shipping lanes. Columns: source, destination, shipping_cost_per_ton (USD per ton shipped).\n",
+ "mathematical_model": "Sets\n- F: factories (data/factories.csv: factory)\n- D: transshipment depots (data/depots.csv: depot)\n- C: customers (data/customers.csv: customer)\n- V = F ∪ D ∪ C: network nodes\n- A ⊆ V × V: permitted directed shipping arcs (data/arcs.csv: source, destination)\n\nParameters\n- S_f: maximum supply capacity of factory f in tons (data/factories.csv: supply_tons)\n- T_d: maximum throughput capacity of depot d in tons (data/depots.csv: throughput_tons)\n- B_c: demand of customer c in tons (data/customers.csv: demand_tons)\n- c_{u,v}: shipping cost in USD per ton on arc (u, v) ∈ A (data/arcs.csv: shipping_cost_per_ton)\n\nVariables\n- flow_{u,v} ≥ 0, continuous: tons shipped from node u to node v, ∀ (u, v) ∈ A\n\nObjective\n- min Σ_{(u,v)∈A} c_{u,v} · flow_{u,v}\n\nConstraints\n- Factory supply limit: Σ_{v:(f,v)∈A} flow_{f,v} ≤ S_f, ∀ f ∈ F\n- Customer demand satisfaction: Σ_{u:(u,c)∈A} flow_{u,c} = B_c, ∀ c ∈ C\n- Depot flow conservation: Σ_{v:(d,v)∈A} flow_{d,v} − Σ_{u:(u,d)∈A} flow_{u,d} = 0, ∀ d ∈ D\n- Depot throughput limit: Σ_{u:(u,d)∈A} flow_{u,d} ≤ T_d, ∀ d ∈ D\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 29,
+    "num_constraints": 16,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 198500.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 198500.0,
+    "original": 198500.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 373,
+    "model": 470,
+    "code": 845,
+    "total": 1688
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arcs.csv": "8d6334c7068050e8fcc2c73e6c90fbe86d987776637e18a055917731e44962de",
+   "data/customers.csv": "1ed72ba8b77c0c8916b5de257ed9c469597ebcbb8030fc83595f7fa0a7fe8ef4",
+   "data/depots.csv": "0a24d9f0e1e34b41d77c85a9a76eb35e84e9d81bd72f1e710caac230ba712c20",
+   "data/factories.csv": "d1d39289c85fe9ab3115b00bd8362e094b45e39e20776bdda10e467ae4914951"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

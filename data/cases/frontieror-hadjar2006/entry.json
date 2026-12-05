@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-hadjar2006",
+ "source_dataset": "FrontierOR",
+ "source_id": "hadjar2006",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/hadjar2006",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 232286.39,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: timetabled vehicle trips\nK: vehicle depots (commodities)\nA_tt: compatible consecutive trip pairs (i, j) with successor/predecessor sets delta^+_tt(i), delta^-_tt(i)\nA_dt, A_td: depot pull-out arcs (k, j) and pull-in arcs (i, k)",
+  "parameters": "v_k: maximum number of vehicles housed at depot k in K\nc^{tt}_{i,j}: deadhead repositioning cost between compatible trips (i, j) in A_tt\nc^{dt}_{k,j}: penalized pull-out cost from depot k to first trip j\nc^{td}_{i,k}: penalized pull-in cost from last trip i back to depot k",
+  "variables": "x^{tt}_{i,j,k} in {0,1}: binary indicator that a depot-k vehicle traverses compatible trip pair (i, j) for all (i,j) in A_tt, k in K\nx^{dt}_{k,j} in {0,1}: binary pull-out indicator from depot k to trip j for all (k,j) in A_dt\nx^{td}_{i,k} in {0,1}: binary pull-in indicator from trip i to depot k for all (i,k) in A_td",
+  "objective": "minimize sum_{(i,j) in A_tt, k in K} c^{tt}_{i,j} x^{tt}_{i,j,k} + sum_{(k,j) in A_dt} c^{dt}_{k,j} x^{dt}_{k,j} + sum_{(i,k) in A_td} c^{td}_{i,k} x^{td}_{i,k}",
+  "constraints": "exact trip coverage: sum_{k in K} (sum_{j in delta^+_tt(i)} x^{tt}_{i,j,k} + x^{td}_{i,k}) = 1 for all i in T\ndepot vehicle capacity: sum_{j : (k,j) in A_dt} x^{dt}_{k,j} <= v_k for all k in K\nper-depot trip flow conservation: x^{dt}_{k,i} + sum_{p in delta^-_tt(i)} x^{tt}_{p,i,k} - sum_{j in delta^+_tt(i)} x^{tt}_{i,j,k} - x^{td}_{i,k} = 0 for all k in K, i in T\ndepot return conservation: sum_{i : (i,k) in A_td} x^{td}_{i,k} - sum_{j : (k,j) in A_dt} x^{dt}_{k,j} = 0 for all k in K"
+ },
+ "tags": [
+  "vehicle scheduling",
+  "multiple depot vehicle scheduling",
+  "MDVSP",
+  "multicommodity network flow",
+  "deadhead routing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Hadjar, Marcotte & Soumis, 2006)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    T = [t[\"id\"] for t in data[\"tasks\"]]\n    K = [d[\"id\"] for d in data[\"depots\"]]\n    v_cap = {d[\"id\"]: float(d[\"capacity\"]) for d in data[\"depots\"]}\n\n    succ, pred = {i: [] for i in T}, {i: [] for i in T}\n    c_tt = {}\n    for cp in data[\"compatible_pairs\"]:\n        ti, tj = cp[\"task_i\"], cp[\"task_j\"]\n        if (ti, tj) not in c_tt:\n            succ[ti].append(tj)\n            pred[tj].append(ti)\n        c_tt[ti, tj] = float(cp[\"cost\"])\n\n    c_dt = {(e[\"depot_id\"], e[\"task_id\"]): float(e[\"cost\"]) for e in data[\"depot_to_task_costs\"]}\n    c_td = {(e[\"task_id\"], e[\"depot_id\"]): float(e[\"cost\"]) for e in data[\"task_to_depot_costs\"]}\n\n    x_tt = {(i, j, k): f\"x_t{i}_t{j}_c{k}\" for (i, j) in c_tt for k in K}\n    x_dt = {(k, j): f\"x_d{k}_t{j}\" for k in K for j in T if (k, j) in c_dt}\n    x_td = {(i, k): f\"x_t{i}_d{k}\" for i in T for k in K if (i, k) in c_td}\n\n    names = [x_tt[i, j, k] for (i, j) in c_tt for k in K]\n    names += [x_dt[k, j] for k in K for j in T if (k, j) in x_dt]\n    names += [x_td[i, k] for i in T for k in K if (i, k) in x_td]\n    variables = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in names]\n\n    obj = {x_tt[i, j, k]: cst for (i, j), cst in c_tt.items() for k in K}\n    obj.update({x_dt[k, j]: c_dt[k, j] for (k, j) in x_dt})\n    obj.update({x_td[i, k]: c_td[i, k] for (i, k) in x_td})\n\n    rows = []\n    for i in T:\n        co = {x_tt[i, j, k]: 1.0 for j in succ[i] for k in K}\n        for k in K:\n            if (i, k) in x_td:\n                co[x_td[i, k]] = 1.0\n        rows.append((co, \"=\", 1.0))\n\n    for k in K:\n        dout = {x_dt[k, j]: 1.0 for j in T if (k, j) in x_dt}\n        if dout:\n            rows.append((dout, \"<=\", v_cap[k]))\n\n    for k in K:\n        for i in T:\n            co = {}\n            if (k, i) in x_dt:\n                co[x_dt[k, i]] = 1.0\n            for p in pred[i]:\n                co[x_tt[p, i, k]] = co.get(x_tt[p, i, k], 0.0) + 1.0\n            for j in succ[i]:\n                co[x_tt[i, j, k]] = co.get(x_tt[i, j, k], 0.0) - 1.0\n            if (i, k) in x_td:\n                co[x_td[i, k]] = co.get(x_td[i, k], 0.0) - 1.0\n            rows.append((co, \"=\", 0.0))\n        dco = {x_td[i, k]: 1.0 for i in T if (i, k) in x_td}\n        for j in T:\n            if (k, j) in x_dt:\n                dco[x_dt[k, j]] = -1.0\n        rows.append((dco, \"=\", 0.0))\n\n    constraints = [{\"name\": f\"c{idx}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for idx, (c, s, r) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A transit agency schedules vehicles stationed across multiple capacitated depots to cover a set of timetabled trips over a service day. Each depot specifies a vehicle capacity limit. Each trip has fixed start and end times and origin/destination coordinates. Compatible consecutive trip pairs `(i, j)` (where a vehicle finishing trip `i` can reposition to the start of trip `j` before `j` departs) carry deadhead travel costs. Pull-out arcs from depot `k` to trip `j` and pull-in arcs from trip `i` back to depot `k` carry total pull-out and pull-in costs that already embed the fixed vehicle-dispatch penalty plus deadhead travel cost.\n\nEvery trip must be covered by exactly one vehicle route. Each dispatched vehicle leaves its home depot `k`, executes a sequence of pairwise-compatible trips, and returns to the same depot `k`, modeled as a depot-indexed multicommodity binary flow conserving flow at every trip node and every depot node for each depot commodity `k`. Total vehicles dispatched from depot `k` cannot exceed its capacity. Minimize total pull-out, inter-trip deadhead, and pull-in cost across all depots and trips.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `num_tasks`, `num_depots`, `depots` (`id`, `capacity`, coordinates), `tasks` (`id`, `start_time`, `end_time`, coordinates), `compatible_pairs` (`task_i`, `task_j`, `cost`), `depot_to_task_costs` (`depot_id`, `task_id`, `cost`), and `task_to_depot_costs` (`task_id`, `depot_id`, `cost`).\n",
+ "mathematical_model": "Sets\n- `T`: timetabled trips (`instance.json: tasks[].id`)\n- `K`: depots (`instance.json: depots[].id`)\n- `A_tt`: compatible consecutive trip pairs `(i, j)` (`compatible_pairs`), with successor/predecessor sets `delta^+_tt(i) = {j : (i, j) in A_tt}` and `delta^-_tt(i) = {p : (p, i) in A_tt}`\n- `A_dt`: feasible depot pull-out pairs `(k, j)` (`depot_to_task_costs`); `A_td`: feasible depot pull-in pairs `(i, k)` (`task_to_depot_costs`)\n\nParameters\n- `v_k`: maximum vehicle capacity of depot `k in K` (`depots[].capacity`)\n- `c^{tt}_{i,j}`: deadhead cost on compatible pair `(i, j) in A_tt` (`compatible_pairs[].cost`)\n- `c^{dt}_{k,j}`: pull-out cost (including vehicle penalty) from depot `k` to trip `j` (`depot_to_task_costs[].cost`)\n- `c^{td}_{i,k}`: pull-in cost (including vehicle penalty) from trip `i` to depot `k` (`task_to_depot_costs[].cost`)\n\nVariables\n- `x^{tt}_{i,j,k} in {0, 1}`: 1 if a vehicle from depot `k` serves trip `j` immediately after trip `i`, `for all (i, j) in A_tt, k in K`\n- `x^{dt}_{k,j} in {0, 1}`: 1 if a vehicle from depot `k` starts its duty with trip `j`, `for all (k, j) in A_dt`\n- `x^{td}_{i,k} in {0, 1}`: 1 if a vehicle from depot `k` ends its duty after trip `i`, `for all (i, k) in A_td`\n\nObjective\n- `min sum_{(i,j) in A_tt, k in K} c^{tt}_{i,j} x^{tt}_{i,j,k} + sum_{(k,j) in A_dt} c^{dt}_{k,j} x^{dt}_{k,j} + sum_{(i,k) in A_td} c^{td}_{i,k} x^{td}_{i,k}`\n\nConstraints\n- Trip coverage: `sum_{k in K} (sum_{j in delta^+_tt(i)} x^{tt}_{i,j,k} + x^{td}_{i,k} [(i,k) in A_td]) = 1, for all i in T`\n- Depot capacity: `sum_{j in T : (k,j) in A_dt} x^{dt}_{k,j} <= v_k, for all k in K` (when pull-out arcs exist)\n- Trip flow conservation per depot: `x^{dt}_{k,i} [(k,i) in A_dt] + sum_{p in delta^-_tt(i)} x^{tt}_{p,i,k} - sum_{j in delta^+_tt(i)} x^{tt}_{i,j,k} - x^{td}_{i,k} [(i,k) in A_td] = 0, for all k in K, i in T`\n- Depot flow conservation: `sum_{i in T : (i,k) in A_td} x^{td}_{i,k} - sum_{j in T : (k,j) in A_dt} x^{dt}_{k,j} = 0, for all k in K`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 15132,
+    "num_constraints": 508,
+    "num_integer": 15132
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 232286.39,
+    "elapsed_seconds": 1.54,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 232286.39,
+    "original": 232286.39,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 478,
+    "model": 1046,
+    "code": 1229,
+    "total": 2753
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "5a933a3caaab135414fbad1b355213b7501b7471c3d276b21b5852f277341bcd"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

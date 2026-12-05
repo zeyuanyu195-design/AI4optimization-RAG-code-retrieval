@@ -1,0 +1,92 @@
+{
+ "case_id": "gamspy_examples-BondIndex",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/BondIndex/BondIndex.py + BondIndex.gdx",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/tree/main/models/BondIndex",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license; BondIndex.py performs bisection over EpsTolerance converging to final feasible tolerance EpsTolerance = 0.00484375 (31/6400) and solves the final BondIndex LP to the asserted optimum",
+  "objective": 23.206447990593233,
+  "sense": "max",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "J: currencies with liquidity-restricted subset J_lim\nI: international bonds, each denominated in currency j(i) in J\nL: discrete end-of-period market and exchange-rate scenarios",
+  "parameters": "e0_j: initial exchange rate of currency j, and e1_jl: scenario l exchange rate of currency j\np0_i, a0_i, h0_i: initial clean price, accrued coupon, and face-value holding of bond i\np1_il, o_il, a1_il: scenario l clean price, outstanding fraction, and coupon accrual of bond i\npr_l, r_l, Ridx_l: probability, cash reinvestment factor, and benchmark index return in scenario l\ncB, cS: proportional buying and selling transaction cost rates; C_inf: initial cash infusion; eps: downside tracking tolerance; u_max: per-bond portfolio share cap; T_lim: local-currency trade cap on J_lim\nV0 = C_inf + sum_{i in I} e0_{j(i)} * h0_i * (p0_i + a0_i): initial portfolio value in base currency",
+  "variables": "X_i >= 0 continuous (X_i <= T_lim / p0_i for j(i) in J_lim): face value of bond i bought today, for all i in I\nY_i >= 0 continuous (Y_i <= T_lim / p0_i for j(i) in J_lim): face value of bond i sold today, for all i in I\n0 <= Z_i <= (u_max * V0) / (e0_{j(i)} * p0_i) continuous: face value of bond i held over the period, for all i in I\nCash >= 0 continuous: uninvested base-currency cash after today's trading\nFinalCash_l >= 0 continuous: end-of-period liquidated portfolio cash in scenario l, for all l in L",
+  "objective": "maximize expected scaled excess portfolio return 1000 * sum_{l in L} pr_l * (FinalCash_l / V0 - 1)",
+  "constraints": "initial trading cash balance: sum_{i in I} e0_{j(i)} * p0_i * (1 + cB) * X_i - sum_{i in I} e0_{j(i)} * p0_i * (1 - cS) * Y_i + Cash = C_inf\nbond holding balance: Y_i + Z_i - X_i = h0_i for all i in I\nscenario liquidation cash balance: sum_{i in I} e1_{j(i),l} * (a1_il + o_il * p1_il * (1 - cS)) * Z_i + r_l * Cash - FinalCash_l = 0 for all l in L\ndownside index-tracking floor: FinalCash_l / V0 >= 1 + Ridx_l - eps for all l in L"
+ },
+ "tags": [
+  "international bond index tracking",
+  "portfolio optimization",
+  "scenario stochastic programming",
+  "downside tracking error",
+  "transaction costs",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) international bond index tracking LP over 258 bonds and 500 scenarios; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    cu, bo, sc, fx, bs, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"currencies\", \"bonds\", \"scenarios\", \"exchange_rates_1\", \"bond_scenarios\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    e0 = {j: float(r) for j, r, _ in cu}\n    lim = {j: t == \"1\" for j, _, t in cu}\n    I, jc, p0, a0, h0 = [], {}, {}, {}, {}\n    for b, j, p, a, h in bo:\n        I.append(b)\n        jc[b], p0[b], a0[b], h0[b] = j, float(p), float(a), float(h)\n    L, pr, rv, ix = [], {}, {}, {}\n    for l, q, r, u in sc:\n        L.append(l)\n        pr[l], rv[l], ix[l] = float(q), float(r), float(u)\n    e1 = {(j, l): float(v) for j, l, v in fx}\n    tb = par[\"buy_transaction_cost\"]\n    ts = par[\"sell_transaction_cost\"]\n    ci = par[\"cash_infusion\"]\n    ep = par[\"eps_tolerance\"]\n    ub = par[\"max_holding_fraction\"]\n    cl = par[\"restricted_currency_trade_limit\"]\n    iv = ci + sum(e0[jc[i]] * h0[i] * (p0[i] + a0[i]) for i in I)\n\n    X = {i: f\"X0[{i}]\" for i in I}\n    Y = {i: f\"Y0[{i}]\" for i in I}\n    Z = {i: f\"Z0[{i}]\" for i in I}\n    FC = {l: f\"FinalCash[{l}]\" for l in L}\n    C = \"continuous\"\n\n    variables = [{\"name\": X[i], \"type\": C, \"lb\": 0, \"ub\": cl / p0[i] if lim[jc[i]] else None} for i in I]\n    variables += [{\"name\": Y[i], \"type\": C, \"lb\": 0, \"ub\": cl / p0[i] if lim[jc[i]] else None} for i in I]\n    variables += [{\"name\": Z[i], \"type\": C, \"lb\": 0, \"ub\": iv / e0[jc[i]] / p0[i] * ub} for i in I]\n    variables.append({\"name\": \"Cash\", \"type\": C, \"lb\": 0, \"ub\": None})\n    variables += [{\"name\": FC[l], \"type\": C, \"lb\": 0, \"ub\": None} for l in L]\n\n    objective = {\n        \"sense\": \"max\",\n        \"coefficients\": {FC[l]: 1000.0 * pr[l] / iv for l in L},\n        \"constant\": -1000.0 * sum(pr[l] for l in L),\n    }\n\n    cash_co = {\"Cash\": 1.0}\n    for i in I:\n        cash_co[X[i]] = e0[jc[i]] * p0[i] * (1.0 + tb)\n        cash_co[Y[i]] = -e0[jc[i]] * p0[i] * (1.0 - ts)\n    constraints = [{\"name\": \"cash_balance\", \"coefficients\": cash_co, \"sense\": \"=\", \"rhs\": ci}]\n\n    for i in I:\n        constraints.append({\"name\": f\"inv[{i}]\", \"coefficients\": {Y[i]: 1.0, Z[i]: 1.0, X[i]: -1.0}, \"sense\": \"=\", \"rhs\": h0[i]})\n\n    fc_co = {l: {\"Cash\": rv[l], FC[l]: -1.0} for l in L}\n    for b, l, p1, ou, a1 in bs:\n        v = e1[jc[b], l] * (float(a1) + float(ou) * float(p1) * (1.0 - ts))\n        if v:\n            fc_co[l][Z[b]] = v\n\n    for l in L:\n        constraints.append({\"name\": f\"final_cash[{l}]\", \"coefficients\": fc_co[l], \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"mad[{l}]\", \"coefficients\": {FC[l]: 1.0 / iv}, \"sense\": \">=\", \"rhs\": 1.0 + ix[l] - ep})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A portfolio manager rebalances an international bond portfolio across multiple currencies to track a benchmark bond index over a single investment period with discrete future market scenarios. Each bond is denominated in a single currency and has a known initial face-value holding, current clean price, and initial accrued coupon cash. Today's total initial portfolio value (in base currency) equals an external cash infusion plus the base-currency market value and accrued cash of all initial bond holdings.\n\nToday, the manager decides the face value bought, face value sold, and face value held into the next period for every bond, along with uninvested cash carried forward. For each bond, initial holdings plus face value bought must equal face value sold plus face value held. Buying incurs a proportional buying transaction cost on the current base-currency purchase value, whereas selling yields current base-currency proceeds net of a proportional selling transaction cost; initial cash infusion plus net sales proceeds must equal gross purchase outlays plus uninvested cash. Every bond's held face value is capped so its current base-currency value does not exceed a maximum portfolio holding fraction of initial portfolio value. In currencies subject to liquidity restrictions, both bought and sold face values of each bond are bounded so that local-currency trade value at today's price does not exceed a maximum currency trade limit.\n\nAt the end of the period under each scenario, uninvested cash grows at the scenario reinvestment rate, while each held bond pays scenario accrued coupon cash and is liquidated at its scenario outstanding fraction and scenario price net of selling transaction cost, converted at the scenario exchange rate to yield scenario final cash. Every scenario's portfolio return (scenario final cash divided by initial portfolio value minus one) must not fall below the scenario benchmark index return by more than a maximum downside tracking-error tolerance. Maximize probability-weighted expected portfolio return scaled by one thousand.\n\nAvailable input files:\n- data/currencies.csv — currency metadata: currency, exchange_rate_0, has_trade_limit (1 if subject to liquidity trade cap, 0 otherwise).\n- data/bonds.csv — bond attributes today: bond, currency, price_0, accrual_0, initial_holding.\n- data/scenarios.csv — scenario probabilities, cash reinvestment rates, and index returns: scenario, probability, reinvestment_rate, index_return.\n- data/exchange_rates_1.csv — end-of-period exchange rates: currency, scenario, exchange_rate_1.\n- data/bond_scenarios.csv — end-of-period bond outcomes: bond, scenario, price_1, outstanding, accrual_1.\n- data/parameters.csv — scalar parameters (parameter, value): buy_transaction_cost, sell_transaction_cost, cash_infusion, eps_tolerance, max_holding_fraction, restricted_currency_trade_limit.\n",
+ "mathematical_model": "Sets\n- J: currencies (data/currencies.csv: currency), with trade-restricted subset J_lim = {j ∈ J : has_trade_limit = 1}\n- I: bonds (data/bonds.csv: bond), with unique currency mapping j(i) ∈ J (data/bonds.csv: currency)\n- L: end-of-period scenarios (data/scenarios.csv: scenario)\n\nParameters\n- e^0_j: spot exchange rate of currency j today (data/currencies.csv: exchange_rate_0)\n- p^0_i, a^0_i, h^0_i: initial clean price, accrued coupon, and face-value holding of bond i (data/bonds.csv: price_0, accrual_0, initial_holding)\n- pr_l, r_l, R^idx_l: probability, cash reinvestment factor, and benchmark index return in scenario l (data/scenarios.csv: probability, reinvestment_rate, index_return)\n- e^1_{j,l}: scenario l exchange rate of currency j (data/exchange_rates_1.csv: exchange_rate_1)\n- p^1_{i,l}, o_{i,l}, a^1_{i,l}: scenario l clean price, outstanding fraction, and coupon accrual of bond i (data/bond_scenarios.csv: price_1, outstanding, accrual_1)\n- c^B, c^S, C_inf, ε, u_max, T_lim: buying cost rate, selling cost rate, cash infusion, downside tracking tolerance, max per-bond holding share, and restricted-currency trade limit (data/parameters.csv: buy_transaction_cost, sell_transaction_cost, cash_infusion, eps_tolerance, max_holding_fraction, restricted_currency_trade_limit)\n- V_0 = C_inf + Σ_{i∈I} e^0_{j(i)} h^0_i (p^0_i + a^0_i): initial portfolio value in base currency\n\nVariables\n- X_i ≥ 0, continuous: face value of bond i bought today (X_i ≤ T_lim / p^0_i if j(i) ∈ J_lim), ∀ i ∈ I\n- Y_i ≥ 0, continuous: face value of bond i sold today (Y_i ≤ T_lim / p^0_i if j(i) ∈ J_lim), ∀ i ∈ I\n- 0 ≤ Z_i ≤ (u_max · V_0) / (e^0_{j(i)} · p^0_i), continuous: face value of bond i held for the period, ∀ i ∈ I\n- Cash ≥ 0, continuous: uninvested base-currency cash held today\n- FinalCash_l ≥ 0, continuous: liquidated base-currency portfolio cash in scenario l, ∀ l ∈ L\n\nObjective\n- max 1000 · Σ_{l∈L} pr_l · (FinalCash_l / V_0 − 1)\n\nConstraints\n- Today's cash balance: Σ_{i∈I} e^0_{j(i)} p^0_i (1 + c^B) X_i − Σ_{i∈I} e^0_{j(i)} p^0_i (1 − c^S) Y_i + Cash = C_inf\n- Bond inventory balance: Y_i + Z_i − X_i = h^0_i, ∀ i ∈ I\n- Scenario terminal cash: Σ_{i∈I} e^1_{j(i),l} (a^1_{i,l} + o_{i,l} p^1_{i,l} (1 − c^S)) Z_i + r_l · Cash − FinalCash_l = 0, ∀ l ∈ L\n- Downside index-tracking floor: FinalCash_l / V_0 ≥ 1 + R^idx_l − ε, ∀ l ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1275,
+    "num_constraints": 1259,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 23.206447990593347,
+    "elapsed_seconds": 0.05,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 23.206447990593347,
+    "original": 23.206447990593233,
+    "abs_diff": 1.1368683772161603e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 684,
+    "model": 992,
+    "code": 1295,
+    "total": 2971
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bond_scenarios.csv": "0fe09b603963cac601035f65379ddb31c32946cf6e8b36aa4119d470aa69dc83",
+   "data/bonds.csv": "557bd6d25c3f8fc9d4cefdbbb66d4890650d36bc55a0e3f4d6052f98efba3784",
+   "data/currencies.csv": "a630ce2084fe6cb8ad1a90fc0ee7ea650a0452eda55c0e311085566049aa6ecd",
+   "data/exchange_rates_1.csv": "ef5d06e80e3329070181c00446799662713d744cb4c84e846da7c2a2bc605f69",
+   "data/parameters.csv": "d1d5798b846ffba65b7e69685afd0458f397f9ccfb75e8a7fb0ab4cc3e4ccfa3",
+   "data/scenarios.csv": "9c28bbd65fe96f7bc0841fb0c639e395da55d384c54fb65b5abe0570f7889891"
+  }
+ }
+}

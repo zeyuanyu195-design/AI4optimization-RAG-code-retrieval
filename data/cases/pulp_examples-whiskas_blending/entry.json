@@ -1,0 +1,89 @@
+{
+ "case_id": "pulp_examples-whiskas_blending",
+ "source_dataset": "pulp_examples",
+ "source_id": "examples/WhiskasModel2.py",
+ "source_url": "https://github.com/coin-or/pulp/blob/master/examples/WhiskasModel2.py",
+ "source_revision": "15ceb811e9e013033c61240967fd408faae5c7f9",
+ "license": "MIT",
+ "original": {
+  "tool": "PuLP 4.3.1 + pulp.HiGHS(msg=False)",
+  "objective": 0.52,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: candidate cat-food ingredients\nN: tracked nutrients partitioned into lower-bounded subset N^{min} and upper-bounded subset N^{max}",
+  "parameters": "c_i: cost per gram of ingredient i\na_{i,n}: mass fraction of nutrient n per gram of ingredient i\nL_n: minimum required grams per can for nutrient n in N^{min}\nU_n: maximum permitted grams per can for nutrient n in N^{max}\nW: fixed total weight of one finished can",
+  "variables": "x_i >= 0 continuous: grams of ingredient i blended into one can for all i in I",
+  "objective": "minimize total ingredient cost per can sum_{i in I} c_i x_i",
+  "constraints": "exact can weight balance: sum_{i in I} x_i = W\nminimum nutrient floors: sum_{i in I} a_{i,n} x_i >= L_n for all n in N^{min}\nmaximum nutrient ceilings: sum_{i in I} a_{i,n} x_i <= U_n for all n in N^{max}"
+ },
+ "tags": [
+  "blending",
+  "diet problem",
+  "feed formulation",
+  "nutritional constraints",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic 6-ingredient Whiskas cat-food blending tutorial LP; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    ig = read_csv(\"data/ingredients.csv\")\n    nu = read_csv(\"data/nutrients.csv\")\n    cm = read_csv(\"data/composition.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    I = [r[\"ingredient\"] for r in ig]\n    cost = {r[\"ingredient\"]: float(r[\"unit_cost\"]) for r in ig}\n    a = {(r[\"ingredient\"], r[\"nutrient\"]): float(r[\"content_per_gram\"]) for r in cm}\n    x = {i: f\"x[{i}]\" for i in I}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[i]: cost[i] for i in I}, \"constant\": 0}\n    constraints = [{\"name\": \"can_weight\", \"coefficients\": {x[i]: 1 for i in I}, \"sense\": \"=\", \"rhs\": par[\"can_weight\"]}]\n    for r in nu:\n        n, lo, hi = r[\"nutrient\"], r[\"min_amount\"].strip(), r[\"max_amount\"].strip()\n        co = {x[i]: a[i, n] for i in I}\n        if lo:\n            constraints.append({\"name\": f\"min[{n}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": float(lo)})\n        if hi:\n            constraints.append({\"name\": f\"max[{n}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": float(hi)})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A pet-food manufacturer blends candidate raw ingredients into a single can of cat food of a fixed target weight. Each candidate ingredient has a known cost per gram and contributes a specified mass fraction of each tracked nutritional component per gram of ingredient used.\n\nThe total grams of all ingredients blended into one can must equal the required can weight exactly. In addition, the total grams of each tracked nutrient in the finished can must satisfy any applicable minimum requirement (such as minimum protein and fat) and any applicable maximum allowance (such as maximum fibre and salt). Ingredient quantities are nonnegative continuous amounts.\n\nDetermine the grams of each ingredient per can that meet the exact can-weight target and all nutritional lower and upper bounds at minimum total ingredient cost per can.\n\nAvailable input files:\n- data/ingredients.csv — candidate ingredients with columns: ingredient, unit_cost.\n- data/nutrients.csv — tracked nutrients and per-can bounds (blank if unbounded) with columns: nutrient, min_amount, max_amount.\n- data/composition.csv — nutrient mass fraction per gram of ingredient with columns: ingredient, nutrient, content_per_gram.\n- data/parameters.csv — scalar parameters with columns: parameter, value (contains can_weight).\n",
+ "mathematical_model": "Sets\n- I: candidate raw ingredients (data/ingredients.csv: ingredient)\n- N: tracked nutrients (data/nutrients.csv: nutrient), with subsets N^{min} (nutrients with non-empty min_amount) and N^{max} (nutrients with non-empty max_amount)\n\nParameters\n- c_i: cost per gram of ingredient i ∈ I (data/ingredients.csv: unit_cost)\n- a_{i,n}: grams of nutrient n ∈ N per gram of ingredient i ∈ I (data/composition.csv: content_per_gram)\n- L_n: minimum required grams of nutrient n ∈ N^{min} per can (data/nutrients.csv: min_amount)\n- U_n: maximum allowed grams of nutrient n ∈ N^{max} per can (data/nutrients.csv: max_amount)\n- W: target total weight in grams per can (data/parameters.csv: can_weight)\n\nVariables\n- x_i ≥ 0, continuous: grams of ingredient i included per can, ∀ i ∈ I\n\nObjective\n- min Σ_{i∈I} c_i · x_i\n\nConstraints\n- Total can weight: Σ_{i∈I} x_i = W\n- Minimum nutrient requirement: Σ_{i∈I} a_{i,n} · x_i ≥ L_n, ∀ n ∈ N^{min}\n- Maximum nutrient allowance: Σ_{i∈I} a_{i,n} · x_i ≤ U_n, ∀ n ∈ N^{max}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6,
+    "num_constraints": 5,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.52,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.52,
+    "original": 0.52,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 315,
+    "model": 402,
+    "code": 551,
+    "total": 1268
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/composition.csv": "da22c7abf2e9dc5d735ea98a26fc9eb36918cac2042f78df3f510d6034993680",
+   "data/ingredients.csv": "b60598dc98afaa6019456864ecdc53af93cc7b6412e420412e7b9645007180ca",
+   "data/nutrients.csv": "79374dfdab009c96e9b9df060e5b9e35a69cfd73d4ebe38a62d523391aa8951e",
+   "data/parameters.csv": "bfe0e8bf68c46cdad3fdd5bdcb6ac3e1baa2f00a16b8f5556840f93fed3589a5"
+  }
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-ozturk2020",
+ "source_dataset": "FrontierOR",
+ "source_id": "ozturk2020",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/ozturk2020",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 27.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "J = {0..N-1}: jobs indexed by j\nK = {0..N-1}: sequential batch slots indexed by k on each machine\nM_set = {0..M-1}: identical parallel batch-processing machines indexed by m",
+  "parameters": "Cap: batch size capacity of each machine\nr_j: release date of job j\np_j: processing time of job j\nv_j: capacity consumption (size) of job j\nQ = sum_j r_j + sum_j p_j + max_j r_j + max_j p_j: big-M upper bound on job completion times",
+  "variables": "x_{j,k,m} in {0,1}: binary assignment of job j to batch k on machine m\nP_{k,m} >= 0: continuous processing duration of batch k on machine m\nS_{k,m} >= 0: continuous start time of batch k on machine m\nC_j >= 0: continuous completion time of job j",
+  "objective": "minimize total completion (flow) time sum_{j in J} C_j",
+  "constraints": "sum_{k in K} sum_{m in M_set} x_{j,k,m} = 1 for all j in J: each job is assigned to one batch on one machine\nsum_{j in J} v_j * x_{j,k,m} <= Cap for all k in K, m in M_set: total size of jobs in each batch obeys machine capacity\nP_{k,m} >= p_j * x_{j,k,m} for all j in J, k in K, m in M_set: batch duration is at least the processing time of every assigned job\nS_{k,m} >= r_j * x_{j,k,m} for all j in J, k in K, m in M_set: batch starts no earlier than the release date of every assigned job\nS_{k,m} >= S_{k-1,m} + P_{k-1,m} for all k >= 1, m in M_set: consecutive batches on the same machine do not overlap\nC_j >= S_{k,m} + P_{k,m} - Q * (1 - x_{j,k,m}) for all j in J, k in K, m in M_set: job completion time matches the finish time of its assigned batch"
+ },
+ "tags": [
+  "parallel batch scheduling",
+  "release dates",
+  "non-identical job sizes",
+  "total completion time",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Ozturk 2020)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    N, M, Cap, jobs = int(d[\"num_jobs\"]), int(d[\"num_machines\"]), float(d[\"batch_capacity\"]), d[\"jobs\"]\n    r = [float(jobs[j][\"release_date\"]) for j in range(N)]\n    p = [float(jobs[j][\"processing_time\"]) for j in range(N)]\n    v = [float(jobs[j][\"size\"]) for j in range(N)]\n    Q = sum(r) + sum(p) + max(r) + max(p)\n    J, K, MS = range(N), range(N), range(M)\n    x = {(j, k, m): f\"x_{j}_{k}_{m}\" for j in J for k in K for m in MS}\n    pb = {(k, m): f\"p_{k}_{m}\" for k in K for m in MS}\n    S = {(k, m): f\"S_{k}_{m}\" for k in K for m in MS}\n    C = {j: f\"C_{j}\" for j in J}\n    V = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in x.values()]\n    V += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in (*pb.values(), *S.values(), *C.values())]\n    rows = []\n    for j in J:\n        rows.append(({x[j, k, m]: 1 for k in K for m in MS}, \"=\", 1))\n    for k in K:\n        for m in MS:\n            rows.append(({x[j, k, m]: v[j] for j in J}, \"<=\", Cap))\n    for j in J:\n        for k in K:\n            for m in MS:\n                rows.append(({pb[k, m]: 1, x[j, k, m]: -p[j]}, \">=\", 0))\n                rows.append(({S[k, m]: 1, x[j, k, m]: -r[j]}, \">=\", 0))\n                rows.append(({C[j]: 1, S[k, m]: -1, pb[k, m]: -1, x[j, k, m]: -Q}, \">=\", -Q))\n    for k in range(1, N):\n        for m in MS:\n            rows.append(({S[k, m]: 1, S[k - 1, m]: -1, pb[k - 1, m]: -1}, \">=\", 0))\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {C[j]: 1 for j in J}, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for i, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A manufacturing facility operates `num_machines` identical parallel batch-processing machines, each with capacity `batch_capacity`. A set of `num_jobs` jobs must be scheduled, where each job has a release date (earliest time it can start processing), a processing time, and a capacity size.\n\nJobs are partitioned into sequential batches indexed `1, ..., num_jobs` on each machine. Every job must be assigned to exactly one batch on one machine, and the total size of jobs placed in any batch cannot exceed `batch_capacity`. All jobs in the same batch start simultaneously and finish together:\n- A batch cannot start earlier than the release date of any job assigned to it.\n- A batch's processing duration is at least the processing time of every job assigned to it.\n- Consecutive batches on the same machine cannot overlap: batch `k` starts no earlier than batch `k - 1`'s start time plus batch `k - 1`'s processing duration.\n- Each job's completion time equals the completion time (start time plus processing duration) of the batch to which it is assigned.\n\nDetermine the assignment of jobs to machine batches and batch start times to minimize total flow time, defined as the sum of job completion times across all jobs.\n\nAvailable input files:\n- data/instance.json: JSON object with `num_jobs`, `num_machines`, `batch_capacity`, and `jobs` (list of `{job_id, release_date, processing_time, size}`).\n",
+ "mathematical_model": "Sets\n- J = {0..N−1}: jobs j (instance.json: num_jobs, jobs)\n- K = {0..N−1}: batch positions k per machine (up to N batches)\n- M_set = {0..M−1}: identical parallel batch machines m (instance.json: num_machines)\n\nParameters (from data/instance.json)\n- Cap: batch capacity of each machine (batch_capacity)\n- r_j: release date of job j (jobs[j].release_date)\n- p_j: processing time of job j (jobs[j].processing_time)\n- v_j: size of job j (jobs[j].size)\n- Q = Σ_{j∈J} r_j + Σ_{j∈J} p_j + max_{j∈J} r_j + max_{j∈J} p_j: big-M completion-time upper bound\n\nVariables\n- x_{j,k,m} ∈ {0,1}: 1 if job j is assigned to batch k on machine m, ∀ j ∈ J, k ∈ K, m ∈ M_set\n- P_{k,m} ≥ 0, continuous: processing duration of batch k on machine m, ∀ k ∈ K, m ∈ M_set\n- S_{k,m} ≥ 0, continuous: start time of batch k on machine m, ∀ k ∈ K, m ∈ M_set\n- C_j ≥ 0, continuous: completion time of job j, ∀ j ∈ J\n\nObjective\n- Minimize total completion (flow) time:\n  min Σ_{j∈J} C_j\n\nConstraints\n- Job assignment: Σ_{k∈K} Σ_{m∈M_set} x_{j,k,m} = 1, ∀ j ∈ J\n- Batch capacity: Σ_{j∈J} v_j · x_{j,k,m} ≤ Cap, ∀ k ∈ K, m ∈ M_set\n- Batch processing duration: P_{k,m} − p_j · x_{j,k,m} ≥ 0, ∀ j ∈ J, k ∈ K, m ∈ M_set\n- Batch release readiness: S_{k,m} − r_j · x_{j,k,m} ≥ 0, ∀ j ∈ J, k ∈ K, m ∈ M_set\n- Machine batch sequencing: S_{k,m} − S_{k−1,m} − P_{k−1,m} ≥ 0, ∀ k ∈ {1..N−1}, m ∈ M_set\n- Job completion linking: C_j − S_{k,m} − P_{k,m} − Q · x_{j,k,m} ≥ −Q, ∀ j ∈ J, k ∈ K, m ∈ M_set\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 198,
+    "num_constraints": 482,
+    "num_integer": 144
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 26.999963221802133,
+    "elapsed_seconds": 81.4,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 26.999963221802133,
+    "original": 27.0,
+    "abs_diff": 3.677819786673808e-05
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 385,
+    "model": 725,
+    "code": 833,
+    "total": 1943
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "20a419af16ede022e741028db3fbc17ea124854fdc08e25a3c60481fb24d7377"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,96 @@
+{
+ "case_id": "gamslib-uimp",
+ "source_dataset": "gamslib",
+ "source_id": "uimp (SEQ=11)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_uimp.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Ellison & Mitra, UIMP - User Interface for Mathematical Programming, ACM Trans. Math. Softw. 8(2) (1982)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); second solve: LP model uimp maximizing profit (first solve maximizes revenue = 2251.1905). Defining variables cost, revenue, and profit are substituted into the objective.",
+  "objective": 1571.047619047619,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: ordered planning periods (summer, winter)\nJ: production modes (normal, overtime)\nK: hardware products (nuts, bolts, washers)\nL: machines (m1, m2, m3)\nLK: eligible machine-product pairs\nO: overridden period-mode-product-machine machine-hour tuples",
+  "parameters": "base machine hours mh_lk and base unit production costs tc_lk on LK\nperiod-mode machine-hour and cost addfactors\nexplicit machine-hour overrides\nbase machine-mode available hours av_lj and period availability addends\nperiod-product selling prices p_ik and minimum demands d_ik\nproduct unit storage costs s_k and storage capacities h_k",
+  "variables": "x_ijkl >= 0 continuous production of product k on machine l in period i and mode j on LK\n0 <= y_ik <= h_k continuous ending inventory of product k in period i\nz_ik >= d_ik continuous sales of product k in period i",
+  "objective": "maximize net profit equal to total sales revenue minus total unit production costs and inventory holding costs across periods",
+  "constraints": "machine availability limits per period, mode, and machine\ninter-period product inventory balance linking production, carry-over stock, sales, and ending stock"
+ },
+ "tags": [
+  "production scheduling",
+  "multi-period planning",
+  "overtime allocation",
+  "inventory balance",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod"
+  ],
+  "verdict": "clear",
+  "note": "Ellison & Mitra (1982) two-period normal/overtime hardware production LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    periods = read_csv(\"data/periods.csv\")\n    modes = read_csv(\"data/modes.csv\")\n    machines = read_csv(\"data/machines.csv\")\n    products = read_csv(\"data/products.csv\")\n    mp_rows = read_csv(\"data/machine_products.csv\")\n    pm_rows = read_csv(\"data/period_modes.csv\")\n    av_rows = read_csv(\"data/machine_availability.csv\")\n    ovr_rows = read_csv(\"data/machine_hour_overrides.csv\")\n    pp_rows = read_csv(\"data/period_products.csv\")\n\n    I = [r[\"period\"] for r in periods]\n    avail_add = {r[\"period\"]: float(r[\"availability_add\"]) for r in periods}\n    J = [r[\"mode\"] for r in modes]\n    L = [r[\"machine\"] for r in machines]\n    K = [r[\"product\"] for r in products]\n    s_cost = {r[\"product\"]: float(r[\"storage_cost\"]) for r in products}\n    h_cap = {r[\"product\"]: float(r[\"storage_capacity\"]) for r in products}\n\n    LK = [(r[\"machine\"], r[\"product\"]) for r in mp_rows]\n    mh = {(r[\"machine\"], r[\"product\"]): float(r[\"base_hours_per_unit\"]) for r in mp_rows}\n    tc = {(r[\"machine\"], r[\"product\"]): float(r[\"base_cost\"]) for r in mp_rows}\n\n    mh_add = {(r[\"period\"], r[\"mode\"]): float(r[\"mh_add\"]) for r in pm_rows}\n    tc_add = {(r[\"period\"], r[\"mode\"]): float(r[\"cost_add\"]) for r in pm_rows}\n    av = {(r[\"machine\"], r[\"mode\"]): float(r[\"base_hours\"]) for r in av_rows}\n    ovr = {(r[\"period\"], r[\"mode\"], r[\"product\"], r[\"machine\"]): float(r[\"hours_per_unit\"]) for r in ovr_rows}\n\n    price = {(r[\"period\"], r[\"product\"]): float(r[\"selling_price\"]) for r in pp_rows}\n    demand = {(r[\"period\"], r[\"product\"]): float(r[\"demand\"]) for r in pp_rows}\n\n    t_req = {}\n    c_prod = {}\n    for i in I:\n        for j in J:\n            for l, k in LK:\n                t_req[i, j, k, l] = ovr.get((i, j, k, l), mh[l, k] + mh_add[i, j])\n                c_prod[i, j, k, l] = tc[l, k] + tc_add[i, j]\n\n    a_avail = {(i, j, l): av[l, j] + avail_add[i] for i in I for j in J for l in L}\n\n    x = {(i, j, k, l): f\"x[{i},{j},{k},{l}]\" for i in I for j in J for l, k in LK}\n    y = {(i, k): f\"y[{i},{k}]\" for i in I for k in K}\n    z = {(i, k): f\"z[{i},{k}]\" for i in I for k in K}\n\n    variables = []\n    for i in I:\n        for j in J:\n            for l, k in LK:\n                variables.append({\"name\": x[i, j, k, l], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    for i in I:\n        for k in K:\n            variables.append({\"name\": y[i, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": h_cap[k]})\n            variables.append({\"name\": z[i, k], \"type\": \"continuous\", \"lb\": demand[i, k], \"ub\": None})\n\n    obj_coeff = {}\n    for i in I:\n        for k in K:\n            obj_coeff[z[i, k]] = price[i, k]\n            obj_coeff[y[i, k]] = -s_cost[k]\n        for j in J:\n            for l, k in LK:\n                obj_coeff[x[i, j, k, l]] = -c_prod[i, j, k, l]\n\n    constraints = []\n    for i in I:\n        for j in J:\n            for l in L:\n                coeffs = {x[i, j, k, l]: t_req[i, j, k, l] for ll, k in LK if ll == l}\n                constraints.append({\"name\": f\"ma[{i},{j},{l}]\", \"coefficients\": coeffs, \"sense\": \"<=\", \"rhs\": a_avail[i, j, l]})\n\n    for idx, i in enumerate(I):\n        for k in K:\n            coeffs = {x[i, j, k, l]: 1.0 for j in J for l, kk in LK if kk == k}\n            coeffs[y[i, k]] = -1.0\n            coeffs[z[i, k]] = -1.0\n            if idx > 0:\n                coeffs[y[I[idx - 1], k]] = 1.0\n            constraints.append({\"name\": f\"ib[{i},{k}]\", \"coefficients\": coeffs, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj_coeff, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A manufacturing company produces several hardware products across an ordered sequence of planning periods using multiple machines. Each machine can operate in either normal or overtime mode, and only eligible machine–product pairs can be run.\n\nFor each eligible machine–product pair, the machine hours required per unit equal the base machine hours per unit plus a period–mode machine-hour adjustment, except where an explicit override specifies the exact hours per unit for a given period, mode, product, and machine. Similarly, the unit production cost equals the base production cost plus a period–mode cost adjustment. Total machine hours available in each period, mode, and machine equal the machine's base mode hours plus the period's availability adjustment, and total machine hours used by products on that machine in that period and mode cannot exceed availability.\n\nIn each period and for each product, total production across all modes and eligible machines plus inventory carried over from the immediately preceding period (with zero initial inventory before the first period) must equal units sold plus ending inventory stored in that period. Sales of each product in each period must be at least the period's demand (additional units may be sold at the period's selling price), and ending inventory cannot exceed the product's storage capacity, incurring a per-unit storage cost. Production, inventory, and sales quantities are continuous and nonnegative.\n\nDetermine production, storage, and sales quantities to maximize total profit (total sales revenue minus total production and storage costs).\n\nAvailable input files (paths relative to working directory):\n- data/periods.csv — ordered planning periods. Columns: period, availability_add (hours).\n- data/modes.csv — production modes. Columns: mode.\n- data/machines.csv — machines. Columns: machine.\n- data/products.csv — products, unit storage cost, and storage capacity. Columns: product, storage_cost, storage_capacity.\n- data/machine_products.csv — eligible machine–product pairs. Columns: machine, product, base_hours_per_unit, base_cost.\n- data/period_modes.csv — period–mode additive adjustments. Columns: period, mode, mh_add, cost_add.\n- data/machine_availability.csv — base available hours by machine and mode. Columns: machine, mode, base_hours.\n- data/machine_hour_overrides.csv — explicit unit machine-hour overrides. Columns: period, mode, product, machine, hours_per_unit.\n- data/period_products.csv — selling prices and minimum demands by period and product. Columns: period, product, selling_price, demand.\n",
+ "mathematical_model": "Sets\n- I: ordered planning periods (data/periods.csv: period), with first period i_0 and predecessor prev(i) for i ≠ i_0\n- J: production modes (data/modes.csv: mode)\n- K: products (data/products.csv: product)\n- L: machines (data/machines.csv: machine)\n- LK ⊆ L × K: eligible machine–product pairs (data/machine_products.csv: machine, product)\n- O ⊆ I × J × K × L: overridden machine-hour tuples (data/machine_hour_overrides.csv: period, mode, product, machine)\n\nParameters\n- Δa_i: period machine-hour availability adjustment (periods.csv: availability_add)\n- s_k: unit storage cost of product k (products.csv: storage_cost)\n- h_k: storage capacity of product k (products.csv: storage_capacity)\n- mh_{l,k}: base machine hours per unit for (l,k) ∈ LK (machine_products.csv: base_hours_per_unit)\n- tc_{l,k}: base unit production cost for (l,k) ∈ LK (machine_products.csv: base_cost)\n- Δmh_{i,j}: machine-hour adjustment for period i, mode j (period_modes.csv: mh_add)\n- Δtc_{i,j}: production-cost adjustment for period i, mode j (period_modes.csv: cost_add)\n- av_{l,j}: base available hours for machine l in mode j (machine_availability.csv: base_hours)\n- t^{ovr}_{i,j,k,l}: overridden machine hours per unit for (i,j,k,l) ∈ O (machine_hour_overrides.csv: hours_per_unit)\n- p_{i,k}: selling price of product k in period i (period_products.csv: selling_price)\n- d_{i,k}: minimum demand of product k in period i (period_products.csv: demand)\n- t_{i,j,k,l} = t^{ovr}_{i,j,k,l} if (i,j,k,l) ∈ O else mh_{l,k} + Δmh_{i,j}: required machine hours per unit, ∀ i ∈ I, j ∈ J, (l,k) ∈ LK\n- c_{i,j,k,l} = tc_{l,k} + Δtc_{i,j}: unit production cost, ∀ i ∈ I, j ∈ J, (l,k) ∈ LK\n- a_{i,j,l} = av_{l,j} + Δa_i: available machine hours, ∀ i ∈ I, j ∈ J, l ∈ L\n\nVariables\n- x_{i,j,k,l} ≥ 0, continuous: units of product k produced on machine l in period i and mode j, ∀ i ∈ I, j ∈ J, (l,k) ∈ LK\n- 0 ≤ y_{i,k} ≤ h_k, continuous: units of product k stored at the end of period i, ∀ i ∈ I, k ∈ K\n- z_{i,k} ≥ d_{i,k}, continuous: units of product k sold in period i, ∀ i ∈ I, k ∈ K\n\nObjective\n- max Σ_{i∈I} Σ_{k∈K} p_{i,k} z_{i,k} − Σ_{i∈I} Σ_{k∈K} s_k y_{i,k} − Σ_{i∈I} Σ_{j∈J} Σ_{(l,k)∈LK} c_{i,j,k,l} x_{i,j,k,l}\n\nConstraints\n- Machine availability: Σ_{k : (l,k)∈LK} t_{i,j,k,l} x_{i,j,k,l} ≤ a_{i,j,l}, ∀ i ∈ I, j ∈ J, l ∈ L\n- Inventory balance (first period i = i_0): Σ_{j∈J} Σ_{l : (l,k)∈LK} x_{i_0,j,k,l} − y_{i_0,k} − z_{i_0,k} = 0, ∀ k ∈ K\n- Inventory balance (subsequent periods i ∈ I ∖ {i_0}): Σ_{j∈J} Σ_{l : (l,k)∈LK} x_{i,j,k,l} + y_{prev(i),k} − y_{i,k} − z_{i,k} = 0, ∀ i ∈ I ∖ {i_0}, k ∈ K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 40,
+    "num_constraints": 18,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1571.0476190476188,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1571.0476190476188,
+    "original": 1571.047619047619,
+    "abs_diff": 2.2737367544323206e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 633,
+    "model": 1238,
+    "code": 1582,
+    "total": 3453
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/machine_availability.csv": "333eb1e0796e2f8e0bfd878284d72ff8816cd5b95bfdc0cea605af7ba1ca519c",
+   "data/machine_hour_overrides.csv": "a3a48caacb5b26f21afd5f6badcf2883c5e2aa79d7e7469dbbfcf6d58c05fc7a",
+   "data/machine_products.csv": "4c294874bd1d2df3b43e3f9a4a40731fe77778b502c1c3787c7c1683e363de27",
+   "data/machines.csv": "34ca088b093e7291450aae6d159172ea4f9ff92d3dd1d1464eb47e4af3655f80",
+   "data/modes.csv": "089505aad7d467a731672988e1387557ae386239fd9e09dda5cabc75ba6a0417",
+   "data/period_modes.csv": "386c81a608da468379cb39339718288f16aceae56d14ee01f6abb9563af6dbaa",
+   "data/period_products.csv": "3f9a0fc1c76390f2ee58add380d04b2ecd24d600a043b4dc794cb52905660e5a",
+   "data/periods.csv": "1568e9bc626ce2f2172136bd1ca7d8ea31efe06395e571264a466cb09d84893c",
+   "data/products.csv": "61a6e9429ae131914133869f33318a65009981b71581bd0898d85f739778fd0d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

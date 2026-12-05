@@ -1,0 +1,90 @@
+{
+ "case_id": "python_mip-two_dim_pack",
+ "source_dataset": "python_mip",
+ "source_id": "examples/two-dim-pack.py",
+ "source_url": "https://github.com/coin-or/python-mip/blob/master/examples/two-dim-pack.py",
+ "source_revision": "32fef608be7089deb429ca04df340750ba775851",
+ "license": "EPL-2.0",
+ "original": {
+  "tool": "Pyomo + HiGHS (appsi_highs, mip_rel_gap=0) independent verification of official python-mip two-dimensional level strip-packing formulation (matches optimal height 12 asserted in two-dim-pack.py)",
+  "objective": 12.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: rectangular items to pack onto horizontal shelves\nS_i = {j in I : h_j <= h_i}: items no taller than item i\nG_i = {j in I : h_j >= h_i}: items at least as tall as item i\nP = {(i, j) in I x I : j in S_i}: compatible (shelf-defining item, assigned item) pairs",
+  "parameters": "w_i, h_i: fixed-orientation width and height of item i in I\nW: fixed horizontal width of the raw-material strip",
+  "variables": "x_{i,j} in {0, 1} binary: for j = i, 1 if item i opens a shelf of height h_i\nfor j != i in S_i, 1 if item j is placed on item i's shelf, for all (i, j) in P",
+  "objective": "minimize total packed strip height sum_{i in I} h_i * x_{i,i}",
+  "constraints": "unique shelf placement per item: sum_{j in G_i} x_{j,i} = 1 for all i in I\nshelf horizontal width capacity: sum_{j in S_i \\ {i}} w_j * x_{i,j} - (W - w_i) * x_{i,i} <= 0 for all i in I"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "two-dimensional strip packing",
+  "level packing",
+  "shelf packing",
+  "cutting and packing",
+  "Lodi-Martello-Vigo formulation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "bppc"
+  ],
+  "verdict": "clear",
+  "note": "8-item two-dimensional level strip-packing example (Lodi, Martello & Vigo 2002 style) from COIN-OR python-mip; distinct from 1D bin packing with conflicts (bppc) in MIPLIB-NL."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    it_rows = read_csv(\"data/items.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    I = [int(r[\"item\"]) for r in it_rows]\n    w = {int(r[\"item\"]): float(r[\"width\"]) for r in it_rows}\n    h = {int(r[\"item\"]): float(r[\"height\"]) for r in it_rows}\n    W = par[\"strip_width\"]\n\n    S = {i: [j for j in I if h[j] <= h[i]] for i in I}\n    G = {i: [j for j in I if h[j] >= h[i]] for i in I}\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in I for j in S[i]}\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in S[i]]\n    obj = {x[i, i]: h[i] for i in I}\n\n    rows = []\n    for i in I:\n        rows.append(({x[j, i]: 1.0 for j in G[i]}, \"=\", 1.0))\n    for i in I:\n        co = {x[i, j]: w[j] for j in S[i] if j != i}\n        co[x[i, i]] = -(W - w[i])\n        rows.append((co, \"<=\", 0.0))\n\n    constraints = [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": sn, \"rhs\": rh} for idx, (co, sn, rh) in enumerate(rows)]\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A raw-material cutting planner packs a set of rectangular items without rotation onto horizontal shelves (levels) cut across a vertical strip of fixed raw-material width so as to minimize the total height of all opened levels.\n\nEach rectangular item has a given positive width and height. Under two-dimensional level packing, each opened level is initialized by a representative tallest item whose height defines the vertical height of that level; any other item packed into the same level must have height less than or equal to the level-defining item's height.\n\nEvery item must either open and represent its own level or be assigned to the level opened by another item of greater or equal height. When an item opens a level, the total width of all other items assigned to that level cannot exceed the remaining horizontal strip width (`strip_width` minus the level-defining item's width); if an item does not open a level, no other items may be assigned to it.\n\nDetermine which items open horizontal levels and how remaining items are grouped into those levels to minimize total strip height.\n\nAvailable input files:\n- data/items.csv — rectangular items to pack with fixed orientation. Columns: item, width, height.\n- data/parameters.csv — scalar strip parameter. Columns: parameter, value. Contains strip_width.\n",
+ "mathematical_model": "Sets\n- I: rectangular items (data/items.csv: item)\n- S_i = {j ∈ I : h_j ≤ h_i}: items whose height does not exceed item i's height, ∀ i ∈ I\n- G_i = {j ∈ I : h_j ≥ h_i}: candidate level-representing items able to host item i, ∀ i ∈ I\n- P = {(i, j) ∈ I × I : j ∈ S_i}: valid (level representative, assigned item) pairs\n\nParameters\n- w_i, h_i: width and height of item i ∈ I (data/items.csv: width, height)\n- W: horizontal width of the raw-material strip (data/parameters.csv: strip_width)\n\nVariables\n- x_{i,j} ∈ {0, 1}, binary: for j = i, 1 if item i opens a level of height h_i; for j ∈ S_i ∖ {i}, 1 if item j is packed into the level opened by item i, ∀ (i, j) ∈ P\n\nObjective\n- min Σ_{i∈I} h_i · x_{i,i}\n\nConstraints\n- Complete item assignment: Σ_{j∈G_i} x_{j,i} = 1, ∀ i ∈ I\n- Level remaining-width capacity: Σ_{j ∈ S_i ∖ {i}} w_j · x_{i,j} − (W − w_i) · x_{i,i} ≤ 0, ∀ i ∈ I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 38,
+    "num_constraints": 16,
+    "num_integer": 38
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 12.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 12.0,
+    "original": 12.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 312,
+    "model": 392,
+    "code": 546,
+    "total": 1250
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/items.csv": "48bf41e867b05dd8250cdaae4abdbb9afc95faddda15e0974f6a0ede9020ff41",
+   "data/parameters.csv": "1472c97d8012b9809e262a6a2181b080c883db44e1f770157367630784bfccb4"
+  }
+ }
+}

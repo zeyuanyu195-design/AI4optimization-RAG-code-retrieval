@@ -1,0 +1,96 @@
+{
+ "case_id": "gamslib-egypt",
+ "source_dataset": "gamslib",
+ "source_id": "egypt (SEQ=75)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_egypt.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Kutcher, UNDP-EGY-73/024 (1980)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model egypt1 (maximize cps). Defining variable cps is substituted into the objective.",
+  "objective": 4134175.701907078,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "R: 5 Nile barrage regions mapped to 3 agro-climatic zones\nTM: 12 monthly periods\nS: 3 cropping seasons\nC: 31 crop and aggregate market commodities with national-market subset CN, fodder subset CF (green CFG, dry CFD, transportable CT), area-capped subset CUP, and seasonal vegetables\nG: piecewise demand linearization grid\nNT: livestock nutrients (protein, starch)",
+  "parameters": "regional land area, farm labor households, monthly wages, and livestock starch/protein demands\nzone-level monthly crop land, labor, water, tractor, and fodder yields\nregional crop yields, industrial byproduct credits, and crop caps\ncommodity base/import/export prices, elasticities, storage losses, trade caps, and piecewise quantity/welfare grid points qs_cg, ws_cg\ninter-regional straw transfer costs, nutrient supplement price, national water limit, and fixed livestock output value totmd",
+  "variables": "xc_rc >= 0 regional crop area (bounded on CUP)\nsl_c >= 0 gross commodity sales\nbounded im_c imports and ex_c exports\nnq_cg >= 0 demand-grid convexity weights\nfd_rc >= 0 regional fodder supply\ntr_{c,r,rp} >= 0 inter-regional straw transfers\nan_{nt,r} >= 0 artificial nutrient supplements\nbounded fl_rt family labor and tl_rt >= 0 temporary labor",
+  "objective": "maximize consumer and producer surplus: fixed livestock value plus piecewise domestic welfare and export revenue minus import costs, straw transfer costs, non-labor crop input costs, artificial feed supplement costs, and family and temporary labor wages",
+  "constraints": "commodity production-to-sales balances with crop reclassification and joint vegetable-oil extraction\nstorage-loss-adjusted national supply-demand and grid convexity equations\nmonthly regional land and labor balances\nnational annual irrigation water limit\nseasonal regional vegetable land caps\nregional fodder balances with straw transport, green-to-dry fodder ratio limits, and livestock protein/starch nutrition requirements"
+ },
+ "tags": [
+  "agricultural economics",
+  "water resources",
+  "piecewise-linear demand",
+  "consumer-producer surplus",
+  "spatial equilibrium",
+  "livestock nutrition",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Kutcher (1980) Egypt agro-economic water master plan LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n rg, rm, tf, cr, dm, crg, cz, czm, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"regions\", \"region_month\", \"transfers\", \"crops\", \"demand\", \"crop_region\", \"crop_zone\", \"crop_zone_month\", \"parameters\")]\n p = {k: float(v) for k, v in pa}\n K, day, S = int(p[\"grid\"]), p[\"day\"], (\"winter\", \"summer\", \"nili\")\n R, zn, ar, fm, rn, vl = [], {}, {}, {}, {}, {}\n for r, z, a, f, *rv in rg:\n  R.append(r); zn[r], ar[r], fm[r], (rn[0, r], rn[1, r], *vs) = z, float(a), float(f), [float(x) for x in rv]\n  for s, v in zip(S, vs): vl[r, s] = v\n TM, wg, tc = list({t: 1 for _, t, _ in rm}), {(r, t): float(w) for r, t, w in rm}, {(r, q): float(c) for r, q, c in tf}\n trc, fd, lnd, lab, wt = {}, {}, {}, {}, {}\n for c, z, t, f in cz: trc[c, z], fd[c, z] = float(t), float(f)\n for c, z, t, d0, b0, w0 in czm:\n  lnd[c, z, t], lab[c, z, t], wt[c, z] = float(d0), float(b0), wt.get((c, z), 0) + float(w0)\n C, CT, cp0, fg, sv, ls, nt, cd = [], [], {}, {}, {}, {}, {}, {}\n for c, cp, tf0, f0, vs, rto, *v in cr:\n  o, b, l, pp, sp0, ms, ps, nf, pf = [float(x) for x in v]\n  C.append(c); cp0[c], fg[c], sv[c], ls[c] = cp == \"1\", f0, vs, l; CT += [c] * (tf0 == \"1\")\n  nt[c, 0], nt[c, 1], cd[c] = sp0, pp, (rto, o, b, ms + ps + nf * p[\"pnfl\"] + pf * p[\"ppfl\"])\n ub, yld, ncs = {}, {}, {}\n for c, r, y, i, u in crg:\n  ub[c, r], yv = float(u), float(y)\n  if yv:\n   rto, o, b, m0 = cd[c]; yld[rto or c, c, r] = yv; ncs[c, r] = trc.get((c, zn[r]), 0) * p[\"ptrl\"] + m0 - float(i) * b\n   if o: yld[\"veg-oil\", c, r] = yv * o\n CF = [c for c in C if any(fd.get((c, zn[r])) for r in R)]\n qs, sp = {}, []\n for c, b0, ip, ep, dc, ea, i0, x0 in dm:\n  b0, q0, el = float(b0), float(dc), float(ea)\n  sp += [((1, c), None, 0), ((2, c), None if i0 == \"inf\" else float(i0), -float(ip)), ((3, c), None if x0 == \"inf\" else float(x0), float(ep))]\n  bt = b0 / q0 / el; al = b0 - bt * q0; h, lo = p[\"high\"], p[\"low\"]\n  for g in range(K):\n   q = ((h + g * (lo - h) / (K - 1)) * b0 - al) / bt; qs[c, g] = q; sp.append(((4, c, g), None, al * q + 0.5 * bt * q * q))\n sp += [((0, r, c), ub.get((c, r), 0) if cp0[c] else None, -ncs.get((c, r), 0)) for r in R for c in C] + [((5, r, c), None, 0) for r in R for c in CF] + [((6, c, r, q), None, -tc[r, q]) for c in CT for r, q in tc] + [((7, k, r), None, -p[\"prnut\"]) for k in (0, 1) for r in R] + [((w, r, t), fm[r] * p[\"fsh\"] if w == 9 else None, -(1 if w == 9 else p[\"tmult\"]) * wg[r, t] * day) for r in R for t in TM for w in (8, 9)]\n N = {k: str(k) for k, _, _ in sp}\n rows = [({N[0, r, c]: wt[c, zn[r]] for r in R for c in C if wt.get((c, zn[r]))}, \"<=\", p[\"wcap\"])]\n for c, *_ in dm:\n  rows += [({N[1, c]: 1, **{N[0, r, d]: -yld[c, d, r] for r in R for d in C if (c, d, r) in yld}}, \"<=\", 0), ({N[1, c]: 1 - ls[c], N[2, c]: 1, N[3, c]: -1, **{N[4, c, g]: -qs[c, g] for g in range(K)}}, \"=\", 0), ({N[4, c, g]: 1 for g in range(K)}, \"=\", 1)]\n for r in R:\n  z = zn[r]\n  for t in TM:\n   rows += [({N[0, r, c]: lnd[c, z, t] for c in C if lnd.get((c, z, t))}, \"<=\", ar[r]), ({**{N[0, r, c]: lab[c, z, t] / day for c in C if lab.get((c, z, t))}, N[8, r, t]: -1, N[9, r, t]: -1}, \"<=\", 0)]\n  for s in S: rows.append(({N[0, r, c]: 1 for c in C if sv[c] == s}, \"<=\", vl[r, s] * p[\"vmult\"]))\n  for c in CF:\n   fb = {N[5, r, c]: 1}\n   if fd.get((c, z)): fb[N[0, r, c]] = -fd[c, z]\n   if c in CT: fb.update({**{N[6, c, q, r]: -1 for q in R if (r, q) in tc}, **{N[6, c, r, q]: 1 for q in R if (r, q) in tc}})\n   rows.append((fb, \"=\", 0))\n  for k in (0, 1): rows.append(({**{N[5, r, c]: nt[c, k] * p[\"ps\"] for c in CF if nt[c, k]}, N[7, k, r]: 1}, \">=\", rn[k, r]))\n  rows.append(({N[5, r, c]: p[\"grdf\"] if fg[c] == \"green\" else -1 for c in CF if fg[c]}, \"<=\", 0))\n return {\"variables\": [{\"name\": N[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": hi} for k, hi, _ in sp], \"objective\": {\"sense\": \"max\", \"coefficients\": {N[k]: v for k, _, v in sp if v}, \"constant\": p[\"totmd\"]}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A planner chooses crop areas, consumption, trade, fodder supply, straw transfers, supplements, and monthly labor across regions (each in a zone) and months to maximize consumer and producer surplus.\n\nMarket crops have slope `beta = p0 / (q0 · elas)` and intercept `alpha = p0 − beta · q0`, evaluated at `grid` spaced quantities `qs` from `(high · p0 − alpha) / beta` to `(low · p0 − alpha) / beta` with welfare `ws = alpha · qs + 0.5 · beta · qs^2` and unit-sum weights. Sales cannot exceed output (`reclass` maps yield to an aggregate crop, zeroing own yield; oilseeds also yield `oil · yield` of `veg-oil`). Net of `loss`, sales plus imports (≤ `ilim`, `pm`) equal exports (≤ `xlim`, `pe`) plus grid consumption.\n\nWhen `yield > 0`, input cost is `tractor · ptrl + misc + pest + nfer · pnfl + pfer · ppfl − indprod · byprod_p`. Crop areas (≤ `ub` if `capped = 1`) obey monthly `area`, seasonal caps (`vmult` times `winter`/`summer`/`nili`), and `wcap`. Monthly labor divided by `day` uses family (≤ `fsh · farmers`, `wage · day`) and temporary labor (`tmult · wage · day`). Fodder (`feed > 0`) adjusts for straw transfers (`trans = 1`, `cost`); `green` times `grdf` ≤ `dry` fodder, and nutrients (`ps` times `prot`/`starch`) plus supplements (`prnut`) meet demands. Add `totmd`.\n\nAvailable input files:\n- data/regions.csv (region, zone, area, farmers, starch, protein, winter, summer, nili); data/region_month.csv (region, month, wage); data/transfers.csv (from_region, to_region, cost); data/parameters.csv (parameter, value).\n- data/crops.csv (crop, capped, trans, fodder, season, reclass, oil, byprod_p, loss, prot, starch, misc, pest, nfer, pfer); data/demand.csv (crop, p0, pm, pe, q0, elas, ilim, xlim).\n- data/crop_region.csv (crop, region, yield, indprod, ub); data/crop_zone.csv (crop, zone, tractor, feed); data/crop_zone_month.csv (crop, zone, month, land, labor, water).\n",
+ "mathematical_model": "Sets\n- R: regions, zone z(r) (regions.csv); TM (region_month.csv); S = {winter, summer, nili}; NT = {protein, starch}; G = {0,…,K−1}\n- C (crops.csv): CUP (capped=1), CT (trans=1), CFG (green), CFD (dry), SV_s (season=s), CF (Σ_z feed_cz>0); CN (demand.csv); TR (transfers.csv)\n\nParameters\n- area_r, farm_r, dem_rk, veg_rs (regions); wage_rt (region_month); sc_rp (transfers); y_cr, ind_cr, ub_cr (crop_region); trc_cz, feed_cz (crop_zone)\n- lnd_czt, lab_czt, wat_czt (crop_zone_month); p0_c, pm_c, pe_c, q0_c, el_c, ilim_c, xlim_c (demand); rc_c, oc_c, bp_c, los_c, nut_ck, misc_c, pest_c, nf_c, pf_c (crops)\n- K, high, low, day, pnfl, ppfl, ptrl, grdf, totmd, prnut, wcap, vmult, fsh, tmult, ps (parameters)\n- β_c = p0_c/(q0_c·el_c), α_c = p0_c−β_c q0_c, qs_cg = ((high+g(low−high)/(K−1))p0_c−α_c)/β_c, ws_cg = α_c qs_cg + 0.5β_c qs_cg^2\n- yld_ncr = y_cr (n=rc_c or c), oc_c·y_cr (veg-oil); ncs_cr = [y_cr>0](trc_{c,z(r)}·ptrl+misc_c+pest_c+nf_c·pnfl+pf_c·ppfl−ind_cr·bp_c)\n\nVariables\n- xc_rc ≥ 0 (≤ ub_cr on CUP); sl_c, nq_cg, fd_rc, tr_crp, an_kr, tl_rt ≥ 0; 0 ≤ im_c ≤ ilim_c, 0 ≤ ex_c ≤ xlim_c, 0 ≤ fl_rt ≤ fsh·farm_r\n\nObjective\n- max totmd + Σ_CN(Σ_G ws_cg nq_cg + pe_c ex_c − pm_c im_c) − Σ_{CT,TR} sc_rp tr_crp − Σ_{R,C} ncs_cr xc_rc − Σ_{NT,R} prnut·an_kr − Σ_{R,TM}(fl_rt+tmult·tl_rt)wage_rt·day\n\nConstraints\n- sl_n ≤ Σ_{R,C} yld_ncr xc_rc, (1−los_n)sl_n + im_n = ex_n + Σ_G qs_ng nq_ng, Σ_G nq_ng = 1 ∀ n ∈ CN\n- Σ_C lnd_{c,z(r),t} xc_rc ≤ area_r, Σ_C (lab_{c,z(r),t}/day)xc_rc ≤ tl_rt+fl_rt ∀ r, t; Σ_{R,C,TM} wat_{c,z(r),t} xc_rc ≤ wcap\n- Σ_{SV_s} xc_rc ≤ vmult·veg_rs ∀ s, r; fd_rc = feed_{c,z(r)} xc_rc + [c∈CT]Σ_p(tr_cpr−tr_crp) ∀ r, c ∈ CF\n- Σ_CF ps·nut_ck fd_rc + an_kr ≥ dem_rk ∀ k, r; grdf Σ_CFG fd_rc ≤ Σ_CFD fd_rc ∀ r\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 656,
+    "num_constraints": 280,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4134175.7019070797,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4134175.7019070797,
+    "original": 4134175.701907078,
+    "abs_diff": 1.862645149230957e-09
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 702,
+    "model": 1033,
+    "code": 2265,
+    "total": 4000
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/crop_region.csv": "b93ed9f3e66cafedd22dbe5910966ee77c7d356b1be01777912a6026b1fbf74d",
+   "data/crop_zone.csv": "80f51196528c63a764d96329c808bafaba90a5ab8935fe096d68a85d75d49096",
+   "data/crop_zone_month.csv": "c2ccf378f4bcf6288a9370e08204d380d15632695bd0ed1496aeee316334c794",
+   "data/crops.csv": "d47b672d7efe7d0ceeb20bf48abaf22d777478881c41bf7e577d0ee598084a97",
+   "data/demand.csv": "35bf25f1dc45e5099b5d8257dd8fa8e16f03b669f9e3af9b3d2e5ad1117e2dbf",
+   "data/parameters.csv": "7e93a7b4bfe840884d97ad75164461a949028e5970816c68399d70c9177e10b0",
+   "data/region_month.csv": "9e40bf6a836eecfb082773ec68aaf8068c53ff55cae063c2e10f9b0fad606437",
+   "data/regions.csv": "55358f742e8f9c9c9185f8fa06c7d96de023d3d16a97924ac82db16a9ee5737b",
+   "data/transfers.csv": "ecf4c44752e38e3416d4dd9e2ef083d2c7d6259fcbba8201bb044ad44512a558"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

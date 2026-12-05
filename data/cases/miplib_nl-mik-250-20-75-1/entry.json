@@ -1,0 +1,95 @@
+{
+ "case_id": "miplib_nl-mik-250-20-75-1",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "mik-250-20-75-1",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/mik-250-20-75-1",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 49716.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: compute stations / nodes with local base capacity and optional local module.\nJ: network-wide service products whose batches impose synchronized load across stations.\nL: global architecture upgrade systems expanding capacity across all stations.",
+  "parameters": "v_i, d_i, b_i: local module profit, module capacity load, and initial base capacity at station i.\np_j, u_j: unit profit per batch and upper bound on accepted batches for product j.\na_{i,j}: computational capacity consumed on station i per batch of product j.\nc_l, m_l: cost per unit investment level and maximum level for global upgrade system l; each unit adds 1 capacity to every station.\nK_gen, c_gen, G_max: capacity added per leased local generator, leasing cost per generator, and maximum generators per station.",
+  "variables": "x_i in {0,1}: binary indicator for activating the local module on station i.\ny_j in {0,...,u_j} integer: number of batches accepted for product j.\nz_l in [0, m_l] continuous: investment level in global upgrade system l.\ng_i in {0,...,G_max} integer: number of local expansion generators leased at station i.",
+  "objective": "Maximize net profit from local modules and product batches minus global upgrade and local generator costs: sum_{i in I} v_i * x_i + sum_{j in J} p_j * y_j - sum_{l in L} c_l * z_l - sum_{i in I} c_gen * g_i.",
+  "constraints": "Station capacity balance with shared global expansion and local generator packs: d_i * x_i + sum_{j in J} a_{i,j} * y_j <= b_i + sum_{l in L} z_l + K_gen * g_i for all i in I.\nBounded integer product batches 0 <= y_j <= u_j, bounded continuous global investments 0 <= z_l <= m_l, and bounded integer station generators 0 <= g_i <= G_max."
+ },
+ "tags": [
+  "resource allocation",
+  "multidimensional knapsack",
+  "capacity expansion",
+  "mixed-integer knapsack",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "mik-250-20-75-2",
+   "mik-250-20-75-3",
+   "mik-250-20-75-4",
+   "mik-250-20-75-5"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    st_rows = read_csv(\"data/stations.csv\")\n    pr_rows = read_csv(\"data/products.csv\")\n    gs_rows = read_csv(\"data/global_systems.csv\")\n    pc_rows = read_csv(\"data/production_consumption.csv\")\n\n    I = [int(float(r[\"id\"])) for r in st_rows]\n    J = [int(float(r[\"id\"])) for r in pr_rows]\n    L = [int(float(r[\"id\"])) for r in gs_rows]\n\n    lv = {int(float(r[\"id\"])): float(r[\"lab_value\"]) for r in st_rows}\n    ll = {int(float(r[\"id\"])): float(r[\"lab_load\"]) for r in st_rows}\n    bc = {int(float(r[\"id\"])): float(r[\"base_capacity\"]) for r in st_rows}\n    uv = {int(float(r[\"id\"])): float(r[\"unit_value\"]) for r in pr_rows}\n    mb = {int(float(r[\"id\"])): float(r[\"max_batches\"]) for r in pr_rows}\n    gc = {int(float(r[\"id\"])): float(r[\"cost\"]) for r in gs_rows}\n    ml = {int(float(r[\"id\"])): float(r[\"max_level\"]) for r in gs_rows}\n\n    load = {(int(float(r[\"station_id\"])), int(float(r[\"product_id\"]))): float(r[\"load\"]) for r in pc_rows}\n    gen_cap, gen_cost, max_gen = par[\"generator_capacity\"], par[\"generator_cost\"], par[\"max_generators\"]\n\n    x = {i: f\"x_{i}\" for i in I}\n    y = {j: f\"y_{j}\" for j in J}\n    z = {l: f\"z_{l}\" for l in L}\n    g = {i: f\"g_{i}\" for i in I}\n\n    variables = (\n        [{\"name\": x[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I]\n        + [{\"name\": y[j], \"type\": \"integer\", \"lb\": 0, \"ub\": mb[j]} for j in J]\n        + [{\"name\": z[l], \"type\": \"continuous\", \"lb\": 0, \"ub\": ml[l]} for l in L]\n        + [{\"name\": g[i], \"type\": \"integer\", \"lb\": 0, \"ub\": max_gen} for i in I]\n    )\n\n    obj = {**{x[i]: lv[i] for i in I}, **{y[j]: uv[j] for j in J}, **{z[l]: -gc[l] for l in L}, **{g[i]: -gen_cost for i in I}}\n\n    constraints = []\n    for i in I:\n        co = {x[i]: ll[i], g[i]: -gen_cap, **{z[l]: -1.0 for l in L}}\n        for j in J:\n            v = load.get((i, j), 0.0)\n            if v != 0.0:\n                co[y[j]] = v\n        constraints.append({\"name\": f\"Cap_{i}\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": bc[i]})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "An edge-computing network operator coordinates computational workloads and capacity expansions across stations (compute nodes) to maximize net profit.\n\nAt each station, the operator may activate a binary local module (\"lab\" / premium module) that earns a station-specific profit and consumes a station-specific capacity load on that station. Across the network as a whole, the operator also chooses an integer number of batches to accept for each service product, up to that product's maximum batch limit; each accepted batch earns a unit profit and imposes a specified capacity load on every station according to the station-product consumption table.\n\nEach station starts with a base capacity. To expand capacity, the operator can invest continuous nonnegative amounts in global architecture upgrade systems (up to each system's maximum level), where every unit of investment in any global system simultaneously adds 1 unit of capacity to every station at a system-specific unit cost. In addition, each station can lease an integer number of local expansion generators (up to the per-station generator limit), where each leased generator adds `generator_capacity` units of capacity to that station alone at cost `generator_cost`. On every station, total load from the local module and all accepted product batches cannot exceed the station's base capacity plus total global system capacity plus local generator capacity. Maximize total profit from activated station modules and accepted product batches minus global system investment costs and local generator leasing costs.\n\nAvailable input files:\n- data/stations.csv: id, lab_value, lab_load, base_capacity.\n- data/products.csv: id, unit_value, max_batches.\n- data/production_consumption.csv: station_id, product_id, load.\n- data/global_systems.csv: id, cost, max_level.\n- data/parameters.csv: parameter, value (n, m, k, generator_capacity, generator_cost, max_generators).\n",
+ "mathematical_model": "Sets\n- I: compute stations (data/stations.csv: id)\n- J: network-wide service products (data/products.csv: id)\n- L: global capacity upgrade systems (data/global_systems.csv: id)\n\nParameters\n- v_i, d_i, b_i: module profit, module capacity load, and base capacity of station i (data/stations.csv: lab_value, lab_load, base_capacity)\n- p_j, u_j: profit per batch and maximum batch count of product j (data/products.csv: unit_value, max_batches)\n- a_{i,j}: capacity consumed on station i per batch of product j, 0 if absent (data/production_consumption.csv: load)\n- c_l, m_l: unit cost and maximum investment level of global system l (data/global_systems.csv: cost, max_level)\n- K_gen, c_gen, G_max: capacity per generator, cost per generator, and maximum generators per station (data/parameters.csv: generator_capacity, generator_cost, max_generators)\n\nVariables\n- x_i in {0, 1}, binary: 1 if the local module is activated on station i, for all i in I\n- y_j in [0, u_j], integer: number of accepted batches of product j, for all j in J\n- z_l in [0, m_l], continuous: investment level in global system l, for all l in L\n- g_i in [0, G_max], integer: number of local generators leased on station i, for all i in I\n\nObjective\n- max sum_{i in I} v_i * x_i + sum_{j in J} p_j * y_j - sum_{l in L} c_l * z_l - sum_{i in I} c_gen * g_i\n\nConstraints\n- Station capacity: d_i * x_i + sum_{j in J} a_{i,j} * y_j - sum_{l in L} z_l - K_gen * g_i <= b_i, for all i in I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 270,
+    "num_constraints": 75,
+    "num_integer": 250
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 49716.000000030755,
+    "elapsed_seconds": 2.64,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 49716.000000030755,
+    "original": 49716.0,
+    "abs_diff": 3.075547283515334e-08
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 471,
+    "model": 532,
+    "code": 1058,
+    "total": 2061
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/global_systems.csv": "1b28ed035550a529634a4b699572ab143bf37d2decab704c53bf12dc247f2e59",
+   "data/parameters.csv": "c334177515f64475b700f83b3202cd27ceba7466d88ba5c7a6e67dd3965eb014",
+   "data/production_consumption.csv": "3c1933b0c37f0aff8d1df7dd1c84a77badbed3307117692a4a30fd1fc0b7eb77",
+   "data/products.csv": "4a67822339fa220df64c37739a1835d94c8941ccfb70df88afc45f96e472b935",
+   "data/stations.csv": "244bd28d58b405612d7814d119a11ea2164410fca50626ca5d03d0681613acd3"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

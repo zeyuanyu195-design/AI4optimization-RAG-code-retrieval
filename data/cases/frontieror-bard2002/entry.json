@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-bard2002",
+ "source_dataset": "FrontierOR",
+ "source_id": "bard2002",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/bard2002",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 2.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = {1..n}: customer nodes\nI_0 = {0} union I: depot 0 and customer nodes\nA subseteq {(i, j) in I_0 x I_0 : i != j}: time-window and pair-capacity feasible directed arcs",
+  "parameters": "Q > 0: vehicle capacity\nq_i > 0, sigma_i >= 0, [a_i, b_i]: pickup demand, service duration, and departure time window at node i\nd_ij >= 0: truncated Euclidean travel distance between nodes i and j\ntau_ij = max(d_ij + sigma_i, a_j - b_i): triangle-inequality-strengthened effective travel time with folded origin service time\nT_ij = b_i - a_j: time-linking big-M constant between customers i and j",
+  "variables": "x_ij in {0, 1}: 1 if a vehicle traverses feasible arc (i, j) in A\nt_i in [a_i, b_i] continuous: departure time from customer i in I\ny_i in [q_i, Q] continuous: accumulated vehicle load upon departing customer i in I",
+  "objective": "minimize fleet size (number of routes departing depot 0): min sum_{j in I: (0, j) in A} x_{0,j}",
+  "constraints": "Customer coverage: sum_{j in I_0: (i, j) in A} x_ij = 1 for all i in I\nFlow conservation: sum_{j in I_0: (i, j) in A} x_ij - sum_{j in I_0: (j, i) in A} x_ji = 0 for all i in I_0\nTime-window propagation: t_j >= t_i + tau_ij * x_ij - T_ij * (1 - x_ij) for all (i, j) in A intersect (I x I)\nLoad accumulation: y_j >= y_i + q_j - Q * (1 - x_ij) for all i != j in I"
+ },
+ "tags": [
+  "vehicle routing",
+  "time windows",
+  "VRPTW",
+  "fleet minimization",
+  "MTZ time-load linking",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Bard, Kontoravdis & Yu, 2002)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    nodes = [data[\"depot\"]] + list(data[\"customers\"])\n    n = len(data[\"customers\"])\n    Q = float(data[\"vehicle_capacity\"])\n    I, I0 = list(range(1, n + 1)), list(range(n + 1))\n\n    q = [float(nd[\"demand\"]) for nd in nodes]\n    a = [float(nd[\"ready_time\"]) for nd in nodes]\n    b = [float(nd[\"due_date\"]) for nd in nodes]\n    sig = [float(nd[\"service_time\"]) for nd in nodes]\n    dist = data[\"distance_matrix\"]\n    fold = data.get(\"travel_time_includes_service_time\", False)\n\n    tau, A = {}, []\n    for i in I0:\n        for j in I0:\n            if i != j:\n                tv = float(dist[i][j]) + (0.0 if fold else sig[i])\n                if a[j] - b[i] > tv:\n                    tv = a[j] - b[i]\n                tau[i, j] = tv\n                if a[i] + tv <= b[j] and (i == 0 or j == 0 or q[i] + q[j] <= Q):\n                    A.append((i, j))\n\n    x = {(i, j): f\"x[{i},{j}]\" for i, j in A}\n    t = {i: f\"t[{i}]\" for i in I}\n    y = {i: f\"y[{i}]\" for i in I}\n\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i, j in A]\n    variables += [{\"name\": t[i], \"type\": \"continuous\", \"lb\": a[i], \"ub\": b[i]} for i in I]\n    variables += [{\"name\": y[i], \"type\": \"continuous\", \"lb\": q[i], \"ub\": Q} for i in I]\n\n    obj = {x[0, j]: 1.0 for j in I if (0, j) in x}\n    rows = []\n    for i in I:\n        rows.append(({x[i, j]: 1.0 for j in I0 if (i, j) in x}, \"=\", 1.0))\n    for i in I0:\n        co = {x[i, j]: 1.0 for j in I0 if (i, j) in x}\n        co.update({x[j, i]: -1.0 for j in I0 if (j, i) in x})\n        rows.append((co, \"=\", 0.0))\n    for i in I:\n        for j in I:\n            if i != j and (i, j) in x:\n                Tij = b[i] - a[j]\n                rows.append(({t[j]: 1.0, t[i]: -1.0, x[i, j]: -(tau[i, j] + Tij)}, \">=\", -Tij))\n    for i in I:\n        for j in I:\n            if i != j:\n                co = {y[j]: 1.0, y[i]: -1.0}\n                if (i, j) in x:\n                    co[x[i, j]] = -Q\n                rows.append((co, \">=\", q[j] - Q))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": rhs} for k, (co, s, rhs) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A fleet of identical vehicles stationed at a single depot picks up goods from a set of customers. Every customer has a positive pickup demand, a service time, and a departure time window defined by an earliest ready time and a latest due date; the depot has zero demand, zero service time, and a scheduling horizon window. Pairwise base travel times equal the precomputed distance matrix entries (Euclidean distances truncated to one decimal place at unit speed).\n\nFor any distinct origin-destination pair `(i, j)`, the effective travel time `tau_ij` starts from the base distance (plus origin service time `sigma_i` when `travel_time_includes_service_time` is false) and is raised to `a_j - b_i` whenever `a_j - b_i` exceeds that sum. Directed arc `(i, j)` (`i != j`) is retained as feasible only if `a_i + tau_ij <= b_j` and, for customer-to-customer pairs, `q_i + q_j <= Q`.\n\nDesign routes starting and ending at the depot so that every customer is visited once, flow is conserved at every node, customer departure times lie within `[a_i, b_i]` and respect effective travel times along traversed customer-to-customer arcs, and cumulative vehicle loads upon departing customers lie within `[q_i, Q]` and accumulate customer demands along traversed arcs. Minimize the number of vehicles dispatched from the depot.\n\nAvailable input files:\n- `data/instance.json`: JSON object with `num_customers`, `vehicle_capacity`, `depot` (`{id, x, y, demand, ready_time, due_date, service_time}`), `customers` (list of `{id, x, y, demand, ready_time, due_date, service_time}` for `1..num_customers`), `distance_matrix` (`(num_customers+1) x (num_customers+1)` matrix indexed `0..num_customers`), and `travel_time_includes_service_time` (boolean flag).\n",
+ "mathematical_model": "Sets\n- I = {1, ..., n}: customer nodes, where n = num_customers (data/instance.json: customers).\n- I_0 = {0} union I: all nodes including depot 0 (data/instance.json: depot).\n- A = {(i, j) in I_0 x I_0 : i != j, a_i + tau_ij <= b_j, and (i = 0 or j = 0 or q_i + q_j <= Q)}: feasible directed arcs.\n\nParameters\n- Q: vehicle capacity (vehicle_capacity).\n- q_i, a_i, b_i, sigma_i: demand, ready time, due date, and service time at node i in I_0 (depot and customers[]).\n- d_ij: base travel time from i to j (distance_matrix[i][j]); fold flag phi = travel_time_includes_service_time.\n- tau_ij = max(d_ij + (0 if phi else sigma_i), a_j - b_i): effective travel time for i != j in I_0.\n- T_ij = b_i - a_j: time-window big-M parameter for i != j in I.\n\nVariables\n- x_ij in {0, 1}: 1 if a vehicle traverses arc (i, j), for all (i, j) in A.\n- t_i in [a_i, b_i], continuous: vehicle departure time from customer i, for all i in I.\n- y_i in [q_i, Q], continuous: cumulative load aboard the vehicle upon departing customer i, for all i in I.\n\nObjective\n- Minimize total number of dispatched vehicles:\n  min sum_{j in I: (0, j) in A} x_{0,j}\n\nConstraints\n- Single visit per customer:\n  sum_{j in I_0: (i, j) in A} x_ij = 1, for all i in I\n- Route flow conservation:\n  sum_{j in I_0: (i, j) in A} x_ij - sum_{j in I_0: (j, i) in A} x_ji = 0, for all i in I_0\n- Departure-time propagation along customer arcs:\n  t_j - t_i - (tau_ij + T_ij) * x_ij >= -T_ij, for all i != j in I with (i, j) in A\n- Cumulative-load propagation between customers (with x_ij = 0 when (i, j) not in A):\n  y_j - y_i - Q * x_ij >= q_j - Q, for all i != j in I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 181,
+    "num_constraints": 362,
+    "num_integer": 151
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2.0,
+    "elapsed_seconds": 0.07,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2.0,
+    "original": 2.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 550,
+    "model": 653,
+    "code": 982,
+    "total": 2185
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "c4a86684bd05b2fc101bdbdacb10cea632480fb47752538f2c52e94c041d203f"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

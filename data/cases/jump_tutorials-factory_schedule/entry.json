@@ -1,0 +1,92 @@
+{
+ "case_id": "jump_tutorials-factory_schedule",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/factory_schedule.jl (solve_factory_scheduling, base data)",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/factory_schedule.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MPL-2.0 (JuMP.jl LICENSE.md)",
+ "original": {
+  "tool": "value asserted in the tutorial: Test.@test solution.cost == 12_906_400.0 (JuMP + HiGHS; Julia not run locally)",
+  "objective": 12906400.0,
+  "sense": "min",
+  "model_status": "OPTIMAL (asserted)",
+  "type": "MILP",
+  "note": "first solve with the original demand file; the later +50% demand and cost-scaling experiments are not encoded"
+ },
+ "five_elements": {
+  "sets": "F: factories A and B\nM: the 12 months of the planning year",
+  "parameters": "l_mf, u_mf: month-specific min/max output of a running factory (zero for an unavailable factory-month)\na_mf: monthly fixed running cost\nc_mf: unit production cost\nd_m: monthly demand\nP: per-unit penalty for unmet demand",
+  "variables": "z_mf binary: factory f runs in month m\nx_mf integer: units produced\ndelta_m >= 0: unmet demand slack in month m",
+  "objective": "minimize fixed running costs plus variable production costs plus penalized unmet demand over the year",
+  "constraints": "semicontinuous production via l_mf z_mf <= x_mf <= u_mf z_mf\nmonthly balance sum_f x_mf + delta_m = d_m"
+ },
+ "tags": [
+  "production planning",
+  "fixed charge",
+  "semicontinuous production",
+  "unit commitment-like",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "uccase8",
+   "uccase9",
+   "uccase10",
+   "uccase12"
+  ],
+  "verdict": "clear",
+  "note": "on/off with min/max output resembles unit commitment but has no ramping/min-up structure; 2-factory 12-month tutorial data is not the origin of any MIPLIB-NL family"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    fac_rows = read_csv(\"data/factories.csv\")\n    dem_rows = read_csv(\"data/demand.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    penalty = params[\"unmet_demand_penalty_per_unit\"]\n    M = [r[\"month\"] for r in dem_rows]\n    dem = {r[\"month\"]: float(r[\"demand\"]) for r in dem_rows}\n    F = []\n    for r in fac_rows:\n        if r[\"factory\"] not in F:\n            F.append(r[\"factory\"])\n    z = {(r[\"month\"], r[\"factory\"]): f\"status[{r['month']},{r['factory']}]\" for r in fac_rows}\n    x = {(r[\"month\"], r[\"factory\"]): f\"production[{r['month']},{r['factory']}]\" for r in fac_rows}\n    u = {m: f\"unmet_demand[{m}]\" for m in M}\n\n    variables = [{\"name\": z[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in z]\n    variables += [{\"name\": x[k], \"type\": \"integer\", \"lb\": None, \"ub\": None} for k in x]\n    variables += [{\"name\": u[m], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for m in M]\n    coef = {u[m]: penalty for m in M}\n    constraints = []\n    for r in fac_rows:\n        k = (r[\"month\"], r[\"factory\"])\n        coef[z[k]] = float(r[\"fixed_cost\"])\n        coef[x[k]] = float(r[\"variable_cost\"])\n        constraints.append({\"name\": f\"max_prod[{k[0]},{k[1]}]\", \"coefficients\": {x[k]: 1, z[k]: -float(r[\"max_production\"])}, \"sense\": \"<=\", \"rhs\": 0})\n        constraints.append({\"name\": f\"min_prod[{k[0]},{k[1]}]\", \"coefficients\": {x[k]: 1, z[k]: -float(r[\"min_production\"])}, \"sense\": \">=\", \"rhs\": 0})\n    for m in M:\n        c = {x[(m, f)]: 1 for f in F if (m, f) in x}\n        c[u[m]] = 1\n        constraints.append({\"name\": f\"demand[{m}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": dem[m]})\n    objective = {\"sense\": \"min\", \"coefficients\": coef, \"constant\": 0}\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A company produces a single good in several factories and plans production month by month over a one-year horizon. In each month, each factory is either running or shut. A running factory incurs a fixed monthly cost and must produce a whole number of units between its minimum and maximum production level for that month; each unit produced costs a factory- and month-specific variable cost. A shut factory produces nothing and incurs no fixed cost. Production limits and costs differ by factory and month (a factory may even be unavailable in some month, indicated by zero limits).\n\nIn every month, total production plus any unmet demand must equal that month's demand. Unmet demand is allowed so that the plan is always feasible, but every unit of unmet demand is charged a large penalty per unit.\n\nDecide, for each month and factory, whether the factory runs and how much it produces, so as to minimize total fixed running costs plus variable production costs plus unmet-demand penalties over the year.\n\nAvailable input files (paths relative to working directory):\n- data/factories.csv — one row per factory and month. Columns: factory, month, min_production, max_production (units when running), fixed_cost (cost of running in that month), variable_cost (cost per unit produced).\n- data/demand.csv — one row per month. Columns: month, demand (units).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains unmet_demand_penalty_per_unit.\n",
+ "mathematical_model": "Sets\n- F: factories (data/factories.csv: factory)\n- M: months (data/demand.csv: month)\n\nParameters\n- l_mf, u_mf: minimum / maximum production of factory f in month m when running (factories.csv: min_production, max_production)\n- a_mf: fixed cost of running factory f in month m (factories.csv: fixed_cost)\n- c_mf: variable cost per unit produced (factories.csv: variable_cost)\n- d_m: demand in month m (demand.csv: demand)\n- P: penalty per unit of unmet demand (parameters.csv: unmet_demand_penalty_per_unit)\n\nVariables\n- z_mf ∈ {0,1}: 1 if factory f runs in month m, ∀ m ∈ M, f ∈ F\n- x_mf ∈ ℤ: units produced by factory f in month m, ∀ m ∈ M, f ∈ F\n- δ_m ≥ 0, continuous: unmet demand in month m, ∀ m ∈ M\n\nObjective\n- min Σ_{m∈M} Σ_{f∈F} (a_mf · z_mf + c_mf · x_mf) + Σ_{m∈M} P · δ_m\n\nConstraints\n- Max production: x_mf ≤ u_mf · z_mf, ∀ m ∈ M, f ∈ F\n- Min production: x_mf ≥ l_mf · z_mf, ∀ m ∈ M, f ∈ F\n- Demand: Σ_{f∈F} x_mf + δ_m = d_m, ∀ m ∈ M\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 60,
+    "num_constraints": 60,
+    "num_integer": 48
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 12906400.0,
+    "elapsed_seconds": 0.05,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 12906400.0,
+    "original": 12906400.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 371,
+    "model": 419,
+    "code": 856,
+    "total": 1646
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demand.csv": "31361d526ff2b72b1d7c3ce9f686e1e0b6fdb63603c1595ce5f4f678c2dbf28c",
+   "data/factories.csv": "43b255711590881d8a6e74ff499fc3729bb285c50d2e369e15eff39bc3f012ed",
+   "data/parameters.csv": "7cbd4b360949a2349ce7f59c71679bc91707ceb158c7ebfb5bdac885b0f8f074"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

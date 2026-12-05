@@ -1,0 +1,94 @@
+{
+ "case_id": "gamslib-tabora",
+ "source_dataset": "gamslib",
+ "source_id": "tabora (SEQ=57)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_tabora.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: World Bank, Tanzania: Appraisal of the Tabora Rural Development Project (1977)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model tabora (maximize income). Defining variable income is substituted into the objective.",
+  "objective": 8471.957303202313,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: ordered annual planning periods\nA: ordered tree ages for coppiced/planted timber harvests\nM: calendar months with wood-cutting subset MC\nI: concentric natural-forest annular rings around the village\nC: annual crops (maize, tobacco)",
+  "parameters": "annular distances dist_i, areas fa_i, and walking-adjusted cutting labor labw_i\nnatural forest yield yw and age-specific planted timber yields yv_a\nmonthly labor requirements ld for crops, timber establishment, and other household tasks, and monthly village labor supply labor_m\ncrop costs cc_c, yields yc_c, prices pc_c, maize-after-tobacco yield bonus matr, village maize demand dmaize, curing and domestic fuelwood demands, reservation wage, planting/transport costs, discount factors delt_t, and post-horizon residual timber values vr_t",
+  "variables": "w_ti >= 0 natural forest area cleared\nv_t >= 0 planted timber area established\nx_tc >= 0 crop area\nmat_t >= 0 maize area rotated after prior-year tobacco (capped at tob in year 1)\nlc_tm >= 0 cutting-month wood-harvesting labor\nrev_t and cost_t free annual revenue and cost",
+  "objective": "maximize discounted net village income sum_t delt_t * (rev_t - cost_t + vr_t * v_t / 1000)",
+  "constraints": "annual fuelwood supply-demand balance for tobacco curing and domestic use\ncumulative clearing per annulus within annular forest area\nmonthly village labor limits\nwood-cutting labor balance across natural forest and maturing planted timber\nminimum annual village maize production\nmaize-after-tobacco rotation area bounds\npost-terminal annual timber harvest caps\nannual revenue and cost accounting identities"
+ },
+ "tags": [
+  "forestry",
+  "agricultural planning",
+  "fuelwood production",
+  "multi-period",
+  "crop rotation",
+  "spatial depletion",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank (1977) Tabora Tanzania 30-year rural fuelwood and tobacco/maize LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pe, ag, mo, an, crp, lr, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"periods\", \"tree_ages\", \"months\", \"annuli\", \"crops\", \"labor_requirements\", \"parameters\")]\n    T, I = [p for (p,) in pe], [i for (i,) in an]\n    A, yv = [a for a, _ in ag], {a: float(y) for a, y in ag}\n    M, MC = [m for m, _ in mo], [m for m, f in mo if f == \"1\"]\n    mcs = set(MC)\n    C = [c for c, *_ in crp]\n    cc, yc, cr = {c: float(k) for c, k, _, _ in crp}, {c: float(y) for c, _, y, _ in crp}, {c: float(y) * float(p) for c, _, y, p in crp}\n    ld = {(u, m): float(v) for u, m, v in lr}\n    p = {k: float(v) for k, v in pa}\n    nf, tob, sr, wd, ws, whd = p[\"nfam\"], p[\"tob\"], p[\"sr\"], p[\"width\"], p[\"ws\"], p[\"whd\"]\n    tr, tc, wrc, dwr, yw, rho, matr, S = p[\"tr\"], p[\"tc\"], p[\"wrc\"], p[\"dwr\"], p[\"yw\"], p[\"rho\"], p[\"matr\"], p[\"currency_scale\"]\n    nT, nA = len(T), len(A)\n    dmz, wr = p[\"fdmaize\"] * nf, tob * wrc + dwr * nf\n    dt = {T[k]: (1 + rho) ** -(k + 1) for k in range(nT)}\n    da = {A[j]: (1 + rho) ** -(j + 1) for j in range(nA)}\n    vr = {T[k]: tr * sr * sum(yv[A[j]] * da[A[j]] for j in range(nA) if k + j + 2 > nT) for k in range(nT)}\n    ds = {I[k]: sr - wd / 2 + wd * (k + 1) for k in range(len(I))}\n    fa = {i: p[\"ha_per_km2\"] * p[\"pi_approx\"] * ds[i] * wd for i in I}\n    lab = {m: nf * (p[\"sfam\"] * p[\"wdm\"] - ld.get((\"other\", m), 0)) for m in M}\n    lw = {i: yw * p[\"labwc\"] * whd / (whd - 2 * ds[i] / ws) for i in I}\n\n    pk = [(\"w\", t, i) for t in T for i in I] + [(\"v\", t) for t in T] + [(\"x\", t, c) for t in T for c in C] + [(\"lc\", t, m) for t in T for m in MC]\n    sp = [(k, \"continuous\", 0, None) for k in pk] + [((\"mat\", t), \"continuous\", 0, tob if t == T[0] else None) for t in T]\n    sp += [((u, t), \"continuous\", None, None) for u in (\"rev\", \"cost\") for t in T]\n    N = {k: str(k) for k, *_ in sp}\n    V = [{\"name\": N[k], \"type\": tp, \"lb\": lo, \"ub\": hi} for k, tp, lo, hi in sp]\n    obj = {**{N[\"rev\", t]: dt[t] for t in T}, **{N[\"cost\", t]: -dt[t] for t in T}, **{N[\"v\", t]: dt[t] * vr[t] / S for t in T if vr[t]}}\n\n    rows = [({N[\"w\", t, i]: 1 for t in T}, \"<=\", fa[i]) for i in I]\n    for k, t in enumerate(T):\n        wb = {**{N[\"w\", t, i]: yw for i in I}, **{N[\"v\", T[k - j - 1]]: yv[A[j]] for j in range(nA) if k > j and yv[A[j]]}, N[\"x\", t, \"tobacco\"]: -wrc}\n        rows.append((wb, \">=\", dwr * nf))\n        for m in M:\n            cm = {}\n            if ld.get((\"timber-1\", m)):\n                cm[N[\"v\", t]] = ld[\"timber-1\", m]\n            if k and ld.get((\"timber-2\", m)):\n                cm[N[\"v\", T[k - 1]]] = ld[\"timber-2\", m]\n            cm.update({N[\"x\", t, c]: ld[c, m] for c in C if ld.get((c, m))})\n            if m in mcs:\n                cm[N[\"lc\", t, m]] = 1\n            if cm:\n                rows.append((cm, \"<=\", lab[m]))\n        cw = {**{N[\"lc\", t, m]: 1 for m in MC}, **{N[\"w\", t, i]: -lw[i] for i in I}, **{N[\"v\", T[k - j - 1]]: -p[\"labvc\"] * yv[A[j]] for j in range(nA) if k > j and yv[A[j]]}}\n        rows.append((cw, \"=\", 0))\n        rows.append(({N[\"x\", t, \"maize\"]: yc[\"maize\"], N[\"mat\", t]: yc[\"maize\"] * matr}, \">=\", dmz))\n        ct = {N[\"v\", T[k + nT - j - 1]]: yv[A[j]] for j in range(nA) if 0 <= k + nT - j - 1 < nT and yv[A[j]]}\n        if ct:\n            rows.append((ct, \"<=\", wr))\n        if k:\n            rows.append(({N[\"mat\", t]: 1, N[\"x\", T[k - 1], \"tobacco\"]: -1}, \"<=\", 0))\n        rows.append(({N[\"mat\", t]: 1, N[\"x\", t, \"maize\"]: -1}, \"<=\", 0))\n        rows.append(({N[\"rev\", t]: 1, N[\"mat\", t]: -matr * cr[\"maize\"] / S, **{N[\"x\", t, c]: -cr[c] / S for c in C}}, \"=\", 0))\n        rows.append(({N[\"cost\", t]: 1, N[\"v\", t]: -tc / S, **{N[\"x\", t, c]: -cc[c] / S for c in C}, **{N[\"lc\", t, m]: -p[\"resw\"] * whd / S for m in MC}, **{N[\"w\", t, i]: -tr * yw * ds[i] / S for i in I}}, \"=\", 0))\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A rural village grows maize and tobacco over an ordered multi-year horizon and needs fuelwood for household domestic use and tobacco curing, supplied either by clearing natural forest in concentric annular rings or by planting managed village timber stands.\n\nNatural forest rings start at inner radius `sr` with radial `width`; ring `k` has midpoint distance `sr − width/2 + k·width` and forest area `ha_per_km2 · pi_approx · dist · width` bounding cumulative clearing. Clearing one hectare yields `yw` cubic meters of wood, costs `tr · yw · dist` in transport, and takes `yw · labwc · whd / (whd − 2·dist/ws)` cutting man-days after round-trip walking at speed `ws` in a `whd`-hour workday. Planting timber costs `tc` per hectare, uses `timber-1` monthly labor in the planting year and `timber-2` in the next, yields `timber_yield` cubic meters at given tree ages, takes `labvc` cutting man-days per cubic meter, is capped at steady-state wood demand `tob · wrc + dwr · nfam` in post-horizon years, and earns residual credit `tr · sr` times discounted post-horizon yields.\n\nWood cutting occurs only in cutting months at wage `resw · whd` per man-day. Monthly crop, timber-care, and cutting labor cannot exceed `nfam · (sfam · wdm − other_labor)`. Annual wood supply must cover curing (`wrc` per tobacco hectare) plus domestic use (`dwr · nfam`). Maize rotated after prior-year tobacco (at most `tob` in year one and current maize area) gains yield fraction `matr`; total maize output must meet `fdmaize · nfam`. Maximize discounted net village income (in `currency_scale` units) at discount rate `rho`.\n\nAvailable input files:\n- data/periods.csv (period); data/tree_ages.csv (age, timber_yield); data/months.csv (month, is_cutting_month); data/annuli.csv (annulus).\n- data/crops.csv (crop, input_cost, yield_kg_ha, price_tsh_kg); data/labor_requirements.csv (activity, month, man_days).\n- data/parameters.csv (parameter, value: nfam, sfam, resw, fdmaize, tob, sr, width, ws, whd, wdm, tr, tc, wrc, dwr, labwc, labvc, yw, rho, matr, pi_approx, ha_per_km2, currency_scale).\n",
+ "mathematical_model": "Sets\n- T: ordered years (periods.csv: period), ord(t) ∈ {1,…,|T|}; A: tree ages (tree_ages.csv: age), ord(a) ∈ {1,…,|A|}\n- M: months, cutting subset MC where is_cutting_month = 1 (months.csv); I: annuli (annuli.csv: annulus); C: crops {maize, tobacco} (crops.csv: crop)\n\nParameters\n- yv_a (timber_yield); cc_c, yc_c, pc_c (input_cost, yield_kg_ha, price_tsh_kg), cr_c = yc_c·pc_c; ld_{u,m} (labor_requirements.csv: man_days)\n- nfam, sfam, resw, fdmaize, tob, sr, width, ws, whd, wdm, tr, tc, wrc, dwr, labwc, labvc, yw, ρ, matr, π_0, H, S (parameters.csv)\n- dmaize = fdmaize·nfam; wr = tob·wrc + dwr·nfam; labor_m = nfam(sfam·wdm − ld_{other,m})\n- dist_i = sr − width/2 + ord(i)·width; fa_i = H·π_0·dist_i·width; labw_i = yw·labwc·whd/(whd − 2·dist_i/ws)\n- delt_t = (1+ρ)^{−ord(t)}; δ_a = (1+ρ)^{−ord(a)}; vr_t = tr·sr·Σ_{ord(t)+ord(a)>|T|} yv_a·δ_a\n\nVariables\n- w_{t,i}, v_t, x_{t,c} ≥ 0; 0 ≤ mat_t (≤ tob at t_1); lc_{t,m} ≥ 0 (m ∈ MC); rev_t, cost_t free, ∀ t ∈ T, i ∈ I, c ∈ C\n\nObjective\n- max Σ_{t∈T} delt_t (rev_t − cost_t + vr_t·v_t/S)\n\nConstraints\n- yw Σ_{i∈I} w_{t,i} + Σ_{ord(a)<ord(t)} yv_a v_{t−ord(a)} − wrc·x_{t,tobacco} ≥ dwr·nfam, ∀ t ∈ T\n- Σ_{t∈T} w_{t,i} ≤ fa_i, ∀ i ∈ I\n- ld_{timber-1,m} v_t + ld_{timber-2,m} v_{t−1}(ord(t)>1) + Σ_{c∈C} ld_{c,m} x_{t,c} + lc_{t,m}(m∈MC) ≤ labor_m, ∀ t ∈ T, m ∈ M\n- Σ_{m∈MC} lc_{t,m} = Σ_{i∈I} labw_i w_{t,i} + Σ_{ord(a)<ord(t)} labvc·yv_a v_{t−ord(a)}, ∀ t ∈ T\n- yc_{maize}(x_{t,maize} + matr·mat_t) ≥ dmaize, ∀ t ∈ T; Σ_{ord(a)≥ord(t)} yv_a v_{t+|T|−ord(a)} ≤ wr, ∀ t ∈ T (ord(t) ≤ |A|)\n- mat_t ≤ x_{t−1,tobacco} (ord(t) > 1), mat_t ≤ x_{t,maize}, ∀ t ∈ T\n- S·rev_t = Σ_{c∈C} cr_c x_{t,c} + matr·cr_{maize} mat_t; S·cost_t = Σ_{c∈C} cc_c x_{t,c} + tc·v_t + resw·whd Σ_{m∈MC} lc_{t,m} + Σ_{i∈I} tr·yw·dist_i w_{t,i}, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 570,
+    "num_constraints": 572,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 8471.957303202302,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 8471.957303202302,
+    "original": 8471.957303202313,
+    "abs_diff": 1.0913936421275139e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 715,
+    "model": 1108,
+    "code": 2043,
+    "total": 3866
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/annuli.csv": "1366fbe6ee08629e3ea975997c88a60fba5188179b567f1510d250ad8a1100ee",
+   "data/crops.csv": "4bf73ee2001c84793f5a85e9955fdbd771207d15b814d8d99531cee4e400b2cf",
+   "data/labor_requirements.csv": "3a9823529e2187757616d166eb08cbd89f40acca0e5d1ec20f91649afbd78d5a",
+   "data/months.csv": "42dc0790ab5dc8beddfe19f68e6c472ff6db43b1586be1827a297d0521bfc9d8",
+   "data/parameters.csv": "8e355b4b63b9c351641af039ab3ee413acba7eb367fe0946d031eb3d34e0d114",
+   "data/periods.csv": "15c0f94d17edab52a38136200a0f77d7cec0e30be549fa73726f73e102c0997e",
+   "data/tree_ages.csv": "92554751a8f3fbc82266fdf9a0e59e51c144ac4f3541ec5bf705ea78500224fb"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

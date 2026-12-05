@@ -1,0 +1,94 @@
+{
+ "case_id": "gurobi_examples-marketing_campaign_optimization",
+ "source_dataset": "gurobi_examples",
+ "source_id": "marketing_campaign_optimization/marketing_campaign_optimization.ipynb (OperationalB, Scenario 1)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/marketing_campaign_optimization",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); reference: M. D. Cohen (2004)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook run unchanged -> Tactical LP -3994000.0 (y[k1,p1]=2, y[k1,p2]=2, z=400), unbudgeted Operational MILP 6100.0, final budgeted OperationalB MILP (Scenario 1) 6000.0; see original/run_log.txt",
+  "objective": 6000.0,
+  "sense": "max",
+  "model_status": "OPTIMAL",
+  "type": "MILP",
+  "note": "encodes the final MILP in the notebook ('OperationalB', Scenario 1), which assigns offers to individual customers using the tactical cluster-product quotas Y_{k,j} and adjusted campaign budget B' = B + z = 600 as operational inputs; customer_profit/customer_cost match the notebook Python code dictionaries"
+ },
+ "five_elements": {
+  "sets": "K: customer clusters\nJ: candidate financial products\nC: valid (cluster, customer, product) offer triples\nM: distinct (cluster, customer) pairs (k, i)",
+  "parameters": "r_{k,i,j}: expected incremental profit from offering product j to customer i in cluster k\nc_{k,i,j}: variable cost of offering product j to customer i in cluster k\nY_{k,j}: integer target number of offers of product j allocated to cluster k\nB: initial campaign budget\nz: tactical budget increase correction, giving adjusted budget B' = B + z",
+  "variables": "x_{k,i,j} in {0, 1} binary: 1 if product j is offered to customer i in cluster k, for all (k, i, j) in C",
+  "objective": "maximize total expected customer profit sum_{(k,i,j) in C} r_{k,i,j} * x_{k,i,j}",
+  "constraints": "cluster-product offer quota: sum_{i} x_{k,i,j} = Y_{k,j} for all k in K, j in J\nsingle offer per customer: sum_{j} x_{k,i,j} <= 1 for all (k, i) in M\ntotal campaign budget: sum_{(k,i,j) in C} c_{k,i,j} * x_{k,i,j} <= B + z"
+ },
+ "tags": [
+  "marketing campaign",
+  "customer targeting",
+  "generalized assignment",
+  "budget constraint",
+  "banking",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign1-5-8",
+   "f2gap201600",
+   "f2gap40400"
+  ],
+  "verdict": "clear",
+  "note": "10-customer, 2-product banking cross-sell assignment MILP (Cohen 2004); generalized assignment / knapsack mechanism only, unrelated to MIPLIB-NL test instances"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    offers = read_csv(\"data/customer_offers.csv\")\n    quotas = read_csv(\"data/cluster_quotas.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    budget_cap = params[\"initial_budget\"] + params[\"budget_correction\"]\n\n    C = []\n    profit = {}\n    cost = {}\n    cust_pairs = []\n    seen_ki = {}\n    for r in offers:\n        k, i, j = r[\"cluster\"], r[\"customer\"], r[\"product\"]\n        C.append((k, i, j))\n        profit[(k, i, j)] = float(r[\"expected_profit\"])\n        cost[(k, i, j)] = float(r[\"offering_cost\"])\n        if (k, i) not in seen_ki:\n            seen_ki[(k, i)] = 1\n            cust_pairs.append((k, i))\n\n    x = {(k, i, j): f\"assign[{k},{i},{j}]\" for (k, i, j) in C}\n    variables = [{\"name\": x[t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in C]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[t]: profit[t] for t in C}, \"constant\": 0}\n\n    constraints = []\n    for r in quotas:\n        k, j, y_kj = r[\"cluster\"], r[\"product\"], int(float(r[\"target_offers\"]))\n        constraints.append({\n            \"name\": f\"prodOffers[{k},{j}]\",\n            \"coefficients\": {x[(kk, i, jj)]: 1 for (kk, i, jj) in C if kk == k and jj == j},\n            \"sense\": \"=\",\n            \"rhs\": y_kj,\n        })\n    for (k, i) in cust_pairs:\n        constraints.append({\n            \"name\": f\"custOffers[{k},{i}]\",\n            \"coefficients\": {x[(kk, ii, j)]: 1 for (kk, ii, j) in C if kk == k and ii == i},\n            \"sense\": \"<=\",\n            \"rhs\": 1,\n        })\n    constraints.append({\n        \"name\": \"total_budget\",\n        \"coefficients\": {x[t]: cost[t] for t in C},\n        \"sense\": \"<=\",\n        \"rhs\": budget_cap,\n    })\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A retail bank runs a multi-product marketing campaign across segmented customer clusters. Each individual customer belongs to a known cluster, and predictive response models provide the expected incremental profit and the variable offering cost of pitching each candidate financial product to each customer. From an upstream tactical planning stage, each cluster-product pair has an integer target quota specifying the exact number of customers in that cluster who must receive an offer for that product, along with an initial campaign budget and an approved budget increase correction.\n\nIn the operational campaign assignment problem, decide which individual customers in each cluster receive which product offers so as to maximize total expected customer profit. Every cluster-product pair must meet its exact target number of offers, each individual customer may receive at most one product offer across all products, and the total variable offering cost across all assigned offers cannot exceed the adjusted campaign budget (the initial budget plus the budget correction).\n\nAvailable input files (paths relative to working directory):\n- data/customer_offers.csv — one row per (cluster, customer, product) combination. Columns: cluster, customer, product, expected_profit, offering_cost.\n- data/cluster_quotas.csv — tactical offer quotas per cluster and product. Columns: cluster, product, target_offers.\n- data/parameters.csv — scalar campaign parameters. Columns: parameter, value. Contains initial_budget and budget_correction.\n",
+ "mathematical_model": "Sets\n- K: customer clusters (data/cluster_quotas.csv: cluster)\n- J: marketed financial products (data/cluster_quotas.csv: product)\n- C: valid (cluster, customer, product) offer triples (data/customer_offers.csv: cluster, customer, product)\n- M: distinct (cluster, customer) pairs (k, i) appearing in C; I_k = {i : (k, i) ∈ M}\n\nParameters\n- r_{k,i,j}: expected individual profit from offering product j to customer i in cluster k (data/customer_offers.csv: expected_profit)\n- c_{k,i,j}: individual cost of offering product j to customer i in cluster k (data/customer_offers.csv: offering_cost)\n- Y_{k,j}: exact number of customers in cluster k to receive product j (data/cluster_quotas.csv: target_offers)\n- B: initial campaign budget (data/parameters.csv: initial_budget)\n- z: tactical budget correction (data/parameters.csv: budget_correction)\n- B' = B + z: total available campaign budget\n\nVariables\n- x_{k,i,j} ∈ {0, 1}, binary: 1 if product j is offered to customer i in cluster k, ∀ (k, i, j) ∈ C\n\nObjective\n- max Σ_{(k,i,j)∈C} r_{k,i,j} · x_{k,i,j}\n\nConstraints\n- Cluster-product offer quota: Σ_{i:(k,i,j)∈C} x_{k,i,j} = Y_{k,j}, ∀ k ∈ K, j ∈ J\n- Single offer per customer: Σ_{j:(k,i,j)∈C} x_{k,i,j} ≤ 1, ∀ (k, i) ∈ M\n- Campaign budget: Σ_{(k,i,j)∈C} c_{k,i,j} · x_{k,i,j} ≤ B'\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 20,
+    "num_constraints": 15,
+    "num_integer": 20
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6000.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6000.0,
+    "original": 6000.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 321,
+    "model": 520,
+    "code": 742,
+    "total": 1583
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cluster_quotas.csv": "c0257a0cc5884b6cc6880b505eabdfcd7bfa21e0c6098e45ab73665cd21f651a",
+   "data/customer_offers.csv": "be46a6944b3ea7f75cb30b9dbb9cb5b9e3fb1e58cc788226888cd0a6edc0aa24",
+   "data/parameters.csv": "b3278680d91869ba8780638b4b46ed6bb7331acc9c021284f30026439a162f8c"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,8 @@
+A fleet of identical vehicles stationed at a single depot picks up goods from a set of customers. Every customer has a positive pickup demand, a service time, and a departure time window defined by an earliest ready time and a latest due date; the depot has zero demand, zero service time, and a scheduling horizon window. Pairwise base travel times equal the precomputed distance matrix entries (Euclidean distances truncated to one decimal place at unit speed).
+
+For any distinct origin-destination pair `(i, j)`, the effective travel time `tau_ij` starts from the base distance (plus origin service time `sigma_i` when `travel_time_includes_service_time` is false) and is raised to `a_j - b_i` whenever `a_j - b_i` exceeds that sum. Directed arc `(i, j)` (`i != j`) is retained as feasible only if `a_i + tau_ij <= b_j` and, for customer-to-customer pairs, `q_i + q_j <= Q`.
+
+Design routes starting and ending at the depot so that every customer is visited once, flow is conserved at every node, customer departure times lie within `[a_i, b_i]` and respect effective travel times along traversed customer-to-customer arcs, and cumulative vehicle loads upon departing customers lie within `[q_i, Q]` and accumulate customer demands along traversed arcs. Minimize the number of vehicles dispatched from the depot.
+
+Available input files:
+- `data/instance.json`: JSON object with `num_customers`, `vehicle_capacity`, `depot` (`{id, x, y, demand, ready_time, due_date, service_time}`), `customers` (list of `{id, x, y, demand, ready_time, due_date, service_time}` for `1..num_customers`), `distance_matrix` (`(num_customers+1) x (num_customers+1)` matrix indexed `0..num_customers`), and `travel_time_includes_service_time` (boolean flag).

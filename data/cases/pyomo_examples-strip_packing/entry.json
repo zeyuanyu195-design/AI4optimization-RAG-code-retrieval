@@ -1,0 +1,91 @@
+{
+ "case_id": "pyomo_examples-strip_packing",
+ "source_dataset": "pyomo_examples",
+ "source_id": "examples/gdp/strip_packing/stripPacking.py + stripPacking_12Chull.dat",
+ "source_url": "https://github.com/Pyomo/pyomo/tree/main/examples/gdp/strip_packing",
+ "source_revision": "git 16958cd9f6f03fe02b643996333a1b503fcaf3b6",
+ "license": "BSD-3-Clause (Pyomo LICENSE.md, Copyright NTESS/Sandia); problem reference: Sawaya & Grossmann, Computers & Chemical Engineering 29(9), 2005; minlp.org GDP library",
+ "original": {
+  "tool": "pyomo GDP TransformationFactory('gdp.bigm') + appsi_highs (original/run_original.py); solves 12-rectangle benchmark stripPacking_12Chull.dat to 27.0 (and miniature 4-rectangle stripPacking_4BigM.dat to 11.0)",
+  "objective": 27.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "R: ordered rectangular items to pack\nP = {(i, j) in R x R : i < j}: unordered pairs of distinct rectangles\nD = {LeftOf, RightOf, Above, Below}: four pairwise non-overlap separation directions",
+  "parameters": "H_i > 0: vertical height of rectangle i for all i in R\nL_i > 0: horizontal length of rectangle i for all i in R\nW > 0: fixed vertical width of the strip\nU > 0: horizontal strip-length upper bound",
+  "variables": "Lt >= 0 continuous: total horizontal strip length used\n0 <= x_i <= U - L_i continuous: horizontal left-edge coordinate of rectangle i for all i in R\nH_i <= y_i <= W continuous: vertical top-edge coordinate of rectangle i for all i in R\nz_{i,j,d} in {0, 1} binary: 1 if separation relation d in D is active for pair (i, j), for all (i, j) in P, d in D",
+  "objective": "minimize required horizontal strip length Lt",
+  "constraints": "strip length covers every rectangle right edge: Lt - x_i >= L_i for all i in R\nexact disjunctive separation selection: sum_{d in D} z_{i,j,d} = 1 for all (i, j) in P\nleft separation big-M: x_i - x_j + U * z_{i,j,LeftOf} <= U - L_i for all (i, j) in P\nright separation big-M: x_j - x_i + U * z_{i,j,RightOf} <= U - L_j for all (i, j) in P\nabove separation big-M: y_j - y_i + W * z_{i,j,Above} <= W - H_i for all (i, j) in P\nbelow separation big-M: y_i - y_j + W * z_{i,j,Below} <= W - H_j for all (i, j) in P"
+ },
+ "tags": [
+  "two-dimensional strip packing",
+  "rectangle packing",
+  "disjunctive programming",
+  "big-M reformulation",
+  "cutting and packing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "bppc4-08",
+   "bppc6-02"
+  ],
+  "verdict": "clear",
+  "note": "Sawaya & Grossmann (2005) / minlp.org 12-rectangle 2D strip-packing GDP benchmark; distinct from MIPLIB bppc 1D bin-packing-with-conflicts instances"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    recs = read_csv(\"data/rectangles.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    R = [r[\"rectangle\"] for r in recs]\n    H = {r[\"rectangle\"]: float(r[\"height\"]) for r in recs}\n    L = {r[\"rectangle\"]: float(r[\"length\"]) for r in recs}\n    W = par[\"strip_width\"]\n    U = par.get(\"length_ub\", sum(L.values()))\n    dirs = (\"LeftOf\", \"RightOf\", \"Above\", \"Below\")\n    pairs = [(R[a], R[b]) for a in range(len(R)) for b in range(a + 1, len(R))]\n\n    x = {i: f\"x[{i}]\" for i in R}\n    y = {i: f\"y[{i}]\" for i in R}\n    z = {(i, j, d): f\"z[{i},{j},{d}]\" for i, j in pairs for d in dirs}\n\n    variables = [{\"name\": \"Lt\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None}]\n    variables += [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": U - L[i]} for i in R]\n    variables += [{\"name\": y[i], \"type\": \"continuous\", \"lb\": H[i], \"ub\": W} for i in R]\n    variables += [{\"name\": z[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in z]\n\n    objective = {\"sense\": \"min\", \"coefficients\": {\"Lt\": 1}, \"constant\": 0}\n\n    constraints = [\n        {\"name\": f\"len[{i}]\", \"coefficients\": {\"Lt\": 1, x[i]: -1}, \"sense\": \">=\", \"rhs\": L[i]}\n        for i in R\n    ]\n    for i, j in pairs:\n        constraints.append({\"name\": f\"xor[{i},{j}]\", \"coefficients\": {z[(i, j, d)]: 1 for d in dirs}, \"sense\": \"=\", \"rhs\": 1})\n        constraints.append({\"name\": f\"left[{i},{j}]\", \"coefficients\": {x[i]: 1, x[j]: -1, z[(i, j, \"LeftOf\")]: U}, \"sense\": \"<=\", \"rhs\": U - L[i]})\n        constraints.append({\"name\": f\"right[{i},{j}]\", \"coefficients\": {x[j]: 1, x[i]: -1, z[(i, j, \"RightOf\")]: U}, \"sense\": \"<=\", \"rhs\": U - L[j]})\n        constraints.append({\"name\": f\"above[{i},{j}]\", \"coefficients\": {y[j]: 1, y[i]: -1, z[(i, j, \"Above\")]: W}, \"sense\": \"<=\", \"rhs\": W - H[i]})\n        constraints.append({\"name\": f\"below[{i},{j}]\", \"coefficients\": {y[i]: 1, y[j]: -1, z[(i, j, \"Below\")]: W}, \"sense\": \"<=\", \"rhs\": W - H[j]})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A manufacturing planner must pack an ordered set of rectangular items without rotation or overlap inside a rectangular strip of fixed width so as to minimize the total strip length used. Each rectangle has a given length along the horizontal strip axis and a given height along the vertical width axis.\n\nThe placement of each rectangle is represented by the coordinates of its top-left corner: its horizontal coordinate starts at or above zero and its right edge (horizontal coordinate plus rectangle length) must neither exceed the overall strip length variable nor exceed the prescribed strip-length upper bound; its vertical coordinate must be at least its own height and at most the strip width so that the entire rectangle lies within the strip boundaries.\n\nFor every unordered pair of distinct rectangles, at least one (and via exact disjunctive selection, exactly one) of four relative separation relations must hold: the first rectangle lies completely to the left of the second, completely to the right of the second, completely above the second, or completely below the second. Formulate this disjunctive two-dimensional strip-packing problem as a mixed-integer linear program using binary four-way separation indicators and tight big-M constraints to minimize total strip length.\n\nAvailable input files (paths relative to working directory):\n- data/rectangles.csv — ordered list of rectangles with vertical height and horizontal length. Columns: rectangle, height, length.\n- data/parameters.csv — strip geometry parameters (strip_width and length_ub). Columns: parameter, value.\n",
+ "mathematical_model": "Sets\n- R: ordered rectangles (data/rectangles.csv: rectangle)\n- P = {(i,j) ∈ R × R : i < j}: ordered pairs of distinct rectangles\n- D = {LeftOf, RightOf, Above, Below}: pairwise non-overlap separation directions\n\nParameters\n- H_i > 0: vertical height of rectangle i (data/rectangles.csv: height), ∀ i ∈ R\n- L_i > 0: horizontal length of rectangle i (data/rectangles.csv: length), ∀ i ∈ R\n- W > 0: fixed vertical width of the strip (data/parameters.csv: strip_width)\n- U > 0: upper bound on horizontal strip length (data/parameters.csv: length_ub)\n\nVariables\n- Lt ≥ 0, continuous: total horizontal length of the strip required\n- 0 ≤ x_i ≤ U − L_i, continuous: horizontal left-edge coordinate of rectangle i, ∀ i ∈ R\n- H_i ≤ y_i ≤ W, continuous: vertical top-edge coordinate of rectangle i, ∀ i ∈ R\n- z_{i,j,d} ∈ {0,1}, binary: 1 if separation relation d ∈ D holds for rectangle pair (i,j), ∀ (i,j) ∈ P, d ∈ D\n\nObjective\n- min Lt\n\nConstraints\n- Strip length bound: Lt − x_i ≥ L_i, ∀ i ∈ R\n- Exact four-way separation choice: Σ_{d ∈ D} z_{i,j,d} = 1, ∀ (i,j) ∈ P\n- Left separation (x_i + L_i ≤ x_j when z_{i,j,LeftOf} = 1): x_i − x_j + U · z_{i,j,LeftOf} ≤ U − L_i, ∀ (i,j) ∈ P\n- Right separation (x_j + L_j ≤ x_i when z_{i,j,RightOf} = 1): x_j − x_i + U · z_{i,j,RightOf} ≤ U − L_j, ∀ (i,j) ∈ P\n- Above separation (y_i − H_i ≥ y_j when z_{i,j,Above} = 1): y_j − y_i + W · z_{i,j,Above} ≤ W − H_i, ∀ (i,j) ∈ P\n- Below separation (y_j − H_j ≥ y_i when z_{i,j,Below} = 1): y_i − y_j + W · z_{i,j,Below} ≤ W − H_j, ∀ (i,j) ∈ P\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 289,
+    "num_constraints": 342,
+    "num_integer": 264
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 26.999999999999492,
+    "elapsed_seconds": 5.99,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 26.999999999999492,
+    "original": 27.0,
+    "abs_diff": 5.080380560684716e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 376,
+    "model": 706,
+    "code": 1027,
+    "total": 2109
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "31d71ddf72a1e189fbe364ca103cdbb5fa5e6453647dc5d6bd43ec188832965a",
+   "data/rectangles.csv": "a64025aed55de9d58b85d04f79134093cb64d57bee65a026fdf6864deca82770"
+  }
+ }
+}

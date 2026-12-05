@@ -1,0 +1,87 @@
+{
+ "case_id": "pyscipopt_examples-eoq_en",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/eoq_en.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/eoq_en.py",
+ "source_revision": "git 0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP), piecewise-linear convex combination LP run unchanged",
+  "objective": 1263.6617441394587,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: stocked inventory items\nK_set = {0, ..., K-1}: uniform cycle-time discretization breakpoints",
+  "parameters": "F_i, h_i, d_i, u_i: fixed ordering cost, holding cost rate, demand rate, and unit weight for item i in I\nW: shared warehouse order-weight capacity\na_0, a_K, K: cycle-time grid bounds and number of breakpoints with step Delta = (a_K - a_0) / K\na_ik = a_0 + Delta * k and b_ik = F_i / a_ik + 0.5 * h_i * d_i * a_ik: cycle-time abscissa and convex EOQ cost-rate ordinate",
+  "variables": "x_i >= 0 continuous: replenishment cycle time for item i in I\nc_i >= 0 continuous: piecewise-linear total ordering and holding cost rate for item i in I\n0 <= lambda_ik <= 1 continuous: convex combination weight on breakpoint k for item i in I, k in K_set",
+  "objective": "minimize total multi-item inventory cost rate sum_{i in I} c_i",
+  "constraints": "sum_{k in K_set} lambda_ik = 1 for all i in I: convex combination weights sum to one\nsum_{k in K_set} a_ik * lambda_ik - x_i = 0 for all i in I: interpolate replenishment cycle time\nsum_{k in K_set} b_ik * lambda_ik - c_i = 0 for all i in I: interpolate convex EOQ cost rate\nsum_{i in I} u_i * d_i * x_i <= W: total peak order weight across items cannot exceed shared capacity"
+ },
+ "tags": [
+  "economic order quantity",
+  "inventory management",
+  "piecewise-linear approximation",
+  "convex combination",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Pedroso & Kubo (2012) 3-item capacitated EOQ convex-combination LP tutorial; no MIPLIB-NL test family derives from this instance"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    items = read_csv(\"data/items.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    W = params[\"weight_capacity\"]\n    a0, aK = params[\"cycle_time_lb\"], params[\"cycle_time_ub\"]\n    K = int(params[\"num_breakpoints\"])\n    delta = (aK - a0) / K\n\n    I = [r[\"item\"] for r in items]\n    F = {r[\"item\"]: float(r[\"ordering_cost\"]) for r in items}\n    h = {r[\"item\"]: float(r[\"holding_cost\"]) for r in items}\n    d = {r[\"item\"]: float(r[\"demand\"]) for r in items}\n    u = {r[\"item\"]: float(r[\"unit_weight\"]) for r in items}\n\n    KS = list(range(K))\n    T = {k: a0 + delta * k for k in KS}\n    b = {(i, k): F[i] / T[k] + 0.5 * h[i] * d[i] * T[k] for i in I for k in KS}\n\n    x = {i: f\"x[{i}]\" for i in I}\n    c = {i: f\"c[{i}]\" for i in I}\n    lam = {(i, k): f\"w[{i},{k}]\" for i in I for k in KS}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    variables += [{\"name\": c[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    variables += [{\"name\": lam[i, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for i in I for k in KS]\n\n    objective = {\"sense\": \"min\", \"coefficients\": {c[i]: 1 for i in I}, \"constant\": 0}\n\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"conv[{i}]\", \"coefficients\": {lam[i, k]: 1 for k in KS}, \"sense\": \"=\", \"rhs\": 1})\n        cx = {lam[i, k]: T[k] for k in KS}\n        cx[x[i]] = -1\n        constraints.append({\"name\": f\"xdef[{i}]\", \"coefficients\": cx, \"sense\": \"=\", \"rhs\": 0})\n        cc = {lam[i, k]: b[i, k] for k in KS}\n        cc[c[i]] = -1\n        constraints.append({\"name\": f\"cdef[{i}]\", \"coefficients\": cc, \"sense\": \"=\", \"rhs\": 0})\n\n    constraints.append({\"name\": \"weight_cap\", \"coefficients\": {x[i]: u[i] * d[i] for i in I}, \"sense\": \"<=\", \"rhs\": W})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An inventory planner manages replenishment cycle times across multiple stocked items that share a joint warehouse order-weight capacity. Each item has a fixed setup cost per order, a unit holding cost per unit of time, a constant demand rate per unit of time, and a unit weight. If an item is replenished every T time units, its order quantity is its demand rate multiplied by T, its peak order weight is its unit weight times that order quantity, and its average total ordering-plus-holding cost per unit of time follows the convex Economic Order Quantity (EOQ) curve equal to setup cost divided by T plus half of unit holding cost times demand rate times T.\n\nTo optimize replenishment via linear programming, the cycle-time domain from the lower bound a_0 toward the upper bound a_K is discretized into K uniform grid points T_k = a_0 + ((a_K - a_0) / K) * k for k = 0, 1, ..., K - 1. Each item's cycle time and cost rate are expressed as a convex combination of the grid abscissas T_k and corresponding EOQ cost ordinates evaluated at T_k. Across all items, the sum of peak order weights cannot exceed the shared warehouse weight capacity.\n\nDetermine the nonnegative convex-combination weights, replenishment cycle times, and item cost rates that satisfy the shared order-weight capacity and minimize the sum of item cost rates.\n\nAvailable input files (paths relative to working directory):\n- data/items.csv — per-item inventory parameters. Columns: item, ordering_cost, holding_cost, demand, unit_weight.\n- data/parameters.csv — scalar model parameters. Columns: parameter, value. Contains weight_capacity, cycle_time_lb, cycle_time_ub, num_breakpoints.\n",
+ "mathematical_model": "Sets\n- I: stocked items (data/items.csv: item)\n- \\mathcal{K} = \\{0, 1, \\dots, K - 1\\}: piecewise-linear grid indices, where K = \\text{num\\_breakpoints} (data/parameters.csv)\n\nParameters\n- F_i: fixed ordering cost of item i, \\forall i \\in I (data/items.csv: ordering_cost)\n- h_i: holding cost per unit and time of item i, \\forall i \\in I (data/items.csv: holding_cost)\n- d_i: demand rate of item i, \\forall i \\in I (data/items.csv: demand)\n- u_i: unit weight of item i, \\forall i \\in I (data/items.csv: unit_weight)\n- W, a_0, a_K, K: shared order-weight limit, cycle-time grid bounds, and breakpoint count (data/parameters.csv: weight_capacity, cycle_time_lb, cycle_time_ub, num_breakpoints)\n- \\Delta = (a_K - a_0) / K: uniform grid step\n- a_{ik} = a_0 + \\Delta \\cdot k: cycle-time breakpoint k for item i, \\forall i \\in I,\\; k \\in \\mathcal{K}\n- b_{ik} = F_i / a_{ik} + \\tfrac{1}{2} h_i d_i a_{ik}: convex EOQ cost rate of item i at breakpoint a_{ik}, \\forall i \\in I,\\; k \\in \\mathcal{K}\n\nVariables\n- x_i \\ge 0, continuous: replenishment cycle time of item i, \\forall i \\in I\n- c_i \\ge 0, continuous: approximated ordering-and-holding cost rate of item i, \\forall i \\in I\n- 0 \\le \\lambda_{ik} \\le 1, continuous: convex combination weight on breakpoint k for item i, \\forall i \\in I,\\; k \\in \\mathcal{K}\n\nObjective\n- \\min \\sum_{i \\in I} c_i\n\nConstraints\n- Convexity weights: \\sum_{k \\in \\mathcal{K}} \\lambda_{ik} = 1, \\forall i \\in I\n- Cycle-time interpolation: \\sum_{k \\in \\mathcal{K}} a_{ik} \\cdot \\lambda_{ik} - x_i = 0, \\forall i \\in I\n- Cost-rate interpolation: \\sum_{k \\in \\mathcal{K}} b_{ik} \\cdot \\lambda_{ik} - c_i = 0, \\forall i \\in I\n- Shared order-weight capacity: \\sum_{i \\in I} u_i d_i \\cdot x_i \\le W\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 3006,
+    "num_constraints": 10,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1263.6617441394587,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1263.6617441394587,
+    "original": 1263.6617441394587,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 446,
+    "model": 796,
+    "code": 891,
+    "total": 2133
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/items.csv": "92abcdc0dd8abe2688b0c627641c449ab06dd26c7f66916a53a8ef341050433e",
+   "data/parameters.csv": "278474e9619e3dd18ee90ca17b63dc6bb76739915a1c7ef636bff248a958482d"
+  }
+ }
+}

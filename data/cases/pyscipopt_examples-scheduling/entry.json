@@ -1,0 +1,89 @@
+{
+ "case_id": "pyscipopt_examples-scheduling",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/unfinished/scheduling.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/unfinished/scheduling.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP) running final static MILP scheduling_disjunctive(J, p, r, w) on __main__ example(5) 6-job instance (minimizes weighted start time sum_j w_j s_j = 60.0; weighted completion time adds constant sum_j w_j p_j = 29.0 -> 89.0)",
+  "objective": 60.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "J: non-preemptive jobs to be sequenced on a single machine",
+  "parameters": "p_j: processing time of job j in J\nr_j: earliest start (release) time of job j in J\nw_j: priority weight of job j in J\nM = max_{j in J} r_j + sum_{j in J} p_j: big-M scheduling horizon upper bound",
+  "variables": "s_j >= r_j continuous: start time of job j in J\nx_{j,k} in {0, 1} binary: 1 if job j precedes job k on the machine and 0 otherwise, for all distinct j, k in J",
+  "objective": "minimize total weighted job start time sum_{j in J} w_j * s_j",
+  "constraints": "disjunctive non-overlapping start times: s_j - s_k + M * x_{j,k} <= M - p_j for all j != k in J\npairwise sequencing tournament: x_{j,k} + x_{k,j} = 1 for all j < k in J"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "single-machine scheduling",
+  "release dates",
+  "disjunctive formulation",
+  "weighted start time",
+  "sequencing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched"
+  ],
+  "verdict": "clear",
+  "note": "Pedroso & Kubo (2012) 6-job single-machine disjunctive scheduling tutorial instance; generic scheduling mechanism only, unrelated to MIPLIB-NL test instances."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    jrows = read_csv(\"data/jobs.csv\")\n    J = [int(r[\"job\"]) for r in jrows]\n    p = {int(r[\"job\"]): float(r[\"processing_time\"]) for r in jrows}\n    rel = {int(r[\"job\"]): float(r[\"release_time\"]) for r in jrows}\n    w = {int(r[\"job\"]): float(r[\"weight\"]) for r in jrows}\n    M = max(rel.values()) + sum(p.values())\n\n    s = {j: f\"s[{j}]\" for j in J}\n    x = {(j, k): f\"x[{j},{k}]\" for j in J for k in J if j != k}\n\n    V = [{\"name\": s[j], \"type\": \"continuous\", \"lb\": rel[j], \"ub\": None} for j in J]\n    V += [{\"name\": x[j, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J for k in J if j != k]\n\n    C = []\n    for j in J:\n        for k in J:\n            if j != k:\n                C.append({\"name\": f\"disj[{j},{k}]\", \"coefficients\": {s[j]: 1.0, s[k]: -1.0, x[j, k]: M}, \"sense\": \"<=\", \"rhs\": M - p[j]})\n            if j < k:\n                C.append({\"name\": f\"ord[{j},{k}]\", \"coefficients\": {x[j, k]: 1.0, x[k, j]: 1.0}, \"sense\": \"=\", \"rhs\": 1.0})\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": {s[j]: w[j] for j in J}, \"constant\": 0.0}, \"constraints\": C}\n",
+ "description": "A production scheduler sequences a set of non-preemptive jobs on a single machine. Each job j has a known processing time p_j, an earliest release time r_j before which it cannot start, and a positive priority weight w_j. The machine can process at most one job at any point in time, and once a job begins execution it runs continuously for its full processing duration without interruption.\n\nUsing a disjunctive scheduling formulation with big-M constant M = max_{j} r_j + sum_{j} p_j, every ordered pair of distinct jobs (j, k) has a binary precedence variable indicating whether job j precedes job k. For every pair of distinct jobs, exactly one precedes the other, and if job j precedes job k then job k cannot start before job j finishes (s_j + p_j <= s_k, relaxed via M when job k precedes job j).\n\nDetermine the start time of each job and the pairwise job ordering so that all release-time and non-overlapping machine constraints are respected while minimizing the total weighted start time sum_{j} w_j * s_j (which differs from total weighted completion time by the fixed constant sum_{j} w_j * p_j).\n\nAvailable input files:\n- data/jobs.csv — single-machine job parameters. Columns: job, processing_time, release_time, weight.\n",
+ "mathematical_model": "Sets\n- J: set of jobs to sequence on the single machine (data/jobs.csv: job)\n\nParameters\n- p_j: processing duration of job j ∈ J (data/jobs.csv: processing_time)\n- r_j: earliest start (release) time of job j ∈ J (data/jobs.csv: release_time)\n- w_j: objective weight of job j ∈ J (data/jobs.csv: weight)\n- M = max_{j∈J} r_j + Σ_{j∈J} p_j: big-M horizon constant for disjunctive sequencing\n\nVariables\n- s_j ≥ r_j, continuous: start time of job j, ∀ j ∈ J\n- x_{j,k} ∈ {0, 1}, binary: 1 if job j precedes job k on the machine, 0 otherwise, ∀ j ∈ J, k ∈ J, j ≠ k\n\nObjective\n- min Σ_{j∈J} w_j · s_j\n\nConstraints\n- Disjunctive non-overlap bound: s_j − s_k + M · x_{j,k} ≤ M − p_j, ∀ j ∈ J, k ∈ J, j ≠ k\n- Pairwise tournament ordering: x_{j,k} + x_{k,j} = 1, ∀ j ∈ J, k ∈ J, j < k\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 36,
+    "num_constraints": 45,
+    "num_integer": 30
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 60.0,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 60.0,
+    "original": 60.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 342,
+    "model": 348,
+    "code": 538,
+    "total": 1228
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/jobs.csv": "6843082be72d5a2a621ef587d0a3608015042d699a5b841bd524ce7b372fea3d"
+  }
+ }
+}

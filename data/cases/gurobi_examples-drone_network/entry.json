@@ -1,0 +1,95 @@
+{
+ "case_id": "gurobi_examples-drone_network",
+ "source_dataset": "gurobi_examples",
+ "source_id": "drone_network/drone_network.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/drone_network",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); dataset from Custodio & Lejeune (2022), INFORMS Journal on Computing 34(1), 4-10, and model from Lejeune & Margot (2022)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license, 966 vars / 1987 cons <= 2000 limit) with MIPGap=0 -> 37.323210208464076 (original/gurobi_log.txt, original/run_summary.json); verified via highspy on exported MPS -> 37.323210208464005. Faithful to line 592 of the notebook code, the travel term divides Haversine distance in meters directly by speed=100 without the 0.001 km/m factor used in service_time",
+  "objective": 37.323210208464076,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: distinct cardiac arrest street-block locations observed within the filtered date window\nJ: candidate AED drone base stations in the selected subset\nP subseteq I x J: feasible incident-location to base-station assignment pairs",
+  "parameters": "lambda_i: hourly cardiac arrest arrival rate at location i (rounded to 6 decimals), with total arrival rate L = sum_{i in I} lambda_i\np: maximum number of drone base stations to open\nd_{i,j}: Haversine distance in meters between incident location i and base j\nv, m: drone flight speed and post-flight maintenance duration in hours\ns_{i,j} = m + 2 * 0.001 * d_{i,j} / v: round-trip drone service time in hours\nVbar = 2 * sum_{(i,j) in P} s_{i,j}: big-M upper bound on base queueing delay factors",
+  "variables": "x_j binary: 1 if candidate drone base station j is opened, for all j in J\ny_{i,j} binary: 1 if incident location i is assigned to base station j, for all (i, j) in P\n0 <= V_j <= Vbar continuous: expected M/G/1 queueing delay factor at base j, for all j in J\nnu_{i,j} >= 0 continuous: McCormick product V_j * y_{i,j}, for all (i, j) in P",
+  "objective": "minimize arrival-weighted expected queueing and travel response metric (1 / L) * sum_{(i,j) in P} (0.5 * lambda_i * nu_{i,j} + (lambda_i * d_{i,j} / v) * y_{i,j})",
+  "constraints": "y_{i,j} <= x_j for all (i, j) in P: incidents assigned only to opened drone bases\nsum_{j in J} x_j <= p: cap on opened drone base stations\nsum_{j: (i,j) in P} y_{i,j} = 1 for all i in I: each incident location assigned to one base\nsum_{i: (i,j) in P} lambda_i * s_{i,j} * y_{i,j} <= 1 for all j in J: steady-state M/G/1 queue stability\nV_j = sum_{i: (i,j) in P} lambda_i * s_{i,j}^2 * y_{i,j} + sum_{i: (i,j) in P} lambda_i * s_{i,j} * nu_{i,j} for all j in J: linearized Pollaczek-Khinchine queue-delay balance\nnu_{i,j} <= V_j, nu_{i,j} <= Vbar * y_{i,j}, and nu_{i,j} >= Vbar * (y_{i,j} - 1) + V_j for all (i, j) in P: McCormick bilinear linearization envelopes"
+ },
+ "tags": [
+  "facility location",
+  "queueing location",
+  "McCormick linearization",
+  "emergency medical drones",
+  "p-median",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyC1",
+   "beasleyC2",
+   "beasleyC3"
+  ],
+  "verdict": "clear",
+  "note": "Virginia Beach OHCA drone-network M/G/1 queueing location R-MILP from Lejeune & Margot (2022) / Custodio & Lejeune (2022); no MIPLIB-NL family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    par_raw = {r[\"parameter\"]: r[\"value\"] for r in read_csv(\"data/parameters.csv\")}\n    start_date = par_raw[\"start_date\"]\n    end_date = par_raw[\"end_date\"]\n    n_days = float(par_raw[\"n_days\"])\n    n_drones = float(par_raw[\"n_drones\"])\n    speed = float(par_raw[\"speed_kmh\"])\n    maint = float(par_raw[\"maintenance_minutes\"]) / 60.0\n\n    sel_ids = set([r[\"ID_Base\"] for r in read_csv(\"data/selected_stations.csv\")])\n    base_name = {}\n    for r in read_csv(\"data/BaseStations.csv\"):\n        if r[\"ID_Base\"] in sel_ids:\n            base_name[r[\"ID_Base\"]] = r[\"Street\"] + \" \" + r[\"Type\"]\n\n    inc_loc = {}\n    counts = {}\n    for r in read_csv(\"data/OHCAs.csv\"):\n        if start_date <= r[\"ReceivedTime\"] <= end_date:\n            oid = r[\"ID_OHCA\"]\n            loc = r[\"Incident_Location\"]\n            inc_loc[oid] = loc\n            counts[loc] = counts.get(loc, 0) + 1\n\n    lam = {loc: round(cnt / (24.0 * n_days), 6) for loc, cnt in counts.items()}\n\n    I, J, pairs = [], [], []\n    seen_i, seen_j, seen_row, dist = {}, {}, {}, {}\n    for bid, oid, d_str in read_csv_rows(\"data/Base_to_OHCA_distance.csv\")[1:]:\n        if bid in base_name and oid in inc_loc:\n            i, j, d_val = inc_loc[oid], base_name[bid], float(d_str)\n            key = (d_val, i, j)\n            if key not in seen_row:\n                seen_row[key] = 1\n                if i not in seen_i:\n                    seen_i[i] = 1\n                    I.append(i)\n                if j not in seen_j:\n                    seen_j[j] = 1\n                    J.append(j)\n                pairs.append((i, j))\n                dist[i, j] = d_val\n\n    stime = {(i, j): maint + 2.0 * 0.001 * dist[i, j] / speed for (i, j) in pairs}\n    vbar = 2.0 * sum(stime.values())\n    L = sum(lam[i] for i in I)\n\n    x = {j: f\"x[{j}]\" for j in J}\n    y = {(i, j): f\"y[{i},{j}]\" for (i, j) in pairs}\n    V = {j: f\"V[{j}]\" for j in J}\n    nu = {(i, j): f\"nu[{i},{j}]\" for (i, j) in pairs}\n\n    variables = [{\"name\": x[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J]\n    variables += [{\"name\": y[p], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for p in pairs]\n    variables += [{\"name\": V[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": vbar} for j in J]\n    variables += [{\"name\": nu[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in pairs]\n\n    obj = {}\n    for (i, j) in pairs:\n        obj[nu[i, j]] = 0.5 * lam[i] / L\n        obj[y[i, j]] = (lam[i] * dist[i, j] / speed) / L\n\n    cons = []\n    for (i, j) in pairs:\n        cons.append({\"name\": f\"select[{i},{j}]\", \"coefficients\": {y[i, j]: 1.0, x[j]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n    cons.append({\"name\": \"drone_limit\", \"coefficients\": {x[j]: 1.0 for j in J}, \"sense\": \"<=\", \"rhs\": n_drones})\n    for i in I:\n        cons.append({\"name\": f\"ohca[{i}]\", \"coefficients\": {y[i, j]: 1.0 for j in J if (i, j) in dist}, \"sense\": \"=\", \"rhs\": 1.0})\n    for j in J:\n        cons.append({\"name\": f\"stability[{j}]\", \"coefficients\": {y[i, j]: lam[i] * stime[i, j] for i in I if (i, j) in dist}, \"sense\": \"<=\", \"rhs\": 1.0})\n        c_aux = {V[j]: 1.0}\n        for i in I:\n            if (i, j) in dist:\n                c_aux[y[i, j]] = -lam[i] * (stime[i, j] ** 2)\n                c_aux[nu[i, j]] = -lam[i] * stime[i, j]\n        cons.append({\"name\": f\"aux0[{j}]\", \"coefficients\": c_aux, \"sense\": \"=\", \"rhs\": 0.0})\n    for (i, j) in pairs:\n        cons.append({\"name\": f\"aux1[{i},{j}]\", \"coefficients\": {nu[i, j]: 1.0, V[j]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n        cons.append({\"name\": f\"aux2[{i},{j}]\", \"coefficients\": {nu[i, j]: 1.0, y[i, j]: -vbar}, \"sense\": \"<=\", \"rhs\": 0.0})\n        cons.append({\"name\": f\"aux3[{i},{j}]\", \"coefficients\": {nu[i, j]: 1.0, V[j]: -1.0, y[i, j]: -vbar}, \"sense\": \">=\", \"rhs\": -vbar})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": cons}\n",
+ "description": "An emergency medical service agency is designing a network of automated external defibrillator (AED) drone base stations to respond to out-of-hospital cardiac arrest (OHCA) incidents across a city. Historical incident records list incident IDs, received timestamps, and street-block incident locations; candidate base stations list station IDs, station types, and street addresses; and a pairwise table provides the Haversine distance (in meters) between every station ID and incident ID.\n\nFirst, filter the historical incident records to those whose timestamp string `ReceivedTime` satisfies `start_date <= ReceivedTime <= end_date` (lexicographical comparison on `YYYY-MM-DD HH:MM:SS` against `YYYY-MM-DD`), and filter candidate stations to the subset listed in `selected_stations.csv`, naming each retained station as `Street + \" \" + Type`. Retain pairwise distance records matching both a retained incident ID and a retained station ID, join them with incident street-block locations `i` and station names `j`, and drop duplicate `(distance, incident_location, base)` triples to form the distinct incident locations `I`, candidate bases `J`, and pairs `(i, j)`.\n\nEach incident location `i` has an hourly arrival rate `lambda_i` equal to its incident count within the filtered window divided by `24 * n_days`, rounded to 6 decimal places; let `L` be the sum of `lambda_i` over `I`. Every drone flies at constant speed `speed_kmh` (km/h) and requires `maintenance_minutes / 60` hours of post-flight preparation and maintenance per dispatch, so the round-trip expected service time (in hours) for base `j` serving location `i` with Haversine distance `d_{i,j}` (meters) is `s_{i,j} = maintenance_minutes / 60 + 2 * 0.001 * d_{i,j} / speed_kmh`.\n\nAt most `n_drones` candidate bases may be opened (one drone per opened base), each incident location `i` must be assigned to exactly one opened base `j`, and each base `j` must satisfy the queueing stability condition that its total utilization `sum_i lambda_i * s_{i,j} * y_{i,j}` does not exceed `1`. In the exact linearized queueing reformulation, each base `j` carries a continuous queue-delay factor `0 <= V_j <= Vbar`, where `Vbar = 2 * sum_{(i,j)} s_{i,j}`, and each pair `(i, j)` carries a McCormick product variable `nu_{i,j} >= 0` linearizing `V_j * y_{i,j}` via `V_j = sum_i lambda_i * s_{i,j}^2 * y_{i,j} + sum_i lambda_i * s_{i,j} * nu_{i,j}` together with `nu_{i,j} <= V_j`, `nu_{i,j} <= Vbar * y_{i,j}`, and `nu_{i,j} >= Vbar * (y_{i,j} - 1) + V_j`.\n\nChoose opened drone bases and incident-to-base assignments to minimize `(1 / L) * sum_{(i,j)} (0.5 * lambda_i * nu_{i,j} + (lambda_i * d_{i,j} / speed_kmh) * y_{i,j})`, following the source formulation's direct scaling of `d_{i,j}` (in meters) by `speed_kmh` in the travel term.\n\nAvailable input files (paths relative to working directory):\n- data/OHCAs.csv — historical cardiac arrest incidents. Columns: ID_OHCA, ReceivedTime, MinimumResponseTime, Latitude, Longitude, Incident_Location, X_OHCA, Y_OHCA, Z_OHCA.\n- data/BaseStations.csv — candidate base stations. Columns: ID_Base, Type, Street, Latitude, Longitude, X_Bases, Y_Bases, Z_Bases.\n- data/Base_to_OHCA_distance.csv — pairwise Haversine distances. Columns: ID_Base, ID_OHCA, Harversine Distance (meters).\n- data/selected_stations.csv — candidate station IDs included in the instance. Columns: ID_Base.\n- data/parameters.csv — scalar parameters (parameter, value): start_date, end_date, n_days, n_drones, speed_kmh, maintenance_minutes.\n",
+ "mathematical_model": "Sets\n- O_0: filtered incident IDs in OHCAs.csv with start_date ≤ ReceivedTime ≤ end_date (parameters.csv: start_date, end_date)\n- B_0: selected station IDs (selected_stations.csv: ID_Base), mapped to base names j = Street ∥ \" \" ∥ Type (BaseStations.csv)\n- I: unique Incident_Location values among O_0; J: unique base names among B_0; P ⊆ I × J: deduplicated (i, j) pairs from Base_to_OHCA_distance.csv restricted to B_0 × O_0\n\nParameters\n- N_i: number of filtered incidents in O_0 at location i ∈ I (OHCAs.csv: Incident_Location)\n- D: observation horizon in days (parameters.csv: n_days); λ_i = round(N_i / (24 · D), 6), ∀ i ∈ I; L = Σ_{i∈I} λ_i\n- p: maximum number of drone bases to open (parameters.csv: n_drones)\n- v: drone speed in km/h (parameters.csv: speed_kmh); m = maintenance_minutes / 60 in hours (parameters.csv: maintenance_minutes)\n- d_{i,j}: Haversine distance in meters between location i and base j (Base_to_OHCA_distance.csv: Harversine Distance (meters))\n- s_{i,j} = m + 2 · 0.001 · d_{i,j} / v: round-trip service plus maintenance time in hours, ∀ (i, j) ∈ P\n- V̄ = 2 · Σ_{(i,j)∈P} s_{i,j}: upper bound for McCormick linearization\n\nVariables\n- x_j ∈ {0, 1}: 1 if drone base j is opened, ∀ j ∈ J\n- y_{i,j} ∈ {0, 1}: 1 if incident location i is assigned to base j, ∀ (i, j) ∈ P\n- 0 ≤ V_j ≤ V̄, continuous: expected queueing factor at base j, ∀ j ∈ J\n- ν_{i,j} ≥ 0, continuous: McCormick product V_j · y_{i,j}, ∀ (i, j) ∈ P\n\nObjective\n- min (1 / L) · Σ_{(i,j)∈P} (0.5 · λ_i · ν_{i,j} + (λ_i · d_{i,j} / v) · y_{i,j})\n\nConstraints\n- Base opening link: y_{i,j} − x_j ≤ 0, ∀ (i, j) ∈ P\n- Drone fleet limit: Σ_{j∈J} x_j ≤ p\n- Single assignment: Σ_{j:(i,j)∈P} y_{i,j} = 1, ∀ i ∈ I\n- Queue stability: Σ_{i:(i,j)∈P} λ_i · s_{i,j} · y_{i,j} ≤ 1, ∀ j ∈ J\n- Queue delay identity: V_j − Σ_{i:(i,j)∈P} λ_i · s_{i,j}² · y_{i,j} − Σ_{i:(i,j)∈P} λ_i · s_{i,j} · ν_{i,j} = 0, ∀ j ∈ J\n- McCormick envelopes: ν_{i,j} − V_j ≤ 0, ν_{i,j} − V̄ · y_{i,j} ≤ 0, and ν_{i,j} − V_j − V̄ · y_{i,j} ≥ −V̄, ∀ (i, j) ∈ P\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 966,
+    "num_constraints": 1987,
+    "num_integer": 483
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 37.32321020846399,
+    "elapsed_seconds": 0.02,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 37.32321020846399,
+    "original": 37.323210208464076,
+    "abs_diff": 8.526512829121202e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 1197,
+    "model": 959,
+    "code": 1719,
+    "total": 3875
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/Base_to_OHCA_distance.csv": "75e467e3fb09b5d532e2ab40b1d13816b506a156a59afb8135d6d885ff0342b8",
+   "data/BaseStations.csv": "d1a364b087eb12c75cb3672b3e8cb73a42b37fda4a35d5658c59b194fe64a222",
+   "data/OHCAs.csv": "1ff42ceea0e26dde8c6ec34f4cb12adb4ba33a9967d16e6c90356bb931327401",
+   "data/parameters.csv": "66de5af50c4daf5bc75f60a35f0beb9b1ab758323ae3eaf3e9fcd4df577ff5ee",
+   "data/selected_stations.csv": "dfb39edcb10b6d41362b058d78d92b6ce10978cf1402deec2623997a8e7edb96"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

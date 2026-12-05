@@ -1,0 +1,91 @@
+{
+ "case_id": "gamspy_examples-recipes",
+ "source_dataset": "gamspy_examples",
+ "source_id": "notebooks/recipes/recipes.ipynb",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/notebooks/recipes/recipes.ipynb",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license), relative_optimality_gap=0.0; primary model recipe_optimization at baseline budget B=56 (Cells 16 and 19). Subsequent solves in the notebook are secondary tie-breaking (money_optimization fixing sum_r x_r to the optimal count 12) and parametric/protein sensitivity analyses.",
+  "objective": 12.0,
+  "sense": "max",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: purchasable grocery ingredients\nR: candidate meal recipes\nS: discrete fractional package sizes available for purchase",
+  "parameters": "p_i: base unit price of ingredient i\nPPS_s, APS_s: price scalar and unit-amount scalar of package size s\nC_{s,i} = PPS_s * p_i: package cost for size s of ingredient i\nA_{r,i}: required quantity of ingredient i in recipe r\nK_{r,i} in {0,1}: binary indicator that recipe r uses ingredient i\nB: grocery expenditure budget\nN_rec, N_ing: minimum prepared recipes and minimum ingredient count per selected recipe",
+  "variables": "z_{s,i} >= 0 integer packages of size s of ingredient i purchased for all s in S, i in I\nx_r in {0,1} binary selection indicator for preparing recipe r for all r in R\nl_i >= 0 continuous unused leftover quantity of ingredient i for all i in I\nm free continuous total money spent on ingredients",
+  "objective": "maximize total number of prepared advanced recipes sum_{r in R} x_r",
+  "constraints": "budget: sum_{s in S} sum_{i in I} C_{s,i} * z_{s,i} <= B total ingredient spend within grocery budget\ningredient_amounts: sum_{r in R} A_{r,i} * x_r <= sum_{s in S} APS_s * z_{s,i} purchased packages cover recipe consumption for all i in I\nwaste: l_i = sum_{s in S} APS_s * z_{s,i} - sum_{r in R} A_{r,i} * x_r leftover inventory accounting for all i in I\ntot_recipes: sum_{r in R} x_r >= N_rec minimum weekly recipe count\ncontains_recipe: (sum_{i in I} K_{r,i} - N_ing) * x_r >= 0 restrict selection to advanced recipes with at least N_ing ingredients for all r in R\nmoney_spent: m = sum_{s in S} sum_{i in I} C_{s,i} * z_{s,i} total expenditure definition"
+ },
+ "tags": [
+  "knapsack-like selection",
+  "menu and meal planning",
+  "package-size purchasing",
+  "budget allocation",
+  "recipe selection",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Budgeted grocery package-purchasing and advanced-recipe maximization MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    ings = read_csv(\"data/ingredients.csv\")\n    recs = read_csv(\"data/recipes.csv\")\n    ri_rows = read_csv(\"data/recipe_ingredients.csv\")\n    sizes = read_csv(\"data/package_sizes.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    B = params[\"budget\"]\n    min_rec = params[\"min_recipes\"]\n    min_ing = params[\"min_ingredients_per_recipe\"]\n\n    I = [r[\"ingredient\"] for r in ings]\n    R = [r[\"recipe_id\"] for r in recs]\n    S = [r[\"size_id\"] for r in sizes]\n    pr = {r[\"ingredient\"]: float(r[\"price\"]) for r in ings}\n    pps = {r[\"size_id\"]: float(r[\"price_scalar\"]) for r in sizes}\n    aps = {r[\"size_id\"]: float(r[\"amount_scalar\"]) for r in sizes}\n\n    by_ing = {i: [] for i in I}\n    deg = {r: 0.0 for r in R}\n    for row in ri_rows:\n        r, i, q, k = row[\"recipe_id\"], row[\"ingredient\"], float(row[\"quantity\"]), float(row[\"contains\"])\n        if q != 0.0:\n            by_ing[i].append((r, q))\n        deg[r] += k\n\n    z = {(s, i): f\"z[{s},{i}]\" for s in S for i in I}\n    x = {r: f\"x[{r}]\" for r in R}\n    lv = {i: f\"l[{i}]\" for i in I}\n    mv = \"m\"\n\n    variables = (\n        [{\"name\": z[s, i], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for s in S for i in I]\n        + [{\"name\": x[r], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for r in R]\n        + [{\"name\": lv[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n        + [{\"name\": mv, \"type\": \"continuous\", \"lb\": None, \"ub\": None}]\n    )\n\n    cost_co = {z[s, i]: pps[s] * pr[i] for s in S for i in I}\n    constraints = [\n        {\"name\": \"budget\", \"coefficients\": cost_co.copy(), \"sense\": \"<=\", \"rhs\": B}\n    ]\n    for i in I:\n        co_suf = {z[s, i]: -aps[s] for s in S}\n        co_wst = {lv[i]: 1.0, **{z[s, i]: -aps[s] for s in S}}\n        for r, q in by_ing[i]:\n            co_suf[x[r]] = q\n            co_wst[x[r]] = q\n        constraints.append({\"name\": f\"ingredient_amounts[{i}]\", \"coefficients\": co_suf, \"sense\": \"<=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"waste[{i}]\", \"coefficients\": co_wst, \"sense\": \"=\", \"rhs\": 0.0})\n\n    constraints.append({\"name\": \"tot_recipes\", \"coefficients\": {x[r]: 1.0 for r in R}, \"sense\": \">=\", \"rhs\": min_rec})\n    for r in R:\n        if deg[r] != min_ing:\n            constraints.append({\n                \"name\": f\"contains_recipe[{r}]\",\n                \"coefficients\": {x[r]: deg[r] - min_ing},\n                \"sense\": \">=\",\n                \"rhs\": 0.0,\n            })\n\n    co_m = {mv: 1.0, **{k: -v for k, v in cost_co.items()}}\n    constraints.append({\"name\": \"money_spent\", \"coefficients\": co_m, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": {x[r]: 1.0 for r in R}, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A household plans weekly grocery purchases within a fixed monetary budget to maximize the number of distinct advanced recipes that can be prepared. Ingredients are sold in discrete fractional package sizes, where purchasing one package of a given size provides an amount equal to that size's amount scalar (in the ingredient's pricing unit) and costs that size's price scalar multiplied by the ingredient's base unit price. Whole-number counts of packages may be purchased for each package size and ingredient.\n\nEach recipe specifies which ingredients it contains and the required quantity of each ingredient. A recipe qualifies as advanced only if its total count of matched ingredients is at least min_ingredients_per_recipe, enforced by requiring the product of the recipe selection indicator and its ingredient count to be at least min_ingredients_per_recipe times the selection indicator. At least min_recipes recipes must be prepared overall. For every ingredient, the total quantity purchased across all package sizes must cover the total quantity consumed by all selected recipes, with nonnegative leftover variables tracking unused quantities and a total expenditure variable tracking total grocery spend within the budget cap. Maximize the total number of selected recipes.\n\nAvailable input files:\n- data/ingredients.csv — catalog of purchasable ingredients with base unit prices and measurement units. Columns: ingredient, price, metric.\n- data/recipes.csv — candidate recipes and their cuisine labels. Columns: recipe_id, cuisine.\n- data/recipe_ingredients.csv — nonzero recipe–ingredient requirements and presence indicators. Columns: recipe_id, ingredient, quantity, contains.\n- data/package_sizes.csv — purchasable package size tiers with price and unit-amount scalars. Columns: size_id, price_scalar, amount_scalar.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (contains budget, min_recipes, min_ingredients_per_recipe).\n",
+ "mathematical_model": "Sets\n- I: purchasable ingredients (data/ingredients.csv: ingredient)\n- R: candidate recipes (data/recipes.csv: recipe_id)\n- S: purchasable package size tiers (data/package_sizes.csv: size_id)\n\nParameters\n- p_i: base price per unit of ingredient i (data/ingredients.csv: price)\n- PPS_s: price scalar of package size s (data/package_sizes.csv: price_scalar)\n- APS_s: unit-amount scalar of package size s (data/package_sizes.csv: amount_scalar)\n- C_{s,i} = PPS_s · p_i: cost per package of size s of ingredient i, ∀ s ∈ S, i ∈ I\n- A_{r,i}: quantity of ingredient i used in recipe r, 0 if absent (data/recipe_ingredients.csv: quantity)\n- K_{r,i} ∈ {0, 1}: 1 if recipe r contains ingredient i, 0 otherwise (data/recipe_ingredients.csv: contains)\n- B: maximum grocery expenditure budget (data/parameters.csv: budget)\n- N_rec: minimum total number of recipes to prepare (data/parameters.csv: min_recipes)\n- N_ing: minimum ingredient count required for a selected recipe (data/parameters.csv: min_ingredients_per_recipe)\n\nVariables\n- z_{s,i} ≥ 0, integer: number of packages of size s of ingredient i purchased, ∀ s ∈ S, i ∈ I\n- x_r ∈ {0, 1}, binary: 1 if recipe r is selected to prepare, ∀ r ∈ R\n- l_i ≥ 0, continuous: leftover unused quantity of ingredient i, ∀ i ∈ I\n- m ∈ (-∞, ∞), continuous: total money spent on purchased ingredients\n\nObjective\n- max Σ_{r∈R} x_r\n\nConstraints\n- Budget cap: Σ_{s∈S} Σ_{i∈I} C_{s,i} · z_{s,i} ≤ B\n- Ingredient sufficiency: Σ_{r∈R} A_{r,i} · x_r - Σ_{s∈S} APS_s · z_{s,i} ≤ 0, ∀ i ∈ I\n- Leftover balance: l_i - Σ_{s∈S} APS_s · z_{s,i} + Σ_{r∈R} A_{r,i} · x_r = 0, ∀ i ∈ I\n- Minimum recipes: Σ_{r∈R} x_r ≥ N_rec\n- Advanced recipe eligibility: (Σ_{i∈I} K_{r,i} - N_ing) · x_r ≥ 0, ∀ r ∈ R (omitting zero-coefficient rows where Σ_{i∈I} K_{r,i} = N_ing)\n- Expenditure accounting: m - Σ_{s∈S} Σ_{i∈I} C_{s,i} · z_{s,i} = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1091,
+    "num_constraints": 385,
+    "num_integer": 952
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 12.0,
+    "elapsed_seconds": 3.47,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 12.0,
+    "original": 12.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 488,
+    "model": 782,
+    "code": 1223,
+    "total": 2493
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/ingredients.csv": "b34f5fa375340f7741f8e4a1dce5dbc084acf7b0dabb87afe11b4785ccf141eb",
+   "data/package_sizes.csv": "aa68da007b23a52e614ab7bd98d383c61b33dfaa4c390f14ca40dc99f462b235",
+   "data/parameters.csv": "1da1bb3a00cd80a2a8ac388287a88b441fb9cac59e87d739179e5d80967d5c27",
+   "data/recipe_ingredients.csv": "371b7fb2bb48721f00baa956333d8a6187a5059cfb652ca3dfb12b8b94842cde",
+   "data/recipes.csv": "90d00a68e9366998f593cd09ac60b2c2eee0fce989d10bb59717a62c2a3d39b2"
+  }
+ }
+}

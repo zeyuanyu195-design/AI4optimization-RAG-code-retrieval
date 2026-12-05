@@ -1,0 +1,11 @@
+An electric utility satisfies forecasted electricity demand across ordered, equal-length daily time slices using three sources: its own thermal power plant, day-ahead spot-market block contracts, and a load-following contract (LFC).
+
+In every slice, plant output, spot-market delivery, and LFC withdrawal sum to forecasted demand. The plant occupies one stage from an ordered stage set in each slice: the first stage is idle (zero output), and each higher stage outputs a fraction of maximal plant capacity equal to `stage_fraction_step * (ord + stage_fraction_offset)` using its 1-based stage index. Plant cost equals `cPPvar` times total plant energy (`slice_hours` per slice). Nonnegative stage-change variables bound absolute stage-membership changes between consecutive slices (after slice 1) and sum to at most one over every forward lead window indexed by the constant-operation interval set. Nonnegative startup variables bound drops in idle-stage membership from the prior slice (with pre-horizon idle status zero at slice 1) and sum to at most one over every forward lead window indexed by the idle-interval set.
+
+Spot-market supply uses integer base-load contracts (constant unit power in all slices) and peak-load contracts (unit power in slices with 1-based index between `peak_start_ord` and `peak_end_ord` inclusive), each bounded above by peak forecasted demand and priced over `base_contract_hours` and `peak_contract_hours`. LFC slice power is capped at `pLFCref`, and total daily LFC energy is priced across ordered tariff zones with daily borders equal to annual borders divided by `days_per_year`: binary selectors choose one zone, bounding incremental zone energy within that zone's width and pricing total LFC cost as accumulated prior-zone cost plus marginal price times incremental energy. Minimize total daily supply cost.
+
+Available input files:
+- data/time_slices.csv (time_slice, power_forecast); data/stages.csv (stage).
+- data/constant_intervals.csv (interval); data/idle_intervals.csv (interval).
+- data/lfc_segments.csv (segment, annual_energy_border, unit_price).
+- data/parameters.csv (parameter, value: slice_hours, cPPvar, pPPMax, stage_fraction_step, stage_fraction_offset, cBL, base_contract_hours, cPL, peak_contract_hours, peak_start_ord, peak_end_ord, pLFCref, days_per_year).

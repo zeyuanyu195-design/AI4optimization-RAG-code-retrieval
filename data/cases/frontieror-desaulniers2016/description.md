@@ -1,0 +1,10 @@
+A supplier at a central depot (location `0`) distributes a single product to `n` customers (`N = {1, ..., n}`) over a discrete planning horizon `P = {1, ..., T}` using a homogeneous fleet of `m` vehicles (`K = {0, ..., m - 1}`), each with load capacity `vehicle_capacity`. All locations form `V = {0} U N` with travel costs given by `distance_matrix`.
+
+In each period `p in P`, the depot first adds `supplier_production[p - 1]` units to its inventory, then dispatches vehicles on simple tours starting and ending at the depot, and visited customers receive deliveries before satisfying their period demand `customer_demands[i - 1][p - 1]`. Ending inventories at all locations `i in V` start from `initial_inventories[i]`, must remain nonnegative (no stockouts), and incur per-unit holding cost `holding_costs[i]` at the end of every period.
+
+Replenishments follow the Maximum-Level (`ML`) policy: immediately after delivery in period `p`, customer `i`'s inventory (prior ending inventory plus total period-`p` deliveries) cannot exceed `inventory_capacities[i]`, while ending depot inventory cannot exceed `inventory_capacities[0]`. Each customer is visited by at most one vehicle per period, a vehicle delivers to a customer only if it visits that customer, and total deliveries on any vehicle route cannot exceed `vehicle_capacity`. Each vehicle performs at most one depot-to-depot tour per period, ordered across identical vehicles so lower-indexed vehicles are used first, with load-based and visit-order Miller-Tucker-Zemlin constraints eliminating disconnected customer subtours (including zero-delivery visits).
+
+Minimize total arc travel cost across all vehicles and periods plus total period-end inventory holding cost across the depot and all customers.
+
+Available input files:
+- `data/instance.json`: `num_customers`, `num_periods`, `num_vehicles`, `vehicle_capacity`, `distance_matrix` (`|V| x |V|`), `holding_costs` (length `|V|`), `customer_demands` (`n x T`), `supplier_production` (length `T`), `inventory_capacities` (length `|V|`), `initial_inventories` (length `|V|`), and `coordinates`.

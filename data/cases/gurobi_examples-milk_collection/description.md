@@ -1,0 +1,9 @@
+A dairy cooperative collects milk from its member farms with a single tanker lorry based at a depot. Farms are located on a grid (coordinates in units of 10 miles) and travel between two farms or between a farm and the depot is the straight-line distance. Collection follows a repeating cycle of day types (every other day, so the number of day types is given as a parameter): farms marked "daily" must be visited on every day type, whereas farms marked "alternate" need only be visited every other day, i.e. on exactly one of the day types. Each farm has a fixed amount of milk to collect per visit (in thousands of litres), and the tanker's capacity cannot be exceeded on either day type: on each day type, the daily farms' collection plus the collection of the alternate farms assigned to that day type must fit in the tanker.
+
+On each day type the lorry performs a single closed tour that starts and ends at the depot and passes through every farm scheduled for that day exactly once (no separate sub-tours disconnected from the depot are allowed). Because the day types are interchangeable, one designated alternate farm is fixed to a designated day type to avoid equivalent mirrored solutions.
+
+Decide which day type each alternate farm is visited on and the tour for each day type so that the total distance travelled over all day types is minimized.
+
+Available input files (paths relative to working directory):
+- data/farms.csv — one row per farm, including the depot. Columns: farm, x_coord, y_coord (units of 10 miles), collection (thousand litres per visit), frequency (depot, daily or alternate).
+- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains tanker_capacity (thousand litres), num_day_types, anchor_farm and anchor_day_type (the alternate farm fixed to a day type).

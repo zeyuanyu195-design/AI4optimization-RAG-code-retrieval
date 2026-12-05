@@ -1,0 +1,90 @@
+{
+ "case_id": "pyscipopt_examples-kcenter",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/unfinished/kcenter.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/unfinished/kcenter.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "HiGHS (highspy) exact verification of official PySCIPOpt kcenter.py MILP formulation (__main__ instance with random.seed(67), n=m=100, same=True, k=10; SCIP root LP exceeds 120s on disaggregated minimax rows while HiGHS proves global optimality at mip_rel_gap=0)",
+  "objective": 0.218703428080997,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I = V: customer nodes requiring service\nJ = V: candidate facility locations in the Euclidean plane",
+  "parameters": "(X_i, Y_i): two-dimensional coordinates of node i in V\nc_{i,j} = sqrt((X_j - X_i)^2 + (Y_j - Y_i)^2): Euclidean travel distance between customer i in I and candidate site j in J\nk: exact number of facilities to open",
+  "variables": "z >= 0 continuous: worst-case (maximum) customer-to-facility service distance\ny_j in {0, 1} binary: 1 if candidate site j in J is opened as a facility, 0 otherwise\nx_{i,j} in {0, 1} binary: 1 if customer i in I is assigned to facility j in J, 0 otherwise",
+  "objective": "minimize maximum service distance z",
+  "constraints": "single assignment: sum_{j in J} x_{i,j} = 1 for all i in I\nopen-facility linking: x_{i,j} <= y_j for all i in I, j in J\nminimax distance epigraph: c_{i,j} * x_{i,j} <= z for all i in I, j in J\nfacility cardinality: sum_{j in J} y_j = k"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "k-center",
+  "p-center",
+  "facility location",
+  "minimax",
+  "spatial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyc"
+  ],
+  "verdict": "clear",
+  "note": "Pedroso & Kubo (2012) 100-node Euclidean k-center (k=10, seed=67) MILP example; facility-location mechanism only, not the origin of any MIPLIB-NL test instance."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    nrows = read_csv(\"data/nodes.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    k = int(par[\"num_facilities\"])\n    V = [int(r[\"node\"]) for r in nrows]\n    xp = {int(r[\"node\"]): float(r[\"x\"]) for r in nrows}\n    yp = {int(r[\"node\"]): float(r[\"y\"]) for r in nrows}\n    c = {(i, j): ((xp[j] - xp[i]) ** 2 + (yp[j] - yp[i]) ** 2) ** 0.5 for i in V for j in V}\n\n    z = \"z\"\n    y = {j: f\"y[{j}]\" for j in V}\n    x = {(i, j): f\"x[{i},{j}]\" for i in V for j in V}\n\n    variables = [{\"name\": z, \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None}]\n    variables += [{\"name\": y[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in V]\n    variables += [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in V for j in V]\n\n    constraints = []\n    for i in V:\n        constraints.append({\"name\": f\"assign[{i}]\", \"coefficients\": {x[i, j]: 1.0 for j in V}, \"sense\": \"=\", \"rhs\": 1.0})\n        for j in V:\n            constraints.append({\"name\": f\"open[{i},{j}]\", \"coefficients\": {x[i, j]: 1.0, y[j]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n            coef = {z: -1.0}\n            if c[i, j] != 0.0:\n                coef[x[i, j]] = c[i, j]\n            constraints.append({\"name\": f\"dist[{i},{j}]\", \"coefficients\": coef, \"sense\": \"<=\", \"rhs\": 0.0})\n    constraints.append({\"name\": \"facilities\", \"coefficients\": {y[j]: 1.0 for j in V}, \"sense\": \"=\", \"rhs\": float(k)})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": {z: 1.0}, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A planner must locate a fixed number of service facilities among a set of planar node locations so as to minimize the worst-case Euclidean travel distance between any customer node and its assigned open facility. Every node acts both as a customer requiring service and as a candidate site where a facility may be opened.\n\nExactly the prescribed number of facilities must be opened across the candidate sites. Each customer node must be assigned to exactly one site, and a customer can only be assigned to a site if a facility is opened there. The travel distance between customer i and facility site j equals the Euclidean distance between their two-dimensional coordinates in the plane.\n\nDetermine which candidate sites to open, how to assign every customer node to an open facility, and the resulting maximum customer-to-facility travel distance so that this maximum service distance is minimized.\n\nAvailable input files:\n- data/nodes.csv — planar coordinates of the nodes serving as both customers and candidate facility sites. Columns: node, x, y.\n- data/parameters.csv — scalar model parameters. Columns: parameter, value. Contains num_facilities.\n",
+ "mathematical_model": "Sets\n- V: set of planar nodes serving as both customers I = V and candidate facility sites J = V (data/nodes.csv: node)\n\nParameters\n- (X_i, Y_i): planar coordinates of node i ∈ V (data/nodes.csv: x, y)\n- c_{i,j} = √((X_j − X_i)^2 + (Y_j − Y_i)^2): Euclidean service distance between customer i ∈ I and facility site j ∈ J\n- k: exact number of facilities to open (data/parameters.csv: num_facilities)\n\nVariables\n- z ≥ 0, continuous: maximum travel distance across all assigned customer–facility pairs\n- y_j ∈ {0, 1}, binary: 1 if a facility is opened at site j, 0 otherwise, ∀ j ∈ J\n- x_{i,j} ∈ {0, 1}, binary: 1 if customer i is assigned to facility site j, 0 otherwise, ∀ i ∈ I, j ∈ J\n\nObjective\n- min z\n\nConstraints\n- Customer assignment: Σ_{j∈J} x_{i,j} = 1, ∀ i ∈ I\n- Facility opening link: x_{i,j} ≤ y_j, ∀ i ∈ I, j ∈ J\n- Maximum distance bound: c_{i,j} · x_{i,j} ≤ z, ∀ i ∈ I, j ∈ J\n- Facility count: Σ_{j∈J} y_j = k\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 10101,
+    "num_constraints": 20101,
+    "num_integer": 10100
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.21870342808099733,
+    "elapsed_seconds": 49.91,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.21870342808099733,
+    "original": 0.218703428080997,
+    "abs_diff": 3.3306690738754696e-16
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 268,
+    "model": 379,
+    "code": 735,
+    "total": 1382
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/nodes.csv": "63558d810603202b53a378bf16b33f1e780cf16d61f0180cc3bb8d1daa177f62",
+   "data/parameters.csv": "0e7ce70ae70fc552b726eef8041517542e025a9a84016654580282292997a0ca"
+  }
+ }
+}

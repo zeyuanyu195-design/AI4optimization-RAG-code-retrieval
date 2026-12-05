@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-legrain2024",
+ "source_dataset": "FrontierOR",
+ "source_id": "legrain2024",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/legrain2024",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 10.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: nurses indexed by i\nD = {1..n_D}: planning horizon days indexed by d\nS_work: work shifts indexed by s, and S = S_work U {\"None\"} all daily shift assignments including day off\nSigma: clinical skills indexed by sigma, with nurse skill subsets Sigma_i subseteq Sigma\nW: horizon weekends indexed by k with constituent days D_k subseteq {friday, saturday, sunday}\nP_hard, P_soft: forbidden multi-day shift sequences; R_i: shift/day-off preference records for nurse i",
+  "parameters": "dem_{d,s,sigma}: required nurses on day d, shift s, skill sigma\nc_z: penalty per unit of unsatisfied staffing demand\nhard_skill, hard_eq: flags for hard skill possession and exact demand equality; c_skill: soft skill-mismatch penalty\nL_tw, U_tw, p_tw^-, p_tw^+: min/max total working days and under/over penalties\nU_wk, p_wk: max total worked weekends and excess penalty\nL_cw, U_cw, p_cw^-, p_cw^+ and L_co, U_co, p_co^-, p_co^+: min/max consecutive working days and consecutive days off with streak penalties\nU_cs, p_cs and U_cww, p_cww: max consecutive same shift and consecutive worked weekends with penalties\np_iw: identical-weekend violation penalty; pen_r: nurse preference violation penalty",
+  "variables": "w_{i,d,s} in {0,1}: binary assignment of shift s in S to nurse i on day d (with work_{i,d} = 1 - w_{i,d,\"None\"})\ny_{i,d,s,sigma} in {0,1}: binary assignment of skill sigma to nurse i working shift s on day d\nz_{d,s,sigma} >= 0: continuous unsatisfied staffing demand on day d, shift s, skill sigma\nu_{i,k} in {0,1}: binary indicator that nurse i works at least one shift during weekend k\nv^{iw}_{i,k}, v^{pat}_{p,i,d} in {0,1} and nonnegative continuous slacks o^{tw}_i, u^{tw}_i, o^{wk}_i, o^{cw}_{i,d}, u^{cw}_{i,d,g}, o^{co}_{i,d}, u^{co}_{i,d,g}, o^{cs}_{i,s,d}, o^{cww}_{i,m}, v^{pref}_{i,r} >= 0: soft roster-rule and preference violation variables",
+  "objective": "minimize sum_{d,s,sigma} c_z * z_{d,s,sigma} + sum_{i,d,s,sigma notin Sigma_i} c_skill * y_{i,d,s,sigma} + weighted sum of soft roster-rule, streak, weekend, pattern, and nurse preference violation variables",
+  "constraints": "sum_{s in S} w_{i,d,s} = 1 for all i in N, d in D: each nurse receives one shift or day off per day\nw_{i,d,s} = sum_{sigma} y_{i,d,s,sigma} for all i in N, d in D, s in S_work: working a shift assigns exactly one skill\nsum_{i in N} y_{i,d,s,sigma} + z_{d,s,sigma} >= dem_{d,s,sigma} (or exact equality with z = 0) for all d, s, sigma: skill demand coverage\nsum_{t=0..L_p-1} w_{i,d+t,s_t} <= L_p - 1 for all i in N, d: hard forbidden shift transitions\nu_{i,k} >= w_{i,d,s} for all d in D_k, s in S_work and u_{i,k} <= sum_{d in D_k, s in S_work} w_{i,d,s} for all i, k: weekend work linking\nLinearized soft/hard bounds on total working days, worked weekends, sliding-window max consecutive work/off/same-shift/weekends, interior min consecutive work/off streaks, identical weekend assignments v^{iw}_{i,k} >= |w_{i,b_k,s} - w_{i,d,s}|, and daily nurse preferences"
+ },
+ "tags": [
+  "nurse scheduling",
+  "shift rostering",
+  "multi-skill staffing",
+  "soft constraints",
+  "healthcare operations",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Legrain & Omer 2024, INFORMS Journal on Computing)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    inst = read_json(\"data/instance.json\")\n    nD, s0 = int(inst[\"instance_metadata\"][\"num_days\"]), \"None\"\n    Sw, Sk, nurses = inst[\"shifts\"], inst[\"skills\"], inst[\"nurses\"]\n    W = [(wk[\"week\"], [wk[k] for k in (\"friday\", \"saturday\", \"sunday\") if k in wk]) for wk in inst[\"weekends\"]]\n    dem, cz = inst[\"demand\"], float(inst[\"unsatisfied_demand_penalty\"])\n    hard, sf = inst[\"constraints\"][\"hard_constraints\"], inst[\"constraints\"][\"soft_constraints\"]\n    S, D = Sw + [s0], list(range(1, nD + 1))\n    nsk, I, h_sk = {n[\"id\"]: set(n[\"skills\"]) for n in nurses}, [n[\"id\"] for n in nurses], hard.get(\"skill_requirement\", True)\n    w = {(i, d, s): str((0, i, d, s)) for i in I for d in D for s in S}\n    y = {(i, d, s, g): str((1, i, d, s, g)) for i in I for d in D for s in Sw for g in Sk if (not h_sk) or g in nsk[i]}\n    z = {(d, s, g): str((2, d, s, g)) for d in D for s in Sw for g in Sk}\n    sp = [(v, 1, 0) for v in (*w.values(), *y.values())] + [(v, 0, cz) for v in z.values()]\n    rows, sr, u = [], [], {}\n    for i in I:\n        for d in D:\n            rows.append(({w[i, d, s]: 1 for s in S}, \"=\", 1))\n            for s in Sw:\n                rows.append(({**{y[i, d, s, g]: -1 for g in Sk if (i, d, s, g) in y}, w[i, d, s]: 1}, \"=\", 0))\n    for fp in hard.get(\"forbidden_patterns\", []):\n        pat = fp[\"pattern\"]\n        L = len(pat)\n        if L >= 2 and all(sh in S for _, sh in pat):\n            rows.extend([({w[i, d + k, sh]: 1 for k, (_, sh) in enumerate(pat)}, \"<=\", L - 1) for i in I for d in D[: nD - L + 1]])\n    for d in D:\n        for s, dm in dem.get(f\"day_{d}\", {}).items():\n            for g in Sk:\n                if s in Sw and g in dm:\n                    rows.append(({**{y[i, d, s, g]: 1 for i in I if (i, d, s, g) in y}, z[d, s, g]: 1}, \">=\", float(dm[g])))\n    tw, tww, cww = sf.get(\"total_working_days\"), sf.get(\"total_worked_weekends\"), sf.get(\"consecutive_worked_weekends\")\n    if tw:\n        for i in I:\n            sr.extend([({w[i, d, s0]: 1 for d in D}, \">=\", nD - tw[\"max\"], tw[\"penalty_over\"]), ({w[i, d, s0]: -1 for d in D}, \">=\", tw[\"min\"] - nD, tw[\"penalty_under\"])])\n    if tww or cww:\n        for i in I:\n            for ki, wds in W:\n                nm = str((3, i, ki))\n                u[i, ki] = nm\n                sp.append((nm, 1, 0))\n                rows.extend([({nm: 1, w[i, wd, s]: -1}, \">=\", 0) for wd in wds for s in Sw] + [({**{w[i, wd, s]: -1 for wd in wds for s in Sw}, nm: 1}, \"<=\", 0)])\n    if tww:\n        sr.extend([({u[i, ki]: -1 for ki, _ in W}, \">=\", -tww[\"max\"], tww[\"penalty\"]) for i in I])\n    for r, sg in ((sf.get(\"consecutive_working_days\"), 1), (sf.get(\"consecutive_days_off\"), -1)):\n        if r:\n            mn, mx, po, pu = int(r[\"min\"]), int(r[\"max\"]), r[\"penalty_over\"], r[\"penalty_under\"]\n            for i in I:\n                sr.extend([({w[i, d + k, s0]: -sg for k in range(mx + 1)}, \"<=\", -1 if sg == 1 else mx, po) for d in D[: nD - mx]])\n                for g in range(1, mn):\n                    sr.extend([({**{w[i, d + k, s0]: sg for k in range(g)}, w[i, d - 1, s0]: -sg, w[i, d + g, s0]: -sg}, \">=\", -1 if sg == 1 else 1 - g, pu) for d in D[1 : nD - g]])\n    css = sf.get(\"consecutive_same_shift\")\n    if css:\n        mx = int(css[\"max\"])\n        sr.extend([({w[i, d + k, s]: 1 for k in range(mx + 1)}, \"<=\", mx, css[\"penalty\"]) for i in I for s in Sw for d in D[: nD - mx]])\n    if cww and u:\n        mx = int(cww[\"max\"])\n        sr.extend([({u[i, W[st + k][0]]: 1 for k in range(mx + 1)}, \"<=\", mx, cww[\"penalty\"]) for i in I for st in range(max(0, len(W) - mx))])\n    iw = sf.get(\"identical_weekend\")\n    if iw and iw.get(\"enabled\", False):\n        for i in I:\n            for ki, wds in W:\n                if len(wds) >= 2:\n                    nm, bd = str((4, i, ki)), wds[0]\n                    sp.append((nm, 1, float(iw[\"penalty\"])))\n                    for od in wds[1:]:\n                        for s in S:\n                            rows.extend([({nm: 1, w[i, bd, s]: -1, w[i, od, s]: 1}, \">=\", 0), ({nm: 1, w[i, od, s]: -1, w[i, bd, s]: 1}, \">=\", 0)])\n    for n in nurses:\n        i = n[\"id\"]\n        for pf in n.get(\"preferences\", []):\n            d, mp = int(pf[\"day\"]), {\"day_off\": (s0, 1, 1), \"day_on\": (s0, -1, 0), \"shift_on\": (pf[\"shift\"], 1, 1), \"shift_off\": (pf[\"shift\"], -1, 0)}.get(pf[\"type\"])\n            if 1 <= d <= nD and mp and mp[0] in S:\n                sr.append(({w[i, d, mp[0]]: mp[1]}, \">=\", mp[2], pf[\"penalty\"]))\n    for co, s, b, pen in sr:\n        nm = str(len(sp))\n        sp.append((nm, 0, float(pen)))\n        rows.append(({**co, nm: -1 if s == \"<=\" else 1}, s, float(b)))\n    V = [{\"name\": k, \"type\": \"binary\" if b else \"continuous\", \"lb\": 0, \"ub\": 1 if b else None} for k, b, _ in sp]\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": {k: c for k, _, c in sp if c}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for k, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A hospital schedules nurses across `num_days` days spanning complete weekends. Each day offers work shifts plus `\"None\"` (day off). Each nurse holds a subset of skills and may declare daily preferences (`day_off`, `day_on`, `shift_on`, `shift_off`) with violation penalties. Minimum staffing demand is specified per day, work shift, and skill.\n\nEach nurse receives one daily assignment and, when working, performs one held skill. Assigned nurses plus penalized shortfall meet demand, and hard forbidden multi-day shift sequences are prohibited.\n\nSoft rules penalize:\n- Total working days outside `[min, max]` and worked weekends above `max` (working any shift on a weekend's Friday/Saturday/Sunday marks it worked).\n- Consecutive working days and consecutive days off outside `[min, max]`: `max + 1`-day windows penalize excess days, and interior streaks shorter than `min` (excluding day 1 and `num_days`) incur per-streak penalties.\n- Consecutive identical work shifts and consecutive worked weekends above `max` in `max + 1` windows.\n- Identical-weekend mismatches (binary penalty if any weekend day's assignment differs from its first day).\n\nMinimize total shortfall, roster-rule, and preference penalties.\n\nAvailable input files:\n- data/instance.json: `instance_metadata.num_days`, `shifts`, `skills`, `nurses` (`id`, `skills`, `preferences`), `weekends` (`week`, `friday`/`saturday`/`sunday`), `demand`, `constraints` (`hard_constraints`, `soft_constraints`), `unsatisfied_demand_penalty`.\n",
+ "mathematical_model": "Sets\n- N: nurses i (nurses[].id); D = {1..nD}: days d (num_days)\n- Sw: work shifts s (shifts), rest s0 = \"None\", S = Sw ∪ {s0}\n- G: skills g (skills), G_i ⊆ G of nurse i; W: weekends k with days D_k (b_k = D_k[0])\n- P: forbidden sequences p = (s_0..s_{L-1}); R_i: preferences r = (d_r, type_r, s_r, pen_r)\n\nParameters (data/instance.json)\n- dem_dsg (demand); cz (unsatisfied_demand_penalty)\n- Soft bounds/penalties (soft_constraints): total work [Lw, Uw] (pw-, pw+); weekends Uk (pk); consecutive work [Lcw, Ucw] (pcw-, pcw+); consecutive off [Lco, Uco] (pco-, pco+); same shift Ucs (pcs); consecutive weekends Uck (pck); identical weekend piw\n\nVariables\n- w_ids ∈ {0,1} ∀ i, d, s ∈ S (let w_id0 = w_{i,d,s0}, a_id = 1 − w_id0)\n- y_idsg ∈ {0,1} ∀ i, d, s ∈ Sw, g ∈ G_i; z_dsg ≥ 0 ∀ d, s ∈ Sw, g ∈ G\n- u_ik, q_ik ∈ {0,1} ∀ i, k; slacks o_i, l_i, v_i, p_id, m_idg, r_id, n_idg, h_isd, e_im, f_ir ≥ 0\n\nObjective\n- min Σ cz·z_dsg + Σ_i (pw+ o_i + pw- l_i + pk·v_i) + Σ pcw+ p_id + Σ pcw- m_idg + Σ pco+ r_id + Σ pco- n_idg + Σ pcs·h_isd + Σ pck·e_im + Σ piw·q_ik + Σ pen_r·f_ir\n\nConstraints\n- Σ_{s∈S} w_ids = 1 ∀ i, d; w_ids = Σ_{g∈G_i} y_idsg ∀ i, d, s ∈ Sw; Σ_i y_idsg + z_dsg ≥ dem_dsg ∀ d, s ∈ Sw, g\n- Σ_{t<L} w_{i,d+t,s_t} ≤ L − 1 ∀ p ∈ P, i, d ≤ nD − L + 1; o_i ≥ Σ_d a_id − Uw, l_i ≥ Lw − Σ_d a_id ∀ i\n- u_ik ≥ w_ids ∀ d ∈ D_k, s ∈ Sw; u_ik ≤ Σ_{d∈D_k,s∈Sw} w_ids ∀ i, k; v_i ≥ Σ_k u_ik − Uk ∀ i\n- Σ_{t≤Ucw} a_{i,d+t} ≤ Ucw + p_id ∀ i, d ≤ nD − Ucw; m_idg ≥ w_{i,d-1,0} + Σ_{t<g} a_{i,d+t} + w_{i,d+g,0} − g − 1 ∀ i, 1 ≤ g < Lcw, 2 ≤ d ≤ nD − g\n- Σ_{t≤Uco} w_{i,d+t,0} ≤ Uco + r_id ∀ i, d ≤ nD − Uco; n_idg ≥ a_{i,d-1} + Σ_{t<g} w_{i,d+t,0} + a_{i,d+g} − g − 1 ∀ i, 1 ≤ g < Lco, 2 ≤ d ≤ nD − g\n- Σ_{t≤Ucs} w_{i,d+t,s} ≤ Ucs + h_isd ∀ i, s ∈ Sw, d ≤ nD − Ucs; Σ_{t≤Uck} u_{i,k_{m+t}} ≤ Uck + e_im ∀ i, m\n- q_ik ≥ w_{i,b_k,s} − w_ids, q_ik ≥ w_ids − w_{i,b_k,s} ∀ i, k, d ∈ D_k∖{b_k}, s ∈ S\n- f_ir ≥ a_{i,d_r} (day_off), w_{i,d_r,0} (day_on), 1 − w_{i,d_r,s_r} (shift_on), or w_{i,d_r,s_r} (shift_off) ∀ i, r ∈ R_i\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1063,
+    "num_constraints": 1087,
+    "num_integer": 592
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 10.0,
+    "elapsed_seconds": 0.17,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 10.0,
+    "original": 10.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 459,
+    "model": 1249,
+    "code": 2284,
+    "total": 3992
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "34d39f269b3a432711ca4f59bc6ccd498e728e7046bcdcb82c55bd5153d4774c"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

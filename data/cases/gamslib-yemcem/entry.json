@@ -1,0 +1,94 @@
+{
+ "case_id": "gamslib-yemcem",
+ "source_dataset": "gamslib",
+ "source_id": "yemcem (SEQ=51)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_yemcem.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: World Bank 1982 Yemen Cement Model",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), scenario 16 solve (bg-900-11, vibu=0, committed dry-kiln mafrak small 1986-88)",
+  "objective": 1620.2777918176248,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "Plants I\ndomestic markets J\nmulti-year periods T with expansion subset TE\nproductive units M split into scale-economy kilns MS and proportional mills MP\ndiscrete kiln sizes S\nproduction processes P\ncommodities partitioned into local inputs CR, imported intermediates CI, and final product CF.",
+  "parameters": "Input-output matrix a_{c,p}, capacity use b_{m,p}, initial capacities k_{m,i}, plant site factors and kiln caps, discrete kiln sizes and power-law investment costs, market demand growth and regional shares, road distances and terrain multipliers to markets and port, trade bounds, capital recovery and midyear discount factors, committed expansion triples.",
+  "variables": "Nonnegative continuous process levels z_{p,i,t}, domestic shipments x_{cf,i,j,t}, imports v_{cf,j,t} and vi_{ci,i,t}, exports e_{cf,i,t}, capacity additions h_{m,i,te}\nbinary kiln size selections y_{ms,i,s,te}\nperiod cost/revenue accounting variables.",
+  "objective": "Minimize total discounted net sector cost across all periods (capital, recurrent, transport, import, and working-capital charges minus export credit).",
+  "constraints": "Plant-commodity material balances\ncumulative unit capacity limits\ndiscrete kiln size selection, at-most-one choice per expansion period, committed expansion fixing, and total plant kiln cap\nregional demand satisfaction\nperiod export/import caps\nperiod cost accounting identities."
+ },
+ "tags": [
+  "capacity expansion",
+  "multi-period planning",
+  "production-distribution",
+  "economies of scale",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank 1982 Yemen cement sector investment MILP; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n  pl, mk, un, cu, ic, io, cm, ks, pe, rd, fx, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"plants\", \"markets\", \"productive_units\", \"capacity_use\", \"initial_capacity\", \"io_coefficients\", \"commodities\", \"kiln_sizes\", \"periods\", \"road_links\", \"committed_expansions\", \"parameters\")]\n  par = {k: float(v) for k, v in pa}\n  site, klim = {p: float(s) for p, s, _ in pl}, {p: float(l) for p, _, l in pl}\n  I, dd = list(site), {m: float(s) for m, s in mk}\n  J, fc = list(dd), {u: float(f) for u, *_, f in un}\n  M, sz = list(fc), {s: float(c) for s, c in ks}\n  S = list(sz)\n  MS, MP, inv_ms, inv_mp = [], [], {}, {}\n  for u, rc, rs, e, _ in un:\n    rc, rs, e = float(rc), float(rs), float(e)\n    if e == 1:\n      MP.append(u)\n      inv_mp[u] = rc / rs\n    else:\n      MS.append(u)\n      inv_ms.update({(u, s): rc * (sz[s] / rs) ** e for s in S})\n  P = list({p: 1 for _, p, _ in cu})\n  b, k0, a = ({(x, y): float(v) for x, y, v in tbl} for tbl in (cu, ic, io))\n  pd = {c: float(v) for c, r, v in cm if r == \"local\"}\n  CI = [c for c, r, _ in cm if r == \"imported_intermediate\"]\n  CF = [c for c, r, _ in cm if r == \"final\"]\n  rc = {p: -sum(a.get((cr, p), 0) * pd[cr] for cr in pd) for p in P}\n  pc = par[\"import_price_cement\"]\n  pv = {\"cement\": pc, \"clinker\": par[\"clinker_import_price_ratio\"] * pc, \"fuel\": par[\"import_price_fuel\"]}\n  T = [p for p, _ in pe]\n  ot = {t: k + 1 for k, t in enumerate(T)}\n  TE = [p for p, ex in pe if ex == \"1\"]\n  rho = par[\"discount_rate\"]\n  sig = rho / (1 - (1 + rho) ** -par[\"unit_life_years\"])\n  mid = {t: par[\"midyear_origin\"] + par[\"years_per_period\"] * ot[t] for t in T}\n  dl = {t: (1 + rho) ** (par[\"discount_base_year\"] - mid[t]) for t in T}\n  cd = {tp: sum(dl[t] for t in T if ot[tp] <= ot[t]) for tp in TE}\n  g = 1 + par[\"demand_growth\"]\n  dem = {(j, t): par[\"base_demand\"] * g ** (mid[t] - par[\"demand_base_year\"]) * dd[j] / 100 for j in J for t in T}\n  wd = {(o, d): float(km) * float(cf) for o, d, km, cf in rd}\n  tc, cr, ir = par[\"transport_terminal_cost\"], par[\"cement_transport_rate\"], par[\"intermediate_transport_rate\"]\n  wk = 1 + par[\"working_capital_months_fraction\"] * par[\"working_capital_rate\"]\n  eb, vb, cb = par[\"export_limit\"], par[\"cement_import_limit\"], par[\"clinker_import_limit\"]\n  rexp, fm = par[\"export_revenue_per_ton\"], par[\"fuel_transport_multiplier\"]\n  vs, rows = [], []\n  for t in T:\n    dt, act = dl[t] * 0.001, [tp for tp in TE if ot[tp] <= ot[t]]\n    vs += [(f\"z,{p},{i},{t}\", 0, dt * wk * rc[p]) for p in P for i in I]\n    for c in CF:\n      vs += [(f\"e,{c},{i},{t}\", 0, dt * (tc + cr * wd[i, \"port\"] - rexp)) for i in I]\n      vs += [(f\"x,{c},{i},{j},{t}\", 0, dt * (tc + cr * wd[i, j])) for i in I for j in J]\n      for j in J:\n        nv = f\"v,{c},{j},{t}\"\n        vs.append((nv, 0, dt * (tc + cr * wd[\"port\", j] + wk * pv[c])))\n        rows.append(({**{f\"x,{c},{i},{j},{t}\": 1 for i in I}, nv: 1}, \">=\", dem[j, t]))\n    vs += [(f\"vi,{c},{i},{t}\", 0, dt * ((tc + ir * wd[i, \"port\"]) * (fm if c == \"fuel\" else 1) + wk * pv[c])) for c in CI for i in I]\n    rows += [({f\"e,{c},{i},{t}\": 1 for c in CF for i in I}, \"<=\", eb), ({f\"v,{c},{j},{t}\": 1 for c in CF for j in J}, \"<=\", vb), ({f\"vi,clinker,{i},{t}\": 1 for i in I}, \"<=\", cb)]\n    for c in CF + CI:\n      for i in I:\n        co = {f\"z,{p},{i},{t}\": a[c, p] for p in P if a.get((c, p), 0)}\n        if c in CI:\n          co[f\"vi,{c},{i},{t}\"] = 1\n        if c in CF:\n          co.update({**{f\"x,{c},{i},{j},{t}\": -1 for j in J}, f\"e,{c},{i},{t}\": -1})\n        rows.append((co, \">=\", 0))\n    for m in M:\n      for i in I:\n        rows.append(({**{f\"z,{p},{i},{t}\": b[m, p] for p in P if b.get((m, p), 0)}, **{f\"h,{m},{i},{tp}\": -1 for tp in act}}, \"<=\", k0.get((m, i), 0)))\n  for te in TE:\n    for m in M:\n      for i in I:\n        nh = f\"h,{m},{i},{te}\"\n        vs.append((nh, 0, cd[te] * (0.001 * wk * fc[m] + (sig * site[i] * inv_mp[m] if m in MP else 0))))\n        if m in MS:\n          vs += [(f\"y,{m},{i},{s},{te}\", 1, cd[te] * sig * site[i] * inv_ms[m, s]) for s in S]\n          rows += [({**{f\"y,{m},{i},{s},{te}\": -sz[s] for s in S}, nh: 1}, \"=\", 0), ({f\"y,{m},{i},{s},{te}\": 1 for s in S}, \"<=\", 1)]\n  for u, p, s, te in fx:\n    rows.append(({f\"y,{u},{p},{s},{te}\": 1}, \"=\", 1))\n  for i in I:\n    rows.append(({f\"h,{m},{i},{te}\": 1 for m in MS for te in TE}, \"<=\", klim[i] - sum(k0.get((m, i), 0) for m in MS)))\n  V = [{\"name\": n, \"type\": \"binary\" if b else \"continuous\", \"lb\": 0, \"ub\": 1 if b else None} for n, b, _ in vs]\n  const = sum(dl.values()) * wk * 0.001 * sum(fc[m] * k0.get((m, i), 0) for i in I for m in M)\n  return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": {n: c for n, _, c in vs}, \"constant\": const}, \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": r} for k, (c, s, r) in enumerate(rows)]}\n",
+ "description": "Plan multi-period cement production, shipments, trade, and capacity expansion across plants and markets. Plants run processes (dry/wet clinker, grinding) with input-output coefficients over local inputs, imported clinker/fuel, and cement. Units split into scale-economy kilns (at most one discrete kiln size per plant and expansion period, power-law capital cost * site factor, plus plant kiln cap) and proportional mills (continuous additions). Committed expansions equal 1.\n\nPeriod demand grows exponentially from base demand and splits across markets by fixed shares, met by plant shipments + port imports. Road unit costs equal terminal charge + rate * distance * terrain factor (fuel scaled vs. clinker). Period caps bound cement exports/imports and clinker imports. Annualized capital uses a capital-recovery factor; recurrent cost sums local-input process costs and fixed unit capacity costs; working capital applies to recurrent + import costs; net period cost (capital + recurrent + transport + import + working capital - export credit) is discounted from period midyear to discount base year. Minimize total discounted net cost.\n\nAvailable input files (all under data/):\n- plants.csv (plant, site_factor, kiln_capacity_limit), markets.csv (market, demand_share_pct)\n- productive_units.csv (unit, reference_cost, reference_size, scale_exponent, fixed_cost), kiln_sizes.csv (size, capacity)\n- capacity_use.csv (unit, process, coefficient), initial_capacity.csv (unit, plant, capacity)\n- io_coefficients.csv (commodity, process, coefficient), commodities.csv (commodity, role, domestic_price)\n- periods.csv (period, expansion_allowed), committed_expansions.csv (unit, plant, size, period)\n- road_links.csv (origin, destination, distance_km, cost_factor), parameters.csv (parameter, value)\n",
+ "mathematical_model": "Sets\n- I: plants; J: markets; T: periods (index o(t)), TE: expansion periods, TE(t)={tp in TE: o(tp)<=o(t)}\n- M=MS union MP: kilns and mills; S: kiln sizes; P: processes; Commodities: CR, CI, CF, C=CF union CI\n\nParameters\n- a(c,p), b(m,p), k0(m,i), site(i), klim(i), dd(j), fc(m), sz(s), pd(cr), pv(c), ebu, vbu, vibu, Kfix\n- inv(m,s)=ref_cost(m)*(sz(s)/ref_size(m))^scale(m) (MS); inv_p(m)=ref_cost(m)/ref_size(m) (MP); rc(p)=-sum_cr a(cr,p)*pd(cr)\n- mid(t)=y0+L*o(t); sig=rho/(1-(1+rho)^(-zeta)); dl(t)=(1+rho)^(yb-mid(t)); wk=1+theta_wc*r_wc; d(j,t)=D0*(1+g)^(mid(t)-yd)*dd(j)/100\n- Road rates muf(i,j), muv(j), mue(i), mui(c,i)\n\nVariables\n- z(p,i,t), x(c,i,j,t), v(c,j,t), vi(c,i,t), e(c,i,t), h(m,i,te) >= 0 continuous; y(m,i,s,te) in {0,1} binary\n\nObjective\n- min sum_t dl(t) * (C_cap(t) + 0.001*wk*C_op(t) + 0.001*C_tr(t)), where C_cap(t) = sig*sum_{tp in TE(t)}(sum_{m,i,s} site(i)*inv(m,s)*y(m,i,s,tp) + sum_{m,i} site(i)*inv_p(m)*h(m,i,tp)), C_op(t) = sum_{p,i} rc(p)*z(p,i,t) + sum_{i,m} fc(m)*(k0(m,i)+sum_{tp in TE(t)} h(m,i,tp)) + sum_{c,j} pv(c)*v(c,j,t) + sum_{c,i} pv(c)*vi(c,i,t), and C_tr(t) sums muf*x + muv*v + (mue-r_exp)*e + mui*vi.\n\nConstraints\n- Balance: sum_p a(c,p)*z(p,i,t) + [c in CI]*vi(c,i,t) >= [c in CF]*(sum_j x(c,i,j,t) + e(c,i,t)), for all c, i, t\n- Capacity: sum_p b(m,p)*z(p,i,t) <= k0(m,i) + sum_{tp in TE(t)} h(m,i,tp), for all m, i, t\n- Kilns: h(m,i,te) = sum_s sz(s)*y(m,i,s,te) and sum_s y(m,i,s,te) <= 1 for all m in MS, i, te; y(q) = 1 for q in Kfix; sum_{m in MS}(k0(m,i)+sum_te h(m,i,te)) <= klim(i) for all i\n- Demand & trade: sum_i x(c,i,j,t) + v(c,j,t) >= d(j,t) for all c in CF, j, t; sum_{c,i} e(c,i,t) <= ebu, sum_{c,j} v(c,j,t) <= vbu, sum_i vi(clinker,i,t) <= vibu for all t\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 233,
+    "num_constraints": 144,
+    "num_integer": 54
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1620.2777918176246,
+    "elapsed_seconds": 0.65,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1620.2777918176246,
+    "original": 1620.2777918176248,
+    "abs_diff": 2.2737367544323206e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 507,
+    "model": 1077,
+    "code": 2416,
+    "total": 4000
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/capacity_use.csv": "57dc9f155957318ad41f9715585900bbeadad36e61e2e99929451c269f36b911",
+   "data/committed_expansions.csv": "4070511e5e275d8d44fc1f00b7f42d3f5a72c5ca729348e821fc86978677679c",
+   "data/commodities.csv": "3786f140e2cb91b8637d4777234d8141fe046b4909fe8095c66aee663054574c",
+   "data/initial_capacity.csv": "81ab79166580c5f6c57a57d735a6011056a5f3c4f408e77cd8e4f009e7dcbc40",
+   "data/io_coefficients.csv": "67fc855e607f7679ec145d5404e58aa036003281ed253ab7fdf31312eeb152fe",
+   "data/kiln_sizes.csv": "a7e7aeb77aa3135fd0064ae2bb66225b8390bbeaea0bae5913fed822bd3717b3",
+   "data/markets.csv": "e685e3b51d2e2c16f40777c5691cb42a2306032d09eaef1e5af543c9a3f7a249",
+   "data/parameters.csv": "8ceaba6d6c1170a1836e2da678e4ff7e936900a7b8652af732f612d3eb7b6509",
+   "data/periods.csv": "fc08cdec91475a4034235eccaf337ce8df00ed908cba074b1eed47b21f883f58",
+   "data/plants.csv": "2b07b7391239afac8812e24668327384992e2ff91c0ccf81ca9d8fd773de2d63",
+   "data/productive_units.csv": "bd2fb343b52623ff390ece301c95bec55a4c7276edea63ff9b506da4c1684563",
+   "data/road_links.csv": "00c9da8f511d3f03ec4fcd7df42dc62e552803e9f0bcb4e5bd3593f3fb31e308"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

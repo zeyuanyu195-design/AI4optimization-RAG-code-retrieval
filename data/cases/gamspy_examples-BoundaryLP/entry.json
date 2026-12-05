@@ -1,0 +1,87 @@
+{
+ "case_id": "gamspy_examples-BoundaryLP",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/BoundaryLP/BoundaryLP.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/tree/main/models/BoundaryLP",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license; BoundaryLP.py solves LP1 (maximization, objective 0.0) and LP2 (minimization, objective -4.0, asserted at line 88); encodes the final asserted model LP2",
+  "objective": -4.0,
+  "sense": "min",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "J: bounded continuous decision components\nK: linear system restrictions partitioned into upper-bound subset K_le and equality subset K_eq",
+  "parameters": "l_j, u_j: lower and upper operating bounds for component j in J\nc_j: linear objective weight of component j in J\na_kj: linear technology coefficient of component j in restriction k in K\nb_k: right-hand-side limit or target of restriction k in K",
+  "variables": "l_j <= x_j <= u_j continuous: operating level of decision component j, for all j in J",
+  "objective": "minimize the lower boundary value of the linear objective function sum_{j in J} c_j * x_j",
+  "constraints": "upper-bound capacity limits: sum_{j in J} a_kj * x_j <= b_k for all k in K_le\ntotal-balance equations: sum_{j in J} a_kj * x_j = b_k for all k in K_eq"
+ },
+ "tags": [
+  "linear programming",
+  "objective boundary determination",
+  "bounded variables",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Soroudi (2017) Chapter 2 Gcode2.2 pedagogical LP boundary-value example; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    v_rows = read_csv(\"data/variables.csv\")\n    c_rows = read_csv(\"data/constraints.csv\")\n    a_rows = read_csv(\"data/coefficients.csv\")\n\n    J = [r[\"variable\"] for r in v_rows]\n    lb = {r[\"variable\"]: float(r[\"lower_bound\"]) for r in v_rows}\n    ub = {r[\"variable\"]: float(r[\"upper_bound\"]) for r in v_rows}\n    obj_c = {r[\"variable\"]: float(r[\"obj_coeff\"]) for r in v_rows}\n\n    co = {r[\"constraint\"]: {} for r in c_rows}\n    for r in a_rows:\n        co[r[\"constraint\"]][r[\"variable\"]] = float(r[\"coefficient\"])\n\n    variables = [{\"name\": j, \"type\": \"continuous\", \"lb\": lb[j], \"ub\": ub[j]} for j in J]\n    objective = {\"sense\": \"min\", \"coefficients\": obj_c, \"constant\": 0.0}\n    constraints = [\n        {\"name\": r[\"constraint\"], \"coefficients\": co[r[\"constraint\"]], \"sense\": r[\"sense\"], \"rhs\": float(r[\"rhs\"])}\n        for r in c_rows\n    ]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A planner determines continuous operating levels for a set of bounded decision components to find the minimum attainable boundary value of a linear performance metric subject to linear inequality and equality restrictions. Each decision component must stay within its individual lower and upper operating bounds and contributes linearly to the performance objective according to its objective weight.\n\nAcross the system, weighted combinations of the decision components must satisfy upper-bound capacity inequalities as well as exact total-balance equations specified by the constraint sense and right-hand-side limit of each restriction. Determine continuous component levels within their bounds that satisfy every upper-bound and equality restriction while minimizing the total weighted objective value.\n\nAvailable input files:\n- data/variables.csv — decision components, bounds, and objective weights: variable, lower_bound, upper_bound, obj_coeff.\n- data/constraints.csv — linear restrictions, senses, and right-hand sides: constraint, sense, rhs.\n- data/coefficients.csv — nonzero linear constraint matrix entries: constraint, variable, coefficient.\n",
+ "mathematical_model": "Sets\n- J: continuous decision components (data/variables.csv: variable)\n- K: linear restrictions (data/constraints.csv: constraint), partitioned into upper-bound subset K_≤ = {k ∈ K : sense_k = \"<=\"} and equality subset K_= = {k ∈ K : sense_k = \"=\"}\n\nParameters\n- l_j, u_j: lower and upper bounds on component j (data/variables.csv: lower_bound, upper_bound)\n- c_j: objective coefficient of component j (data/variables.csv: obj_coeff)\n- b_k: right-hand-side value of restriction k (data/constraints.csv: rhs)\n- a_{k,j}: coefficient of component j in restriction k (data/coefficients.csv: coefficient; 0 if unlisted)\n\nVariables\n- l_j ≤ x_j ≤ u_j, continuous: operating level of decision component j, ∀ j ∈ J\n\nObjective\n- min Σ_{j∈J} c_j · x_j\n\nConstraints\n- Upper-bound restrictions: Σ_{j∈J} a_{k,j} · x_j ≤ b_k, ∀ k ∈ K_≤\n- Equality restrictions: Σ_{j∈J} a_{k,j} · x_j = b_k, ∀ k ∈ K_=\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 3,
+    "num_constraints": 3,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": -4.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": -4.0,
+    "original": -4.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 279,
+    "model": 363,
+    "code": 429,
+    "total": 1071
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/coefficients.csv": "2c4171d3b2176ef9bc706b6998b5b653de23a8970fcde22ba1fe1b1214766977",
+   "data/constraints.csv": "e4331f91eaf61dec5c7660b048f1a65f1d3c5f0dbcf63305bd607f4482516b46",
+   "data/variables.csv": "2f20f2613f75829341f67c888ef8b9b47b41f18f7a58c10b7c60e99b98821dd3"
+  }
+ }
+}

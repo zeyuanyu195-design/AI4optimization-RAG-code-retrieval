@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-bode2012",
+ "source_dataset": "FrontierOR",
+ "source_id": "bode2012",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/bode2012",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 300.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V: undirected network nodes indexed by i, with depot node d in V\nE: undirected edges e = {u_e, v_e} with required-edge subset E_R subseteq E; delta(i) and delta_R(i): all edges and required edges incident to node i\nK: homogeneous vehicles indexed by k",
+  "parameters": "Q: demand capacity per vehicle\nc_e: deadheading traversal cost on edge e in E\nc^{serv}_e, q_e: service cost and demand of required edge e in E_R\nt_e in V \\ {d}: designated non-depot endpoint of required edge e in E_R, and M = |E_R| connectivity flow capacity multiplier",
+  "variables": "x^k_e in {0,1}: binary indicator that vehicle k in K services required edge e in E_R\ny^k_e in Z_{>= 0}: integer number of deadheading traversals of edge e in E by vehicle k in K\np^k_i in Z_{>= 0}: integer half-degree parity variable at node i in V for vehicle k in K\nf^k_{e,u_e,v_e} >= 0, f^k_{e,v_e,u_e} >= 0: continuous directed depot-connectivity flows along edge e = {u_e, v_e} in E for vehicle k in K",
+  "objective": "minimize sum_{k in K} sum_{e in E_R} c^{serv}_e * x^k_e + sum_{k in K} sum_{e in E} c_e * y^k_e: total required-edge service cost plus deadheading traversal cost",
+  "constraints": "sum_{k in K} x^k_e = 1 for all e in E_R: every required edge is serviced by exactly one vehicle\nsum_{e in delta_R(i)} x^k_e + sum_{e in delta(i)} y^k_e = 2 * p^k_i for all k in K, i in V: Eulerian even-degree parity at every node\nsum_{e in E_R} q_e * x^k_e <= Q for all k in K: vehicle demand capacity\nsum_{e={i,j} in delta(i)} (f^k_{e,j,i} - f^k_{e,i,j}) = sum_{e in E_R : t_e = i} x^k_e for all k in K, i in V \\ {d}: single-commodity depot connectivity flow conservation\nf^k_{e,a,b} <= M * (x^k_e + y^k_e) for e in E_R and f^k_{e,a,b} <= M * y^k_e for e in E \\ E_R, in both directions (a, b) of e, for all k in K: flow restricted to traversed edges"
+ },
+ "tags": [
+  "capacitated arc routing",
+  "two-index CARP",
+  "Eulerian parity",
+  "single-commodity connectivity flow",
+  "deadheading",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Bode & Irnich 2012, Operations Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    nV, dep = int(d[\"graph\"][\"num_nodes\"]), int(d[\"depot\"])\n    nK, Q = int(d[\"fleet\"][\"num_vehicles\"]), float(d[\"fleet\"][\"vehicle_capacity\"])\n    edges = d[\"edges\"]\n    V, K = list(range(nV)), list(range(nK))\n    E = [int(e[\"edge_id\"]) for e in edges]\n    ER = [int(e[\"edge_id\"]) for e in edges if e[\"is_required\"]]\n    ER_set = set(ER)\n    M = float(len(ER))\n\n    ep = {int(e[\"edge_id\"]): (int(e[\"endpoints\"][0]), int(e[\"endpoints\"][1])) for e in edges}\n    cost = {int(e[\"edge_id\"]): float(e[\"cost\"]) for e in edges}\n    scost = {int(e[\"edge_id\"]): float(e[\"service_cost\"]) for e in edges}\n    dem = {int(e[\"edge_id\"]): float(e[\"demand\"]) for e in edges}\n    tgt = {eid: (ep[eid][1] if ep[eid][0] == dep else ep[eid][0]) for eid in ER}\n\n    delta = {i: [] for i in V}\n    deltaR = {i: [] for i in V}\n    for eid in E:\n        u, v = ep[eid]\n        delta[u].append((eid, v))\n        delta[v].append((eid, u))\n        if eid in ER_set:\n            deltaR[u].append(eid)\n            deltaR[v].append(eid)\n\n    x = {(k, e): f\"x_{k}_{e}\" for k in K for e in ER}\n    y = {(k, e): f\"y_{k}_{e}\" for k in K for e in E}\n    p = {(k, i): f\"p_{k}_{i}\" for k in K for i in V}\n    f = {(k, e, a, b): f\"f_{k}_{e}_{a}_{b}\" for k in K for e in E for a, b in ((ep[e][0], ep[e][1]), (ep[e][1], ep[e][0]))}\n\n    vars_list = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in x.values()]\n    vars_list += [{\"name\": nm, \"type\": \"integer\", \"lb\": 0, \"ub\": None} for nm in (*y.values(), *p.values())]\n    vars_list += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in f.values()]\n\n    obj = {**{x[k, e]: scost[e] for k in K for e in ER}, **{y[k, e]: cost[e] for k in K for e in E}}\n\n    rows = []\n    for e in ER:\n        rows.append(({x[k, e]: 1 for k in K}, \"=\", 1))\n    for k in K:\n        rows.append(({x[k, e]: dem[e] for e in ER}, \"<=\", Q))\n        for i in V:\n            co = {**{x[k, e]: 1 for e in deltaR[i]}, **{y[k, e]: 1 for e, _ in delta[i]}, p[k, i]: -2}\n            rows.append((co, \"=\", 0))\n            if i != dep:\n                cf = {x[k, e]: -1 for e in ER if tgt[e] == i}\n                for e, j in delta[i]:\n                    cf[f[k, e, j, i]] = 1\n                    cf[f[k, e, i, j]] = -1\n                rows.append((cf, \"=\", 0))\n        for e in E:\n            u, v = ep[e]\n            for a, b in ((u, v), (v, u)):\n                co = {f[k, e, a, b]: 1, y[k, e]: -M}\n                if e in ER_set:\n                    co[x[k, e]] = -M\n                rows.append((co, \"<=\", 0))\n\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{idx}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for idx, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A service company operates a homogeneous fleet of `num_vehicles` vehicles, each with capacity `vehicle_capacity`, stationed at a single `depot` node in an undirected network `G = (V, E)`. Every edge `e` in `edges` connects two `endpoints`, has a deadheading traversal `cost`, and carries boolean flag `is_required`. Required edges (`is_required = true`) additionally specify positive `demand` and `service_cost`.\n\nEvery required edge must be serviced by exactly one vehicle, while any vehicle may deadhead (traverse without servicing) any required or non-required edge any nonnegative integer number of times. For each vehicle, total serviced demand cannot exceed `vehicle_capacity`, total edge traversals (servicing plus deadheading) incident to every node in `V` must be even so the traversed edges form closed walks, and every serviced edge of a vehicle must lie in a connected component of that vehicle's traversed edges containing the `depot`.\n\nMinimize the sum of total service costs on required edges and total deadheading traversal costs across all vehicles.\n\nAvailable input files:\n- data/instance.json: `graph` (`num_nodes`, `num_edges`, `type`), `depot`, `fleet` (`num_vehicles`, `vehicle_capacity`, `type`), `num_required_edges`, `total_demand`, and `edges` (list of `{edge_id, endpoints, cost, is_required, demand, service_cost}`).\n",
+ "mathematical_model": "Sets\n- V = {0..|V|-1}: network nodes i (instance.json: graph.num_nodes), with depot d in V (depot)\n- E: undirected edges e with endpoints {u_e, v_e} (edges[].edge_id, endpoints); E_R = {e in E : is_required}\n- delta(i) = {e in E : i in {u_e, v_e}}: edges incident to node i; delta_R(i) = delta(i) cap E_R\n- K = {0..|K|-1}: homogeneous vehicles k (fleet.num_vehicles)\n\nParameters (from data/instance.json)\n- Q: vehicle demand capacity (fleet.vehicle_capacity)\n- c_e: deadheading traversal cost of edge e in E (edges[].cost)\n- c^{serv}_e, q_e: service cost and demand of required edge e in E_R (edges[].service_cost, demand)\n- t_e in V \\ {d}: designated non-depot endpoint of e in E_R (v_e if u_e = d else u_e); M = |E_R|\n\nVariables\n- x^k_e in {0,1}: 1 if vehicle k in K services required edge e in E_R\n- y^k_e in Z_{>= 0} (integer): deadheading traversals of edge e in E by vehicle k in K\n- p^k_i in Z_{>= 0} (integer): half-degree parity variable at node i in V for vehicle k in K\n- f^k_{e,u_e,v_e} >= 0, f^k_{e,v_e,u_e} >= 0 (continuous): auxiliary depot-connectivity flows in both directions along edge e = {u_e, v_e} in E for vehicle k in K\n\nObjective\n- Minimize total service cost plus deadheading cost across the fleet:\n  min sum_{k in K} sum_{e in E_R} c^{serv}_e * x^k_e + sum_{k in K} sum_{e in E} c_e * y^k_e\n\nConstraints\n- Required-edge partitioning: sum_{k in K} x^k_e = 1, for all e in E_R\n- Even node degree (Eulerian parity): sum_{e in delta_R(i)} x^k_e + sum_{e in delta(i)} y^k_e - 2 * p^k_i = 0, for all k in K, i in V\n- Vehicle capacity: sum_{e in E_R} q_e * x^k_e <= Q, for all k in K\n- Depot connectivity flow balance: sum_{e={i,j} in delta(i)} (f^k_{e,j,i} - f^k_{e,i,j}) - sum_{e in E_R : t_e = i} x^k_e = 0, for all k in K, i in V \\ {d}\n- Connectivity flow capacity on required edges: f^k_{e,u_e,v_e} <= M * (x^k_e + y^k_e) and f^k_{e,v_e,u_e} <= M * (x^k_e + y^k_e), for all k in K, e = {u_e, v_e} in E_R\n- Connectivity flow capacity on non-required edges: f^k_{e,u_e,v_e} <= M * y^k_e and f^k_{e,v_e,u_e} <= M * y^k_e, for all k in K, e = {u_e, v_e} in E \\ E_R\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 288,
+    "num_constraints": 251,
+    "num_integer": 148
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 300.0,
+    "elapsed_seconds": 4.42,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 300.0,
+    "original": 300.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 414,
+    "model": 967,
+    "code": 1289,
+    "total": 2670
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "3de7deb3664dbbbd85f99d1265c0d94dd8cca3d186e62b87daa3466bbce6b4b8"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

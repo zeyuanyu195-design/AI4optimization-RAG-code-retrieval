@@ -1,0 +1,93 @@
+{
+ "case_id": "gamspy_examples-SelectiveHedging",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/SelectiveHedging/SelectiveHedging.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/SelectiveHedging/SelectiveHedging.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS 54.7.0 (demo license); Partial Hedge LP model IndexFund solved directly at midpoint frontier point P_25 (mu = 0.0145, where both hedged and unhedged foreign/domestic bond positions are active; note SelectiveHedging.py main() has a pre-solve status guard bug before the first .solve() call).",
+  "objective": 0.0010091284381802258,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "B: 45 international bonds mapped to denomination currencies\nE: 3 currencies (USD, DEM, CHF)\nS: 100 equally likely return and exchange-rate scenarios",
+  "parameters": "P^0_i, P^1_{l,i}: initial and scenario final local bond prices defining local bond return r^b_{l,i}\nE^0_e, E^1_{l,e}: initial and scenario final USD exchange rates defining currency return r^{fx}_{l,e}\nf_{DEM}, f_{CHF}: USD-DEM and USD-CHF forward currency return rates\nU_{l,i}, H_{l,i}: derived unhedged and hedged USD bond returns in scenario l (with H_{l,i} = 0 for USD bonds) and their scenario expectations EU_i, EH_i\npr_l = 1/|S|: uniform scenario probability\nmu: minimum required expected portfolio return",
+  "variables": "h_i >= 0 continuous: currency-hedged portfolio weight on bond i for all i in B\nu_i >= 0 continuous: unhedged portfolio weight on bond i for all i in B\ny_l >= 0 continuous: absolute deviation of scenario l portfolio return from expected portfolio return for all l in S",
+  "objective": "minimize mean absolute deviation sum_{l in S} pr_l * y_l",
+  "constraints": "ReturnCon: sum_{i in B} (EU_i * u_i + EH_i * h_i) >= mu enforces target expected USD return\nNormalCon: sum_{i in B} (h_i + u_i) = 1 normalizes combined hedged and unhedged weights\nyPosDef_l: y_l - sum_{i in B} ((U_{l,i} - EU_i)*u_i + (H_{l,i} - EH_i)*h_i) >= 0 bounds positive deviation for all l in S\nyNegDef_l: y_l + sum_{i in B} ((U_{l,i} - EU_i)*u_i + (H_{l,i} - EH_i)*h_i) >= 0 bounds negative deviation for all l in S"
+ },
+ "tags": [
+  "portfolio optimization",
+  "currency hedging",
+  "selective hedging",
+  "mean absolute deviation",
+  "international bonds",
+  "financial optimization",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) Section 7.2.3 international bond indexation LP with selective currency hedging; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    bond_rows = read_csv(\"data/bonds.csv\")\n    curr_rows = read_csv(\"data/currencies.csv\")\n    scen_rows = read_csv(\"data/scenarios.csv\")\n    bp_rows = read_csv(\"data/bond_prices.csv\")\n    fx_rows = read_csv(\"data/exchange_rates.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    B = [r[\"bond\"] for r in bond_rows]\n    curr = {r[\"bond\"]: r[\"currency\"] for r in bond_rows}\n    bp0 = {r[\"bond\"]: float(r[\"initial_price\"]) for r in bond_rows}\n    fx0 = {r[\"currency\"]: float(r[\"initial_exchange_rate\"]) for r in curr_rows}\n    S = [r[\"scenario\"] for r in scen_rows]\n    bp1 = {(r[\"scenario\"], r[\"bond\"]): float(r[\"final_price\"]) for r in bp_rows}\n    fx1 = {(r[\"scenario\"], r[\"currency\"]): float(r[\"final_exchange_rate\"]) for r in fx_rows}\n\n    fwd = {\"DEM\": par[\"usd_dem_forward_rate\"], \"CHF\": par[\"usd_chf_forward_rate\"]}\n    mu = par[\"target_return\"]\n    pr = 1.0 / len(S)\n\n    fx_ret = {(l, e): (fx1[l, e] - fx0[e]) / fx0[e] for l in S for e in fx0}\n    U, H = {}, {}\n    for l in S:\n        for i in B:\n            br = (bp1[l, i] - bp0[i]) / bp0[i]\n            ci = curr[i]\n            U[l, i] = br if ci == \"USD\" else br + fx_ret[l, ci]\n            H[l, i] = 0.0 if ci == \"USD\" else br + fwd[ci]\n\n    EU = {i: sum(pr * U[s, i] for s in S) for i in B}\n    EH = {i: sum(pr * H[s, i] for s in S) for i in B}\n\n    h = {i: f\"h[{i}]\" for i in B}\n    u = {i: f\"u[{i}]\" for i in B}\n    y = {l: f\"y[{l}]\" for l in S}\n\n    variables = [{\"name\": h[i], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for i in B]\n    variables.extend([{\"name\": u[i], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for i in B])\n    variables.extend([{\"name\": y[l], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None} for l in S])\n\n    obj = {y[l]: pr for l in S}\n    ret_co = {}\n    norm_co = {}\n    for i in B:\n        if EU[i] != 0.0:\n            ret_co[u[i]] = EU[i]\n        if EH[i] != 0.0:\n            ret_co[h[i]] = EH[i]\n        norm_co[h[i]] = 1.0\n        norm_co[u[i]] = 1.0\n\n    constraints = [\n        {\"name\": \"ReturnCon\", \"coefficients\": ret_co, \"sense\": \">=\", \"rhs\": mu},\n        {\"name\": \"NormalCon\", \"coefficients\": norm_co, \"sense\": \"=\", \"rhs\": 1.0},\n    ]\n\n    for l in S:\n        pos_co = {y[l]: 1.0}\n        neg_co = {y[l]: 1.0}\n        for i in B:\n            du = U[l, i] - EU[i]\n            dh = H[l, i] - EH[i]\n            if du != 0.0:\n                pos_co[u[i]] = -du\n                neg_co[u[i]] = du\n            if dh != 0.0:\n                pos_co[h[i]] = -dh\n                neg_co[h[i]] = dh\n        constraints.append({\"name\": f\"yPosDef[{l}]\", \"coefficients\": pos_co, \"sense\": \">=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"yNegDef[{l}]\", \"coefficients\": neg_co, \"sense\": \">=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An international bond portfolio manager allocates unit capital across domestic (USD) and foreign (DEM and CHF) bonds over equally likely return scenarios, choosing both unhedged and currency-hedged portfolio weights to minimize mean absolute deviation around expected portfolio return while achieving at least a target expected return.\n\nEach bond is denominated in one currency and has a known initial local-currency price and scenario-specific final local-currency prices, defining its local bond return in each scenario as final price minus initial price divided by initial price. Each currency has an initial USD exchange rate and scenario-specific final USD exchange rates, defining each currency's exchange-rate return as final rate minus initial rate divided by initial rate. Every scenario has uniform probability equal to the reciprocal of the scenario count.\n\nFor a USD-denominated bond, its unhedged USD return in a scenario equals its local bond return, whereas its hedged return coefficient is zero (as domestic bonds have no foreign-currency forward contract, so any hedged weight allocated to a domestic bond earns zero return). For a DEM- or CHF-denominated bond, its unhedged USD return equals its local bond return plus that currency's scenario exchange-rate return, while its hedged USD return equals its local bond return plus the corresponding USD-DEM or USD-CHF forward rate.\n\nNonnegative unhedged and hedged weights across all bonds must sum to one, and the probability-weighted expected portfolio return across scenarios must be at least the target expected return. In each scenario, a nonnegative absolute deviation variable must be at least both the positive and negative deviations of realized scenario portfolio return from expected portfolio return. Minimize the probability-weighted expected absolute deviation.\n\nAvailable input files:\n- data/bonds.csv — bonds, denomination currencies, and initial prices. Columns: bond, currency, initial_price.\n- data/currencies.csv — currencies and initial USD exchange rates. Columns: currency, initial_exchange_rate.\n- data/scenarios.csv — equally likely future scenarios. Columns: scenario.\n- data/bond_prices.csv — final local-currency bond prices by scenario. Columns: scenario, bond, final_price.\n- data/exchange_rates.csv — final USD exchange rates by scenario and currency. Columns: scenario, currency, final_exchange_rate.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (usd_dem_forward_rate, usd_chf_forward_rate, target_return).\n",
+ "mathematical_model": "Sets\n- B: international bonds (data/bonds.csv: bond), partitioned by denomination currency curr(i) ∈ E (data/bonds.csv: currency)\n- E: currencies {USD, DEM, CHF} (data/currencies.csv: currency)\n- S: return scenarios (data/scenarios.csv: scenario)\n\nParameters\n- P^0_i: initial local price of bond i (data/bonds.csv: initial_price)\n- P^1_{l,i}: final local price of bond i in scenario l (data/bond_prices.csv: final_price)\n- E^0_e: initial USD exchange rate of currency e (data/currencies.csv: initial_exchange_rate)\n- E^1_{l,e}: final USD exchange rate of currency e in scenario l (data/exchange_rates.csv: final_exchange_rate)\n- f_{DEM}, f_{CHF}: forward currency return rates (data/parameters.csv: usd_dem_forward_rate, usd_chf_forward_rate)\n- μ: target expected portfolio return (data/parameters.csv: target_return)\n- pr_l = 1 / |S|: uniform probability of scenario l, ∀ l ∈ S\n- r^b_{l,i} = (P^1_{l,i} − P^0_i) / P^0_i, r^{fx}_{l,e} = (E^1_{l,e} − E^0_e) / E^0_e\n- U_{l,i} = r^b_{l,i} if curr(i) = USD else r^b_{l,i} + r^{fx}_{l,curr(i)}: unhedged USD return of bond i in scenario l\n- H_{l,i} = 0 if curr(i) = USD else r^b_{l,i} + f_{curr(i)}: hedged USD return of bond i in scenario l\n- EU_i = Σ_{s∈S} pr_s · U_{s,i}, EH_i = Σ_{s∈S} pr_s · H_{s,i}: expected unhedged and hedged returns of bond i\n\nVariables\n- h_i ≥ 0, continuous: hedged portfolio weight in bond i, ∀ i ∈ B\n- u_i ≥ 0, continuous: unhedged portfolio weight in bond i, ∀ i ∈ B\n- y_l ≥ 0, continuous: absolute return deviation from portfolio mean in scenario l, ∀ l ∈ S\n\nObjective\n- min Σ_{l∈S} pr_l · y_l\n\nConstraints\n- Target expected return (ReturnCon): Σ_{i∈B} (EU_i · u_i + EH_i · h_i) ≥ μ\n- Full investment normalization (NormalCon): Σ_{i∈B} (h_i + u_i) = 1\n- Upper absolute deviation (yPosDef): y_l − Σ_{i∈B} ((U_{l,i} − EU_i) · u_i + (H_{l,i} − EH_i) · h_i) ≥ 0, ∀ l ∈ S\n- Lower absolute deviation (yNegDef): y_l + Σ_{i∈B} ((U_{l,i} − EU_i) · u_i + (H_{l,i} − EH_i) · h_i) ≥ 0, ∀ l ∈ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 190,
+    "num_constraints": 202,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0010091284381802345,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0010091284381802345,
+    "original": 0.0010091284381802258,
+    "abs_diff": 8.673617379884035e-18
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 602,
+    "model": 870,
+    "code": 1271,
+    "total": 2743
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bond_prices.csv": "3ede1021229bea6203a273e6b8adfeae9bca4d6d058685a0c665fa4158e779e3",
+   "data/bonds.csv": "0a9106dc7a036179adce362e9ca468cf3a0423d107c55e8f98536d88cde1878f",
+   "data/currencies.csv": "f3047760ef19a6489d732581039236f3fc95bb8ce07b114995210665c0920d73",
+   "data/exchange_rates.csv": "b353bd5ae0f18959fe9bbd2547b3e95e55e9dfd80eb90823f8c88b022144ad24",
+   "data/parameters.csv": "e7512304d44d2f6cffc3f447e07d3eae43d53fd30b4a61c06ad8ac9e3dbb349b",
+   "data/scenarios.csv": "3a899f75e592608d7ba898e5b5bade406667926bb29a6130874ca67401907632"
+  }
+ }
+}

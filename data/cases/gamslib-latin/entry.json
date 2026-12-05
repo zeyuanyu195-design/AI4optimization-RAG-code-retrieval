@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-latin",
+ "source_dataset": "gamslib",
+ "source_id": "latin (SEQ=159)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_latin.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig, Linear Programming and Extensions, Ch. 26.3, 1963",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single active solve 'newlatin' (MIP, default SIZE=4; the earlier flawed model 'latin' is commented out inside $onText/$offText in the source). Defining variable w is substituted directly into the objective.",
+  "objective": 32.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "S: two squares\nK: four grid rows\nL: four grid columns\nV: four symbol values\nF: pre-assigned (square, value, row, column) tuples",
+  "parameters": "set memberships and fixed anchor assignment y[one,val1,row1,col1] = 1",
+  "variables": "y_svkl binary: 1 if square s places symbol value v in cell (k,l)",
+  "objective": "minimize total symbol-to-cell assignments sum_{s,v,k,l} y_svkl",
+  "constraints": "exactly one symbol value per cell in each square\neach symbol value appears once per column and once per row in each square\nat most one square assigns a given symbol value to any cell\nfixed anchor cell assignment"
+ },
+ "tags": [
+  "Latin square",
+  "combinatorial design",
+  "assignment",
+  "binary integer programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dantzig (1963) 4x4 Latin-square binary assignment formulation; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    S = [r[\"square\"] for r in read_csv(\"data/squares.csv\")]\n    K = [r[\"row\"] for r in read_csv(\"data/rows.csv\")]\n    L = [r[\"column\"] for r in read_csv(\"data/columns.csv\")]\n    V = [r[\"value\"] for r in read_csv(\"data/values.csv\")]\n    fixed = read_csv(\"data/fixed_cells.csv\")\n\n    y = {(s, v, k, l): f\"y[{s},{v},{k},{l}]\" for s in S for v in V for k in K for l in L}\n    variables = [{\"name\": y[idx], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for idx in y]\n    obj = {y[idx]: 1 for idx in y}\n\n    constraints = []\n    for s in S:\n        for k in K:\n            for l in L:\n                constraints.append({\"name\": f\"cell[{s},{k},{l}]\", \"coefficients\": {y[s, v, k, l]: 1 for v in V}, \"sense\": \"=\", \"rhs\": 1})\n        for v in V:\n            for l in L:\n                constraints.append({\"name\": f\"col[{s},{v},{l}]\", \"coefficients\": {y[s, v, k, l]: 1 for k in K}, \"sense\": \"=\", \"rhs\": 1})\n            for k in K:\n                constraints.append({\"name\": f\"row[{s},{v},{k}]\", \"coefficients\": {y[s, v, k, l]: 1 for l in L}, \"sense\": \"=\", \"rhs\": 1})\n    for v in V:\n        for k in K:\n            for l in L:\n                constraints.append({\"name\": f\"diff[{v},{k},{l}]\", \"coefficients\": {y[s, v, k, l]: 1 for s in S}, \"sense\": \"<=\", \"rhs\": 1})\n    for r in fixed:\n        s, v, k, l = r[\"square\"], r[\"value\"], r[\"row\"], r[\"column\"]\n        constraints.append({\"name\": f\"fix[{s},{v},{k},{l}]\", \"coefficients\": {y[s, v, k, l]: 1}, \"sense\": \"=\", \"rhs\": 1})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "Construct a collection of Latin squares over a common grid of rows and columns using a shared set of symbol values, such that no two squares place the same symbol value in the same grid cell.\n\nA Latin square assigns exactly one symbol value to every cell of the grid so that each symbol value appears exactly once in every row and exactly once in every column. Across the collection of squares, any given symbol value may appear at most once in any given (row, column) cell. In addition, certain cells in specific squares are pre-assigned to fixed symbol values to anchor the arrangement.\n\nDecide which symbol value to place in each cell of each square so that all cell-assignment, row-uniqueness, column-uniqueness, cross-square cellwise distinctness, and fixed-cell requirements are satisfied, while minimizing the total number of symbol-to-cell assignments across all squares.\n\nAvailable input files (paths relative to working directory):\n- data/squares.csv — one row per square to construct. Columns: square.\n- data/rows.csv — one row per grid row. Columns: row.\n- data/columns.csv — one row per grid column. Columns: column.\n- data/values.csv — one row per allowed symbol value. Columns: value.\n- data/fixed_cells.csv — pre-assigned cell entries. Columns: square, value, row, column.\n",
+ "mathematical_model": "Sets\n- S: squares (data/squares.csv: square)\n- K: grid rows (data/rows.csv: row)\n- L: grid columns (data/columns.csv: column)\n- V: symbol values (data/values.csv: value)\n- F ⊆ S × V × K × L: pre-assigned cell entries (data/fixed_cells.csv: square, value, row, column)\n\nParameters\n- None beyond set and fixed-entry memberships.\n\nVariables\n- y_{svkl} ∈ {0,1}: 1 if square s assigns symbol value v to cell (k,l), ∀ s ∈ S, v ∈ V, k ∈ K, l ∈ L\n\nObjective\n- min Σ_{s∈S} Σ_{v∈V} Σ_{k∈K} Σ_{l∈L} y_{svkl}\n\nConstraints\n- One value per cell: Σ_{v∈V} y_{svkl} = 1, ∀ s ∈ S, k ∈ K, l ∈ L\n- Column uniqueness: Σ_{k∈K} y_{svkl} = 1, ∀ s ∈ S, v ∈ V, l ∈ L\n- Row uniqueness: Σ_{l∈L} y_{svkl} = 1, ∀ s ∈ S, v ∈ V, k ∈ K\n- Distinctness across squares per cell: Σ_{s∈S} y_{svkl} ≤ 1, ∀ v ∈ V, k ∈ K, l ∈ L\n- Fixed entries: y_{svkl} = 1, ∀ (s,v,k,l) ∈ F\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 128,
+    "num_constraints": 161,
+    "num_integer": 128
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 32.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 32.0,
+    "original": 32.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 364,
+    "model": 422,
+    "code": 756,
+    "total": 1542
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/columns.csv": "3fd87609d5cad150326bb50a7de3e084a83be3c157b2867550df6dfa8ece286f",
+   "data/fixed_cells.csv": "9de5175afa81fb058437cffa7d4bc97e205dc164900fa548aa70f0a66bd3d5f4",
+   "data/rows.csv": "3b4358cfbfdfbc851962cacdd885b4ef2af22133352fc562c8f2a8992b5b168d",
+   "data/squares.csv": "ddc3b4d4e5fcef8cefeea4c4ae06f7da4a91e06d4bdc3620f82826b53f1c9a2d",
+   "data/values.csv": "b16376987a7507abef3f8c4e87c71d5be022e6cb3306c9bd520dcf49afacde3b"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

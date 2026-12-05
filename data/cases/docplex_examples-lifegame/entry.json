@@ -1,0 +1,89 @@
+{
+ "case_id": "docplex_examples-lifegame",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/lifegame.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/jupyter/lifegame.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "Pyomo + HiGHS (appsi_highs) independent verification of official DOcplex logical-constraint formulation (DOcplex .lp export archived in original/model.lp uses CPLEX equivalence indicator syntax for (sum_of_neighbors == 3) <= life[i,j]; exact binary disjunction linearization yields identical optimal density 18 on the 6x6 board, matching Bosch & Trick 2002).",
+  "objective": 18.0,
+  "sense": "max",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "G = {0, ..., n+1}: extended square grid coordinates including dead outer border\nI = {1, ..., n}: interior board coordinates\nN: 8 Moore neighborhood offsets (dx, dy)\nH1 = {1, ..., ceil(n/2)}, H2 = {ceil(n/2)+1, ..., n-1}: half-board symmetry subsets",
+  "parameters": "n: interior board dimension\na_min, a_max: minimum and maximum living neighbors for a living cell to survive\nb_birth: neighbor count triggering birth at a dead cell\nb_edge: maximum living cells in any 3-cell window along extreme interior rows/columns",
+  "variables": "x_ij in {0, 1} binary: 1 if grid cell (i, j) in G x G is living\ny_ij in {0, 1} binary: 1 if dead interior cell (i, j) in I x I satisfies overcrowding (neighbor sum >= b_birth + 1) rather than isolation (<= b_birth - 1)",
+  "objective": "maximize total living cells in the still-life pattern sum_{i in G} sum_{j in G} x_ij",
+  "constraints": "dead border ring: x_ij = 0 for all (i, j) in (G x G) \\ (I x I)\nsurvival lower bound (no isolation): a_min * x_ij <= sum_{(dx,dy) in N} x_{i+dx, j+dy} for all (i, j) in I x I\nsurvival upper bound (no overcrowding): (|N| - a_max) * x_ij + sum_{(dx,dy) in N} x_{i+dx, j+dy} <= |N| for all (i, j) in I x I\ndead-cell non-birth disjunction: sum_{(dx,dy) in N} x_{i+dx, j+dy} - x_ij - (|N| - b_birth + 1) * y_ij <= b_birth - 1 and sum_{(dx,dy) in N} x_{i+dx, j+dy} >= (b_birth + 1) * y_ij for all (i, j) in I x I\nboundary non-birth triples: x_{k,d} + x_{k+1,d} + x_{k+2,d} <= b_edge and x_{d,k} + x_{d,k+1} + x_{d,k+2} <= b_edge for all k = 0..n-1, d in {1, n}\nsymmetry breaking: sum_{i in H1, j in I} x_ij >= sum_{i in H2, j in I} x_ij and sum_{i in I, j in H1} x_ij >= sum_{i in I, j in H2} x_ij"
+ },
+ "tags": [
+  "cellular automata",
+  "Game of Life",
+  "maximum density still life",
+  "logical constraints",
+  "disjunctive linearization",
+  "symmetry breaking",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Bosch & Trick (CP 2001 / CPAIOR 2002) 6x6 Conway's Game of Life maximum-density still-life MILP; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    par = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    nb = [(int(r[\"dx\"]), int(r[\"dy\"])) for r in read_csv(\"data/neighbors.csv\")]\n\n    n = par[\"board_size\"]\n    amin, amax = par[\"min_live_neighbors_alive\"], par[\"max_live_neighbors_alive\"]\n    birth, bedge, mnb = par[\"birth_neighbors\"], par[\"max_boundary_triple_alive\"], len(nb)\n\n    G = list(range(n + 2))\n    I = list(range(1, n + 1))\n    n2 = (n + 1) // 2\n    H1, H2 = list(range(1, n2 + 1)), list(range(n2 + 1, n))\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in G for j in G}\n    y = {(i, j): f\"y[{i},{j}]\" for i in I for j in I}\n    V = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in G for j in G]\n    V += [{\"name\": y[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n\n    obj = {x[i, j]: 1 for i in G for j in G}\n    rows = []\n    for i in G:\n        for j in G:\n            if i == 0 or i == n + 1 or j == 0 or j == n + 1:\n                rows.append(({x[i, j]: 1}, \"=\", 0))\n\n    for i in I:\n        for j in I:\n            s_neg = {x[i + dx, j + dy]: -1 for dx, dy in nb}\n            s_neg[x[i, j]] = amin\n            rows.append((s_neg, \"<=\", 0))\n\n            s_pos = {x[i + dx, j + dy]: 1 for dx, dy in nb}\n            s_pos[x[i, j]] = mnb - amax\n            rows.append((s_pos, \"<=\", mnb))\n\n            ub_br = {x[i + dx, j + dy]: 1 for dx, dy in nb}\n            ub_br[x[i, j]] = -(amax - birth + 1)\n            ub_br[y[i, j]] = -(mnb - birth + 1)\n            rows.append((ub_br, \"<=\", birth - 1))\n\n            lb_br = {x[i + dx, j + dy]: 1 for dx, dy in nb}\n            lb_br[y[i, j]] = -(birth + 1)\n            rows.append((lb_br, \">=\", 0))\n\n    for k in range(n):\n        for d in (1, n):\n            rows.append(({x[k, d]: 1, x[k + 1, d]: 1, x[k + 2, d]: 1}, \"<=\", bedge))\n            rows.append(({x[d, k]: 1, x[d, k + 1]: 1, x[d, k + 2]: 1}, \"<=\", bedge))\n\n    sym_r = {x[i, j]: 1 for i in H1 for j in I}\n    sym_r.update({x[i, j]: -1 for i in H2 for j in I})\n    rows.append((sym_r, \">=\", 0))\n\n    sym_c = {x[i, j]: 1 for i in I for j in H1}\n    sym_c.update({x[i, j]: -1 for i in I for j in H2})\n    rows.append((sym_c, \">=\", 0))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for k, (c, s, b) in enumerate(rows)]\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "In Conway's Game of Life, cells on a square grid are either living or dead and evolve simultaneously based on the count of living neighbors among their Moore neighborhood offsets (`dx, dy` in `data/neighbors.csv`). Finding a maximum-density still life seeks a pattern on an interior `board_size` by `board_size` board surrounded by a one-cell dead border that remains completely unchanged from one generation to the next while maximizing the number of living cells.\n\nEvery cell on the outer border ring is fixed to be dead. For each interior cell `(i, j)` (`1 <= i, j <= board_size`), let `S[i, j]` be the sum of living states across its Moore neighbors:\n- Survival without isolation: if `(i, j)` is living, `S[i, j]` must be at least `min_live_neighbors_alive`.\n- Survival without overcrowding: if `(i, j)` is living, `S[i, j]` must be at most `max_live_neighbors_alive`.\n- No birth at dead interior cells: if `(i, j)` is dead, `S[i, j]` cannot equal `birth_neighbors` (it must either stay at or below `birth_neighbors - 1` or be at least `birth_neighbors + 1`).\n- No birth at dead border cells: along each extreme interior row and column (`1` and `board_size`), any three consecutive cells can contain at most `max_boundary_triple_alive` living cells so no adjacent dead border cell has `birth_neighbors` living neighbors.\n- Symmetry breaking: with midpoint `m = ceil(board_size / 2)`, the total living count across interior rows `1..m` is at least the total across interior rows `m+1..board_size-1`, and the total living count across interior columns `1..m` is at least the total across interior columns `m+1..board_size-1`.\n\nDetermine which cells are living to maximize total living cells on the extended grid.\n\nAvailable input files:\n- data/parameters.csv — scalar game parameters. Columns: parameter, value (board_size, min_live_neighbors_alive, max_live_neighbors_alive, birth_neighbors, max_boundary_triple_alive).\n- data/neighbors.csv — Moore neighborhood coordinate offsets. Columns: dx, dy.\n",
+ "mathematical_model": "Sets\n- N: Moore neighbor offset pairs (dx, dy) with size |N| (data/neighbors.csv: dx, dy)\n- G = {0, …, n+1}: extended grid indices; I = {1, …, n}: interior indices (n from data/parameters.csv: board_size)\n- H1 = {1, …, ⌈n/2⌉}, H2 = {⌈n/2⌉ + 1, …, n − 1}: symmetry-breaking index subsets\n\nParameters\n- n, a_min, a_max, b_birth, b_edge: board size, live-cell neighbor bounds, birth count, and boundary-triple cap (data/parameters.csv: board_size, min_live_neighbors_alive, max_live_neighbors_alive, birth_neighbors, max_boundary_triple_alive)\n\nVariables\n- x_ij ∈ {0, 1}: 1 if cell (i, j) is living, ∀ (i, j) ∈ G × G\n- y_ij ∈ {0, 1}: 1 if dead interior cell (i, j) avoids birth via overcrowding (neighbor sum ≥ b_birth + 1), ∀ (i, j) ∈ I × I\n\nObjective\n- max Σ_{i∈G} Σ_{j∈G} x_ij\n\nConstraints\n- Dead border: x_ij = 0, ∀ (i, j) ∈ (G × G) ∖ (I × I)\n- No isolation death: a_min · x_ij − Σ_{(dx,dy)∈N} x_{i+dx,j+dy} ≤ 0, ∀ (i, j) ∈ I × I\n- No overcrowding death: (|N| − a_max) · x_ij + Σ_{(dx,dy)∈N} x_{i+dx,j+dy} ≤ |N|, ∀ (i, j) ∈ I × I\n- Dead-cell non-birth upper branch: Σ_{(dx,dy)∈N} x_{i+dx,j+dy} − (a_max − b_birth + 1) · x_ij − (|N| − b_birth + 1) · y_ij ≤ b_birth − 1, ∀ (i, j) ∈ I × I\n- Dead-cell non-birth lower branch: Σ_{(dx,dy)∈N} x_{i+dx,j+dy} − (b_birth + 1) · y_ij ≥ 0, ∀ (i, j) ∈ I × I\n- Extreme column triples: x_{k,d} + x_{k+1,d} + x_{k+2,d} ≤ b_edge, ∀ k ∈ {0, …, n−1}, d ∈ {1, n}\n- Extreme row triples: x_{d,k} + x_{d,k+1} + x_{d,k+2} ≤ b_edge, ∀ k ∈ {0, …, n−1}, d ∈ {1, n}\n- Row symmetry: Σ_{i∈H1} Σ_{j∈I} x_ij − Σ_{i∈H2} Σ_{j∈I} x_ij ≥ 0\n- Column symmetry: Σ_{i∈I} Σ_{j∈H1} x_ij − Σ_{i∈I} Σ_{j∈H2} x_ij ≥ 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 100,
+    "num_constraints": 198,
+    "num_integer": 100
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 18.0,
+    "elapsed_seconds": 0.61,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 18.0,
+    "original": 18.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 644,
+    "model": 875,
+    "code": 1137,
+    "total": 2656
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/neighbors.csv": "84d14128b01ed2926e15d8607de5b0bf0d78e16f650827ce56bfa14ff47a0a17",
+   "data/parameters.csv": "33434b1f00785694e80b69a8d100b12a2194d1a09dde7b271f2f3cf7e8394498"
+  }
+ }
+}

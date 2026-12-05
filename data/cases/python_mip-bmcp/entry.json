@@ -1,0 +1,91 @@
+{
+ "case_id": "python_mip-bmcp",
+ "source_dataset": "python_mip",
+ "source_id": "examples/bmcp.py",
+ "source_url": "https://github.com/coin-or/python-mip/blob/master/examples/bmcp.py",
+ "source_revision": "32fef608be7089deb429ca04df340750ba775851",
+ "license": "EPL-2.0",
+ "original": {
+  "tool": "Pyomo + HiGHS (appsi_highs, mip_rel_gap=0) independent verification of official python-mip formulation (matches optimum 41 asserted in bmcp.py sanity check; bmcp.py calls m.optimize(max_nodes=30) only as a quick CI demo limit)",
+  "objective": 41.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: cellular transmitter nodes requiring frequency channels\nU = {0, ..., K - 1}: discrete 0-based candidate channel horizon of size K = sum_{i in N} sum_{j in N} d_{i,j} + sum_{i in N} r_i",
+  "parameters": "r_i: number of distinct channels demanded by node i in N\nd_{i,j}: minimum channel index separation for ordered pair (i, j) in N x N, with diagonal d_{i,i} giving intra-node separation",
+  "variables": "x_{i,c} in {0, 1} binary: 1 if channel c in U is assigned to node i in N, for all i in N, c in U\nz >= 0 continuous: maximum 1-based channel span across all assigned channels",
+  "objective": "minimize total frequency spectrum span z",
+  "constraints": "channel demand satisfaction: sum_{c in U} x_{i,c} = r_i for all i in N\ninter-node interference conflict: x_{i,c_1} + x_{j,c_2} <= 1 for all i != j in N and c_1 <= c_2 < c_1 + d_{i,j} in U\nintra-node interference conflict: x_{i,c_1} + x_{i,c_2} <= 1 for all i in N and c_1 < c_2 < c_1 + d_{i,i} in U\nspectrum span epigraph: z - (c + 1) * x_{i,c} >= 0 for all i in N, c in U"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "bandwidth multicoloring",
+  "frequency assignment",
+  "telecommunications",
+  "channel allocation",
+  "graph coloring",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "chromaticindex",
+   "graph"
+  ],
+  "verdict": "clear",
+  "note": "Small 8-node Philadelphia-style bandwidth multi-coloring / frequency assignment MILP from COIN-OR python-mip examples; shares conflict-graph coloring ideas with chromaticindex/graph families but no MIPLIB-NL test instance derives from it."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    node_rows = read_csv(\"data/nodes.csv\")\n    dist_rows = read_csv(\"data/channel_distances.csv\")\n\n    N = [int(r[\"node\"]) for r in node_rows]\n    req = {int(r[\"node\"]): int(r[\"required_channels\"]) for r in node_rows}\n    d = {(int(r[\"node_i\"]), int(r[\"node_j\"])): int(r[\"min_distance\"]) for r in dist_rows}\n\n    K = sum(d[i, j] for i in N for j in N) + sum(req[i] for i in N)\n    U = list(range(K))\n\n    x = {(i, c): f\"x[{i},{c}]\" for i in N for c in U}\n    variables = [{\"name\": x[i, c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in N for c in U]\n    variables.append({\"name\": \"z\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    rows = []\n    for i in N:\n        rows.append(({x[i, c]: 1 for c in U}, \"=\", req[i]))\n\n    for i in N:\n        for j in N:\n            if i != j and d[i, j] > 0:\n                dij = d[i, j]\n                for c1 in U:\n                    hi = c1 + dij if c1 + dij < K else K\n                    for c2 in range(c1, hi):\n                        rows.append(({x[i, c1]: 1, x[j, c2]: 1}, \"<=\", 1))\n\n    for i in N:\n        dii = d[i, i]\n        if dii > 1:\n            for c1 in U:\n                hi = c1 + dii if c1 + dii < K else K\n                for c2 in range(c1 + 1, hi):\n                    rows.append(({x[i, c1]: 1, x[i, c2]: 1}, \"<=\", 1))\n\n    for i in N:\n        for c in U:\n            rows.append(({\"z\": 1, x[i, c]: -(c + 1)}, \">=\", 0))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)]\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {\"z\": 1.0}, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A wireless network operator must assign discrete frequency channels to a set of transmitter nodes (cells) in a regional network so as to minimize the total spectrum span used across the network.\n\nEach node requires a specified number of distinct frequency channels. Candidate channels are indexed consecutively starting from zero over a discrete horizon whose cardinality equals the sum of all pairwise and self channel-separation values in the distance table plus the sum of required channels across all nodes.\n\nTo prevent co-channel and adjacent-channel electromagnetic interference, channel assignments must obey two types of pairwise conflict constraints derived from a directed node-pair separation table:\n- Inter-node separation: for any two distinct ordered nodes (i, j), if channel c1 is assigned to node i and channel c2 with c1 <= c2 < c1 + d(i, j) is considered for node j, at most one of those two assignments may be selected.\n- Intra-node separation: within any single node i, if two channels c1 and c2 satisfy c1 < c2 < c1 + d(i, i), at most one of them may be assigned to node i.\n\nThe spectrum span z is a nonnegative continuous value bounded below by (c + 1) whenever channel index c is assigned to any node. Determine the binary channel assignments for every node that satisfy all channel demands and separation rules while minimizing the spectrum span z.\n\nAvailable input files:\n- data/nodes.csv — transmitter nodes and channel demand per node. Columns: node, required_channels.\n- data/channel_distances.csv — minimum channel separation distances for ordered node pairs (including diagonal intra-node entries node_i = node_j). Columns: node_i, node_j, min_distance.\n",
+ "mathematical_model": "Sets\n- N: transmitter nodes (data/nodes.csv: node)\n- U = {0, 1, …, K − 1}: candidate 0-based frequency channel indices, where K = Σ_{i∈N} Σ_{j∈N} d_{i,j} + Σ_{i∈N} r_i\n\nParameters\n- r_i: number of channels required at node i ∈ N (data/nodes.csv: required_channels)\n- d_{i,j}: minimum channel separation distance from node i ∈ N to node j ∈ N, including intra-node diagonal d_{i,i} (data/channel_distances.csv: min_distance)\n\nVariables\n- x_{i,c} ∈ {0, 1}, binary: 1 if channel c ∈ U is assigned to node i ∈ N, 0 otherwise, ∀ i ∈ N, c ∈ U\n- z ≥ 0, continuous: maximum utilized channel number (1-based spectrum span)\n\nObjective\n- min z\n\nConstraints\n- Node channel demand: Σ_{c∈U} x_{i,c} = r_i, ∀ i ∈ N\n- Inter-node interference separation: x_{i,c_1} + x_{j,c_2} ≤ 1, ∀ i, j ∈ N (i ≠ j), ∀ c_1, c_2 ∈ U with c_1 ≤ c_2 < c_1 + d_{i,j}\n- Intra-node interference separation: x_{i,c_1} + x_{i,c_2} ≤ 1, ∀ i ∈ N, ∀ c_1, c_2 ∈ U with c_1 < c_2 < c_1 + d_{i,i}\n- Spectrum span lower bound: z − (c + 1) · x_{i,c} ≥ 0, ∀ i ∈ N, c ∈ U\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 873,
+    "num_constraints": 7481,
+    "num_integer": 872
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 41.0,
+    "elapsed_seconds": 1.07,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 41.0,
+    "original": 41.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 450,
+    "model": 472,
+    "code": 715,
+    "total": 1637
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/channel_distances.csv": "ee112066f9346f70f9805252e641d50f32a780575396e46d7138eae28f4b1f6d",
+   "data/nodes.csv": "c357da4d36d3d0abe025888f3df0e1ea216e883d8a46ad5246229a517722fef0"
+  }
+ }
+}

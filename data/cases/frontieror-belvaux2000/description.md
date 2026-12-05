@@ -1,0 +1,8 @@
+A manufacturing facility produces `NI` items across `NK` parallel machines over a small-bucket planning horizon of `NT` discrete periods. Each machine has a constant per-period production capacity `C_k` and loses `sigma_k` units of capacity whenever a startup occurs. Each machine can be set up for at most one item per period (`sum_i y_ikt <= 1`) and can produce an item only when set up for it.
+
+A startup (`z_ikt = 1`) occurs on machine `k` in period `t` when it becomes set up for item `i` without having been set up for item `i` in period `t - 1` (assuming no machine is set up before the first period, `y_{ik,-1} = 0`). Furthermore, a startup can occur only when the machine is set up for that item, and the strengthened carryover linking constraint `y_{ik,t-1} + z_ikt + sum_{j != i} (y_jkt - z_jkt) <= 1` prevents simultaneous carryover and startup conflicts across items.
+
+In every period, each item's net inventory change (prior stock minus prior backlog plus total production across machines) equals current demand plus closing stock minus closing backlog, starting from prescribed initial stock `s0_i` and initial backlog `r0_i`. Minimize the sum of uniform setup costs `f`, uniform startup costs `g`, item-specific holding costs `h_i`, and item-specific backlogging penalty costs `e_i` over the horizon.
+
+Available input files:
+- `data/instance.json`: JSON object with `parameters` (`NI`, `NK`, `NT`), `costs` (`setup_cost_f`, `startup_cost_g`, per-item lists `holding_cost_h` and `backlogging_cost_e`), `machine_data` (per-machine lists `capacity_C` and `startup_time_sigma`), `demand` (`NI x NT` matrix `d[i][t]`), and `initial_conditions` (per-item lists `initial_stock_s0` and `initial_backlog_r0`).

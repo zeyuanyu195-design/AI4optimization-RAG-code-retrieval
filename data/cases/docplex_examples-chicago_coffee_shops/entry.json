@@ -1,0 +1,89 @@
+{
+ "case_id": "docplex_examples-chicago_coffee_shops",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/chicago_coffee_shops.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/jupyter/chicago_coffee_shops.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex 2.32.264 export_as_lp + HiGHS (highspy, mip_rel_gap=0). Public library coordinates fetched from the notebook's City of Chicago Open Data endpoint (https://data.cityofchicago.org/api/views/x8fc-8rcq/rows.json?accessType=DOWNLOAD, snapshot archived in original/chicago_libraries_rows.json; portal column 'BRANCH' mapped to the notebook's 'name' label). Pairwise distances computed via geopy.distance.great_circle spherical formula (EARTH_RADIUS=6371.009 km = 3958.761316051758 miles) and stored in data/distances.csv because the DSL sandbox forbids trigonometric imports.",
+  "objective": 215.728948712121,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "L: Chicago public library locations acting as both demand points and candidate coffee shop sites",
+  "parameters": "d_cb: symmetric great-circle distance in miles between candidate shop site c in L and library b in L (with d_cc = 0)\nK: target number of coffee shops to open\nM_dist: upper validity threshold in miles above which links are forbidden",
+  "variables": "y_c in {0, 1} binary: 1 if a coffee shop is opened at candidate site c in L\nx_cb in {0, 1} binary: 1 if library b in L is assigned to candidate shop site c in L",
+  "objective": "minimize total library-to-shop walking distance sum_{c in L} sum_{b in L} d_cb * x_cb",
+  "constraints": "invalid distance exclusion: x_cb = 0 for all c, b in L with d_cb >= M_dist\nopen-facility linking: x_cb <= y_c for all b in L, c in L\nlibrary coverage: sum_{c in L} x_cb = 1 for all b in L\ncardinality limit: sum_{c in L} y_c = K"
+ },
+ "tags": [
+  "facility location",
+  "k-median",
+  "p-median",
+  "retail siting",
+  "spatial clustering",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "K-median siting of 5 coffee shops across 82 Chicago public libraries; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    libs = read_csv(\"data/libraries.csv\")\n    dist_rows = read_csv(\"data/distances.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    L = [r[\"library_id\"] for r in libs]\n    K = int(par[\"nb_shops\"])\n    big = par[\"max_valid_distance_miles\"]\n\n    dist = {(c, c): 0.0 for c in L}\n    for r in dist_rows:\n        u, v, d = r[\"library_i\"], r[\"library_j\"], float(r[\"distance_miles\"])\n        dist[u, v] = d\n        dist[v, u] = d\n\n    y = {c: f\"y[{c}]\" for c in L}\n    x = {(c, b): f\"x[{c},{b}]\" for c in L for b in L}\n\n    variables = [{\"name\": y[c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for c in L]\n    variables += [{\"name\": x[c, b], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for c in L for b in L]\n\n    obj = {x[c, b]: dist[c, b] for c in L for b in L if dist[c, b] != 0.0}\n\n    rows = []\n    for c in L:\n        for b in L:\n            if dist[c, b] >= big:\n                rows.append(({x[c, b]: 1}, \"=\", 0))\n    for b in L:\n        for c in L:\n            rows.append(({x[c, b]: 1, y[c]: -1}, \"<=\", 0))\n    for b in L:\n        rows.append(({x[c, b]: 1 for c in L}, \"=\", 1))\n    rows.append(({y[c]: 1 for c in L}, \"=\", K))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": rh} for k, (co, s, rh) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A coffee retailer plans to open a fixed number of new coffee shops across Chicago so that patrons of the city's public libraries are within minimal walking distance of a shop. Every public library location is treated both as a demand point that must be served and as a candidate location where a coffee shop may be opened.\n\nPairwise great-circle distances in miles are given between distinct public library locations (the distance from a location to itself is zero). Any candidate-to-library link whose distance meets or exceeds an upper validity threshold (`max_valid_distance_miles`) is considered invalid and forbidden. Every library must be linked to exactly one open coffee shop, a library can only be linked to a candidate location if a coffee shop is opened there, and the total number of opened coffee shops must equal `nb_shops`.\n\nSelect which candidate locations open as coffee shops and assign each library to one open coffee shop so as to minimize the total distance in miles across all library-to-shop assignments.\n\nAvailable input files:\n- `data/libraries.csv` — public library locations (both demand points and candidate shop sites). Columns: `library_id`, `latitude`, `longitude` (degrees; informational).\n- `data/distances.csv` — pairwise great-circle distances between distinct library locations. Columns: `library_i`, `library_j`, `distance_miles`.\n- `data/parameters.csv` — scalar parameters. Columns: `parameter`, `value` (`nb_shops`, `max_valid_distance_miles`).\n",
+ "mathematical_model": "Sets\n- $L$: public library locations, serving both as demand points and as candidate coffee shop sites (`data/libraries.csv`: `library_id`)\n\nParameters\n- $d_{c,b}$: great-circle distance in miles between candidate site $c \\in L$ and library $b \\in L$, with $d_{c,c} = 0$ and $d_{c,b} = d_{b,c}$ (`data/distances.csv`: `distance_miles`)\n- $K$: required number of coffee shops to open (`data/parameters.csv`: `nb_shops`)\n- $M_{\\text{dist}}$: upper distance validity threshold in miles (`data/parameters.csv`: `max_valid_distance_miles`)\n\nVariables\n- $y_c \\in \\{0, 1\\}$: 1 if a coffee shop is opened at candidate site $c \\in L$, 0 otherwise, $\\forall c \\in L$\n- $x_{c,b} \\in \\{0, 1\\}$: 1 if library $b \\in L$ is assigned to the coffee shop at site $c \\in L$, 0 otherwise, $\\forall c \\in L, b \\in L$\n\nObjective\n- $\\min \\sum_{c \\in L} \\sum_{b \\in L} d_{c,b} x_{c,b}$\n\nConstraints\n- Exclude invalid links: $x_{c,b} = 0, \\quad \\forall c \\in L, b \\in L \\text{ such that } d_{c,b} \\ge M_{\\text{dist}}$\n- Link only to open shops: $x_{c,b} - y_c \\le 0, \\quad \\forall b \\in L, c \\in L$\n- Single shop assignment per library: $\\sum_{c \\in L} x_{c,b} = 1, \\quad \\forall b \\in L$\n- Fixed shop count: $\\sum_{c \\in L} y_c = K$\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6806,
+    "num_constraints": 6807,
+    "num_integer": 6806
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 215.72894871211963,
+    "elapsed_seconds": 0.14,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 215.72894871211963,
+    "original": 215.728948712121,
+    "abs_diff": 1.3642420526593924e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 407,
+    "model": 559,
+    "code": 665,
+    "total": 1631
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/distances.csv": "e4d84e346c4bc57d03cfeb9acb73e9686741d3a44afb9263a934d5503fbb26ba",
+   "data/libraries.csv": "291168a745b6702162f415f1f15cce7797f630ad20a81a317f3904398bfd7646",
+   "data/parameters.csv": "b52bcf281f799fa316fdfdc6f3eedee4b418ffc463b37089614dba9eef8184c2"
+  }
+ }
+}

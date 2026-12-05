@@ -1,0 +1,92 @@
+{
+ "case_id": "pyscipopt_examples-categorical_data",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/categorical_data.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/categorical_data.py",
+ "source_revision": "git 0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP), example script run unchanged",
+  "objective": 7.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "E: employees\nS: work shifts",
+  "parameters": "a_es in {0, 1}: availability indicator equal to 1 if employee e can work shift s, for all e in E, s in S\nc_es: salary cost of assigning employee e to shift s, for all e in E, s in S",
+  "variables": "x_es in {0, 1} binary: 1 if employee e is assigned to shift s, for all e in E, s in S",
+  "objective": "minimize total shift salary cost sum_{e in E} sum_{s in S} c_es * x_es",
+  "constraints": "sum_{e in E} x_es = 1 for all s in S: cover every shift with one employee\nsum_{s in S} x_es = 1 for all e in E: assign each employee to one shift\nx_es = 0 for all (e, s) with a_es = 0: prohibit assignments to unavailable shifts"
+ },
+ "tags": [
+  "shift assignment",
+  "personnel scheduling",
+  "bipartite matching",
+  "availability constraints",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign",
+   "csched",
+   "shiftreg"
+  ],
+  "verdict": "clear",
+  "note": "Small 3-employee by 3-shift pedagogical shift assignment example; no MIPLIB-NL test family derives from this instance"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    E = [r[\"employee\"] for r in read_csv(\"data/employees.csv\")]\n    S = [r[\"shift\"] for r in read_csv(\"data/shifts.csv\")]\n    es_rows = read_csv(\"data/employee_shifts.csv\")\n    avail = {(r[\"employee\"], r[\"shift\"]): int(r[\"available\"]) for r in es_rows}\n    cost = {(r[\"employee\"], r[\"shift\"]): float(r[\"salary_cost\"]) for r in es_rows}\n\n    x = {(e, s): f\"x[{e},{s}]\" for e in E for s in S}\n    variables = [{\"name\": x[e, s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for e in E for s in S]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[e, s]: cost[e, s] for e in E for s in S}, \"constant\": 0}\n\n    constraints = []\n    for s in S:\n        constraints.append({\"name\": f\"shift[{s}]\", \"coefficients\": {x[e, s]: 1 for e in E}, \"sense\": \"=\", \"rhs\": 1})\n    for e in E:\n        constraints.append({\"name\": f\"emp[{e}]\", \"coefficients\": {x[e, s]: 1 for s in S}, \"sense\": \"=\", \"rhs\": 1})\n    for e in E:\n        for s in S:\n            if avail[e, s] == 0:\n                constraints.append({\"name\": f\"unavail[{e},{s}]\", \"coefficients\": {x[e, s]: 1}, \"sense\": \"=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A manager must schedule a team of employees across a set of work shifts. Every shift must be staffed by one employee, and each employee must be assigned to one shift.\n\nEach employee is only available to work a specific subset of the shifts and cannot be assigned to shifts outside their availability. In addition, each employee requires a shift-specific salary payment depending on which shift they work.\n\nDetermine an assignment of employees to shifts that covers every shift, assigns every employee to a shift for which they are available, and minimizes total salary expenditure.\n\nAvailable input files (paths relative to working directory):\n- data/employees.csv — list of employees. Columns: employee.\n- data/shifts.csv — work shifts and their integer codes. Columns: shift, shift_id.\n- data/employee_shifts.csv — availability indicator (1 if available, 0 otherwise) and salary demand for each employee–shift pair. Columns: employee, shift, available, salary_cost.\n",
+ "mathematical_model": "Sets\n- E: employees (data/employees.csv: employee)\n- S: work shifts (data/shifts.csv: shift)\n\nParameters\n- a_{es} \\in \\{0, 1\\}: 1 if employee e is available to work shift s, 0 otherwise, \\forall e \\in E,\\; s \\in S (data/employee_shifts.csv: available)\n- c_{es}: salary cost when employee e works shift s, \\forall e \\in E,\\; s \\in S (data/employee_shifts.csv: salary_cost)\n\nVariables\n- x_{es} \\in \\{0, 1\\}, binary: 1 if employee e is assigned to shift s, \\forall e \\in E,\\; s \\in S\n\nObjective\n- \\min \\sum_{e \\in E} \\sum_{s \\in S} c_{es} \\cdot x_{es}\n\nConstraints\n- Shift coverage: \\sum_{e \\in E} x_{es} = 1, \\forall s \\in S\n- Single shift per employee: \\sum_{s \\in S} x_{es} = 1, \\forall e \\in E\n- Shift availability: x_{es} = 0, \\forall e \\in E,\\; \\forall s \\in S \\text{ with } a_{es} = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 9,
+    "num_constraints": 9,
+    "num_integer": 9
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 7.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 7.0,
+    "original": 7.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 240,
+    "model": 372,
+    "code": 550,
+    "total": 1162
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/employee_shifts.csv": "c252490894a04437fde97e913b2fff04d51d01ad6e6c27450a7c61521f3e780b",
+   "data/employees.csv": "b7f922a922af894358264b01c3a9267859e6ceea98d2186ab4aa9e6b426ed793",
+   "data/shifts.csv": "e093c2f260a600511dd2f64f391987390d90bc64ee4c34ad71bf31da013f7b2e"
+  }
+ }
+}

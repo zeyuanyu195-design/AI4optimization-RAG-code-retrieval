@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-cvrp",
+ "source_dataset": "gamslib",
+ "source_id": "cvrp (SEQ=435)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_cvrp.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Dantzig & Ramser (1959), Management Science 6(1), 80-91; Augerat (1995) Set A instance a-n32-k05",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0, with embedded Python XML reader executed in .venv on official instance a-n32-k05.xml (cross-verified in Pyomo + HiGHS); default TOURELIMINATE='mtz' MIP model 'vrp_mtz' on the active 16-node, 3-vehicle subset. Defining variable TOTDIST is substituted into the objective.",
+  "objective": 502.8603261586686,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "II: network node superset\nI: active nodes partitioned into depot set D and active customer set C = I \\ D\nA: directed non-loop arcs (i, j) on I with i != j\nK: active capacitated vehicles",
+  "parameters": "(cx_i, cy_i): planar node coordinates\nd_{i,j}: Euclidean arc distance ((cx_i - cx_j)^2 + (cy_i - cy_j)^2)^{1/2} for (i, j) in A\nq_j: customer delivery demand at node j in C\nQ_k: vehicle load capacity for vehicle k in K\nN = |I| active node count and M_P = |II| - 1 tour-order upper bound",
+  "variables": "X_{i,j,k} binary arc traversal indicator for vehicle k on arc (i, j) in A\nP_i >= 0 continuous Miller-Tucker-Zemlin tour-order potential for i in I (fixed to 0 on D, bounded by M_P on C)",
+  "objective": "minimize total fleet travel distance sum_{(i,j) in A} sum_{k in K} d_{i,j} X_{i,j,k}",
+  "constraints": "per-vehicle flow conservation at each active node: sum_{i:(i,j) in A} X_{i,j,k} = sum_{i:(j,i) in A} X_{j,i,k} for all j in I, k in K\neach active customer visited once: sum_{i:(i,j) in A} sum_{k in K} X_{i,j,k} = 1 for all j in C\nevery active vehicle departs each depot once: sum_{j in C:(i,j) in A} X_{i,j,k} = 1 for all k in K, i in D\nper-vehicle customer load limit: sum_{(i,j) in A: j in C} q_j X_{i,j,k} <= Q_k for all k in K\nMiller-Tucker-Zemlin subtour elimination: P_i - P_j + N sum_{k in K} X_{i,j,k} <= N - 1 + N * 1_{j in D} for all (i, j) in A"
+ },
+ "tags": [
+  "capacitated vehicle routing",
+  "CVRP",
+  "Miller-Tucker-Zemlin",
+  "subtour elimination",
+  "fleet routing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "eil (eil33-2, eilA101-2, eilC76-2)"
+  ],
+  "verdict": "clear",
+  "note": "16-node 3-vehicle subset of Augerat (1995) Set A instance a-n32-k05 with 3-index MTZ formulation; MIPLIB eil* instances are Christofides/Eilon set-partitioning/2-index CVRPs and do not derive from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    node_rows = read_csv(\"data/nodes.csv\")\n    veh_rows = read_csv(\"data/vehicles.csv\")\n\n    II = [r[\"node\"] for r in node_rows]\n    I = [r[\"node\"] for r in node_rows if r[\"is_active\"] == \"1\"]\n    D = {r[\"node\"]: 1 for r in node_rows if r[\"is_active\"] == \"1\" and r[\"is_depot\"] == \"1\"}\n    cx = {r[\"node\"]: float(r[\"cx\"]) for r in node_rows}\n    cy = {r[\"node\"]: float(r[\"cy\"]) for r in node_rows}\n    dem = {r[\"node\"]: float(r[\"demand\"]) for r in node_rows}\n    K = [r[\"vehicle\"] for r in veh_rows if r[\"is_active\"] == \"1\"]\n    cap = {r[\"vehicle\"]: float(r[\"capacity\"]) for r in veh_rows}\n\n    A = [(i, j) for i in I for j in I if i != j]\n    dist = {(i, j): ((cx[i] - cx[j]) ** 2 + (cy[i] - cy[j]) ** 2) ** 0.5 for i, j in A}\n    nI, p_up = len(I), float(len(II) - 1)\n\n    X = {(i, j, k): f\"X[{i},{j},{k}]\" for i, j in A for k in K}\n    P = {i: f\"P[{i}]\" for i in I}\n\n    variables = [{\"name\": X[i, j, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i, j in A for k in K]\n    variables += [{\"name\": P[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": 0.0 if i in D else p_up} for i in I]\n\n    obj = {X[i, j, k]: dist[i, j] for i, j in A for k in K}\n    constraints = []\n    for j in I:\n        for k in K:\n            coef = {X[i, j, k]: 1.0 for i in I if i != j}\n            for i in I:\n                if i != j:\n                    coef[X[j, i, k]] = -1.0\n            constraints.append({\"name\": f\"bal[{j},{k}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0.0})\n        if j not in D:\n            constraints.append({\"name\": f\"once[{j}]\", \"coefficients\": {X[i, j, k]: 1.0 for i in I if i != j for k in K}, \"sense\": \"=\", \"rhs\": 1.0})\n    for k in K:\n        for i in I:\n            if i in D:\n                constraints.append({\"name\": f\"dep[{k},{i}]\", \"coefficients\": {X[i, j, k]: 1.0 for j in I if j != i and j not in D}, \"sense\": \"=\", \"rhs\": 1.0})\n        constraints.append({\"name\": f\"cap[{k}]\", \"coefficients\": {X[i, j, k]: dem[j] for i, j in A if j not in D}, \"sense\": \"<=\", \"rhs\": cap[k]})\n    for i, j in A:\n        coef = {P[i]: 1.0, P[j]: -1.0}\n        for k in K:\n            coef[X[i, j, k]] = float(nI)\n        rhs = float(nI - 1 + (nI if j in D else 0))\n        constraints.append({\"name\": f\"mtz[{i},{j}]\", \"coefficients\": coef, \"sense\": \"<=\", \"rhs\": rhs})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A fleet of capacitated delivery vehicles routes shipments from a central depot to serve customer demands across an active subset of network nodes. Every node has planar coordinates used to compute pairwise Euclidean travel distances, and every non-depot customer node in the active set has a specified delivery demand. Only the active subset of nodes (including the depot) and the active subset of vehicles are operated.\n\nSelf-loop arcs are forbidden. Every active vehicle must depart from each depot node to an active customer node once, conserve flow at every active node (entering an active node as many times as it leaves), and carry a total customer demand across its traversed customer-arrival arcs not exceeding its vehicle capacity. Every active non-depot customer node must be entered exactly once across all active vehicles and predecessors.\n\nTo eliminate disconnected customer subtours, each active node carries a nonnegative continuous tour-order variable fixed to zero at depot nodes and bounded above by one less than the total number of network nodes in the superset; for every ordered pair of distinct active nodes, these tour-order variables satisfy Miller-Tucker-Zemlin sequencing inequalities linked to whether any active vehicle traverses the arc (relaxed when returning to a depot node). Determine the binary vehicle arc assignments and node order values to minimize total Euclidean distance traveled.\n\nAvailable input files (paths relative to working directory):\n- data/nodes.csv — network node superset with active subset flags, coordinates, and demands. Columns: node, is_depot, is_active, cx, cy, demand.\n- data/vehicles.csv — vehicle fleet superset with active subset flags and capacities. Columns: vehicle, capacity, is_active.\n",
+ "mathematical_model": "Sets\n- II: superset of network nodes (data/nodes.csv: node)\n- I = {i ∈ II : is_active = 1}: active nodes, partitioned into depot set D = {i ∈ I : is_depot = 1} and active customer set C = I ∖ D (data/nodes.csv)\n- A = {(i, j) ∈ I × I : i ≠ j}: allowed directed arcs\n- K = {k : is_active = 1}: active vehicles (data/vehicles.csv: vehicle)\n\nParameters\n- (cx_i, cy_i): planar coordinates of node i ∈ I (data/nodes.csv: cx, cy)\n- d_{i,j} = ((cx_i − cx_j)^2 + (cy_i − cy_j)^2)^{1/2}: Euclidean distance on arc (i, j) ∈ A\n- q_j: customer demand at node j ∈ C (data/nodes.csv: demand)\n- Q_k: load capacity of active vehicle k ∈ K (data/vehicles.csv: capacity)\n- N = |I|, M_P = |II| − 1\n\nVariables\n- X_{i,j,k} ∈ {0, 1}, binary: 1 if active vehicle k traverses arc (i, j), ∀ (i, j) ∈ A, k ∈ K\n- P_i ≥ 0, continuous (with P_i = 0 for i ∈ D and P_i ≤ M_P for i ∈ C): tour-order potential of node i, ∀ i ∈ I\n\nObjective\n- min Σ_{(i,j)∈A} Σ_{k∈K} d_{i,j} · X_{i,j,k}\n\nConstraints\n- Flow conservation: Σ_{i:(i,j)∈A} X_{i,j,k} − Σ_{i:(j,i)∈A} X_{j,i,k} = 0, ∀ j ∈ I, k ∈ K\n- Single customer visit: Σ_{i:(i,j)∈A} Σ_{k∈K} X_{i,j,k} = 1, ∀ j ∈ C\n- Depot departure: Σ_{j∈C:(i,j)∈A} X_{i,j,k} = 1, ∀ k ∈ K, i ∈ D\n- Vehicle capacity: Σ_{(i,j)∈A:j∈C} q_j · X_{i,j,k} ≤ Q_k, ∀ k ∈ K\n- MTZ subtour elimination: P_i − P_j + N · Σ_{k∈K} X_{i,j,k} ≤ N − 1 + (N if j ∈ D else 0), ∀ (i, j) ∈ A\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 736,
+    "num_constraints": 309,
+    "num_integer": 720
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 502.8603261586686,
+    "elapsed_seconds": 34.31,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 502.8603261586686,
+    "original": 502.8603261586686,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 436,
+    "model": 702,
+    "code": 1129,
+    "total": 2267
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/nodes.csv": "d67184652af002d7b60ed14cd5c368a986ec4530a67fca4d7792a0fa034a7ea7",
+   "data/vehicles.csv": "c18198ab38266047cc3038cd52e855a26a1effb505783b46c82dd089ec2e11c4"
+  }
+ }
+}

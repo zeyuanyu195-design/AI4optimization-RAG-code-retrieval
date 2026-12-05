@@ -1,0 +1,12 @@
+A municipal bike-sharing operator rebalances bicycles across its busiest stations during the morning rush-hour window on a given target operating date. Each station has a fixed dock capacity, and hourly trip forecasts give the number of trips starting at the station (hourly bike demand) and the number of trips ending at the station (hourly bike supply) for every hour from start_hour through end_hour inclusive on target_date.
+
+At the start of the first rush hour (start_hour), every station holds zero bikes in initial inventory. During each hour, the operator may add bikes to a station from a central reserve fleet or remove bikes from a station, subject to operating bounds: bikes added at a station cannot exceed its dock capacity, bikes removed cannot exceed the nonnegative hourly trip surplus max(0, arrivals - departures) and must be at least arrivals - departures - capacity so arriving bikes never overflow the docks, and the total bikes added across all stations in each hour cannot exceed the hourly reserve fleet limit (num_bikes).
+
+At every hour after start_hour, a station's beginning-of-hour inventory equals the nonnegative net balance left from the preceding hour, max(0, arrivals + bikes_added + beginning_inventory - departures - bikes_removed), and beginning inventory at any hour cannot exceed the station's dock capacity. Lost sales at a station in an hour equal at least departures + bikes_removed - arrivals - bikes_added - beginning_inventory (and are nonnegative). Adding any positive number of bikes at a station in an hour triggers a binary addition-transfer event (capped via transfer_big_m), and removing any positive number of bikes triggers a binary removal-transfer event (also capped via transfer_big_m).
+
+Determine the hourly bike additions, bike removals, station inventories, lost sales, and transfer events to minimize the sum of total lost sales plus the total number of addition and removal transfer events across all stations and rush hours.
+
+Available input files (paths relative to working directory):
+- data/top_stations.csv — one row per bike-share station. Columns: station, capacity, lat, lon, region.
+- data/stations_flow.csv — hourly trip forecasts across dates and hours. Columns: station, datetime (YYYY-MM-DD HH:MM:SS), start_forecast, end_forecast.
+- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains target_date, start_hour, end_hour, num_bikes, transfer_big_m.

@@ -1,0 +1,86 @@
+{
+ "case_id": "pyomo_gallery-max_flow_interdict",
+ "source_dataset": "pyomo_gallery",
+ "source_id": "network_interdiction/max_flow/max_flow_interdict.py (MaxFlowInterdiction.createInterdictionDual, attacks=1)",
+ "source_url": "https://github.com/Pyomo/PyomoGallery/tree/master/network_interdiction/max_flow",
+ "source_revision": "git 0c00b58439b6465cb30b9bf806519b1ade228ecc",
+ "license": "BSD-3-Clause (PyomoGallery LICENSE.md, Copyright NTESS/Sandia)",
+ "original": {
+  "tool": "pyomo + appsi_highs, faithful re-run of createInterdictionDual (original/run_original.py; source script uses removed pandas .ix and gurobi); values 80/10/0 for attacks 0/1/2 match the notebook output",
+  "objective": 10.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP",
+  "note": "source solves the interdiction-dual MILP for attacks = 0, 1, 2 on sample data; the attacks=1 run (non-trivial optimum, interdicts Start->C) is the one encoded here; attack_budget in parameters.csv; penalty 1.1 is a literal in the source moved to parameters.csv"
+ },
+ "five_elements": {
+  "sets": "N: network nodes with a designated source Start and sink End\nA: directed capacitated arcs",
+  "parameters": "u_ij: arc capacity\na_ij: whether the arc may be attacked\nK: number of arcs the attacker may hit\nphi: per-unit penalty on flow routed through an attacked arc",
+  "variables": "rho_n free node potentials (duals of flow balance)\npi_ij >= 0 capacity prices (duals of arc capacities)\nx_ij binary attack decisions",
+  "objective": "minimize sum_ij u_ij pi_ij, i.e. the operator's maximum net source-sink flow after the attack, obtained by dualizing the inner max-flow LP",
+  "constraints": "dual feasibility per arc rho_j - rho_i + pi_ij + phi a_ij x_ij >= 0 (attack relaxes the cut requirement)\npotential difference rho_Start - rho_End = 1 (dual of flow value v)\nat most K arcs attacked"
+ },
+ "tags": [
+  "network interdiction",
+  "max flow",
+  "bilevel via LP duality",
+  "min cut",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "max-flow interdiction (min-cut with budgeted arc removal) on a 5-node sample network; no MIPLIB-NL family originates from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    arcs = read_csv(\"data/arcs.csv\")\n    nodes = read_csv(\"data/nodes.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    budget = params[\"attack_budget\"]\n    pen = params[\"interdiction_penalty_per_unit_flow\"]\n    N = [r[\"node\"] for r in nodes]\n    src = [r[\"node\"] for r in nodes if r[\"role\"] == \"source\"][0]\n    snk = [r[\"node\"] for r in nodes if r[\"role\"] == \"sink\"][0]\n    A = [(r[\"start_node\"], r[\"end_node\"]) for r in arcs]\n    cap = {(r[\"start_node\"], r[\"end_node\"]): float(r[\"capacity\"]) for r in arcs}\n    att = {(r[\"start_node\"], r[\"end_node\"]): int(r[\"attackable\"]) for r in arcs}\n    rho = {n: f\"rho[{n}]\" for n in N}\n    pi = {a: f\"pi[{a[0]},{a[1]}]\" for a in A}\n    x = {a: f\"x[{a[0]},{a[1]}]\" for a in A}\n\n    variables = [{\"name\": rho[n], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for n in N]\n    variables += [{\"name\": pi[a], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for a in A]\n    variables += [{\"name\": x[a], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for a in A]\n    objective = {\"sense\": \"min\", \"coefficients\": {pi[a]: cap[a] for a in A}, \"constant\": 0}\n    constraints = []\n    for (i, j) in A:\n        coefs = {rho[j]: 1, rho[i]: -1, pi[(i, j)]: 1}\n        if att[(i, j)] == 1:\n            coefs[x[(i, j)]] = pen\n        constraints.append({\"name\": f\"dual_arc[{i},{j}]\", \"coefficients\": coefs, \"sense\": \">=\", \"rhs\": 0})\n    constraints.append({\"name\": \"flow_value\", \"coefficients\": {rho[src]: 1, rho[snk]: -1}, \"sense\": \"=\", \"rhs\": 1})\n    constraints.append({\"name\": \"attack_budget\", \"coefficients\": {x[a]: 1 for a in A}, \"sense\": \"<=\", \"rhs\": budget})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An adversary wants to disrupt a capacitated directed network that carries flow from a single source node to a single sink node. Each arc has a capacity, and some arcs are marked as attackable. The adversary may attack at most a given number of attackable arcs. After the attack, the network operator routes as much flow as possible from source to sink; flow conservation holds at every intermediate node and no arc may carry more than its capacity. Flow sent through an attacked arc is not physically blocked, but every unit carried on it is penalized: a fixed penalty (in flow units per unit of flow) is subtracted from the operator's delivered amount, which makes using attacked arcs unattractive.\n\nThe adversary wants to choose which arcs to attack so that the operator's best achievable net delivered flow is as small as possible. Solve this attacker–operator problem as a single minimization by replacing the operator's inner maximum-flow problem with its linear programming dual (node potentials and arc capacity prices), combined with binary attack decisions.\n\nAvailable input files (paths relative to working directory):\n- data/arcs.csv — one row per directed arc. Columns: start_node, end_node, capacity, attackable (1 if the arc may be attacked, 0 otherwise).\n- data/nodes.csv — one row per node. Columns: node, role (source, sink or transshipment).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains attack_budget (maximum number of attacked arcs) and interdiction_penalty_per_unit_flow.\n",
+ "mathematical_model": "Sets\n- N: nodes (data/nodes.csv: node); s, t ∈ N: source and sink (nodes.csv: role)\n- A ⊆ N × N: directed arcs (data/arcs.csv: start_node, end_node)\n\nParameters\n- u_ij: capacity of arc (i,j) (arcs.csv: capacity)\n- a_ij ∈ {0,1}: 1 if arc (i,j) is attackable (arcs.csv: attackable)\n- K: attack budget (parameters.csv: attack_budget)\n- φ: penalty per unit of flow on an attacked arc (parameters.csv: interdiction_penalty_per_unit_flow)\n\nVariables\n- ρ_n free: dual of flow balance at node n, ∀ n ∈ N\n- π_ij ≥ 0: dual price of the capacity of arc (i,j), ∀ (i,j) ∈ A\n- x_ij ∈ {0,1}: 1 if arc (i,j) is attacked, ∀ (i,j) ∈ A\n\nObjective (post-attack maximum net flow, via LP duality of the inner max-flow problem)\n- min Σ_{(i,j)∈A} u_ij · π_ij\n\nConstraints\n- Dual arc: ρ_j − ρ_i + π_ij + φ · a_ij · x_ij ≥ 0, ∀ (i,j) ∈ A\n- Flow value: ρ_s − ρ_t = 1\n- Budget: Σ_{(i,j)∈A} x_ij ≤ K\n\nInner (operator) problem being dualized, for fixed x: max v − φ Σ_{(i,j)∈A} a_ij x_ij y_ij s.t. Σ_{(k,n)∈A} y_kn − Σ_{(n,k)∈A} y_nk = −v if n = s, v if n = t, 0 otherwise, ∀ n ∈ N; 0 ≤ y_ij ≤ u_ij; v ≥ 0.\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 17,
+    "num_constraints": 8,
+    "num_integer": 6
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 10.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 10.0,
+    "original": 10.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 394,
+    "model": 501,
+    "code": 832,
+    "total": 1727
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arcs.csv": "5b2ab6177dbda6fabf77f2794b648c93af3c9a87a144fe4ded1e0e95b4ee06f4",
+   "data/nodes.csv": "00d6423130922dce5f692bb733ce23db1cbf0d1c11c5af8efc2c76f6da6cdb05",
+   "data/parameters.csv": "faff776e23acd4ca9966d4dae6a20d26e36d0e3c541e8fca6b43b3787ef7f457"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

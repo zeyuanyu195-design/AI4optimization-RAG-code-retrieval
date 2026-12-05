@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-contreras2011",
+ "source_dataset": "FrontierOR",
+ "source_id": "contreras2011",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/contreras2011",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 263399.94606568536,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: network nodes serving both as origin-destination flow terminals (i, j) and candidate hub locations (k, m)",
+  "parameters": "W_{i,j}: commodity flow from origin node i to destination node j\nd_{i,j}: pairwise node distance satisfying the triangle inequality\nO_i = sum_{j in N} W_{i,j}, D = sum_{i in N} O_i: node outgoing flow and total network flow\nf_k, b_k: fixed hub setup cost and incoming-flow capacity at candidate hub k\nchi, alpha, delta: collection, inter-hub transfer, and distribution distance cost coefficients\nF_{i,j,k,m} = W_{i,j} * (chi * d_{i,k} + alpha * d_{k,m} + delta * d_{m,j}): cost of routing (i, j) flow via hubs k and m",
+  "variables": "z_{i,k} in {0, 1} binary: 1 if node i in N is single-assigned to hub k in N (with z_{k,k} = 1 opening hub k)\nx_{i,j,k,m} >= 0 continuous: proportion of flow from i to j routed through origin hub k and destination hub m",
+  "objective": "min sum_{k in N} f_k * z_{k,k} + sum_{i in N} sum_{j in N} sum_{k in N} sum_{m in N} F_{i,j,k,m} * x_{i,j,k,m}: minimize total hub opening and collection-transfer-distribution routing costs",
+  "constraints": "sum_{k in N} sum_{m in N} x_{i,j,k,m} = 1 for all i, j in N: full routing of every origin-destination pair\nz_{i,k} <= z_{k,k} for all i, k in N: nodes assigned only to open hubs\nsum_{m in N} x_{i,j,k,m} = z_{i,k} for all i, j, k in N: origin-side hub routing consistency\nsum_{k in N} x_{i,j,k,m} = z_{j,m} for all i, j, m in N: destination-side hub routing consistency\nsum_{i in N} O_i * z_{i,k} <= b_k * z_{k,k} for all k in N: incoming flow assigned to hub k within capacity\nsum_{k in N} b_k * z_{k,k} >= D: valid inequality requiring aggregate open hub capacity to cover total network flow"
+ },
+ "tags": [
+  "capacitated hub location",
+  "single assignment",
+  "four-index formulation",
+  "collection-transfer-distribution",
+  "network design",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Contreras, Diaz, and Fernandez 2011, INFORMS J. Comput.)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    inst = read_json(\"data/instance.json\")\n    n = inst[\"n\"]\n    N = list(range(n))\n    W = inst[\"flow_matrix\"]\n    d = inst[\"distance_matrix\"]\n    f_cost = inst[\"setup_costs\"]\n    b = inst[\"capacities\"]\n    O = inst[\"outgoing_flow\"]\n    D = float(inst[\"total_flow_D\"])\n    cp = inst[\"cost_parameters\"]\n    chi = float(cp[\"collection_cost_chi\"])\n    alpha = float(cp[\"transfer_cost_alpha\"])\n    delta = float(cp[\"distribution_cost_delta\"])\n\n    variables = []\n    obj = {}\n    for i in N:\n        for k in N:\n            zn = f\"z_{i}_{k}\"\n            variables.append({\"name\": zn, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            if i == k and f_cost[k]:\n                obj[zn] = float(f_cost[k])\n\n    for i in N:\n        for j in N:\n            wij = float(W[i][j])\n            for k in N:\n                dik = chi * float(d[i][k])\n                for m in N:\n                    xn = f\"x_{i}_{j}_{k}_{m}\"\n                    variables.append({\"name\": xn, \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n                    f_val = wij * (dik + alpha * float(d[k][m]) + delta * float(d[m][j]))\n                    if f_val:\n                        obj[xn] = f_val\n\n    constraints = []\n    for i in N:\n        for j in N:\n            constraints.append({\n                \"name\": f\"path_{i}_{j}\",\n                \"coefficients\": {f\"x_{i}_{j}_{k}_{m}\": 1.0 for k in N for m in N},\n                \"sense\": \"=\",\n                \"rhs\": 1.0,\n            })\n\n    for i in N:\n        for k in N:\n            co = {} if i == k else {f\"z_{i}_{k}\": 1.0, f\"z_{k}_{k}\": -1.0}\n            constraints.append({\"name\": f\"assign_{i}_{k}\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    for i in N:\n        for j in N:\n            for k in N:\n                co = {f\"x_{i}_{j}_{k}_{m}\": 1.0 for m in N}\n                co[f\"z_{i}_{k}\"] = -1.0\n                constraints.append({\"name\": f\"link_orig_{i}_{j}_{k}\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for i in N:\n        for j in N:\n            for m in N:\n                co = {f\"x_{i}_{j}_{k}_{m}\": 1.0 for k in N}\n                co[f\"z_{j}_{m}\"] = -1.0\n                constraints.append({\"name\": f\"link_dest_{i}_{j}_{m}\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for k in N:\n        co = {f\"z_{i}_{k}\": float(O[i]) for i in N}\n        co[f\"z_{k}_{k}\"] = co[f\"z_{k}_{k}\"] - float(b[k])\n        constraints.append({\"name\": f\"capacity_{k}\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    constraints.append({\n        \"name\": \"total_capacity\",\n        \"coefficients\": {f\"z_{k}_{k}\": float(b[k]) for k in N},\n        \"sense\": \">=\",\n        \"rhs\": D,\n    })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A logistics network operates over `n` nodes, where every node serves both as an origin/destination of commodity flow and as a candidate hub location. Every ordered node pair `(i, j)` generates a known flow volume `W_{i,j}`, and pairwise distances `d_{i,j}` satisfy the triangle inequality. Opening a hub at node `k` incurs a fixed setup cost `f_k` and provides incoming-flow capacity `b_k`.\n\nEvery node must be single-assigned to one open hub (with each open hub assigned to itself). All commodity flow from origin `i` to destination `j` travels along a three-leg hub path `i -> k -> m -> j`, where `k` is origin `i`'s assigned hub and `m` is destination `j`'s assigned hub. Routing `W_{i,j}` via hub pair `(k, m)` costs `W_{i,j} * (chi * d_{i,k} + alpha * d_{k,m} + delta * d_{m,j})`, combining collection (`chi`), discounted inter-hub transfer (`alpha`), and distribution (`delta`) distance rates. For each origin-destination pair `(i, j)`, path weights sum to `1` and must match the binary node-to-hub assignments on both the origin side and the destination side. Total outgoing flow `O_i = sum_j W_{i,j}` across all nodes assigned to hub `k` cannot exceed `b_k` when hub `k` is open (zero if closed), and aggregate capacity across all opened hubs must be at least total network flow `D`. Minimize total hub setup and flow routing costs.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing:\n  - `n`: integer number of nodes.\n  - `flow_matrix`: 2D array `W[i][j]` of flow from node `i` to node `j`.\n  - `distance_matrix`: 2D array `d[i][j]` of distance from node `i` to node `j`.\n  - `outgoing_flow`: list `O[i]` of total outgoing flow from node `i`.\n  - `total_flow_D`: scalar total flow `D` across the network.\n  - `setup_costs`: list `f[k]` of fixed hub setup cost at node `k`.\n  - `capacities`: list `b[k]` of hub capacity at node `k`.\n  - `cost_parameters`: dict with `collection_cost_chi`, `transfer_cost_alpha`, and `distribution_cost_delta`.\n",
+ "mathematical_model": "Sets\n- `N = {0, ..., n - 1}`: network nodes and candidate hubs (`data/instance.json: n`), indexed by `i, j, k, m`.\n\nParameters\n- `W_{i,j}`: commodity flow from `i` to `j` (`flow_matrix[i][j]`).\n- `d_{i,j}`: distance from `i` to `j` (`distance_matrix[i][j]`).\n- `O_i`: total outgoing flow from node `i` (`outgoing_flow[i]`); `D`: total network flow (`total_flow_D`).\n- `f_k`: fixed setup cost of opening a hub at `k` (`setup_costs[k]`).\n- `b_k`: incoming-flow capacity of hub `k` (`capacities[k]`).\n- `chi, alpha, delta`: collection, inter-hub transfer, and distribution cost rates (`cost_parameters: collection_cost_chi, transfer_cost_alpha, distribution_cost_delta`).\n- `F_{i,j,k,m} = W_{i,j} * (chi * d_{i,k} + alpha * d_{k,m} + delta * d_{m,j})`: cost of routing `(i, j)` flow via hubs `k` and `m`.\n\nVariables\n- `z_{i,k} in {0, 1}` (binary): `1` if node `i in N` is assigned to hub `k in N` (`z_{k,k} = 1` indicates a hub is opened at `k`).\n- `x_{i,j,k,m} >= 0` (continuous): fraction of flow `(i, j)` routed via origin hub `k` and destination hub `m`, for all `i, j, k, m in N`.\n\nObjective\n- Minimize total hub setup and four-index routing cost:\n  `min sum_{k in N} f_k * z_{k,k} + sum_{i in N} sum_{j in N} sum_{k in N} sum_{m in N} F_{i,j,k,m} * x_{i,j,k,m}`\n\nConstraints\n- Path convexity: `sum_{k in N} sum_{m in N} x_{i,j,k,m} = 1`, for all `i, j in N`\n- Assignment to open hubs: `z_{i,k} - z_{k,k} <= 0`, for all `i, k in N`\n- Origin-hub routing link: `sum_{m in N} x_{i,j,k,m} - z_{i,k} = 0`, for all `i, j, k in N`\n- Destination-hub routing link: `sum_{k in N} x_{i,j,k,m} - z_{j,m} = 0`, for all `i, j, m in N`\n- Hub capacity: `sum_{i in N} O_i * z_{i,k} - b_k * z_{k,k} <= 0`, for all `k in N`\n- Aggregate hub capacity: `sum_{k in N} b_k * z_{k,k} >= D`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 10100,
+    "num_constraints": 2211,
+    "num_integer": 100
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 263399.94606568536,
+    "elapsed_seconds": 0.18,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 263399.94606568536,
+    "original": 263399.94606568536,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 691,
+    "model": 844,
+    "code": 1145,
+    "total": 2680
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "8bd80e116d3ae47ad5df251f760289bd2d7482c69e89d8b82a25592359723ab8"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,96 @@
+{
+ "case_id": "gurobi_examples-food_manufacture_2",
+ "source_dataset": "gurobi_examples",
+ "source_id": "food_manufacturing/food_manufacture_2.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/food_manufacturing",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 2",
+ "original": {
+  "tool": "gurobipy 14.0.0 with MIPGap=0 (notebook code run unchanged; see original/run_summary.json and original/gurobi_log.txt). The 72 Gurobi indicator constraints in cells 9 and 11 are represented in the DSL via the exact big-M / linear implication equations (7.1), (7.2), (9.1), and (9.2) stated in the notebook's Model Formulation section (71 + 72 = 143 linear constraints). As in Food Manufacture I, the executed code leaves store unbounded above (max optimal stock is 520 < 1,000) and charges purchase cost on buy[t,o].",
+  "objective": 100278.70370370368,
+  "sense": "max",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: ordered planning months from t_1 to t_|T|\nK: raw oil categories (vegetable and non-vegetable)\nO: raw oils with category k(o) in K and category subsets O_k\nD: logical oil dependency pairs (o_1, o_2) where using o_1 requires using o_2",
+  "parameters": "C_k: monthly refining capacity in tons for oil category k\neta_o: hardness index of raw oil o\nc_{t,o}: purchase price per ton of raw oil o in month t\np: selling price per ton of blended food product\ns_0, s_end: initial and required terminal raw-oil inventory per oil in tons\neta_min, eta_max: minimum and maximum allowable hardness of the blended product\nh: monthly holding cost per ton of raw oil stored\nL: minimum tons refined if an oil is used in a month\nN_max: maximum number of distinct oils used per month",
+  "variables": "produce_t >= 0 continuous: tons of blended food produced in month t for all t in T\nbuy_{t,o} >= 0 continuous: tons of raw oil o purchased in month t for all t in T, o in O\nconsume_{t,o} >= 0 continuous: tons of raw oil o refined and blended in month t for all t in T, o in O\nstore_{t,o} >= 0 continuous: end-of-month raw-oil stock of oil o in month t for all t in T, o in O\nuse_{t,o} in {0,1} binary: 1 if raw oil o is refined in month t for all t in T, o in O",
+  "objective": "maximize total profit sum_t p * produce_t - sum_{t,o} (c_{t,o} * buy_{t,o} + h * store_{t,o})",
+  "constraints": "initial oil inventory balance: s_0 + buy_{t_1,o} = consume_{t_1,o} + store_{t_1,o} for all o in O\nmulti-period oil inventory balance: store_{t-1,o} + buy_{t,o} = consume_{t,o} + store_{t,o} for all t > t_1, o in O\nterminal stock target: store_{t_|T|,o} = s_end for all o in O\ncategory refining capacity: sum_{o in O_k} consume_{t,o} <= C_k for all t in T, k in K\nproduct hardness bounds: eta_min * produce_t <= sum_o eta_o * consume_{t,o} <= eta_max * produce_t for all t in T\nmass conservation: sum_o consume_{t,o} = produce_t for all t in T\nsemicontinuous oil consumption: L * use_{t,o} <= consume_{t,o} <= C_{k(o)} * use_{t,o} for all t in T, o in O\nrecipe cardinality limit: sum_o use_{t,o} <= N_max for all t in T\nlogical ingredient dependencies: use_{t,o_1} <= use_{t,o_2} for all t in T, (o_1, o_2) in D"
+ },
+ "tags": [
+  "blending",
+  "semicontinuous variables",
+  "cardinality constraint",
+  "logical implications",
+  "multi-period procurement",
+  "food manufacturing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod1",
+   "prod2"
+  ],
+  "verdict": "clear",
+  "note": "H.P. Williams textbook Food Manufacture II multi-period blending MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    months = [r[\"month\"] for r in read_csv(\"data/months.csv\")]\n    cat_rows = read_csv(\"data/categories.csv\")\n    oil_rows = read_csv(\"data/oils.csv\")\n    price_rows = read_csv(\"data/oil_prices.csv\")\n    dep_rows = read_csv(\"data/dependencies.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    categories = [r[\"category\"] for r in cat_rows]\n    ref_cap = {r[\"category\"]: float(r[\"refining_capacity\"]) for r in cat_rows}\n    oils = [r[\"oil\"] for r in oil_rows]\n    oil_cat = {r[\"oil\"]: r[\"category\"] for r in oil_rows}\n    hardness = {r[\"oil\"]: float(r[\"hardness\"]) for r in oil_rows}\n    cost = {(r[\"month\"], r[\"oil\"]): float(r[\"cost_per_ton\"]) for r in price_rows}\n    deps = [(r[\"if_oil\"], r[\"then_oil\"]) for r in dep_rows]\n\n    price = params[\"price\"]\n    init_store = params[\"init_store\"]\n    target_store = params[\"target_store\"]\n    min_hardness = params[\"min_hardness\"]\n    max_hardness = params[\"max_hardness\"]\n    holding_cost = params[\"holding_cost\"]\n    min_consume = params[\"min_consume\"]\n    max_ingredients = params[\"max_ingredients\"]\n\n    variables = []\n    obj = {}\n    for t in months:\n        variables.append({\"name\": f\"produce[{t}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        obj[f\"produce[{t}]\"] = price\n        for o in oils:\n            variables.append({\"name\": f\"buy[{t},{o}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"consume[{t},{o}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"store[{t},{o}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"use[{t},{o}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            obj[f\"buy[{t},{o}]\"] = -cost[(t, o)]\n            obj[f\"store[{t},{o}]\"] = -holding_cost\n\n    constraints = []\n    t0 = months[0]\n    for o in oils:\n        constraints.append({\n            \"name\": f\"init_balance[{o}]\",\n            \"coefficients\": {f\"buy[{t0},{o}]\": 1, f\"consume[{t0},{o}]\": -1, f\"store[{t0},{o}]\": -1},\n            \"sense\": \"=\",\n            \"rhs\": -init_store,\n        })\n    for idx in range(1, len(months)):\n        t_prev = months[idx - 1]\n        t = months[idx]\n        for o in oils:\n            constraints.append({\n                \"name\": f\"balance[{t},{o}]\",\n                \"coefficients\": {f\"store[{t_prev},{o}]\": 1, f\"buy[{t},{o}]\": 1, f\"consume[{t},{o}]\": -1, f\"store[{t},{o}]\": -1},\n                \"sense\": \"=\",\n                \"rhs\": 0,\n            })\n    t_last = months[-1]\n    for o in oils:\n        constraints.append({\n            \"name\": f\"end_inventory[{o}]\",\n            \"coefficients\": {f\"store[{t_last},{o}]\": 1},\n            \"sense\": \"=\",\n            \"rhs\": target_store,\n        })\n    for t in months:\n        for k in categories:\n            constraints.append({\n                \"name\": f\"refining_cap[{t},{k}]\",\n                \"coefficients\": {f\"consume[{t},{o}]\": 1 for o in oils if oil_cat[o] == k},\n                \"sense\": \"<=\",\n                \"rhs\": ref_cap[k],\n            })\n        h_min = {f\"consume[{t},{o}]\": hardness[o] for o in oils}\n        h_min[f\"produce[{t}]\"] = -min_hardness\n        constraints.append({\"name\": f\"hardness_min[{t}]\", \"coefficients\": h_min, \"sense\": \">=\", \"rhs\": 0})\n        h_max = {f\"consume[{t},{o}]\": hardness[o] for o in oils}\n        h_max[f\"produce[{t}]\"] = -max_hardness\n        constraints.append({\"name\": f\"hardness_max[{t}]\", \"coefficients\": h_max, \"sense\": \"<=\", \"rhs\": 0})\n        mass = {f\"consume[{t},{o}]\": 1 for o in oils}\n        mass[f\"produce[{t}]\"] = -1\n        constraints.append({\"name\": f\"mass[{t}]\", \"coefficients\": mass, \"sense\": \"=\", \"rhs\": 0})\n        for o in oils:\n            constraints.append({\n                \"name\": f\"min_use[{t},{o}]\",\n                \"coefficients\": {f\"consume[{t},{o}]\": 1, f\"use[{t},{o}]\": -min_consume},\n                \"sense\": \">=\",\n                \"rhs\": 0,\n            })\n            constraints.append({\n                \"name\": f\"max_use[{t},{o}]\",\n                \"coefficients\": {f\"consume[{t},{o}]\": 1, f\"use[{t},{o}]\": -ref_cap[oil_cat[o]]},\n                \"sense\": \"<=\",\n                \"rhs\": 0,\n            })\n        constraints.append({\n            \"name\": f\"recipe[{t}]\",\n            \"coefficients\": {f\"use[{t},{o}]\": 1 for o in oils},\n            \"sense\": \"<=\",\n            \"rhs\": max_ingredients,\n        })\n        for o1, o2 in deps:\n            constraints.append({\n                \"name\": f\"dep[{t},{o1},{o2}]\",\n                \"coefficients\": {f\"use[{t},{o1}]\": 1, f\"use[{t},{o2}]\": -1},\n                \"sense\": \"<=\",\n                \"rhs\": 0,\n            })\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A food manufacturer refines and blends raw oils over an ordered sequence of planning months to produce a single blended food product sold at a fixed selling price per ton. Each raw oil belongs to an oil category (such as vegetable or non-vegetable), and each category is processed on a separate refining line subject to a monthly refining capacity (in tons). Refining has no material loss and no separate processing cost, so the total tonnage of finished food produced in each month equals the total tonnage of raw oils refined and blended in that month.\n\nIn every month, each raw oil may be bought at its monthly purchase price per ton for immediate refining or storage in raw-oil inventory. Unrefined raw oils stored at the end of a month incur a fixed holding cost per ton per month; neither refined oils nor finished food can be stored. Every raw oil begins the first month with a fixed initial stock and must finish the final month at a required terminal stock target. Hardness blends linearly by weight, so the mass-weighted average hardness of the oils refined in each month must fall between prescribed minimum and maximum hardness limits.\n\nIn addition, monthly blending recipes must obey three operational rules:\n- Minimum batch usage: if a raw oil is used at all in a given month, at least a specified minimum tonnage of that oil must be refined in that month (and zero tons if it is not selected).\n- Ingredient count limit: at most a specified maximum number of distinct raw oils may be used in any single month.\n- Logical ingredient dependencies: for each listed `(if_oil, then_oil)` pair, using `if_oil` in a given month requires also using `then_oil` in that same month.\n\nDetermine monthly oil purchases, refining quantities, raw-oil inventories, finished food output, and binary oil-usage decisions to maximize total sales revenue minus raw-oil purchase and storage costs over the horizon.\n\nAvailable input files (paths relative to working directory):\n- data/months.csv — ordered planning months from first to last. Columns: month.\n- data/categories.csv — refining lines by oil category. Columns: category, refining_capacity (maximum tons refined per month).\n- data/oils.csv — one row per raw oil. Columns: oil, category, hardness.\n- data/oil_prices.csv — monthly purchase prices. Columns: month, oil, cost_per_ton (USD per ton purchased).\n- data/dependencies.csv — logical recipe dependencies. Columns: if_oil, then_oil (using if_oil in a month requires using then_oil in that month).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains price (selling price per ton of finished food), init_store (initial raw-oil inventory per oil in tons), target_store (required terminal raw-oil inventory per oil in tons), min_hardness, max_hardness, holding_cost (USD per ton stored per month), min_consume (minimum tons refined when an oil is used in a month), max_ingredients (maximum number of distinct oils used per month).\n",
+ "mathematical_model": "Sets\n- T: ordered planning months (data/months.csv: month), with first month t_1, last month t_{|T|}, and predecessor t−1 for t ∈ T \\ {t_1}\n- K: oil categories (data/categories.csv: category)\n- O: raw oils (data/oils.csv: oil), with category k(o) ∈ K and category subsets O_k = {o ∈ O : k(o) = k}\n- D ⊆ O × O: logical recipe dependency pairs (o_1, o_2) (data/dependencies.csv: if_oil, then_oil)\n\nParameters\n- C_k: monthly refining capacity in tons for oil category k (data/categories.csv: refining_capacity)\n- η_o: hardness rating of raw oil o (data/oils.csv: hardness)\n- c_{t,o}: purchase price per ton of raw oil o in month t (data/oil_prices.csv: cost_per_ton)\n- p: selling price per ton of finished food (data/parameters.csv: price)\n- s_0: initial inventory per raw oil before month t_1, in tons (data/parameters.csv: init_store)\n- s_end: required terminal inventory per raw oil at the end of month t_{|T|}, in tons (data/parameters.csv: target_store)\n- η_min, η_max: minimum and maximum allowable hardness of the blended product (data/parameters.csv: min_hardness, max_hardness)\n- h: monthly inventory holding cost per ton of raw oil stored (data/parameters.csv: holding_cost)\n- L: minimum tonnage refined if an oil is used in a month (data/parameters.csv: min_consume)\n- N_max: maximum number of distinct oils used in any month (data/parameters.csv: max_ingredients)\n\nVariables\n- produce_t ≥ 0, continuous: tons of blended food produced in month t, ∀ t ∈ T\n- buy_{t,o} ≥ 0, continuous: tons of raw oil o purchased in month t, ∀ t ∈ T, o ∈ O\n- consume_{t,o} ≥ 0, continuous: tons of raw oil o refined and blended in month t, ∀ t ∈ T, o ∈ O\n- store_{t,o} ≥ 0, continuous: tons of raw oil o held in storage at the end of month t, ∀ t ∈ T, o ∈ O\n- use_{t,o} ∈ {0, 1}, binary: 1 if raw oil o is used in month t, 0 otherwise, ∀ t ∈ T, o ∈ O\n\nObjective\n- max Σ_{t∈T} p · produce_t − Σ_{t∈T} Σ_{o∈O} (c_{t,o} · buy_{t,o} + h · store_{t,o})\n\nConstraints\n- Initial oil balance: s_0 + buy_{t_1,o} = consume_{t_1,o} + store_{t_1,o}, ∀ o ∈ O\n- Multi-period oil balance: store_{t−1,o} + buy_{t,o} = consume_{t,o} + store_{t,o}, ∀ t ∈ T \\ {t_1}, o ∈ O\n- Terminal inventory target: store_{t_{|T|},o} = s_end, ∀ o ∈ O\n- Category refining capacity: Σ_{o∈O_k} consume_{t,o} ≤ C_k, ∀ t ∈ T, k ∈ K\n- Lower hardness bound: Σ_{o∈O} η_o · consume_{t,o} − η_min · produce_t ≥ 0, ∀ t ∈ T\n- Upper hardness bound: Σ_{o∈O} η_o · consume_{t,o} − η_max · produce_t ≤ 0, ∀ t ∈ T\n- Mass conservation: Σ_{o∈O} consume_{t,o} − produce_t = 0, ∀ t ∈ T\n- Semicontinuous minimum usage: consume_{t,o} − L · use_{t,o} ≥ 0, ∀ t ∈ T, o ∈ O\n- Semicontinuous upper linking: consume_{t,o} − C_{k(o)} · use_{t,o} ≤ 0, ∀ t ∈ T, o ∈ O\n- Recipe cardinality: Σ_{o∈O} use_{t,o} ≤ N_max, ∀ t ∈ T\n- Logical oil dependencies: use_{t,o_1} − use_{t,o_2} ≤ 0, ∀ t ∈ T, (o_1, o_2) ∈ D\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 126,
+    "num_constraints": 143,
+    "num_integer": 30
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 100278.70370371231,
+    "elapsed_seconds": 0.57,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 100278.70370371231,
+    "original": 100278.70370370368,
+    "abs_diff": 8.629285730421543e-09
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 764,
+    "model": 1204,
+    "code": 2000,
+    "total": 3968
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/categories.csv": "54da2ec71506fab90b877c064ea097d31d1576a3aa25a892040ef25a4689f882",
+   "data/dependencies.csv": "f20c61a162650e9c5b2ac510ee6b69120e7d61f0d63c4ac79f3a9c626c746dbd",
+   "data/months.csv": "99565388861bb3fc9d153db62bf4d6d414ccd0787931dcdee5cce7fc88fca0db",
+   "data/oil_prices.csv": "1385c8e4b6a23e555841f0d98745b92fcd913085b79fa5868aa70d1722d8991a",
+   "data/oils.csv": "9b50303f7d3644f2e6dbbd1becd905ec6e6c33fc2c11427e957c9308fa81e111",
+   "data/parameters.csv": "f73f4dea344008a2114854b07bf82c614e435214d4db65b36871407e8972909a"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

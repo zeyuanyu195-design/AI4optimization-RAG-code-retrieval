@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-prodplan",
+ "source_dataset": "gamslib",
+ "source_id": "prodplan (SEQ=356)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_prodplan.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Pochet & Wolsey, Production Planning by Mixed Integer Programming (2006)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; first solve: primary MIP lot-sizing model 'tiny' (objective 736000.0). Subsequent solves 'tinymc', 'tinymcws', and 'tinycuts' are RMIP reformulations/separation experiments on the same instance.",
+  "objective": 736000.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "T: ordered discrete planning periods",
+  "parameters": "d_t: period demand\nf: fixed setup cost per period\np: unit production cost\nh: standard per-unit inventory holding cost (halved in the final period)\ns_0: initial inventory entering period 1\nM_t: period-specific big-M production upper bound",
+  "variables": "x_t >= 0 continuous: production quantity in period t\ns_t >= 0 continuous: end-of-period inventory in period t\ny_t binary: machine setup indicator in period t",
+  "objective": "minimize total setup, production, and inventory holding costs sum_t (f y_t + p x_t + h_t s_t)",
+  "constraints": "setup big-M upper bound x_t <= M_t y_t for each period t\nmulti-period inventory flow conservation s_{t-1} + x_t = d_t + s_t (using initial stock s_0 in period 1)"
+ },
+ "tags": [
+  "lot sizing",
+  "uncapacitated lot sizing",
+  "production planning",
+  "fixed setup cost",
+  "inventory balance",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod"
+  ],
+  "verdict": "clear",
+  "note": "Pochet & Wolsey (2006) 8-period uncapacitated lot-sizing textbook MILP; unrelated to MIPLIB pure-binary prod1/prod2 instances"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    per_rows = read_csv(\"data/periods.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    T = [r[\"period\"] for r in per_rows]\n    dem = {r[\"period\"]: float(r[\"demand\"]) for r in per_rows}\n    f_cost = params[\"setup_cost\"]\n    p_cost = params[\"production_cost\"]\n    h_cost = params[\"holding_cost\"]\n    s0 = params[\"initial_stock\"]\n\n    nT = len(T)\n    M = {\n        t: sum(dem[T[k]] - (s0 if idx == 0 else 0.0) for k in range(idx, nT))\n        for idx, t in enumerate(T)\n    }\n    h = {t: (h_cost if idx < nT - 1 else h_cost / 2.0) for idx, t in enumerate(T)}\n\n    x = {t: f\"x[{t}]\" for t in T}\n    s = {t: f\"s[{t}]\" for t in T}\n    y = {t: f\"y[{t}]\" for t in T}\n\n    variables = [{\"name\": x[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables.extend([{\"name\": s[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T])\n    variables.extend([{\"name\": y[t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for t in T])\n\n    obj_coeffs = {}\n    for t in T:\n        obj_coeffs[y[t]] = f_cost\n        obj_coeffs[x[t]] = p_cost\n        obj_coeffs[s[t]] = h[t]\n    objective = {\"sense\": \"min\", \"coefficients\": obj_coeffs, \"constant\": 0}\n\n    constraints = []\n    for t in T:\n        constraints.append({\n            \"name\": f\"Production[{t}]\",\n            \"coefficients\": {x[t]: 1.0, y[t]: -M[t]},\n            \"sense\": \"<=\",\n            \"rhs\": 0.0,\n        })\n    for idx, t in enumerate(T):\n        if idx == 0:\n            constraints.append({\n                \"name\": f\"Balance[{t}]\",\n                \"coefficients\": {x[t]: 1.0, s[t]: -1.0},\n                \"sense\": \"=\",\n                \"rhs\": dem[t] - s0,\n            })\n        else:\n            prev_t = T[idx - 1]\n            constraints.append({\n                \"name\": f\"Balance[{t}]\",\n                \"coefficients\": {s[prev_t]: 1.0, x[t]: 1.0, s[t]: -1.0},\n                \"sense\": \"=\",\n                \"rhs\": dem[t],\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A manufacturer plans single-item lot-sizing production across a finite sequence of discrete time periods to satisfy known period demands without backlogging. An initial inventory stock is available at the start of the first period (no larger than first-period demand), and in every period the available supply from prior-period ending stock (or initial stock in the first period) plus current production must equal current-period demand plus current-period ending stock.\n\nProducing any positive quantity in a period requires setting up the machine in that period, incurring a fixed setup cost in addition to a per-unit production cost. When the machine is set up in period t, production in period t cannot exceed a period-specific upper bound calculated by summing, over every period k from t through the end of the horizon, the demand of period k minus the initial stock if t is the first period (and simply summing the demands of periods k from t through the end of the horizon for all subsequent periods t). End-of-period inventory incurs the full per-unit holding cost in every period prior to the last period, and half the per-unit holding cost in the final period. Production and inventory quantities are nonnegative continuous decisions, while machine setup decisions are binary.\n\nDetermine the setup, production, and inventory schedule that minimizes total setup, production, and inventory holding cost over the planning horizon.\n\nAvailable input files (paths relative to working directory):\n- data/periods.csv — ordered planning periods and their demands. Columns: period, demand.\n- data/parameters.csv — scalar cost and inventory parameters. Columns: parameter, value. Contains setup_cost, production_cost, holding_cost, initial_stock.\n",
+ "mathematical_model": "Sets\n- T = {t_1, …, t_{|T|}}: ordered planning periods, with prev(t) denoting the immediate predecessor of period t for t ≠ t_1 (data/periods.csv: period)\n\nParameters\n- d_t: product demand in period t (periods.csv: demand)\n- f: fixed setup cost per period (parameters.csv: setup_cost)\n- p: unit production cost (parameters.csv: production_cost)\n- h: standard per-unit inventory holding cost (parameters.csv: holding_cost)\n- s_0: initial inventory entering period t_1 (parameters.csv: initial_stock)\n- h_t: effective holding cost rate in period t, equal to h for t ≠ t_{|T|} and h / 2 for t = t_{|T|}\n- M_t: big-M production upper bound in period t, defined as M_{t_1} = Σ_{k∈T} (d_k − s_0) for t = t_1 and M_t = Σ_{k∈T : k≥t} d_k for t ∈ T \\ {t_1}\n\nVariables\n- x_t ≥ 0, continuous: production quantity in period t, ∀ t ∈ T\n- s_t ≥ 0, continuous: ending inventory in period t, ∀ t ∈ T\n- y_t ∈ {0, 1}, binary: 1 if the machine is set up for production in period t, 0 otherwise, ∀ t ∈ T\n\nObjective\n- min Σ_{t∈T} (f · y_t + p · x_t + h_t · s_t)\n\nConstraints\n- Setup linking: x_t − M_t · y_t ≤ 0, ∀ t ∈ T\n- First-period stock balance: x_{t_1} − s_{t_1} = d_{t_1} − s_0\n- Subsequent-period stock balance: s_{prev(t)} + x_t − s_t = d_t, ∀ t ∈ T \\ {t_1}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 24,
+    "num_constraints": 16,
+    "num_integer": 8
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 736000.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 736000.0,
+    "original": 736000.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 400,
+    "model": 515,
+    "code": 838,
+    "total": 1753
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "1a05e403d8f38946f9faaad1b65f4544cbef8e975898a023f8ffd4e71ca63a8c",
+   "data/periods.csv": "8d4734cb54cf1f66df4216ee419bc50126a443dd74dd751bca57c7755d81857a"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

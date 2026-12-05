@@ -1,0 +1,93 @@
+{
+ "case_id": "gamslib-alphamet",
+ "source_dataset": "gamslib",
+ "source_id": "alphamet (SEQ=170)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_alphamet.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Brooke, Kendrick & Meeraus, GAMS: A User's Guide, The Scientific Press (1988)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model 'm' minimizing carry sum z (alphamet.gms sets optCr=1, optCa=100, and zero-gap solve confirms 9.0 is the unique feasible and globally optimal objective; defining variable z and unused final carry c[8] are omitted)",
+  "objective": 9.0,
+  "sense": "min",
+  "model_status": "8 Integer Solution",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: ordered distinct letters (also indexing digit slots j in I with value ord(j)-1)\nL subset of I: leading letters that cannot take value zero\nK: ordered positional addition slices from ones place to most significant place, with active carry slices K' = K \\ {last}",
+  "parameters": "lhs_{k,i}: count of letter i in addend words at slice k\nrhs_{i,k}: count of letter i in sum word at slice k\nB: numeral radix\nv_min: minimum digit value for leading letters in L",
+  "variables": "x_{i,j} binary: 1 if letter i is assigned digit slot j (value ord(j)-1), for all i, j in I\ny_i continuous (free): assigned digit value of letter i, for all i in I\nc_k >= 0 integer: outgoing carry from slice k to next slice, for all k in K'",
+  "objective": "minimize total inter-slice carry sum_{k in K'} c_k",
+  "constraints": "positional slice addition: incoming carry c_{k-1} + sum_{i in I} lhs_{k,i} y_i = sum_{i in I} rhs_{i,k} y_i + B * outgoing carry c_k for all k in K\nvalue definition: y_i = sum_{j in I} (ord(j) - 1) x_{i,j} for all i in I\nbijective letter-digit assignment: sum_{j in I} x_{i,j} = 1 for all i in I and sum_{i in I} x_{i,j} = 1 for all j in I\nnonzero leading letters: y_i >= v_min for all i in L"
+ },
+ "tags": [
+  "alphametics",
+  "cryptarithm",
+  "mathematical puzzle",
+  "bijective assignment",
+  "positional carry arithmetic",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign (assign1-5-8)"
+  ],
+  "verdict": "clear",
+  "note": "Brooke, Kendrick & Meeraus (1988) GEORGIA+OREGON+VERMONT=VIRGINIA alphametic MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    letter_rows = read_csv(\"data/letters.csv\")\n    slice_rows = read_csv(\"data/slices.csv\")\n    lhs_rows = read_csv(\"data/lhs_counts.csv\")\n    rhs_rows = read_csv(\"data/rhs_counts.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    radix = params[\"radix\"]\n    vmin = params[\"min_leading_value\"]\n    I = [r[\"letter\"] for r in letter_rows]\n    L = [r[\"letter\"] for r in letter_rows if r[\"is_leading\"] == \"1\"]\n    K = [r[\"slice\"] for r in slice_rows]\n    KP = K[:-1]\n\n    lhs = {(r[\"slice\"], r[\"letter\"]): float(r[\"count\"]) for r in lhs_rows}\n    rhs = {(r[\"letter\"], r[\"slice\"]): float(r[\"count\"]) for r in rhs_rows}\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in I for j in I}\n    y = {i: f\"y[{i}]\" for i in I}\n    c = {k: f\"c[{k}]\" for k in KP}\n\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I]\n    variables += [{\"name\": y[i], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for i in I]\n    variables += [{\"name\": c[k], \"type\": \"integer\", \"lb\": 0, \"ub\": None} for k in KP]\n\n    objective = {\"sense\": \"min\", \"coefficients\": {c[k]: 1.0 for k in KP}, \"constant\": 0}\n    constraints = []\n\n    nK = len(K)\n    for q, k in enumerate(K):\n        coef = {}\n        if q > 0:\n            coef[c[K[q - 1]]] = 1.0\n        if q < nK - 1:\n            coef[c[k]] = -radix\n        for i in I:\n            net = lhs.get((k, i), 0.0) - rhs.get((i, k), 0.0)\n            if net != 0.0:\n                coef[y[i]] = net\n        constraints.append({\"name\": f\"eq[{k}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for i in I:\n        coef = {x[i, j]: -float(idx) for idx, j in enumerate(I)}\n        coef[y[i]] = 1.0\n        constraints.append({\"name\": f\"ydef[{i}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"x1[{i}]\", \"coefficients\": {x[i, j]: 1.0 for j in I}, \"sense\": \"=\", \"rhs\": 1.0})\n\n    for j in I:\n        constraints.append({\"name\": f\"x2[{j}]\", \"coefficients\": {x[i, j]: 1.0 for i in I}, \"sense\": \"=\", \"rhs\": 1.0})\n\n    for i in L:\n        constraints.append({\"name\": f\"ld[{i}]\", \"coefficients\": {y[i]: 1.0}, \"sense\": \">=\", \"rhs\": vmin})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An alphametic (cryptarithm) puzzle requires mapping an ordered set of distinct letters one-to-one onto digit values starting from zero (0 through the number of letters minus one) so that a multi-word column addition holds in a given numeral radix. The addition is organized into ordered positional slices from least significant (ones place) to most significant. Within each slice, every letter appears a specified nonnegative integer number of times among the addend words on the left-hand side and a specified number of times in the sum word on the right-hand side.\n\nEach letter must be assigned a unique digit value, and designated leading letters (which appear as the most significant letter of a word) must receive at least the minimum leading digit value so that no word begins with zero. Across positional slices, each slice except the last generates a nonnegative integer carry into the next higher slice: the incoming carry from the preceding slice (zero for the first slice) plus the weighted sum of left-hand-side letter values in that slice must equal the weighted sum of right-hand-side letter values in that slice plus the radix times the outgoing carry (zero for the final slice).\n\nFind a valid one-to-one digit assignment to all letters and valid nonnegative integer carries between slices that minimize the total sum of carries across all inter-slice transitions.\n\nAvailable input files (paths relative to working directory):\n- data/letters.csv — ordered distinct letters in the puzzle. Columns: letter, is_leading (1 if leading letter, 0 otherwise).\n- data/slices.csv — ordered positional slices from least significant to most significant. Columns: slice.\n- data/lhs_counts.csv — nonzero letter occurrence counts on the left-hand side per slice. Columns: slice, letter, count.\n- data/rhs_counts.csv — nonzero letter occurrence counts on the right-hand side per slice. Columns: letter, slice, count.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains radix, min_leading_value.\n",
+ "mathematical_model": "Sets\n- I: ordered letters, with 1-based ordinal ord(j) ∈ {1, …, |I|} indexing candidate digit slots j ∈ I (data/letters.csv: letter)\n- L ⊆ I: subset of leading letters where is_leading = 1 (data/letters.csv: is_leading)\n- K = (k_1, …, k_{|K|}): ordered positional slices from least to most significant, with carries defined on K' = K \\ {k_{|K|}} (data/slices.csv: slice)\n\nParameters\n- lhs_{k,i}: occurrence count of letter i on the left-hand side of slice k, 0 if absent (lhs_counts.csv: count), ∀ k ∈ K, i ∈ I\n- rhs_{i,k}: occurrence count of letter i on the right-hand side of slice k, 0 if absent (rhs_counts.csv: count), ∀ i ∈ I, k ∈ K\n- B: numeral radix (parameters.csv: radix)\n- v_min: minimum allowed digit value for leading letters (parameters.csv: min_leading_value)\n- d_j = ord(j) − 1: digit value associated with slot j ∈ I\n\nVariables\n- x_{i,j} ∈ {0, 1}, binary: 1 if letter i is assigned digit value d_j, ∀ i ∈ I, j ∈ I\n- y_i ∈ ℝ, continuous: assigned digit value of letter i, ∀ i ∈ I\n- c_k ∈ ℤ_{\\ge 0}, integer: carry from slice k to the next slice, ∀ k ∈ K'\n\nObjective\n- min Σ_{k∈K'} c_k\n\nConstraints\n- Slice addition balance: c_{k_{q-1}} · 𝟙[q > 1] + Σ_{i∈I} (lhs_{k_q,i} − rhs_{i,k_q}) · y_i − B · c_{k_q} · 𝟙[q < |K|] = 0, ∀ q ∈ {1, …, |K|}\n- Assigned digit value: y_i − Σ_{j∈I} (ord(j) − 1) · x_{i,j} = 0, ∀ i ∈ I\n- One digit per letter: Σ_{j∈I} x_{i,j} = 1, ∀ i ∈ I\n- One letter per digit: Σ_{i∈I} x_{i,j} = 1, ∀ j ∈ I\n- Leading letter bound: y_i ≥ v_min, ∀ i ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 117,
+    "num_constraints": 41,
+    "num_integer": 107
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 9.0,
+    "elapsed_seconds": 0.32,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 9.0,
+    "original": 9.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 517,
+    "model": 668,
+    "code": 1030,
+    "total": 2215
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/letters.csv": "63745c42c006a808d7646d39e5c1f67a48ee3222ca9bafacb26e70c4ef7cba41",
+   "data/lhs_counts.csv": "ab76ffdfc83c7e62460cbdfb1c9303e94a4b5967fe539b46913e119148d054ca",
+   "data/parameters.csv": "76235773ce3e5d7f0682a2d8b6d4717e0ba96b52c6f035cc3e9158a1abafeb1e",
+   "data/rhs_counts.csv": "a5a05ae6bbef18f48b2f4d45c7c974b6ad45ec6b8df12508345b8f80c4663253",
+   "data/slices.csv": "4ac2166a95b9af89206534aa366c9618469ab9f10580e891f6150c6e9c907dee"
+  }
+ }
+}

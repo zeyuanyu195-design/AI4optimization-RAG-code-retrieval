@@ -1,0 +1,88 @@
+{
+ "case_id": "gamspy_examples-pickstock",
+ "source_dataset": "gamspy_examples",
+ "source_id": "notebooks/pickstock/pickstock.ipynb",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/notebooks/pickstock/pickstock.ipynb",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license), relative_optimality_gap=0.0 (notebook ran with 0.01 gap tolerance and obtained the same incumbent 45.572594)",
+  "objective": 45.572593896728634,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "D: ordered full-year trading dates\nS: constituent stock symbols\nDS: subset of the first T_train trading dates in D used for training",
+  "parameters": "price_{d,s}: closing price of stock s on date d\nT_train: number of training dates\nK_max: maximum number of selected stocks\navgprice_s = (1/|D|) * sum_{d in D} price_{d,s} full-horizon mean stock price\nweight_s = avgprice_s / sum_{k in S} avgprice_k benchmark stock weight\nindex_d = sum_{s in S} weight_s * price_{d,s} benchmark index value on date d",
+  "variables": "p_s in {0,1} binary stock selection indicator for all s in S\nw_s >= 0 continuous portfolio weight of stock s for all s in S\nslpos_d >= 0, slneg_d >= 0 continuous positive and negative index-tracking deviations on training date d for all d in DS",
+  "objective": "minimize L1 index-tracking loss over training dates sum_{d in DS} (slpos_d + slneg_d)",
+  "constraints": "deffit: sum_{s in S} price_{d,s} * w_s - slpos_d + slneg_d = index_d tracking residual balance for all d in DS\ndefpick: w_s <= p_s stock weight zeroed unless stock s is selected for all s in S\ndefnumstock: sum_{s in S} p_s <= K_max sparse portfolio cardinality cap"
+ },
+ "tags": [
+  "portfolio optimization",
+  "index tracking",
+  "L1 regression",
+  "cardinality constraint",
+  "sparse selection",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Dow Jones 2016 sparse L1 index-tracking MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    rows = read_csv(\"data/prices.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    t_train = int(params[\"training_days\"])\n    max_stocks = params[\"max_stocks\"]\n\n    D = list({r[\"date\"]: 1 for r in rows})\n    S = list({r[\"symbol\"]: 1 for r in rows})\n    pr = {(r[\"date\"], r[\"symbol\"]): float(r[\"price\"]) for r in rows}\n\n    n_dates = len(D)\n    avg = {s: sum(pr[d, s] for d in D) / n_dates for s in S}\n    tot_avg = sum(avg[s] for s in S)\n    wt = {s: avg[s] / tot_avg for s in S}\n    idx = {d: sum(wt[s] * pr[d, s] for s in S) for d in D}\n    DS = D[:t_train]\n\n    p = {s: f\"p[{s}]\" for s in S}\n    w = {s: f\"w[{s}]\" for s in S}\n    sp = {d: f\"slpos[{d}]\" for d in DS}\n    sn = {d: f\"slneg[{d}]\" for d in DS}\n\n    variables = (\n        [{\"name\": p[s], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for s in S]\n        + [{\"name\": w[s], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for s in S]\n        + [{\"name\": sp[d], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for d in DS]\n        + [{\"name\": sn[d], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for d in DS]\n    )\n    obj = {**{sp[d]: 1.0 for d in DS}, **{sn[d]: 1.0 for d in DS}}\n    constraints = []\n    for d in DS:\n        co = {w[s]: pr[d, s] for s in S}\n        co[sp[d]] = -1.0\n        co[sn[d]] = 1.0\n        constraints.append({\"name\": f\"deffit[{d}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": idx[d]})\n    for s in S:\n        constraints.append({\"name\": f\"defpick[{s}]\", \"coefficients\": {w[s]: 1.0, p[s]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n    constraints.append({\"name\": \"defnumstock\", \"coefficients\": {p[s]: 1.0 for s in S}, \"sense\": \"<=\", \"rhs\": max_stocks})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An asset manager constructs a sparse index-tracking portfolio from a universe of constituent stocks observed over an ordered sequence of trading dates. First, a price-averages benchmark index is defined from the full historical price series: each stock's mean price is its arithmetic average closing price across all trading dates in the dataset, each stock's benchmark weight equals its mean price divided by the sum of mean prices across all stocks, and the benchmark index value on any trading date equals the benchmark-weighted sum of stock prices on that date.\n\nUsing the first training_days trading dates (in the chronological order they appear in the price table) as the training window, select at most max_stocks stocks and assign each stock a nonnegative continuous portfolio weight. A stock's portfolio weight cannot exceed its binary selection indicator (no unit-sum constraint is imposed on the tracking weights). On every training date, represent the difference between the tracking portfolio value and the benchmark index value via nonnegative positive and negative deviation slacks, and minimize the total L1 tracking error across all training dates.\n\nAvailable input files:\n- data/prices.csv — daily stock closing prices in chronological date order. Columns: date, symbol, price.\n- data/parameters.csv — scalar parameters. Columns: parameter, value (contains training_days, max_stocks).\n",
+ "mathematical_model": "Sets\n- D: ordered trading dates in appearance order (data/prices.csv: date), cardinality |D|\n- S: stock symbols (data/prices.csv: symbol)\n- DS ⊆ D: first T_train trading dates of D, where T_train = training_days (data/parameters.csv)\n\nParameters\n- price_{d,s}: closing price of stock s on trading date d (data/prices.csv: price)\n- T_train: number of initial training dates (data/parameters.csv: training_days)\n- K_max: maximum number of stocks allowed in the tracking portfolio (data/parameters.csv: max_stocks)\n- avgprice_s = (1 / |D|) · Σ_{d∈D} price_{d,s}: full-sample mean price of stock s, ∀ s ∈ S\n- weight_s = avgprice_s / Σ_{k∈S} avgprice_k: benchmark index weight of stock s, ∀ s ∈ S\n- index_d = Σ_{s∈S} weight_s · price_{d,s}: benchmark index level on date d, ∀ d ∈ D\n\nVariables\n- p_s ∈ {0, 1}, binary: 1 if stock s is included in the tracking portfolio, ∀ s ∈ S\n- w_s ≥ 0, continuous: portfolio weight assigned to stock s, ∀ s ∈ S\n- slpos_d ≥ 0, continuous: positive tracking residual on training date d, ∀ d ∈ DS\n- slneg_d ≥ 0, continuous: negative tracking residual on training date d, ∀ d ∈ DS\n\nObjective\n- min Σ_{d∈DS} (slpos_d + slneg_d)\n\nConstraints\n- Index fit on training dates: Σ_{s∈S} price_{d,s} · w_s - slpos_d + slneg_d = index_d, ∀ d ∈ DS\n- Activation upper bound: w_s - p_s ≤ 0, ∀ s ∈ S\n- Cardinality limit: Σ_{s∈S} p_s ≤ K_max\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 260,
+    "num_constraints": 131,
+    "num_integer": 30
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 45.57259389672882,
+    "elapsed_seconds": 3.26,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 45.57259389672882,
+    "original": 45.572593896728634,
+    "abs_diff": 1.8474111129762605e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 325,
+    "model": 529,
+    "code": 849,
+    "total": 1703
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "c112cc2c5a9b311c35b68ffd5dc10badcc66ef6b26e9d6b52a08f01b002ae056",
+   "data/prices.csv": "ab2fb319b9b5da4d74c2112c0e92c2f2e64b63326a40a0dda6d087457ac92da8"
+  }
+ }
+}

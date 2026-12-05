@@ -1,0 +1,89 @@
+{
+ "case_id": "miplib_nl-flugpl",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "flugpl",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/flugpl",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 1201500.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T = {1,...,6}: consecutive monthly planning periods in periods.csv.",
+  "parameters": "B_1: initial standard aircraft fleet size in period 1 from periods.csv.\nD_t: minimum required flight hours in period t for all t in T.\nc_S, c_A, c_U: per-period cost per active standard aircraft, acquisition cost per new aircraft, and cost per overtime flight hour.\nh_S, h_A: productive flight hours supplied per standard aircraft and integration training hours consumed per newly acquired aircraft.\nrho: fraction of standard aircraft retained from period t-1 to period t.\nS_min, S_max: integer lower and upper bounds on active standard fleet size for periods t >= 2.\nA_max: upper bound on newly acquired aircraft per period.\nu_max = 20: maximum overtime hours allowed per active standard aircraft in each period.",
+  "variables": "S_1 >= 0 continuous: active standard aircraft in period 1.\nS_t in [S_min, S_max] integer: active standard aircraft in period t for all t in T \\ {1}.\nA_t in [0, A_max] integer: newly acquired aircraft inducted in period t for all t in T.\nU_t >= 0 continuous: overtime flight hours used in period t for all t in T.",
+  "objective": "Minimize total multi-period fleet and overtime cost: sum_{t in T} (c_S * S_t + c_A * A_t + c_U * U_t).",
+  "constraints": "Initial fleet fixation: S_1 = B_1.\nIntertemporal fleet balance with attrition and lagged induction: rho * S_{t-1} + A_{t-1} - S_t = 0 for all t >= 2.\nNet flight-hour coverage accounting for training load of new acquisitions: h_S * S_t - h_A * A_t + U_t >= D_t for all t in T.\nOvertime capacity cap per active standard aircraft: U_t <= 20 * S_t for all t in T."
+ },
+ "tags": [
+  "airline fleet planning",
+  "multi-period capacity planning",
+  "workforce and overtime",
+  "inventory-like attrition transition",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "flugplinf"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    periods = read_csv(\"data/periods.csv\")\n    p = {k: float(v) for k, v in read_csv(\"data/parameters.csv\")[0].items()}\n    T = [int(r[\"period\"]) for r in periods]\n    bal = {int(r[\"period\"]): float(r[\"aircraft_balance\"]) for r in periods}\n    req = {int(r[\"period\"]): float(r[\"min_flight_hours\"]) for r in periods}\n\n    S = {t: f\"STM{t}\" for t in T}\n    A = {t: f\"ANM{t}\" for t in T}\n    U = {t: f\"UE{t}\" for t in T}\n\n    variables = []\n    for t in T:\n        if t == 1:\n            variables.append({\"name\": S[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        else:\n            variables.append({\"name\": S[t], \"type\": \"integer\", \"lb\": p[\"min_standard_aircraft_period_2_6\"], \"ub\": p[\"max_standard_aircraft_period_2_6\"]})\n        variables.append({\"name\": A[t], \"type\": \"integer\", \"lb\": 0, \"ub\": p[\"max_rental_aircraft\"]})\n        variables.append({\"name\": U[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    obj = {}\n    for t in T:\n        obj[S[t]] = p[\"standard_aircraft_cost\"]\n        obj[A[t]] = p[\"rental_aircraft_cost\"]\n        obj[U[t]] = p[\"overtime_cost\"]\n\n    constraints = []\n    for t in T:\n        if t == 1:\n            constraints.append({\"name\": f\"ANZ{t}\", \"coefficients\": {S[t]: 1.0}, \"sense\": \"=\", \"rhs\": bal[t]})\n        else:\n            constraints.append({\"name\": f\"ANZ{t}\", \"coefficients\": {S[t - 1]: p[\"aircraft_retention_rate\"], A[t - 1]: 1.0, S[t]: -1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"STD{t}\", \"coefficients\": {S[t]: p[\"standard_aircraft_hours\"], A[t]: -p[\"rental_aircraft_hours\"], U[t]: 1.0}, \"sense\": \">=\", \"rhs\": req[t]})\n        constraints.append({\"name\": f\"UEB{t}\", \"coefficients\": {U[t]: 1.0, S[t]: -20.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A commercial airline plans monthly fleet composition, aircraft acquisitions, and crew overtime over a multi-period planning horizon to meet required flight hours at minimum total operating cost.\n\nIn the first period, the active standard fleet is fixed to the initial aircraft balance (modeled as a nonnegative continuous variable fixed by the period-1 balance equation). In every subsequent period, the standard fleet must be an integer within specified minimum and maximum fleet bounds, equal to the retained fraction of the previous period's standard fleet plus the integer number of new rental/acquired aircraft inducted in the previous period.\n\nIn each period, each active standard aircraft supplies standard flight hours, whereas each newly inducted aircraft consumes training and integration flight hours in the period it is acquired before joining the standard fleet in the next period. Additional flight hours can be supplied via continuous overtime, capped at 20 overtime hours per active standard aircraft in that period (the `max_overtime` column in `periods.csv` is unused). Net available flight hours in every period must meet or exceed the period's minimum flight-hour requirement. Each period's integer aircraft acquisitions cannot exceed the maximum acquisition limit. Minimize the sum over all periods of standard fleet operating costs, new aircraft acquisition costs, and overtime costs.\n\nAvailable input files:\n- data/periods.csv: period, aircraft_balance, min_flight_hours, max_overtime.\n- data/parameters.csv (single-row wide table): standard_aircraft_cost, rental_aircraft_cost, overtime_cost, standard_aircraft_hours, rental_aircraft_hours, max_rental_aircraft, aircraft_retention_rate, min_standard_aircraft_period_2_6, max_standard_aircraft_period_2_6.\n",
+ "mathematical_model": "Sets\n- T: ordered planning periods t in {1, ..., |T|} (data/periods.csv: period)\n\nParameters\n- B_1: initial standard aircraft balance in period 1 (data/periods.csv: aircraft_balance at t = 1)\n- D_t: minimum required flight hours in period t (data/periods.csv: min_flight_hours)\n- c_S, c_A, c_U: unit costs per standard aircraft, per newly acquired aircraft, and per overtime hour (data/parameters.csv: standard_aircraft_cost, rental_aircraft_cost, overtime_cost)\n- h_S, h_A: flight hours provided per standard aircraft and training hours consumed per newly acquired aircraft (data/parameters.csv: standard_aircraft_hours, rental_aircraft_hours)\n- A_max: maximum newly acquired aircraft per period (data/parameters.csv: max_rental_aircraft)\n- rho: period-to-period standard aircraft retention rate (data/parameters.csv: aircraft_retention_rate)\n- S_min, S_max: lower and upper bounds on standard aircraft for periods t >= 2 (data/parameters.csv: min_standard_aircraft_period_2_6, max_standard_aircraft_period_2_6)\n- u_max = 20: maximum overtime hours per active standard aircraft per period\n\nVariables\n- S_1 >= 0, continuous: active standard aircraft in period 1\n- S_t in [S_min, S_max], integer: active standard aircraft in period t, for all t in T \\ {1}\n- A_t in [0, A_max], integer: newly acquired aircraft in period t, for all t in T\n- U_t >= 0, continuous: overtime flight hours used in period t, for all t in T\n\nObjective\n- min sum_{t in T} (c_S * S_t + c_A * A_t + c_U * U_t)\n\nConstraints\n- Initial fleet: S_1 = B_1\n- Fleet transition: rho * S_{t-1} + A_{t-1} - S_t = 0, for all t in T \\ {1}\n- Flight-hour requirement: h_S * S_t - h_A * A_t + U_t >= D_t, for all t in T\n- Overtime limit: U_t - u_max * S_t <= 0, for all t in T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 18,
+    "num_constraints": 18,
+    "num_integer": 11
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1201500.0,
+    "elapsed_seconds": 0.06,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1201500.0,
+    "original": 1201500.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 444,
+    "model": 623,
+    "code": 849,
+    "total": 1916
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "9ef71ba12309b31eabe0116be3bc7400c327043dce4c1105361bfb5509dcee05",
+   "data/periods.csv": "efcd1d7bd4dbc9115f922a7cc3d5e7b82a9264545a9e899a6a5f4350f1f5d748"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

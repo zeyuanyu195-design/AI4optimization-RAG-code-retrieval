@@ -1,0 +1,89 @@
+{
+ "case_id": "gamspy_examples-Immunization",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/Immunization/Immunization.py (Model ImmunizationTwo)",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/Immunization/Immunization.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + CPLEX (demo license, solver_options={'epopt': 1e-9} since unscaled objective coefficients Dur*PV*y/(PV_Liab*Dur_Liab) are ~1e-8, below CPLEX default epopt=1e-6); main three-constraint Redington immunization LP model ImmunizationTwo (maximize Fisher-Weil duration-weighted yield subject to PresentValueMatch, DurationMatch, and ConvexityMatch, lines 322-330). The script also solves ImmunizationOne (omits ConvexityMatch, epopt=1e-9 objective 0.049698283254380624) and ImmunizationThree (minimizes portfolio convexity over PresentValueMatch and DurationMatch, objective 28.68550175254624).",
+  "objective": 0.049527364433938584,
+  "sense": "max",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: ordered annual horizon periods\nI: candidate fixed-coupon bonds",
+  "parameters": "y_0: current planning year\ntau_t = ord(t) - 1: elapsed years at period t\nL_t: liability obligation at period t\nr_t: continuously compounded spot rate at period t\nc_i = coupon_i / 100, m_i = maturity_year_i - y_0, y_i: unit annual coupon, years to maturity, and yield rate of bond i\nF_{t,i}: ex-coupon cashflow per unit face value of bond i at period t\nPV_i, D_i, Q_i: spot-discounted present value, Fisher-Weil duration, and convexity of bond i\nPV_L, D_L, Q_L: spot-discounted present value, Fisher-Weil duration, and convexity of the liability stream",
+  "variables": "x_i >= 0 continuous: face-value holdings of bond i, for all i in I",
+  "objective": "maximize Fisher-Weil duration-weighted portfolio yield sum_{i in I} (D_i * PV_i * y_i / (PV_L * D_L)) * x_i",
+  "constraints": "present-value matching: sum_{i in I} PV_i * x_i = PV_L\nduration matching: sum_{i in I} D_i * PV_i * x_i = PV_L * D_L\nconvexity protection: sum_{i in I} Q_i * PV_i * x_i >= PV_L * Q_L"
+ },
+ "tags": [
+  "finance",
+  "bond immunization",
+  "Redington immunization",
+  "duration and convexity matching",
+  "asset-liability management",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) 10-bond Danish term-structure Redington immunization LP; no MIPLIB-NL test family derives from it"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "status": "admitted",
+ "code": "def build_model():\n    bonds = read_csv(\"data/bonds.csv\")\n    periods = read_csv(\"data/periods.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    now = par[\"current_year\"]\n    E = 2.718281828459045\n\n    I = [r[\"bond\"] for r in bonds]\n    coupon = {r[\"bond\"]: float(r[\"coupon\"]) / 100.0 for r in bonds}\n    mat = {r[\"bond\"]: float(r[\"maturity_year\"]) - now for r in bonds}\n    yld = {r[\"bond\"]: float(r[\"yield_rate\"]) for r in bonds}\n\n    T = [r[\"year\"] for r in periods]\n    liab = {r[\"year\"]: float(r[\"liability\"]) for r in periods}\n    spot = {r[\"year\"]: float(r[\"spot_rate\"]) for r in periods}\n    tau = {t: float(h) for h, t in enumerate(T)}\n    disc = {t: E ** (-spot[t] * tau[t]) for t in T}\n\n    F = {(t, i): (1.0 if tau[t] == mat[i] else 0.0) + (coupon[i] if 0.0 < tau[t] <= mat[i] else 0.0) for t in T for i in I}\n\n    pv = {i: sum(F[t, i] * disc[t] for t in T) for i in I}\n    dur_pv = {i: sum(tau[t] * F[t, i] * disc[t] for t in T) for i in I}\n    conv_pv = {i: sum((tau[t] ** 2) * F[t, i] * disc[t] for t in T) for i in I}\n\n    pv_l = sum(liab[t] * disc[t] for t in T)\n    dur_pv_l = sum(tau[t] * liab[t] * disc[t] for t in T)\n    conv_pv_l = sum((tau[t] ** 2) * liab[t] * disc[t] for t in T)\n\n    x = {i: f\"x[{i}]\" for i in I}\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[i]: (dur_pv[i] * yld[i]) / dur_pv_l for i in I}, \"constant\": 0.0}\n    constraints = [\n        {\"name\": \"PresentValueMatch\", \"coefficients\": {x[i]: pv[i] for i in I}, \"sense\": \"=\", \"rhs\": pv_l},\n        {\"name\": \"DurationMatch\", \"coefficients\": {x[i]: dur_pv[i] for i in I}, \"sense\": \"=\", \"rhs\": dur_pv_l},\n        {\"name\": \"ConvexityMatch\", \"coefficients\": {x[i]: conv_pv[i] for i in I}, \"sense\": \">=\", \"rhs\": conv_pv_l},\n    ]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An asset-liability manager constructs a fixed-income bond portfolio to immunize a multi-year stream of scheduled liabilities against parallel shifts in the term structure of interest rates while maximizing the portfolio's Fisher-Weil duration-weighted yield.\n\nTime is measured in elapsed years starting from zero at the current planning year across an ordered sequence of annual periods, each associated with a scheduled liability payment and a continuously compounded spot interest rate. Each candidate bond has a maturity calendar year, an annual coupon rate quoted as a percentage of par (divided by 100 per unit of face value), a yield rate, and a reference quoted price (not used in spot-rate valuation). Per unit of face value, a bond pays its unit coupon in every positive year up to and including its maturity year, plus a unit principal redemption in its maturity year.\n\nUsing continuous-time discounting with each period's spot rate and elapsed time in years, compute the theoretical present value, Fisher-Weil duration, and convexity of one unit of face value of each bond, as well as the present value, Fisher-Weil duration, and convexity of the liability stream.\n\nChoose nonnegative face-value holdings of the bonds so that:\n1. Present-value matching: the total present value of the bond portfolio equals the present value of the liability stream.\n2. Duration matching: the value-weighted Fisher-Weil duration of the bond portfolio equals the Fisher-Weil duration of the liability stream.\n3. Convexity protection: the value-weighted convexity of the bond portfolio is at least the convexity of the liability stream.\n\nMaximize the duration-and-present-value-weighted portfolio yield (normalized by the product of liability present value and liability duration).\n\nAvailable input files:\n- data/bonds.csv — candidate bonds. Columns: bond, price (quoted percentage of par, reference only), maturity_year, coupon (annual percentage of par), yield_rate.\n- data/periods.csv — ordered annual horizon periods. Columns: year, liability, spot_rate (continuously compounded annual spot rate).\n- data/parameters.csv — scalar parameters. Columns: parameter, value (current_year).\n",
+ "mathematical_model": "Sets\n- T: ordered annual periods (data/periods.csv: year)\n- I: candidate bonds (data/bonds.csv: bond)\n\nParameters\n- y_0: current calendar year (data/parameters.csv: current_year)\n- \\tau_t = \\text{ord}(t) - 1: elapsed years at period t \\in T\n- L_t: liability payment at period t (data/periods.csv: liability)\n- r_t: continuously compounded spot rate at period t (data/periods.csv: spot_rate)\n- c_i = \\text{coupon}_i / 100: unit annual coupon of bond i (data/bonds.csv: coupon)\n- m_i = \\text{maturity\\_year}_i - y_0: years to maturity of bond i (data/bonds.csv: maturity_year)\n- y_i: yield rate of bond i (data/bonds.csv: yield_rate)\n- F_{t,i} = \\mathbb{I}(\\tau_t = m_i) + c_i \\cdot \\mathbb{I}(0 < \\tau_t \\le m_i): cashflow per unit face value of bond i at period t\n- PV_i = \\sum_{t \\in T} F_{t,i} e^{-r_t \\tau_t}, \\; D_i = \\frac{1}{PV_i}\\sum_{t \\in T} \\tau_t F_{t,i} e^{-r_t \\tau_t}, \\; Q_i = \\frac{1}{PV_i}\\sum_{t \\in T} \\tau_t^2 F_{t,i} e^{-r_t \\tau_t}: present value, Fisher-Weil duration, and convexity of bond i\n- PV_L = \\sum_{t \\in T} L_t e^{-r_t \\tau_t}, \\; D_L = \\frac{1}{PV_L}\\sum_{t \\in T} \\tau_t L_t e^{-r_t \\tau_t}, \\; Q_L = \\frac{1}{PV_L}\\sum_{t \\in T} \\tau_t^2 L_t e^{-r_t \\tau_t}: present value, duration, and convexity of liabilities\n\nVariables\n- x_i \\ge 0, continuous: face value held in bond i, \\forall i \\in I\n\nObjective\n- \\max \\sum_{i \\in I} \\frac{D_i \\cdot PV_i \\cdot y_i}{PV_L \\cdot D_L} x_i\n\nConstraints\n- Present value match: \\sum_{i \\in I} PV_i \\cdot x_i = PV_L\n- Duration match: \\sum_{i \\in I} D_i \\cdot PV_i \\cdot x_i = PV_L \\cdot D_L\n- Convexity match: \\sum_{i \\in I} Q_i \\cdot PV_i \\cdot x_i \\ge PV_L \\cdot Q_L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 10,
+    "num_constraints": 3,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.04952736443393859,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.04952736443393859,
+    "original": 0.049527364433938584,
+    "abs_diff": 6.938893903907228e-18
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 546,
+    "model": 841,
+    "code": 892,
+    "total": 2279
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bonds.csv": "834587ab740c86edea0a62f0c52e667e055c66c2a6e5ef0c7fb7da2d2c93e00f",
+   "data/parameters.csv": "00403a7b383ec56c71620d36af9f52ffa35d41c2afc29bf523596891622fa90c",
+   "data/periods.csv": "240e99676fbbab1d38a339fd2c1ec8fec3c134c3afcd548b27ec0b69ecb4c84b"
+  }
+ }
+}

@@ -1,0 +1,89 @@
+{
+ "case_id": "gamslib-csp",
+ "source_dataset": "gamslib",
+ "source_id": "csp (SEQ=306)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_csp.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Meneses, Lu, Oliveira & Pardalos, INFORMS Journal on Computing 16(4), 2004",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); third and final solve: MIP model p3 (character-selection formulation; solves p1A and p2 are alternative MIP formulations of the same instance with identical optimal objective 4.0)",
+  "objective": 4.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "N: input strings\nM: sequence character positions\nA: alphabet symbols\nMA: position-symbol pairs occurring in at least one input string",
+  "parameters": "kappa_a: integer code of alphabet symbol a\nx_nm: integer character code of input string n at position m\nsequence length |M|",
+  "variables": "v_ma binary: 1 if candidate symbol a is selected at position m of the center string\nd continuous: maximum Hamming distance from the center string to any input string",
+  "objective": "minimize maximum Hamming distance d",
+  "constraints": "exactly one candidate symbol selected per sequence position\nfor every input string, sequence length minus matching selected positions does not exceed d"
+ },
+ "tags": [
+  "closest string problem",
+  "Hamming distance",
+  "minimax",
+  "computational biology",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Meneses et al. (2004) closest-string minimax Hamming distance MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    N = [r[\"string\"] for r in read_csv(\"data/strings.csv\")]\n    M = [r[\"position\"] for r in read_csv(\"data/positions.csv\")]\n    A = [(r[\"symbol\"], int(r[\"code\"])) for r in read_csv(\"data/alphabet.csv\")]\n    x = {(r[\"string\"], r[\"position\"]): int(r[\"code\"]) for r in read_csv(\"data/string_characters.csv\")}\n\n    MA = [(m, a) for m in M for a, code in A if any(x[n, m] == code for n in N)]\n    code_of = {a: code for a, code in A}\n    v = {(m, a): f\"v[{m},{a}]\" for m, a in MA}\n\n    variables = [{\"name\": \"d\", \"type\": \"continuous\", \"lb\": None, \"ub\": None}]\n    variables.extend([{\"name\": v[m, a], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for m, a in MA])\n    objective = {\"sense\": \"min\", \"coefficients\": {\"d\": 1.0}, \"constant\": 0.0}\n\n    constraints = []\n    for m in M:\n        constraints.append({\n            \"name\": f\"select_one[{m}]\",\n            \"coefficients\": {v[m, a]: 1.0 for m2, a in MA if m2 == m},\n            \"sense\": \"=\",\n            \"rhs\": 1.0,\n        })\n    length = float(len(M))\n    for n in N:\n        coeff = {\"d\": 1.0}\n        for m, a in MA:\n            if x[n, m] == code_of[a]:\n                coeff[v[m, a]] = 1.0\n        constraints.append({\n            \"name\": f\"hamming_bound[{n}]\",\n            \"coefficients\": coeff,\n            \"sense\": \">=\",\n            \"rhs\": length,\n        })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "In computational biology and coding theory, the closest-string problem seeks a consensus or center sequence over a finite alphabet that is as close as possible to a given collection of equal-length input strings. Each input string assigns an integer-coded alphabet symbol to every character position along the sequence. At each position, the center string selects exactly one candidate alphabet symbol from the symbols that appear at that position in at least one input string.\n\nThe Hamming distance between the center string and an input string equals the total sequence length minus the number of character positions at which the selected center symbol matches the input string's symbol. Determine which candidate symbol to select at each character position so as to minimize the maximum Hamming distance between the center string and all given input strings.\n\nAvailable input files (paths relative to working directory):\n- data/strings.csv — input string identifiers. Columns: string.\n- data/positions.csv — sequence character positions. Columns: position.\n- data/alphabet.csv — alphabet symbols and their integer codes. Columns: symbol, code.\n- data/string_characters.csv — character code of each input string at each sequence position. Columns: string, position, code.\n",
+ "mathematical_model": "Sets\n- N: input strings (data/strings.csv: string)\n- M: sequence character positions (data/positions.csv: position)\n- A: alphabet symbols (data/alphabet.csv: symbol)\n- MA = {(m, a) ∈ M × A : ∃ n ∈ N with x_{n,m} = κ_a}: candidate symbol–position pairs occurring in at least one input string\n\nParameters\n- κ_a: integer code of alphabet symbol a (data/alphabet.csv: code)\n- x_{n,m}: integer character code of string n at position m (data/string_characters.csv: code)\n\nVariables\n- v_{m,a} ∈ {0, 1}: 1 if symbol a is selected at position m of the center string, ∀ (m, a) ∈ MA\n- d ∈ ℝ, continuous: maximum Hamming distance between the center string and any input string\n\nObjective\n- min d\n\nConstraints\n- One symbol per position: Σ_{a : (m,a) ∈ MA} v_{m,a} = 1, ∀ m ∈ M\n- Maximum Hamming distance bound: |M| − Σ_{(m,a) ∈ MA : x_{n,m} = κ_a} v_{m,a} ≤ d, ∀ n ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 20,
+    "num_constraints": 10,
+    "num_integer": 19
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4.0,
+    "original": 4.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 297,
+    "model": 329,
+    "code": 570,
+    "total": 1196
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/alphabet.csv": "0f08fd2619222a8c0fbbc3f9db56dd4608be802726fed43b487873c0a4466953",
+   "data/positions.csv": "0b380f5d68d94f0ae8189a48ae5de4a4e70744f09b037b9b02a185ac65157b23",
+   "data/string_characters.csv": "14bce16d88d9b0c5baeb6f235a301b39e59ac28e6e680ae6a837c6ba54282d1b",
+   "data/strings.csv": "192c229b7bcdb315bd2ab87a1fd2340b85f3c5d821c565206332b45112c78caa"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

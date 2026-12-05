@@ -1,0 +1,8 @@
+A single vehicle serves `num_requests_n` pickup-and-delivery requests (`1..n`) across two separate regions: a pickup region and a delivery region. All pickups must be completed before any delivery begins. Starting at pickup depot `0`, the vehicle visits every pickup vertex `1..n` once, returns to pickup depot `0`, transfers at zero cost to delivery depot `0`, visits every delivery vertex `1..n` once, and returns to delivery depot `0`. Directed travel costs within each region are given by the `(n + 1) x (n + 1)` matrices `pickup_region.distance_matrix` and `delivery_region.distance_matrix`.
+
+The vehicle's cargo bay consists of `num_stacks_s` parallel stacks (`1..s`), each holding at most `stack_height_l` unit-size items. During the pickup tour, each picked-up item is placed on top of its assigned stack; during the delivery tour, items are unloaded from the top of their stacks without re-handling (last-in-first-out, LIFO). Consequently, every request's item must be assigned to one stack, each stack can hold at most `stack_height_l` items in total, and if request `i` is picked up before request `j`, both items cannot share a stack if `i` is also delivered before `j`.
+
+Determine a Hamiltonian pickup tour on `{0..n}`, a Hamiltonian delivery tour on `{0..n}`, and a LIFO-feasible stack assignment that minimize total pickup plus delivery routing cost.
+
+Available input files:
+- data/instance.json: `parameters` (`num_stacks_s`, `stack_height_l`, `num_requests_n`, `num_pickup_vertices`, `num_delivery_vertices`), `pickup_region` (`depot_index`, `coordinates`, `distance_matrix`), `delivery_region` (`depot_index`, `coordinates`, `distance_matrix`), and `requests` (list of `{request_id, pickup_vertex, delivery_vertex, item_size}`).

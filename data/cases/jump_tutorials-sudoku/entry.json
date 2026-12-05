@@ -1,0 +1,89 @@
+{
+ "case_id": "jump_tutorials-sudoku",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/sudoku.jl (MILP formulation)",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/sudoku.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MIT (file header: Copyright (c) 2019 Iain Dunning and contributors); JuMP.jl repository MPL-2.0",
+ "original": {
+  "tool": "independent re-implementation of the 0-1 MILP formulation in pyomo + appsi_highs (original/run_original.py); the tutorial asserts assert_is_solved_and_feasible(sudoku) on this pure feasibility BIP (objective 0.0) and Julia is not installed",
+  "objective": 0.0,
+  "sense": "min",
+  "model_status": "optimal (feasible)",
+  "type": "MILP",
+  "note": "encodes the 9x9x9 binary integer programming formulation (lines 64-143); the second half of the tutorial (lines 168-216) re-expresses the same puzzle with MOI.AllDifferent constraint programming sets. Pre-assigned digits fixed via fix(x[i,j,k], 1) are represented as equality constraints x[i,j,k] = 1 because binary variable bounds in the DSL are [0, 1]"
+ },
+ "five_elements": {
+  "sets": "I = {1..N}: rows, columns, and candidate digits of the Sudoku grid\nB: top-left row and column coordinates of the S x S sub-grids\nG: pre-filled cells (i, j) with fixed clue digit g_ij > 0",
+  "parameters": "N: grid side length and number of distinct digits (9)\nS: sub-grid side length (3)\ng_ij: given clue digit in cell (i, j), or 0 if blank",
+  "variables": "x_ijk binary: 1 if cell (i, j) is assigned digit k, 0 otherwise, for all i in I, j in I, k in I",
+  "objective": "feasibility problem (minimize 0) to complete a valid Sudoku grid",
+  "constraints": "single digit per cell: sum_{k in I} x_ijk = 1 for all i in I, j in I\nrow uniqueness: sum_{j in I} x_ijk = 1 for all i in I, k in I\ncolumn uniqueness: sum_{i in I} x_ijk = 1 for all j in I, k in I\nsub-grid uniqueness: sum_{r=a..a+S-1, c=b..b+S-1} x_rck = 1 for all a in B, b in B, k in I\ngiven clues: x_{i,j,g_ij} = 1 for all (i, j) in G"
+ },
+ "tags": [
+  "combinatorial puzzle",
+  "sudoku",
+  "exact cover",
+  "set partitioning",
+  "feasibility",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "classic 9x9 Sudoku exact-cover binary feasibility puzzle (30 given digits); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    grid_rows = read_csv(\"data/grid.csv\")\n    params = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    N = params[\"grid_size\"]\n    S = params[\"subgrid_size\"]\n\n    I = list(range(1, N + 1))\n    B = list(range(1, N + 1, S))\n    x = {(i, j, k): f\"x[{i},{j},{k}]\" for i in I for j in I for k in I}\n\n    variables = [{\"name\": x[i, j, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in I for k in I]\n    objective = {\"sense\": \"min\", \"coefficients\": {}, \"constant\": 0}\n    constraints = []\n    for i in I:\n        for j in I:\n            constraints.append({\"name\": f\"cell[{i},{j}]\", \"coefficients\": {x[i, j, k]: 1 for k in I}, \"sense\": \"=\", \"rhs\": 1})\n    for ind in I:\n        for k in I:\n            constraints.append({\"name\": f\"row[{ind},{k}]\", \"coefficients\": {x[ind, j, k]: 1 for j in I}, \"sense\": \"=\", \"rhs\": 1})\n            constraints.append({\"name\": f\"col[{ind},{k}]\", \"coefficients\": {x[i, ind, k]: 1 for i in I}, \"sense\": \"=\", \"rhs\": 1})\n    for a in B:\n        for b in B:\n            for k in I:\n                constraints.append({\n                    \"name\": f\"box[{a},{b},{k}]\",\n                    \"coefficients\": {x[r, c, k]: 1 for r in range(a, a + S) for c in range(b, b + S)},\n                    \"sense\": \"=\",\n                    \"rhs\": 1,\n                })\n    for r in grid_rows:\n        i, j, d = int(r[\"row\"]), int(r[\"col\"]), int(r[\"given_digit\"])\n        if d != 0:\n            constraints.append({\"name\": f\"clue[{i},{j}]\", \"coefficients\": {x[i, j, d]: 1}, \"sense\": \"=\", \"rhs\": 1})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "Complete a partially filled square Sudoku grid of given size partitioned into non-overlapping square sub-grids. Each cell of the grid must be assigned exactly one integer digit from 1 up to the grid size so that:\n\n- Every cell contains a single digit.\n- Every row contains each digit exactly once.\n- Every column contains each digit exactly once.\n- Every square sub-grid contains each digit exactly once.\n- Every cell that already has a nonzero clue in the input grid retains that pre-assigned digit.\n\nConstruct the valid digit assignment for all cells of the grid (a pure feasibility problem with zero objective cost).\n\nAvailable input files (paths relative to working directory):\n- data/grid.csv — one row per cell of the puzzle grid. Columns: row, col, given_digit (pre-assigned digit in 1..grid_size, or 0 if the cell is initially blank).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains grid_size (number of rows, columns, and distinct digits) and subgrid_size (side length of each square sub-grid).\n",
+ "mathematical_model": "Sets\n- I = {1, …, N}: grid rows, columns, and candidate digits (N from data/parameters.csv: grid_size)\n- B = {1, 1 + S, …, N − S + 1}: top-left row/column indices of the square sub-grids (S from data/parameters.csv: subgrid_size)\n- G = {(i, j, g_{i,j}) : g_{i,j} > 0}: pre-filled clue cells and their fixed digits (data/grid.csv: row, col, given_digit)\n\nParameters\n- N: grid dimension and maximum digit (data/parameters.csv: grid_size)\n- S: side length of each square sub-grid (data/parameters.csv: subgrid_size)\n- g_{i,j}: initial digit at row i, column j, with 0 indicating an empty cell (data/grid.csv: given_digit)\n\nVariables\n- x_{i,j,k} ∈ {0,1}: 1 if cell (i, j) is assigned digit k, 0 otherwise, ∀ i ∈ I, j ∈ I, k ∈ I\n\nObjective\n- min 0 (pure feasibility problem)\n\nConstraints\n- One digit per cell: Σ_{k∈I} x_{i,j,k} = 1, ∀ i ∈ I, j ∈ I\n- Row uniqueness: Σ_{j∈I} x_{i,j,k} = 1, ∀ i ∈ I, k ∈ I\n- Column uniqueness: Σ_{i∈I} x_{i,j,k} = 1, ∀ j ∈ I, k ∈ I\n- Sub-grid uniqueness: Σ_{r=a}^{a+S−1} Σ_{c=b}^{b+S−1} x_{r,c,k} = 1, ∀ a ∈ B, b ∈ B, k ∈ I\n- Given clues: x_{i,j,k} = 1, ∀ (i, j, k) ∈ G\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 729,
+    "num_constraints": 354,
+    "num_integer": 729
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0,
+    "original": 0.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 285,
+    "model": 531,
+    "code": 714,
+    "total": 1530
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/grid.csv": "5a3189ad40794e147066a094fad116a2a7b050f83b8f85679977fefa76ec94f9",
+   "data/parameters.csv": "f716388ea20c97416a03b771949e6602b89f4b357afd9ca7370a90d9b40ddcc6"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

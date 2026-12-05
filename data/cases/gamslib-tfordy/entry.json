@@ -1,0 +1,97 @@
+{
+ "case_id": "gamslib-tfordy",
+ "source_dataset": "gamslib",
+ "source_id": "tfordy (SEQ=62)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_tfordy.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Bergendorff, Glenshaw & Meeraus, The Planning of Investment Programs in the Paper Industry, World Bank, 1980",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); first solve 'antala' = base case (LP: all equations except sy1, sy3, sy4, i.e. with log-type sustained yield sy2 and cutting restriction wbnd), used here. The source then solves variant 'antalb' (base case without wbnd, objective 102.0362), which is not part of this entry",
+  "objective": 100.6322,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "S: tree species (nigra, brutia)\nK: site quality classes\nAT: ordered tree age classes and subset U of initial stand ages\nTE: extended horizon periods and subset T of planning periods\nC: wood commodities partitioned into log types CL, intermediate residuals, and final products CF\nP: industrial wood-processing activities\nM: pulp and saw mills\nfeasible harvest pairs W in U x T and plantation-rotation pairs VP in T x TE",
+  "parameters": "available forest land per species, site-class shares, normalized initial age proportions iad_us, age-shifted existing-forest yields yw and rotation-lagged managed-forest yields yv, protected young-stand harvest age limit, planting and log-cutting unit costs, process input-output coefficients and operating costs, mill capacity usage and investment costs, mill lifetime and capital recovery factor sigma, period length and discount factors delta_t, final-product sales prices",
+  "variables": "w_skut >= 0 continuous annual harvest area of existing stands\nv_sktte >= 0 continuous annual area planted in period t for harvest in te\nr_cte >= 0 continuous annual log supply\nz_pt >= 0 continuous process throughput\nh_mt >= 0 continuous mill capacity additions\nx_ct >= 0 continuous final-product shipments",
+  "objective": "maximize total discounted annual net benefit over the planning horizon: final-product sales revenue minus annualized mill capital charges, process operating costs, log cutting costs, and plantation establishment costs",
+  "constraints": "cumulative cutting limit on initial existing stands per species, site class, and age\nreplanting area bounded by cleared existing plus harvested managed area in each period\nlog supply balances across extended horizon\nnondecreasing sustained-yield log supply per log type\nwood-processing commodity material balances\nfinite-lifetime mill capacity limits\nzero-cutting restriction on protected young stands"
+ },
+ "tags": [
+  "forestry management",
+  "harvest scheduling",
+  "capacity expansion",
+  "multi-period",
+  "sustained yield",
+  "input-output",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank Antalya forestry and wood-processing dynamic LP (Bergendorff et al. 1980); no MIPLIB-NL family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pa, sp, sc, ag, ia, ef, mf, pe, cm, pr, ioR, mi, mu = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"parameters\", \"species\", \"site_classes\", \"age_classes\", \"initial_age_distribution\", \"existing_forest_yield\", \"managed_forest_yield\", \"periods\", \"commodities\", \"processes\", \"process_io\", \"mills\", \"mill_usage\")]\n    par = {k: float(v) for k, v in pa}\n    rho, plen = par[\"discount_rate\"], par[\"period_length_years\"]\n    S, K = {s: float(v) for s, v in sp}, {k: float(v) for k, v in sc}\n    ay = {a: float(y) for a, y in ag}\n    AT = list(ay)\n    pos = {a: i for i, a in enumerate(AT)}\n    pct = {(a, s): float(v) for a, s, v in ia}\n    U = [a for a in AT if any((a, s) in pct for s in S)]\n    iad = {(u, s): pct.get((u, s), 0) / sum(pct.get((a, s), 0) for a in U) / 100 for u in U for s in S}\n    yef = {(a, s, c): float(y) for a, s, c, y in ef if float(y)}\n    ymf = {(a, k, s, c): float(y) for a, k, s, c, y in mf if float(y)}\n    TE, T = [e for e, _ in pe], [e for e, fl in pe if fl == \"1\"]\n    tq = {t: q for q, t in enumerate(T)}\n    CL, CF = [c for c, r, _ in cm if r == \"log\"], [c for c, r, _ in cm if r == \"final\"]\n    price = {c: float(p) for c, _, p in cm}\n    pc, nu = {p: float(v) for p, v in pr}, {m: float(v) for m, v in mi}\n    io, use = {(c, p): float(v) for c, p, v in ioR}, {(m, p): float(v) for m, p, v in mu}\n    sgm, life = rho / (1 - (1 + rho) ** (-par[\"mill_life_years\"])), round(par[\"mill_life_years\"] / plen)\n    yw = {(T[q], u, s, c): y for u in U for q in range(len(T)) if pos[u] + q < len(AT) for (a, s, c), y in yef.items() if a == AT[pos[u] + q]}\n    yv = {(T[a], TE[b], s, c, k): y for a in range(len(T)) for b in range(len(TE)) if (b > a and TE[b] in T) or b - a == 3 for (g, k, s, c), y in ymf.items() if g == AT[b - a - 1]}\n    W, VP = sorted({(u, t) for t, u, _, _ in yw}), sorted({(t, e) for t, e, _, _, _ in yv})\n    keys = [(\"w\", s, k, u, t) for u, t in W for s in S for k in K] + [(\"v\", s, k, t, e) for t, e in VP for s in S for k in K] + [(\"r\", c, e) for c in CL for e in TE] + [(x, p, t) for x, P in ((\"z\", pc), (\"h\", nu), (\"x\", CF)) for p in P for t in T]\n    N = {k: str(k) for k in keys}\n    V = [{\"name\": n, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for n in N.values()]\n    obj, rows, cc, cp = {}, [], par[\"cutting_cost_per_m3\"], par[\"planting_cost_per_ha\"]\n    for q, t in enumerate(T):\n        dl = (1 + rho) ** (-plen * q)\n        obj.update({**{N[\"x\", c, t]: dl * price[c] for c in CF}, **{N[\"z\", p, t]: -dl * pc[p] for p in pc}, **{N[\"r\", c, t]: -dl * cc for c in CL}, **{N[\"v\", s, k, t, e]: -dl * cp for tt, e in VP if tt == t for s in S for k in K}})\n        for m in nu:\n            for tp in T[max(0, q - life + 1):q + 1]:\n                obj[N[\"h\", m, tp]] = obj.get(N[\"h\", m, tp], 0) - dl * sgm * nu[m]\n    for s in S:\n        for k in K:\n            for u in U:\n                rows.append((\"efs\", {N[\"w\", s, k, u, t]: plen for uu, t in W if uu == u}, \"<=\", iad[(u, s)] * K[k] * S[s]))\n            for t in T:\n                rows.append((\"pfs\", {**{N[\"v\", s, k, t, e]: 1 for tt, e in VP if tt == t}, **{N[\"w\", s, k, u, t]: -1 for u, tt in W if tt == t}, **{N[\"v\", s, k, tp, t]: -1 for tp, e in VP if e == t}}, \"<=\", 0))\n    for c in CL:\n        for b, e in enumerate(TE):\n            rows.append((\"lbal\", {N[\"r\", c, e]: 1, **{N[\"v\", s, k, t, e]: -yv[(t, e, s, c, k)] for t, tt in VP if tt == e for s in S for k in K if (t, e, s, c, k) in yv}, **{N[\"w\", s, k, u, t]: -yw[(t, u, s, c)] for u, t in W if t == e for s in S for k in K if (t, u, s, c) in yw}}, \"=\", 0))\n            if b > 0:\n                rows.append((\"sy2\", {N[\"r\", c, e]: 1, N[\"r\", c, TE[b - 1]]: -1}, \">=\", 0))\n    for q, t in enumerate(T):\n        for c in price:\n            co = {N[\"z\", p, t]: io[(c, p)] for p in pc if (c, p) in io}\n            if c in CL:\n                co[N[\"r\", c, t]] = 1\n            if c in CF:\n                co[N[\"x\", c, t]] = -1\n            rows.append((\"bal\", co, \">=\", 0))\n        for m in nu:\n            rows.append((\"cap\", {**{N[\"z\", p, t]: use[(m, p)] for p in pc if (m, p) in use}, **{N[\"h\", m, tp]: -1 for tp in T[max(0, q - life + 1):q + 1]}}, \"<=\", 0))\n    rows.append((\"wbnd\", {N[\"w\", s, k, u, t]: 1 for u, t in W if ay[u] + plen * tq[t] <= par[\"max_protected_cut_age_years\"] for s in S for k in K}, \"=\", 0))\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"{t}_{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (t, c, s, b) in enumerate(rows)]}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 816,
+    "num_constraints": 218,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 100.63223501071923,
+    "elapsed_seconds": 0.02,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 100.63223501071923,
+    "original": 100.6322,
+    "abs_diff": 3.5010719230399445e-05
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 704,
+    "model": 1106,
+    "code": 2139,
+    "total": 3949
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/age_classes.csv": "5f408b80ee721a3fe0bfd09c8927bdc90c1537ba63bbce50798316c1c41f3397",
+   "data/commodities.csv": "50c22bad2b52181337eab733d1aac20b34645253291cfe9ea4e90495f3e09210",
+   "data/existing_forest_yield.csv": "e3ce4b268c5f882a974f31d65e5cd9bd61e4aa2e22595742410e32d444c29ea3",
+   "data/initial_age_distribution.csv": "d88833158399209d993d72021528a1accb4218bc6910d7cd39ad23aece8793d6",
+   "data/managed_forest_yield.csv": "91b2d106f968be0c3f200858bb0d61ae323f936ecd6fdc9e3d3883faa0f64c0a",
+   "data/mill_usage.csv": "20313081816489b9d55dfc0a6b63132e16193dcdc61e1422950aaa01ce473725",
+   "data/mills.csv": "50d7a776a4f96f017b1616e4e2d117dbca5142d8208f91398548d379d9a12e7b",
+   "data/parameters.csv": "694843fdaab6ef8426a4f59280456e856689652e3d1cec6355a99116596b52ca",
+   "data/periods.csv": "895a173745382551b77d7d0d118eb89a4b5733f13376d0818f579b916f54712b",
+   "data/process_io.csv": "610be22f4a5e0a459b7978db34175b9d39a2fbefcb26a347114c80d6e3832884",
+   "data/processes.csv": "bc40cf13c81b567e6a9c2c3e11e65bd3521e1d6e3c80386972701ef6790589d0",
+   "data/site_classes.csv": "26fc2ea4bb8a9c8fa3e7862fbdf142666423795c9647f5dec62ae447aee84192",
+   "data/species.csv": "c34e30ef31ef82d7d7a92bb814019d009182cdb043dd81575edf8c9af28e5679"
+  }
+ },
+ "description": "A forestry authority plans converting existing forests into managed plantations and expanding mills over a planning horizon within a longer extended horizon of equal-length periods.\n\nEach species' land is split across site classes by fixed shares and across initial age classes: an initial class's proportion is its weight divided by that species' weight sum and by 100, times site share and species land (thousand ha). Cutting an existing stand in planning period q (0-indexed) gives the existing-forest yield shifted by q age classes (zero out of range), allowed when positive. Cumulative cut (period length times annual cuts) cannot exceed initial area, and stands with harvest age at most the protected cut age cannot be cut.\n\nStands planted in a planning period may be cut in a later planning period (managed yield at the lag age class) or a post-horizon period three periods later (third age class) when yield is positive. Annual planting per species, site class, and planning period cannot exceed annual area cleared from existing plus harvested managed stands.\n\nAnnual log supply per log type equals total harvest in each extended period and is nondecreasing across extended periods. In each planning period, processes convert logs and residuals into residuals and final goods via input-output coefficients within mill capacities; mill additions last for mill life over period length (rounded) periods with annualized capital charges via the capital recovery factor. Maximize discounted annual net benefit over the planning horizon (sales minus capital, process, cutting, and planting costs, discounted from period one).\n\nAvailable input files:\n- data/species.csv (species, land_1000ha); data/site_classes.csv (site_class, share); data/age_classes.csv (age_class, age_years); data/initial_age_distribution.csv (age_class, species, percent).\n- data/existing_forest_yield.csv (age_class, species, log_type, yield_m3_per_ha); data/managed_forest_yield.csv (age_class, site_class, species, log_type, yield_m3_per_ha).\n- data/periods.csv (period, in_planning_horizon); data/commodities.csv (commodity, role, sales_price).\n- data/processes.csv (process, cost_per_m3_input); data/process_io.csv (commodity, process, coefficient).\n- data/mills.csv (mill, investment_cost_per_m3); data/mill_usage.csv (mill, process, usage).\n- data/parameters.csv (parameter, value: planting_cost_per_ha, cutting_cost_per_m3, mill_life_years, discount_rate, period_length_years, max_protected_cut_age_years).\n",
+ "mathematical_model": "Sets\n- S, K, P, M: species, site classes, processes, mills (species.csv, site_classes.csv, processes.csv, mills.csv)\n- AT: ordered age classes, index i (age_classes.csv: age_class); U ⊆ AT (initial_age_distribution.csv)\n- TE: ordered extended periods, index b (periods.csv: period); T ⊆ TE (in_planning_horizon = 1, index q)\n- C: commodities (commodities.csv: commodity), subsets CL (role = log), CF (role = final)\n- W = {(u,t) ∈ U×T : Σ_{s,c} yw > 0}; VP = {(t,e) ∈ T×TE : Σ_{s,c,k} yv > 0}\n\nParameters\n- L_s (land_1000ha); scd_k (share); age_a (age_years); iad_us = pct_us / (100 Σ_a pct_as) (percent)\n- μp, μc, Lm, ρ, Δ, A0 (parameters.csv: planting_cost_per_ha, cutting_cost_per_m3, mill_life_years, discount_rate, period_length_years, max_protected_cut_age_years)\n- ℓ = round(Lm/Δ); avl(T[q]) = T[max(0,q−ℓ+1)..q]; σ = ρ/(1−(1+ρ)^−Lm); δ_{T[q]} = (1+ρ)^−(Δq)\n- yw_tusc = yef_{AT[i+q],sc} for t = T[q], u = AT[i] if i+q < |AT| else 0 (existing_forest_yield.csv: yield_m3_per_ha)\n- yv_tesck = ymf_{AT[b−a−1],ksc} for t = T[a], e = TE[b] if (b > a, e ∈ T) or b−a = 3 else 0 (managed_forest_yield.csv: yield_m3_per_ha)\n- pd_c (sales_price); pc_p (cost_per_m3_input); a_cp (process_io.csv: coefficient); ν_m (investment_cost_per_m3); b_mp (mill_usage.csv: usage)\n\nVariables (≥ 0 continuous)\n- w_skut ∀ s, k, (u,t) ∈ W; v_skte ∀ s, k, (t,e) ∈ VP; r_ce ∀ c ∈ CL, e ∈ TE; z_pt, h_mt, x_ct ∀ t ∈ T\n\nObjective\n- max Σ_{t∈T} δ_t [ Σ_{c∈CF} pd_c x_ct − σ Σ_{t'∈avl(t),m} ν_m h_{mt'} − Σ_p pc_p z_pt − μc Σ_{c∈CL} r_ct − μp Σ_{s,k,e} v_skte ]\n\nConstraints\n- Δ Σ_t w_skut ≤ iad_us scd_k L_s, ∀ s, k, u ∈ U\n- Σ_e v_skte − Σ_u w_skut − Σ_{t'} v_{skt't} ≤ 0, ∀ s, k, t ∈ T\n- r_ce − Σ_{s,k} (Σ_t yv_tesck v_skte + Σ_u yw_eusc w_skue) = 0, ∀ c ∈ CL, e ∈ TE\n- r_{c,TE[b]} − r_{c,TE[b−1]} ≥ 0, ∀ c ∈ CL, b ≥ 1\n- Σ_p a_cp z_pt + r_ct (c ∈ CL) − x_ct (c ∈ CF) ≥ 0, ∀ c ∈ C, t ∈ T\n- Σ_p b_mp z_pt − Σ_{t'∈avl(t)} h_{mt'} ≤ 0, ∀ m ∈ M, t ∈ T\n- Σ_{s,k} Σ_{(u,T[q])∈W : age_u+Δq ≤ A0} w_{sku,T[q]} = 0\n",
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

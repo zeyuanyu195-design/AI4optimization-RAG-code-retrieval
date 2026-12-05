@@ -1,0 +1,87 @@
+{
+ "case_id": "pyscipopt_examples-mkp",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/mkp.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/mkp.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP), canonical example() instance",
+  "objective": 42.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: knapsack resource dimensions\nJ: candidate indivisible items",
+  "parameters": "v_j: reward value of selecting item j\nb_i: knapsack capacity along resource dimension i\na_{i,j}: resource weight of item j on dimension i",
+  "variables": "x_j in {0, 1} binary: 1 if candidate item j is packed into the knapsack for all j in J",
+  "objective": "maximize total packed item value sum_{j in J} v_j * x_j",
+  "constraints": "multi-dimensional knapsack capacities: sum_{j in J} a_{i,j} * x_j <= b_i for all i in I"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "multidimensional knapsack",
+  "combinatorial optimization",
+  "resource allocation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Four-item, two-dimension textbook multi-constrained knapsack example by Pedroso & Kubo (2012); unrelated to MIPLIB-NL test instances."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    items = read_csv(\"data/items.csv\")\n    dims = read_csv(\"data/dimensions.csv\")\n    weights = read_csv(\"data/weights.csv\")\n\n    J = [r[\"item\"] for r in items]\n    I = [r[\"dimension\"] for r in dims]\n    v = {r[\"item\"]: float(r[\"value\"]) for r in items}\n    b = {r[\"dimension\"]: float(r[\"capacity\"]) for r in dims}\n    a = {(r[\"dimension\"], r[\"item\"]): float(r[\"weight\"]) for r in weights}\n    x = {j: f\"x[{j}]\" for j in J}\n\n    variables = [{\"name\": x[j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J]\n    objective = {\"sense\": \"max\", \"coefficients\": {x[j]: v[j] for j in J}, \"constant\": 0}\n    constraints = [\n        {\n            \"name\": f\"capacity[{i}]\",\n            \"coefficients\": {x[j]: a[i, j] for j in J},\n            \"sense\": \"<=\",\n            \"rhs\": b[i],\n        }\n        for i in I\n    ]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A planner selects a subset of indivisible candidate items to pack into a multi-constrained knapsack. Each candidate item yields a known reward value if selected and consumes a specified resource weight along each knapsack resource dimension. Every resource dimension has a strict capacity limit that total consumption by selected items cannot exceed, and each item may be chosen at most once.\n\nDetermine which items to select so that capacity limits across all resource dimensions are respected while maximizing the total value of selected items.\n\nAvailable input files (paths relative to working directory):\n- data/items.csv — candidate items and their reward values. Columns: item, value.\n- data/dimensions.csv — knapsack resource dimensions and their capacity limits. Columns: dimension, capacity.\n- data/weights.csv — resource consumption of each item along each dimension. Columns: dimension, item, weight.\n",
+ "mathematical_model": "Sets\n- I: knapsack resource dimensions (data/dimensions.csv: dimension)\n- J: candidate items (data/items.csv: item)\n\nParameters\n- v_j: value of item j, for j in J (data/items.csv: value)\n- b_i: capacity of knapsack along dimension i, for i in I (data/dimensions.csv: capacity)\n- a_{i,j}: weight consumed by item j on dimension i, for i in I, j in J (data/weights.csv: weight)\n\nVariables\n- x_j in {0, 1}: 1 if item j is selected, 0 otherwise, for all j in J\n\nObjective\n- max sum_{j in J} v_j * x_j\n\nConstraints\n- Dimension capacity: sum_{j in J} a_{i,j} * x_j <= b_i, for all i in I\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 4,
+    "num_constraints": 2,
+    "num_integer": 4
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 42.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 42.0,
+    "original": 42.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 213,
+    "model": 220,
+    "code": 375,
+    "total": 808
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/dimensions.csv": "4f818206622ab40bde8be9472f6e0eb4f8fc6cc1b97bebd42570b5e3e60ec5a9",
+   "data/items.csv": "d965373d0a4f19bcb7f8770014d77aa73dfd83928f1bc0008e7aa8ec90cfebb1",
+   "data/weights.csv": "7df004ff13fe08760ebac10291abe00b238f70cd8d481269c6ca3df72055c004"
+  }
+ }
+}

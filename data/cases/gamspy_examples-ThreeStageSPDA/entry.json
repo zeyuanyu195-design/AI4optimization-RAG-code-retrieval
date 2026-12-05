@@ -1,0 +1,93 @@
+{
+ "case_id": "gamspy_examples-ThreeStageSPDA",
+ "source_dataset": "gamspy_examples",
+ "source_id": "ThreeStageSPDA",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/2df5897748cc783e1f9df5b72a31804cfc6fa300/models/ThreeStageSPDA/ThreeStageSPDA.py",
+ "source_revision": "2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy 1.30.2 (GAMS 54.7.0 demo license); final LP model ThreeStageMAD (Model 5, maximizing expected terminal wealth-to-liability ratio with proportional transaction cost PropCost=0.01 and downside ratio floor wealth[l] >= 1.1 - EpsTolerance with EpsTolerance=0.09). Earlier solves in the script are incremental LP variants (Models 1-3) and an intermediate log-utility NLP comparison (Model 4).",
+  "objective": 1.0191931870069117,
+  "sense": "max",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: ordered stages {t0, t1, t2} (non-terminal subset T_buy, post-initial subset T_sell)\nI: tradable mortgage-backed assets\nL: ordered interest-rate scenarios partitioned into stage-1 branches",
+  "parameters": "C_0: initial cash endowment\nc_tx: proportional transaction cost rate on asset sales\nR_target, eps: target terminal wealth-to-liability ratio and downside floor tolerance\nFL_l: terminal annuity liability in scenario l\nrc_{t,l}, D_{t,l}: risk-free gross cash yield and annuitant lapse liability at stage t in scenario l\ny_{i,t,l}: gross holding return of asset i from stage t to next stage in scenario l",
+  "variables": "buy_{t,i,l} >= 0 continuous: asset purchases for all t in T_buy, i in I, l in L\nhold_{t,i,l} >= 0 continuous: rebalanced asset holdings for all t in T_buy, i in I, l in L\nsell_{t,i,l} >= 0 continuous: asset sales for all t in T_sell, i in I, l in L\ncash_{t,l} >= 0 continuous: risk-free cash holdings for all t in T, l in L\nwealth_l free continuous: terminal cash-to-final-liability ratio for all l in L",
+  "objective": "maximize expected terminal wealth-to-liability ratio (1/|L|) * sum_{l in L} wealth_l",
+  "constraints": "asset inventory balance: buy_{t,i,l}*1_{t in T_buy} + y_{i,p,l}*hold_{p,i,l}*1_{t in T_sell} = sell_{t,i,l}*1_{t in T_sell} + hold_{t,i,l}*1_{t in T_buy} for all t in T, i in I, l in L\ncash balance: (1 - c_tx)*sum_{i in I} sell_{t,i,l}*1_{t in T_sell} + rc_{p,l}*cash_{p,l}*1_{t in T_sell} + C_0*1_{t=t0} = sum_{i in I} buy_{t,i,l}*1_{t in T_buy} + cash_{t,l} + D_{t,l} for all t in T, l in L\nstage-0 non-anticipativity: hold_{t0,i,l_k} = hold_{t0,i,l_{k+1}} across all scenarios for all i in I\nstage-1 non-anticipativity: hold_{t1,i,l_k} = hold_{t1,i,l_{k+1}} within each stage-1 branch for all i in I\nwealth ratio definition and downside floor: wealth_l = cash_{t_end,l} / FL_l and wealth_l >= R_target - eps for all l in L"
+ },
+ "tags": [
+  "multi-stage stochastic programming",
+  "asset-liability management",
+  "non-anticipativity",
+  "transaction costs",
+  "annuity portfolio",
+  "downside risk floor",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen, Vladimirou & Zenios (2005) three-stage SPDA stochastic programming LP; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    par = {k: float(v) for k, v in read_csv_rows(\"data/parameters.csv\")[1:]}\n    c0, ctx, r_min = par[\"initial_cash\"], par[\"prop_cost\"], par[\"target_ratio\"] - par[\"eps_tolerance\"]\n    T = [t for (t,) in read_csv_rows(\"data/periods.csv\")[1:]]\n    t0, t1, tend = T[0], T[1], T[-1]\n    T_buy, T_sell = set(T[:-1]), set(T[1:])\n    I = [i for (i,) in read_csv_rows(\"data/assets.csv\")[1:]]\n    sc = read_csv_rows(\"data/scenarios.csv\")[1:]\n    L = [l for l, _, _ in sc]\n    br = {l: b for l, b, _ in sc}\n    fl = {l: float(v) for l, _, v in sc}\n    rc, liab = {}, {}\n    for t, l, cy, lb in read_csv_rows(\"data/stage_scenarios.csv\")[1:]:\n        rc[t, l], liab[t, l] = float(cy), float(lb)\n    yld = {(i, t, l): float(v) for i, t, l, v in read_csv_rows(\"data/asset_yields.csv\")[1:]}\n\n    vb = {(t, i, l): f\"buy[{t},{i},{l}]\" for t in T[:-1] for i in I for l in L}\n    vh = {(t, i, l): f\"hold[{t},{i},{l}]\" for t in T[:-1] for i in I for l in L}\n    vs = {(t, i, l): f\"sell[{t},{i},{l}]\" for t in T[1:] for i in I for l in L}\n    vc = {(t, l): f\"cash[{t},{l}]\" for t in T for l in L}\n    vw = {l: f\"wealth[{l}]\" for l in L}\n\n    variables = (\n        [{\"name\": vb[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for k in vb]\n        + [{\"name\": vh[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for k in vh]\n        + [{\"name\": vs[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for k in vs]\n        + [{\"name\": vc[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for k in vc]\n        + [{\"name\": vw[l], \"type\": \"continuous\", \"lb\": None, \"ub\": None} for l in L]\n    )\n\n    rows = []\n    for idx, t in enumerate(T):\n        p = T[idx - 1] if idx > 0 else None\n        for l in L:\n            for i in I:\n                co = {}\n                if t in T_buy:\n                    co[vb[t, i, l]] = 1.0\n                    co[vh[t, i, l]] = -1.0\n                if t in T_sell:\n                    co[vh[p, i, l]] = yld[i, p, l]\n                    co[vs[t, i, l]] = -1.0\n                rows.append((f\"ainv[{t},{i},{l}]\", co, \"=\", 0.0))\n            cco = {vc[t, l]: -1.0}\n            if t in T_buy:\n                for i in I:\n                    cco[vb[t, i, l]] = -1.0\n            if t in T_sell:\n                cco[vc[p, l]] = rc[p, l]\n                for i in I:\n                    cco[vs[t, i, l]] = 1.0 - ctx\n            rhs = liab[t, l] - (c0 if t == t0 else 0.0)\n            rows.append((f\"cinv[{t},{l}]\", cco, \"=\", rhs))\n\n    for i in I:\n        for l1, l2 in zip(L, L[1:]):\n            rows.append((f\"na0[{i},{l1}]\", {vh[t0, i, l1]: 1.0, vh[t0, i, l2]: -1.0}, \"=\", 0.0))\n            if br[l1] == br[l2]:\n                rows.append((f\"na1[{i},{l1}]\", {vh[t1, i, l1]: 1.0, vh[t1, i, l2]: -1.0}, \"=\", 0.0))\n\n    for l in L:\n        rows.append((f\"wdef[{l}]\", {vw[l]: 1.0, vc[tend, l]: -1.0 / fl[l]}, \"=\", 0.0))\n        rows.append((f\"mad[{l}]\", {vw[l]: 1.0}, \">=\", r_min))\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": {vw[l]: 1.0 / len(L) for l in L}, \"constant\": 0},\n        \"constraints\": [{\"name\": nm, \"coefficients\": c, \"sense\": s, \"rhs\": b} for nm, c, s, b in rows],\n    }\n",
+ "description": "An insurer manages a portfolio of mortgage-backed securities and risk-free cash across a three-stage scenario tree (initial stage, intermediate stage, and terminal horizon stage) to back Single Premium Deferred Annuity (SPDA) policies subject to interest-rate-dependent policyholder lapses. At the initial stage, an upfront cash endowment is allocated across asset purchases, cash holdings, and any initial lapse liability. At intermediate stages, previous asset holdings grow by scenario-specific gross asset yields and are rebalanced via asset purchases and sales, while at the terminal stage all remaining grown asset holdings are liquidated via sales without new purchases or carry-forward holdings.\n\nSales of risky assets in post-initial stages incur a proportional transaction cost, whereas cash holdings carried from the preceding stage earn a scenario-specific risk-free gross yield; total available cash at each stage must cover new asset purchases (in non-terminal stages), lapse liability outflows, and non-negative ending cash holdings. Because future scenario realizations are unknown when decisions are taken, stage-zero asset holdings must be identical across all scenarios, and intermediate-stage asset holdings must be identical across scenarios sharing the same intermediate scenario-tree branch. At the terminal stage, each scenario's wealth ratio equals terminal cash divided by that scenario's final remaining annuity liability, and a downside floor requires every scenario's wealth ratio to be at least a target asset-to-liability ratio minus a specified tolerance. Maximize the equally weighted expected wealth ratio across all scenarios.\n\nAvailable input files:\n- data/parameters.csv — scalar parameters. Columns: parameter, value (initial_cash, prop_cost, target_ratio, eps_tolerance).\n- data/periods.csv — ordered stage periods from initial to terminal. Columns: period.\n- data/assets.csv — tradable risky assets. Columns: asset.\n- data/scenarios.csv — ordered scenarios, intermediate-stage branch group, and terminal annuity liability. Columns: scenario, stage1_branch, final_liability.\n- data/stage_scenarios.csv — risk-free gross cash yield and intermediate lapse liability by period and scenario. Columns: period, scenario, cash_yield, liability.\n- data/asset_yields.csv — gross asset return factors over non-terminal holding periods by asset, period, and scenario. Columns: asset, period, scenario, asset_yield.\n",
+ "mathematical_model": "Sets\n- T: ordered time stages t ∈ T (data/periods.csv: period), with initial stage t_0, terminal stage t_end, non-terminal subset T_buy = T \\ {t_end}, post-initial subset T_sell = T \\ {t_0}, and predecessor p = prev(t)\n- I: tradable assets i ∈ I (data/assets.csv: asset)\n- L: ordered scenarios l ∈ L (data/scenarios.csv: scenario), with stage-1 branch label b_l (stage1_branch)\n\nParameters\n- C_0, c_tx, R_target, ε: initial cash endowment, proportional sale transaction cost, target asset-liability ratio, and downside tolerance (data/parameters.csv: initial_cash, prop_cost, target_ratio, eps_tolerance)\n- FL_l: final annuity liability in scenario l (data/scenarios.csv: final_liability)\n- rc_{t,l}, D_{t,l}: gross cash yield and lapse liability in stage t, scenario l (data/stage_scenarios.csv: cash_yield, liability)\n- y_{i,t,l}: gross return multiplier of asset i held from stage t ∈ T_buy into the next stage in scenario l (data/asset_yields.csv: asset_yield)\n\nVariables\n- buy_{t,i,l} ≥ 0, continuous: amount of asset i purchased at stage t ∈ T_buy in scenario l, ∀ t ∈ T_buy, i ∈ I, l ∈ L\n- hold_{t,i,l} ≥ 0, continuous: amount of asset i held after rebalancing at stage t ∈ T_buy in scenario l, ∀ t ∈ T_buy, i ∈ I, l ∈ L\n- sell_{t,i,l} ≥ 0, continuous: amount of asset i sold at stage t ∈ T_sell in scenario l, ∀ t ∈ T_sell, i ∈ I, l ∈ L\n- cash_{t,l} ≥ 0, continuous: risk-free cash held at stage t in scenario l, ∀ t ∈ T, l ∈ L\n- wealth_l ∈ (-∞, +∞), continuous: terminal asset-to-liability wealth ratio in scenario l, ∀ l ∈ L\n\nObjective\n- max (1 / |L|) · Σ_{l∈L} wealth_l\n\nConstraints\n- Asset inventory balance:\n  buy_{t,i,l} · 1_{t∈T_buy} + y_{i,p,l} · hold_{p,i,l} · 1_{t∈T_sell} − sell_{t,i,l} · 1_{t∈T_sell} − hold_{t,i,l} · 1_{t∈T_buy} = 0, ∀ t ∈ T, i ∈ I, l ∈ L\n- Cash inventory balance:\n  (1 − c_tx) · Σ_{i∈I} sell_{t,i,l} · 1_{t∈T_sell} + rc_{p,l} · cash_{p,l} · 1_{t∈T_sell} − Σ_{i∈I} buy_{t,i,l} · 1_{t∈T_buy} − cash_{t,l} = D_{t,l} − C_0 · 1_{t=t_0}, ∀ t ∈ T, l ∈ L\n- Stage-0 non-anticipativity: hold_{t_0,i,l_k} − hold_{t_0,i,l_{k+1}} = 0, ∀ i ∈ I, consecutive scenarios (l_k, l_{k+1}) in L\n- Stage-1 non-anticipativity: hold_{t_1,i,l_k} − hold_{t_1,i,l_{k+1}} = 0, ∀ i ∈ I, consecutive scenarios (l_k, l_{k+1}) in L with b_{l_k} = b_{l_{k+1}}\n- Terminal wealth ratio definition: wealth_l − cash_{t_end,l} / FL_l = 0, ∀ l ∈ L\n- Downside wealth-ratio floor: wealth_l ≥ R_target − ε, ∀ l ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 112,
+    "num_constraints": 88,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1.0191931870069117,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1.0191931870069117,
+    "original": 1.0191931870069117,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 623,
+    "model": 1084,
+    "code": 1424,
+    "total": 3131
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/asset_yields.csv": "00f5b72a93cef4164ce144a4c18bb7dd1d11da5a419acfe8ca6a39972b076f65",
+   "data/assets.csv": "843d940b690a76225c5f5001c97b3d7c129d5e51163c64b8cf3ea9e5161e882a",
+   "data/parameters.csv": "ad51b8598911a0e9801c301e3de5772698cd41f801849d2633aff685c56b0232",
+   "data/periods.csv": "5eb350b551bc8a4fe71eab4026b6841343e39d1c317710ba94ba160a46796b40",
+   "data/scenarios.csv": "e0098dc774fc3d2ab7d21b56072c64e06a2f2c80cc705cd8ab3a2df691e49d4d",
+   "data/stage_scenarios.csv": "b0d992531652ec00cb2ee080c26cc3736fbb4f44eb03820ea8c0060408d11b74"
+  }
+ }
+}

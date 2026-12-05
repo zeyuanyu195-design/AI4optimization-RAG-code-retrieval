@@ -1,0 +1,92 @@
+{
+ "case_id": "gurobi_examples-facility_location",
+ "source_dataset": "gurobi_examples",
+ "source_id": "facility_location/facility_location.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/facility_location",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); reference: Laporte, Nickel & Saldanha da Gama, Location Science (2015)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run unchanged (see original/run_log.txt, original/run_summary.json)",
+  "objective": 4.72371290896185,
+  "sense": "min",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: supermarket customer locations\nJ: candidate warehouse facility locations",
+  "parameters": "(x^C_i, y^C_i): planar coordinates of customer i for i in I\n(x^F_j, y^F_j): planar coordinates of candidate warehouse j for j in J\nf_j: fixed construction cost of facility j in millions of GBP\nalpha: shipping cost per mile in millions of GBP\nd_ij = sqrt((x^C_i - x^F_j)^2 + (y^C_i - y^F_j)^2): Euclidean distance between customer i and facility j\nc_ij = alpha * d_ij: full-supply shipping cost between customer i and facility j",
+  "variables": "select_j in {0, 1} binary: 1 if a warehouse is built at candidate location j, for all j in J\n0 <= assign_ij <= 1 continuous: fraction of customer i demand supplied by warehouse j, for all i in I, j in J",
+  "objective": "minimize total warehouse setup and customer shipping cost sum_{j in J} f_j * select_j + sum_{i in I} sum_{j in J} c_ij * assign_ij",
+  "constraints": "sum_{j in J} assign_ij = 1 for all i in I: fulfill 100% of each supermarket's demand\nassign_ij <= select_j for all i in I, j in J: ship to a customer from facility j only if facility j is built"
+ },
+ "tags": [
+  "uncapacitated facility location",
+  "warehouse location",
+  "fixed-charge",
+  "Euclidean distance",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyC1",
+   "beasleyC2",
+   "beasleyC3"
+  ],
+  "verdict": "clear",
+  "note": "small 2-customer 9-site uncapacitated Euclidean facility location tutorial; shares fixed-charge location mechanism with beasleyC* but is not the origin of any MIPLIB-NL family"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cust_rows = read_csv(\"data/customers.csv\")\n    fac_rows = read_csv(\"data/facilities.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    alpha = params[\"cost_per_mile\"]\n\n    I = [r[\"customer\"] for r in cust_rows]\n    J = [r[\"facility\"] for r in fac_rows]\n    cx = {r[\"customer\"]: float(r[\"x_coord\"]) for r in cust_rows}\n    cy = {r[\"customer\"]: float(r[\"y_coord\"]) for r in cust_rows}\n    fx = {r[\"facility\"]: float(r[\"x_coord\"]) for r in fac_rows}\n    fy = {r[\"facility\"]: float(r[\"y_coord\"]) for r in fac_rows}\n    f_cost = {r[\"facility\"]: float(r[\"setup_cost\"]) for r in fac_rows}\n\n    ship_cost = {}\n    for i in I:\n        for j in J:\n            dx = cx[i] - fx[j]\n            dy = cy[i] - fy[j]\n            ship_cost[(i, j)] = alpha * ((dx * dx + dy * dy) ** 0.5)\n\n    variables = [{\"name\": f\"select[{j}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J]\n    variables += [{\"name\": f\"assign[{i},{j}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for i in I for j in J]\n\n    obj_coefs = {f\"select[{j}]\": f_cost[j] for j in J}\n    for i in I:\n        for j in J:\n            obj_coefs[f\"assign[{i},{j}]\"] = ship_cost[(i, j)]\n    objective = {\"sense\": \"min\", \"coefficients\": obj_coefs, \"constant\": 0}\n\n    constraints = []\n    for i in I:\n        for j in J:\n            constraints.append({\n                \"name\": f\"setup2ship[{i},{j}]\",\n                \"coefficients\": {f\"assign[{i},{j}]\": 1, f\"select[{j}]\": -1},\n                \"sense\": \"<=\",\n                \"rhs\": 0,\n            })\n    for i in I:\n        constraints.append({\n            \"name\": f\"demand[{i}]\",\n            \"coefficients\": {f\"assign[{i},{j}]\": 1 for j in J},\n            \"sense\": \"=\",\n            \"rhs\": 1,\n        })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A retail supermarket chain is opening supermarkets at known planar locations and must decide how many warehouses to construct and which candidate warehouse sites to select to supply them. Opening a warehouse at a candidate site incurs a site-specific fixed construction cost (in millions of GBP).\n\nEach supermarket's full supply requirement must be met by the opened warehouses, and a supermarket's demand may be split fractionally across multiple open warehouses. A warehouse can ship to a supermarket only if that warehouse is built. The cost of supplying a supermarket's full demand from a candidate warehouse site (in millions of GBP over the multi-year operating horizon) equals a fixed shipping cost per unit of Euclidean distance multiplied by the Euclidean distance between the supermarket's coordinates and the warehouse site's coordinates; shipping a fraction of a supermarket's demand incurs that same fraction of the full-supply shipping cost.\n\nDetermine which candidate warehouse sites to build and what fraction of each supermarket's supply to ship from each built warehouse so as to minimize the sum of fixed warehouse construction costs and total shipping costs (in millions of GBP).\n\nAvailable input files (paths relative to working directory):\n- data/customers.csv — one row per supermarket location. Columns: customer, x_coord, y_coord.\n- data/facilities.csv — one row per candidate warehouse site. Columns: facility, x_coord, y_coord, setup_cost (millions of GBP).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains cost_per_mile (millions of GBP per unit of Euclidean distance for full customer supply).\n",
+ "mathematical_model": "Sets\n- I: supermarket customer locations (data/customers.csv: customer)\n- J: candidate warehouse facility locations (data/facilities.csv: facility)\n\nParameters\n- (x^C_i, y^C_i): planar coordinates of customer i (customers.csv: x_coord, y_coord)\n- (x^F_j, y^F_j): planar coordinates of candidate facility j (facilities.csv: x_coord, y_coord)\n- f_j: fixed construction cost of facility j in millions of GBP (facilities.csv: setup_cost)\n- α: shipping cost per unit of Euclidean distance in millions of GBP (parameters.csv: cost_per_mile)\n- d_{i,j} = sqrt((x^C_i − x^F_j)^2 + (y^C_i − y^F_j)^2): Euclidean distance between customer i and facility j\n- c_{i,j} = α · d_{i,j}: shipping cost for supplying 100% of customer i from facility j\n\nVariables\n- select_j ∈ {0, 1}: 1 if a warehouse is built at candidate location j, 0 otherwise, ∀ j ∈ J\n- 0 ≤ assign_{i,j} ≤ 1, continuous: fraction of customer i's supply shipped from facility j, ∀ i ∈ I, j ∈ J\n\nObjective\n- min Σ_{j∈J} f_j · select_j + Σ_{i∈I} Σ_{j∈J} c_{i,j} · assign_{i,j}\n\nConstraints\n- Demand fulfillment: Σ_{j∈J} assign_{i,j} = 1, ∀ i ∈ I\n- Shipping only from built facilities: assign_{i,j} ≤ select_j, ∀ i ∈ I, j ∈ J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 27,
+    "num_constraints": 20,
+    "num_integer": 9
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4.72371290896185,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4.72371290896185,
+    "original": 4.72371290896185,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 401,
+    "model": 461,
+    "code": 792,
+    "total": 1654
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/customers.csv": "dd97a4b415759838ae85c95db81d09e1dcc6c36da37ba741fb5cca7d1a944c53",
+   "data/facilities.csv": "4dbbb38302ab9a6c8bc1c3fb2ffd2514e8b9fdd301dfdf4747830a67b2bd7caf",
+   "data/parameters.csv": "ad61f9b38d834febcf0ee8d0950159411954d4cbee1c8a91bb394c7d1aa0a627"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,89 @@
+{
+ "case_id": "gamslib-ibm1",
+ "source_dataset": "gamslib",
+ "source_id": "ibm1 (SEQ=79)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_ibm1.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: IBM, MPSX/370 Primer, Tech. rep., IBM, 1979",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); first solve ('run-1') of LP model 'alloy' on the unmodified base tables (CPLEX objective 296.216606; subsequent solves mutate silicon iron/silicon proportions for sensitivity runs 2-4 and demonstrate solution rounding on run-4). Defining variable cost is substituted into the objective.",
+  "objective": 296.216606,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "S: seven scrap metal bins and pure aluminum/silicon feedstocks\nE: six tracked chemical elements in the alloy specification",
+  "parameters": "l_s, u_s: minimum required usage and available inventory cap (lb) for material s\nc_s: unit purchase cost ($/lb) of material s\nb_min_e, b_max_e: minimum and maximum allowable mass (lb) of element e in the ingot\na_{e,s}: mass fraction of element e in material s\nW: required finished ingot weight (lb)",
+  "variables": "x_s in [l_s, u_s] continuous: pounds of material s blended\nbc_e in [b_min_e, b_max_e] continuous: pounds of chemical element e in the finished ingot",
+  "objective": "minimize total blend material cost sum_{s in S} c_s * x_s",
+  "constraints": "total ingot yield requirement sum_{s in S} x_s = W\nchemical element mass balances bc_e - sum_{s in S} a_{e,s} * x_s = 0 for all e in E"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "blending problem",
+  "alloy smelting",
+  "metallurgy",
+  "chemical specification bounds",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Classic 7-material, 6-element IBM MPSX/370 aluminum alloy smelting LP (1979); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    mat_rows = read_csv(\"data/materials.csv\")\n    elem_rows = read_csv(\"data/elements.csv\")\n    comp_rows = read_csv(\"data/composition.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    S = [r[\"material\"] for r in mat_rows]\n    E = [r[\"element\"] for r in elem_rows]\n    min_use = {r[\"material\"]: float(r[\"min_use\"]) for r in mat_rows}\n    inv = {r[\"material\"]: (float(r[\"inventory\"]) if r[\"inventory\"].strip() != \"\" else None) for r in mat_rows}\n    cost = {r[\"material\"]: float(r[\"cost\"]) for r in mat_rows}\n    b_min = {r[\"element\"]: float(r[\"min_spec\"]) for r in elem_rows}\n    b_max = {r[\"element\"]: (float(r[\"max_spec\"]) if r[\"max_spec\"].strip() != \"\" else None) for r in elem_rows}\n    prop = {(r[\"element\"], r[\"material\"]): float(r[\"proportion\"]) for r in comp_rows}\n    ingot_wt = params[\"ingot_weight\"]\n\n    x = {s: f\"x[{s}]\" for s in S}\n    bc = {e: f\"bc[{e}]\" for e in E}\n\n    variables = [{\"name\": x[s], \"type\": \"continuous\", \"lb\": min_use[s], \"ub\": inv[s]} for s in S]\n    variables.extend([{\"name\": bc[e], \"type\": \"continuous\", \"lb\": b_min[e], \"ub\": b_max[e]} for e in E])\n\n    objective = {\"sense\": \"min\", \"coefficients\": {x[s]: cost[s] for s in S}, \"constant\": 0.0}\n\n    constraints = [{\"name\": \"yield\", \"coefficients\": {x[s]: 1.0 for s in S}, \"sense\": \"=\", \"rhs\": ingot_wt}]\n    for e in E:\n        coeffs = {bc[e]: 1.0}\n        for s in S:\n            if (e, s) in prop:\n                coeffs[x[s]] = -prop[e, s]\n        constraints.append({\"name\": f\"ebal[{e}]\", \"coefficients\": coeffs, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An aluminum alloy smelter blends locally available scrap metal bins together with commercial aluminum and silicon feedstocks to cast a single alloy ingot of a required total weight (in pounds).\n\nEach blending material has a unit purchase cost (in dollars per pound), a minimum required usage (in pounds), and an optional available inventory limit (in pounds, or unlimited when left blank). Each material contains known mass proportions of tracked chemical elements (with any remaining fraction consisting of untracked trace constituents). The total mass of blended materials must equal the target ingot weight exactly, and the total mass of each tracked chemical element contributed across all blended materials must lie within that element's minimum and optional maximum specification bounds (in pounds) for the finished ingot. Blending quantities and element masses are continuous decisions.\n\nDetermine the weight of each material to blend so that the target ingot weight and all chemical element specifications are satisfied at minimum total material cost.\n\nAvailable input files (paths relative to working directory):\n- data/materials.csv — candidate scrap bins and pure feedstocks. Columns: material, min_use (lb), inventory (lb, blank if unlimited), cost (dollars per lb).\n- data/elements.csv — tracked chemical elements and specification bounds for the ingot. Columns: element, min_spec (lb), max_spec (lb, blank if unbounded above).\n- data/composition.csv — mass fraction of each element in each material. Columns: element, material, proportion.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains ingot_weight (lb).\n",
+ "mathematical_model": "Sets\n- S: blending materials, comprising scrap bins and pure feedstocks (data/materials.csv: material)\n- E: tracked chemical elements (data/elements.csv: element)\n\nParameters\n- l_s: minimum required usage of material s in lb (data/materials.csv: min_use)\n- u_s: available inventory of material s in lb, or +∞ if blank (data/materials.csv: inventory)\n- c_s: unit cost of material s in dollars per lb (data/materials.csv: cost)\n- b_min_e: minimum required mass of element e in the ingot in lb (data/elements.csv: min_spec)\n- b_max_e: maximum allowable mass of element e in the ingot in lb, or +∞ if blank (data/elements.csv: max_spec)\n- a_{e,s}: mass proportion of element e in material s, defaulting to 0 when absent (data/composition.csv: proportion)\n- W: target finished ingot weight in lb (data/parameters.csv: ingot_weight)\n\nVariables\n- l_s ≤ x_s ≤ u_s, continuous: pounds of material s used in the blend, ∀ s ∈ S\n- b_min_e ≤ bc_e ≤ b_max_e, continuous: pounds of chemical element e in the finished ingot, ∀ e ∈ E\n\nObjective\n- min Σ_{s∈S} c_s · x_s\n\nConstraints\n- Ingot yield requirement: Σ_{s∈S} x_s = W\n- Element mass balance: bc_e − Σ_{s∈S} a_{e,s} · x_s = 0, ∀ e ∈ E\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 13,
+    "num_constraints": 7,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 296.2166064981949,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 296.2166064981949,
+    "original": 296.216606,
+    "abs_diff": 4.981948791282775e-07
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 390,
+    "model": 425,
+    "code": 761,
+    "total": 1576
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/composition.csv": "54e30c5555f9dd727c0b0661fa052ade8b06eeb2d871bb45beaf8d75979ab171",
+   "data/elements.csv": "95110ef925ae1aafb56d681ac9eef889d82bf39f527c46ba8f0191def1d3a761",
+   "data/materials.csv": "c5ce90b3a82e73e8a21d5ecd16ccfe669bff419476cb3fda4cfab6adf5f9eaa3",
+   "data/parameters.csv": "7f569f1330048fce78d8d6e179e0ced8e596daab02dd64a17ee322536cd75670"
+  }
+ }
+}

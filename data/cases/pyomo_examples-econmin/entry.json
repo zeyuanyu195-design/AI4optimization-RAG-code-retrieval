@@ -1,0 +1,91 @@
+{
+ "case_id": "pyomo_examples-econmin",
+ "source_dataset": "pyomo_examples",
+ "source_id": "examples/pyomo/amplbook2/econmin.py + econ.dat",
+ "source_url": "https://github.com/Pyomo/pyomo/tree/main/examples/pyomo/amplbook2",
+ "source_revision": "git 16958cd9f6f03fe02b643996333a1b503fcaf3b6",
+ "license": "BSD-3-Clause (Pyomo LICENSE.md, Copyright NTESS/Sandia); problem reference: Fourer, Gay & Kernighan, AMPL: A Modeling Language for Mathematical Programming, 2nd ed., Ch. 2 (econmin)",
+ "original": {
+  "tool": "pyomo + appsi_highs (original/run_original.py); econmin.py is a legacy Coopr/Pyomo 1.x translation of companion econmin.mod + econ.dat where '>' denoted '>=' and Var defaulted to NonNegativeReals (var Level {j in ACT} >= 0 in econmin.mod)",
+  "objective": 6808640.552995391,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "A: industrial production activities\nP: finished output products",
+  "parameters": "cost_j > 0: operating cost per unit level of activity j for all j in A\ndemand_i >= 0: minimum required output demand for product i for all i in P\nio_{i,j} >= 0: units of product i yielded per unit level of activity j for all i in P, j in A",
+  "variables": "Level_j >= 0 continuous: operating level of activity j, for all j in A",
+  "objective": "minimize total activity operating cost sum_{j in A} cost_j * Level_j",
+  "constraints": "product demand coverage: sum_{j in A} io_{i,j} * Level_j >= demand_i for all i in P"
+ },
+ "tags": [
+  "activity analysis",
+  "input-output",
+  "demand covering",
+  "cost minimization",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod1",
+   "prod2"
+  ],
+  "verdict": "clear",
+  "note": "Classic Fourer-Gay-Kernighan AMPL Ch. 2 8-activity 6-product linear activity analysis LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    acts = read_csv(\"data/activities.csv\")\n    prods = read_csv(\"data/products.csv\")\n    ios = read_csv(\"data/io_coefficients.csv\")\n\n    A = [r[\"activity\"] for r in acts]\n    P = [r[\"product\"] for r in prods]\n    cost = {r[\"activity\"]: float(r[\"unit_cost\"]) for r in acts}\n    demand = {r[\"product\"]: float(r[\"demand\"]) for r in prods}\n    io = {(r[\"product\"], r[\"activity\"]): float(r[\"output_per_unit\"]) for r in ios}\n\n    x = {j: f\"Level[{j}]\" for j in A}\n    variables = [{\"name\": x[j], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for j in A]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[j]: cost[j] for j in A}, \"constant\": 0}\n    constraints = [\n        {\n            \"name\": f\"Demand[{i}]\",\n            \"coefficients\": {x[j]: io[(i, j)] for j in A if io.get((i, j), 0.0) != 0.0},\n            \"sense\": \">=\",\n            \"rhs\": demand[i],\n        }\n        for i in P\n    ]\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "An industrial planner operates a set of production activities to meet minimum demand requirements across a catalog of output products at minimum total operating cost. Each activity can be operated at any nonnegative continuous level and incurs a fixed operating cost per unit of activity level.\n\nRunning one unit of an activity yields known nonnegative output quantities of the various products according to an input-output yield table. Choose the nonnegative operating level for every activity so that total output across all activities meets or exceeds the required demand for every product while minimizing total activity operating cost.\n\nAvailable input files (paths relative to working directory):\n- data/activities.csv — production activities and their cost per unit of operating level. Columns: activity, unit_cost.\n- data/products.csv — output products and their minimum required demand. Columns: product, demand.\n- data/io_coefficients.csv — units of each product yielded per unit level of each activity. Columns: product, activity, output_per_unit.\n",
+ "mathematical_model": "Sets\n- A: production activities (data/activities.csv: activity)\n- P: output products (data/products.csv: product)\n\nParameters\n- cost_j > 0: operating cost per unit level of activity j (data/activities.csv: unit_cost), ∀ j ∈ A\n- demand_i ≥ 0: required minimum demand for product i (data/products.csv: demand), ∀ i ∈ P\n- io_{i,j} ≥ 0: units of product i produced per unit level of activity j (data/io_coefficients.csv: output_per_unit), ∀ i ∈ P, j ∈ A\n\nVariables\n- Level_j ≥ 0, continuous: operating level of activity j, ∀ j ∈ A\n\nObjective\n- min Σ_{j ∈ A} cost_j · Level_j\n\nConstraints\n- Product demand satisfaction: Σ_{j ∈ A} io_{i,j} · Level_j ≥ demand_i, ∀ i ∈ P\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 8,
+    "num_constraints": 6,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6808640.552995392,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6808640.552995392,
+    "original": 6808640.552995391,
+    "abs_diff": 9.313225746154785e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 232,
+    "model": 243,
+    "code": 410,
+    "total": 885
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/activities.csv": "946600c7692f1e492d0f5aabce257c9076f567bdfd6dd63e3a21ad70a0849431",
+   "data/io_coefficients.csv": "da60df4d527ceb059b2d3f5a5d340de938e0c36677445290dcc6e17e37864e06",
+   "data/products.csv": "ab20f80f90d6abc469d5f57a4068bdd41969e72d4f781583356a90c0ea3cbb7e"
+  }
+ }
+}

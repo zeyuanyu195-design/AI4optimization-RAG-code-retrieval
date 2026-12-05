@@ -1,0 +1,94 @@
+{
+ "case_id": "gamslib-dinam",
+ "source_dataset": "gamslib",
+ "source_id": "dinam (SEQ=35)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_dinam.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Manne (1973), Multi-level Planning: Case Studies in Mexico",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model din0 maximizing max1 (gradualist base case maximizing 1971 aggregate consumption). Fixed variables (fc, infdp, 1968 initial aggregates), defining accounting variables (rgap, inv, gdp, rql, max1), gradualist consumption path h(t) via initial increment c = con_1971 - con68, and uncoupled alternate-maximand equations (obj2/max2, obj3/max3) are substituted directly.",
+  "objective": 251.3659703983463,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "TE: 8 three-year horizon periods (1968 base, 6 active periods T = 1971..1986, 1989 post-terminal)\nID: 15 domestic input-output sectors I (with 10 merchandise export sectors IM) plus non-competitive imports imp\nJD: 21 benchmark 1960 destination columns\nS: 5 labor skill categories (with unskilled agricultural subset SUN) and education lags L = {0,1,2}",
+  "parameters": "1960 transactions matrix tm1960 and 1968 gross outputs/exports t1968 used to calibrate row technological-change rates rho (with exogenous overrides rho2), projected I-O matrices a_{i,j,te}, normalized consumption/tourism propensities apc and apz, capital-output matrices b/k/bk, productivity-adjusted labor coefficients lreq and agricultural capital-labor substitution rate alr, skill upgrading/downgrading/education matrices lug/ldg/sf, export/tourism growth bounds, capital inflow limits, marginal propensity to save mps, and consumption growth factor gamma",
+  "variables": "x_{j,t} >= 0 gross sector output\nv_{j,te} >= 0 annual capacity additions\nka_{te} >= 0 agricultural labor-substituting capital\nld_{s,te}, ul_{s,te}, ed_{s,te}, rql_{s,te} >= 0 skill downgrading, upgrading, education cohorts, and labor requirements\nbounded merchandise exports e_{i,t}, high-cost export cohorts em_t, aggregate exports ea_t, bounded tourism zt_t, bounded direct foreign inflows fdp_t, fixed concessional inflows fc_t and prior interest infdp, free resource gap rgap_t, and macro aggregates con_{te}, inv_{te}, sav_{te}, gdp_{te} (fixed at 1968 base)",
+  "objective": "maximize initial active-period aggregate consumption con_1971 along the gradualist consumption path",
+  "constraints": "mb: active-period sectoral material balances\ncap: output bounded by base capacity plus cumulative prior investments\ntic and trql: post-terminal 1989 investment and labor sustainability conditions\ndrql and ldsc: period labor requirements (net of agricultural capital substitution) and multi-skill supply/downgrading/upgrading/lagged-education balances\nexdef, fexch, fgap, ffdp: export accounting, non-competitive import foreign-exchange balance, external financing gap, and cumulative direct inflow cap\nginv, gsav, ggdp, dsc, h: investment, savings-gap, GDP identity, marginal propensity to save bound, and geometric consumption-increment path"
+ },
+ "tags": [
+  "macroeconomic planning",
+  "input-output",
+  "multi-period",
+  "human capital formation",
+  "skill substitution",
+  "foreign trade",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Manne (1973) Dinamico multi-sector multi-skill LP of the Mexican economy; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pe,og,io,lb,lp,hc,pa=[read_csv_rows(f\"data/{f}.csv\")[1:] for f in \"periods origins accounts employment workforce training parameters\".split()]\n    iv,cy,w6,mpc,dpc,cfdp,c68,i68,s68,r68,mps,g,acc,tlo,tup=[float(v) for _,v in pa]\n    n=len(pe); m=n-2; H=range(n); T=range(1,m+1)\n    ti={p:h for h,(p,*_) in enumerate(pe)}\n    PE=[[float(x) for x in w] for _,*w in pe]\n    O={o:[float(x) for x in w] for o,_,_,*w in og}\n    ID=list(O); I,IM,IX=[[o for o,z,*_ in og if c in z] for c in \"DMX\"]\n    imp,ro=IX[0],{o:float(r) for o,_,r,*_ in og if r}\n    Z={(r,c):0. for _,r,_,_ in io for _,_,c,_ in io}\n    M,Y,B,xj=dict(Z),dict(Z),dict(Z),{c:0. for _,c in Z}\n    for k,r,c,v in io:\n        fv=float(v)\n        if k==\"tm60\": M[r,c]=fv; xj[c]+=fv\n        elif k==\"t68\": Y[r,c]=fv\n        else: B[r,c]=fv\n    q={c:Y[c,\"gvp\"]/xj[c] for c in xj if xj[c] and c!=\"exp\"}\n    g8={i:(Y[i,\"gvp\"]-Y[i,\"exp\"])/sum(M[i,c]*q[c] for c in q) for i in ID}\n    rt={(i,h):(1+ro.get(i,g8[i]**(1/cy)-1))**(iv*h) for i in ID for h in H}\n    a={(i,j,h):rt[i,h]*g8[i]*M[i,j]/xj[j]-(i==j) for i in ID for j in I for h in T}\n    cw,zw={i:g8[i]*(M[i,\"gc\"]*q[\"gc\"]+M[i,\"hc\"]*q[\"hc\"]) for i in ID},{i:g8[i]*M[i,\"tc\"] for i in ID}\n    apc,apz=[{(i,h):w[i]*rt[i,h]/sum(w[u]*rt[u,h] for u in ID) for i in ID for h in H} for w in (cw,zw)]\n    b={(i,j,h):rt[i,h]*B[i,j] for i in ID for j in I for h in range(m+1)}\n    kp={(j,h):sum(b[i,j,h] for i in ID) for j in I for h in range(m+1)}\n    L={(j,s):(float(e),1+float(p)/100,float(r)) for j,s,e,p,r in lb}\n    S,ls,sst=[],{},{}\n    for t,s,v,f in lp:\n        h=ti[t]; ls[h,s],sst[h,s]=float(v),\"U\" in f\n        if not h: S.append(s)\n        if \"A\" in f: un=s\n    HC,lng=[],{p:0 for p in S}\n    for k,s0,l,p,v in hc:\n        il,fv=int(l),float(v); HC.append((k,s0,il,p,fv))\n        if k==\"change\" and fv and il+1>lng[p]: lng[p]=il+1\n    z0,gm,pci=q[\"tc\"]*sum(zw.values()),(1+g)**iv,(1+acc)**iv-1\n    eu={(i,h):Y[i,\"exp\"]*(1+O[i][3]/100)**(iv*h) for i in IM for h in H}\n    zl,gs=[z0*(1+tlo/100)**(iv*h) for h in H],[sum(gm**u for u in range(h)) for h in H]\n    sp=[(k,0,None) for k in [(x,h) for h in T for x in I+[0,1,2]]+[(h,x) for h in range(m+1) for x in I+[-1]]+[(w,s,h) for w in (0,1,2) for s in S for h in range(1,n)]]\n    sp+=[(\"c\",-c68/gs[-1],None),((2,0),s68,s68)]+[(i+str(h),Y[i,\"exp\"]*(1+O[i][2]/100)**(iv*h),eu[i,h]) for i in IM for h in T]+[((3,h),zl[h],z0*(1+tup/100)**(iv*h)) for h in T]+[((4,h),0,PE[h][2]) for h in T]\n    rows=[({(0,-1):1,**{(0,j):kp[j,0] for j in I}},\"=\",i68),({(4,h):1 for h in T},\"<=\",cfdp)]\n    dim={i:eu[i,n-1]-eu[i,m] for i in IM}; dtot=sum(dim.values())\n    for h in T:\n        fn=PE[h][0]+PE[h][1]-r68; fd={(4,h):-1,**{(4,u):pci for u in range(1,h)}}\n        for i in ID:\n            co={**{(j,h):a[i,j,h] for j in I},**{(h,j):b[i,j,h] for j in I},(h,-1):b[i,\"agri\",h]/kp[\"agri\",h],\"c\":apc[i,h]*gs[h]}\n            if i==imp: rows+=[({**co,**fd,(1,h):-1,(3,h):-1},\"=\",fn-apc[i,h]*c68)]\n            else:\n                co.update({**{(0,u):O[i][1]*(dpc-(dpc-1)*(h-u)/m) for u in range(1,h+1)},**{(1,s,h):L[i,s][2] for s in S},(3,h):apz[i,h],(1,h):O[i][0]})\n                if i in IM: co[i+str(h)]=1\n                rows+=[(co,\"<=\",-apc[i,h]*c68),({(i,h):1,**{(u,i):-iv for u in range(h)}},\"<=\",Y[i,\"gvp\"])]\n                if h==m: rows+=[({\"c\":apc[i,m]*gm**m,**{(m,j):(gm-1)*b[i,j,m]+iv*a[i,j,m] for j in I}},\"<=\",-O[i][0]*dtot-dim.get(i,0)-zl[-1]*apz[i,n-1]+zl[m]*apz[i,m])]\n        rows+=[({(1,h):1-sum(O[i][0] for i in ID),**{i+str(h):-1 for i in IM},**{(0,u):-1 for u in range(1,h+1)}},\"=\",0),({**fd,**{(h,j):kp[j,h] for j in I},(h,-1):1,(2,h):-1},\"=\",fn),({(2,h):1-mps,(2,h-1):mps-1,\"c\":-mps*gm**(h-1)},\"<=\",0)]\n    for h in range(1,n):\n        al=1/((w6/(10*mpc))*L[\"agri\",un][1]**(cy+iv*h)); w=min(h,m)\n        for s in S:\n            lr={j:(L[j,s][0]/Y[j,\"gvp\"])*L[j,s][1]**(-iv*h) for j in I}\n            rq={(j,w):lr[j] for j in I}\n            if h>m: rq.update({(m,j):iv*lr[j] for j in I})\n            if s==un:\n                rq.update({(u,-1):-al*iv for u in range(h)})\n                if h<=m: rq[h,-1]=-al\n                rows+=[(rq,\">=\",0)]\n            co=dict(rq)\n            for k,s0,l,p,v in HC:\n                if s0==s:\n                    if k==\"dg\": co[0,p,h]=-v\n                    elif k==\"ug\": co[1,p,h]=-v*sst[h,p]\n                    else:\n                        for u in (range(1,h+1) if k==\"change\" else (h,)):\n                            if u+1+l>lng[p] and u+l<n: co[2,p,u+l]=co.get((2,p,u+l),0)-v\n            rows+=[(co,\"<=\",ls[h,s])]\n    return dict(variables=[dict(name=str(k),type=\"continuous\",lb=x,ub=y) for k,x,y in sp],objective=dict(sense=\"max\",coefficients={\"c\":1},constant=c68),constraints=[dict(name=f\"c{r}\",coefficients={str(k):v for k,v in c.items()},sense=s,rhs=d) for r,(c,s,d) in enumerate(rows)])\n",
+ "description": "A multisector, multiskill economy plans sector output, capacity investment, agricultural capital, training, trade, and borrowing over fixed-interval periods (base, active, post-terminal) to maximize first active consumption.\n\nBenchmark `tm60` flows are normalized and row-scaled to match base `gvp` and `exp` in `t68`, giving row rates (or overrides) projecting input-output, demand shares, and capital ratios `b0`. Output is capped by base output plus prior investments, covering intermediate use, investment, agricultural capital, geometric consumption growth, bounded tourism/exports, high-cost exports, margins, and upgrading inputs, plus terminal rows. Nonnegative net labor demand (minus unskilled labor freed by agricultural capital) is met by supply, downgrading, upgrading, and lagged training; net imports minus tourism match foreign inflows and investment minus savings under an `mps` bound.\n\nAvailable input files:\n- data/periods.csv (period, pfc, infc, fdp_up); data/origins.csv (origin, grp, rho_ovr, csm, es, glo, gup); data/accounts.csv (table, row, col, val).\n- data/employment.csv (sector, skill, emp68, prod_pct, ssr); data/workforce.csv (period, skill, supply, flags); data/training.csv (kind, s_out, lag, s_act, val); data/parameters.csv (parameter, value).\n",
+ "mathematical_model": "Sets\n- H = {0..n-1} (periods.csv): T = {1..m} (m = n-2), TB = {0..m}, TA = {1..n-1}; ID (origins.csv): I (D), IM (M), imp (X); S (workforce.csv), un (A)\n\nParameters\n- dt, cy, w6, mpc, dpc, cfdp, c68, i68, s68, r68, mps, g, acc, tlo, tup (parameters.csv); fn_h, fdu_h (periods.csv)\n- ro_i, μ_i, es_i, glo_i, gup_i (origins.csv); M_rc, y_u, e0_i, B_ij (accounts.csv); lab_js, σ_js, ssr_js (employment.csv); ls_hs, sst_hs (workforce.csv); dg_sp, ug_sp, chg_slp, inp_slp, lng_p (training.csv)\n- Derived a_ijh, b_ijh, k_jh, bk_ih, apc_ih, apz_ih, zmi_hu, lr_sjh, al_h, γ, gs_h, pci, bounds el_ih, eu_ih, zl_h, zu_h, Δe_i, Δz_i\n\nVariables (≥ 0 continuous unless noted)\n- x_jh (T), v_jh (TB) ∀j∈I; d_sh, u_sh, q_sh ∀s∈S, h∈TA; k_h (TB); c ≥ -c68/gs_{n-1}\n- m_h, a_h, s_h (s_0=s68), zl_h≤z_h≤zu_h, f_h≤fdu_h (T); el_ih≤e_ih≤eu_ih (IM×T)\n\nObjective\n- max c68 + c\n\nConstraints\n- Σ_I k_j0 v_j0 + k_0 = i68; Σ_T f_h ≤ cfdp; x_jh - dt Σ_{u<h} v_ju ≤ y_j ∀j∈I, h∈T\n- B_ih = Σ_I(a_ijh x_jh + b_ijh v_jh) + bk_ih k_h + apc_ih(c68 + gs_h c):\n  B_ih + apz_ih z_h + es_i Σ_{u≤h} zmi_hu m_u + e_ih(IM) + μ_i a_h + Σ_S ssr_is u_sh ≤ 0 ∀i∈I, h∈T\n  B_imp,h - a_h - z_h = Σ_I k_jh v_jh + k_h - s_h = fn_h + f_h - pci Σ_{u<h} f_u ∀h∈T\n- (1-Σ_ID μ_i)a_h = Σ_IM e_ih + Σ_{u≤h} m_u; (1-mps)(s_h-s_{h-1}) - mps γ^(h-1) c ≤ 0 ∀h∈T\n- apc_im γ^m c + Σ_I[(γ-1)b_ijm + dt a_ijm]v_jm ≤ -Δe_i - Δz_i ∀i∈I\n- R_un,h ≥ 0; R_sh - Σ_p(dg_sp d_ph + sst_hp ug_sp u_ph) - Σ_{u≤h,p,l} chg_slp q_p,u+l - Σ_{p,l} inp_slp q_p,h+l ≤ ls_hs ∀s∈S, h∈TA\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 399,
+    "num_constraints": 263,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 251.36597039834678,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 251.36597039834678,
+    "original": 251.3659703983463,
+    "abs_diff": 4.831690603168681e-13
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 403,
+    "model": 956,
+    "code": 2640,
+    "total": 3999
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/accounts.csv": "b2a82c31473dce5318b1f0a91edfc2b31d705d9965b66106393fca2ceb2798cf",
+   "data/employment.csv": "62e48bdb00871161751ad24cbf65ff50244aa1b97ba6785734389ef0e4326b18",
+   "data/origins.csv": "096096dcfae8aa54c7416ab639d49663524fac4215ec848885866ee67e884d10",
+   "data/parameters.csv": "d8ced72c7056fd9d849ef35dd880064908d8cf4c9e4cd79ade8cf1780cf131a0",
+   "data/periods.csv": "66b796858443ae3e0b0711e6f441cd409658396c36b49699f595b6c231e7c7c1",
+   "data/training.csv": "a4e0341e618aceff602db594ff3994507efb4a6399660e1fbf44839f8ca39329",
+   "data/workforce.csv": "68e39f61e9367f9dd1f1aeecb46700d615b6123203f2fb0c45668fd19dbf1819"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

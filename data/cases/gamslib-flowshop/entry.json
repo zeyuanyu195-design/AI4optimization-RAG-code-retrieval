@@ -1,0 +1,85 @@
+{
+ "case_id": "gamslib-flowshop",
+ "source_dataset": "gamslib",
+ "source_id": "flowshop (SEQ=376)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_flowshop.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Gueret, Prins & Sevaux, Applications of Optimization with Xpress-MP, 2002",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optcr=0; first solve 'sequence' as MIP (used here). The source afterwards re-solves 'sequence' as RMIP with GUSS over all 720 fixed permutations (scenario enumeration, same best value 35); that enumeration step is not part of this entry",
+  "objective": 35.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: pipe items to produce\nK: sequence positions (one per item)\nM: machines bending, soldering, assembly ordered by stage",
+  "parameters": "p_mi processing time of item i on machine m",
+  "variables": "r_ik binary item i assigned to position k\ns_mk, c_mk >= 0 start/completion time of position k on machine m\nC makespan",
+  "objective": "minimize makespan C = completion of the last position on the last machine",
+  "constraints": "assignment of items to positions (both directions)\nc_mk = s_mk + sum_i p_mi r_ik\ns_m,k+1 >= c_mk on the same machine\ns_m+1,k >= c_mk across consecutive machines\nC >= c_last,last"
+ },
+ "tags": [
+  "permutation flow shop",
+  "scheduling",
+  "makespan",
+  "position-based assignment",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "6-job 3-machine textbook flow shop (Xpress-MP applications book); positional assignment scheduling formulation, no MIPLIB-NL family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    I = [r[\"item\"] for r in read_csv(\"data/items.csv\")]\n    by_stage = {int(r[\"stage\"]): r[\"machine\"] for r in read_csv(\"data/machines.csv\")}\n    M = [by_stage[st] for st in sorted(by_stage)]\n    p = {(r[\"machine\"], r[\"item\"]): float(r[\"duration\"]) for r in read_csv(\"data/processing_times.csv\")}\n    K = list(range(1, len(I) + 1))\n    last_m, last_k = M[-1], K[-1]\n\n    variables = [{\"name\": f\"rank[{i},{k}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for k in K]\n    for m in M:\n        for k in K:\n            variables.append({\"name\": f\"start[{m},{k}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"comp[{m},{k}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    variables.append({\"name\": \"makespan\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n    constraints = []\n    for k in K:\n        constraints.append({\"name\": f\"oneInPosition[{k}]\", \"coefficients\": {f\"rank[{i},{k}]\": 1 for i in I}, \"sense\": \"=\", \"rhs\": 1})\n    for i in I:\n        constraints.append({\"name\": f\"oneRankPer[{i}]\", \"coefficients\": {f\"rank[{i},{k}]\": 1 for k in K}, \"sense\": \"=\", \"rhs\": 1})\n    for m in M:\n        for k in K[:-1]:\n            constraints.append({\"name\": f\"onmachrel[{m},{k + 1}]\", \"coefficients\": {f\"start[{m},{k + 1}]\": 1, f\"comp[{m},{k}]\": -1}, \"sense\": \">=\", \"rhs\": 0})\n    for j in range(len(M) - 1):\n        for k in K:\n            constraints.append({\"name\": f\"permachrel[{M[j + 1]},{k}]\", \"coefficients\": {f\"start[{M[j + 1]},{k}]\": 1, f\"comp[{M[j]},{k}]\": -1}, \"sense\": \">=\", \"rhs\": 0})\n    for m in M:\n        for k in K:\n            coef = {f\"comp[{m},{k}]\": 1, f\"start[{m},{k}]\": -1}\n            for i in I:\n                coef[f\"rank[{i},{k}]\"] = -p[(m, i)]\n            constraints.append({\"name\": f\"defcomp[{m},{k}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": 0})\n    constraints.append({\"name\": \"defobj\", \"coefficients\": {\"makespan\": 1, f\"comp[{last_m},{last_k}]\": -1}, \"sense\": \">=\", \"rhs\": 0})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": {\"makespan\": 1}, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A workshop produces metal pipes for the automotive industry on three machines that every item visits in the same fixed order (for example bending, then soldering, then assembly). A set of items must be produced; the processing time of every item on every machine is known. Once an operation is started it runs to completion, but an item may wait between machines. Each machine processes only one item at a time, and items may not overtake each other: all machines process the items in one common sequence (a permutation flow shop).\n\nDecide the sequence of the items, i.e. assign each item to exactly one position and each position to exactly one item, together with the start and completion time of the job in each position on each machine, such that:\n- the completion time of a position on a machine equals its start time plus the processing time of the item assigned to that position on that machine;\n- on each machine, the job in a position cannot start before the job in the previous position has been completed on that machine;\n- the job in a position cannot start on a machine before it has been completed on the preceding machine.\nTimes are non-negative and continuous.\n\nMinimize the makespan, i.e. the completion time of the job in the last position on the last machine.\n\nAvailable input files (paths relative to working directory):\n- data/items.csv — one row per item to be produced (the number of sequence positions equals the number of items). Columns: item.\n- data/machines.csv — one row per machine. Columns: machine, stage (1 = first machine visited).\n- data/processing_times.csv — one row per machine–item pair. Columns: machine, item, duration.\n",
+ "mathematical_model": "Sets\n- I: items (items.csv: item)\n- K = {1,…,|I|}: sequence positions\n- M: machines ordered by stage, M = (m_1,…,m_|M|) (machines.csv: machine, stage)\n\nParameters\n- p_mi: processing time of item i on machine m (processing_times.csv: duration)\n\nVariables\n- r_ik ∈ {0,1}: 1 if item i is in position k, ∀ i ∈ I, k ∈ K\n- s_mk ≥ 0, continuous: start time of position k on machine m\n- c_mk ≥ 0, continuous: completion time of position k on machine m\n- C free, continuous: makespan\n\nObjective\n- min C\n\nConstraints\n- One item per position: Σ_{i∈I} r_ik = 1, ∀ k ∈ K\n- One position per item: Σ_{k∈K} r_ik = 1, ∀ i ∈ I\n- Completion: c_mk = s_mk + Σ_{i∈I} p_mi·r_ik, ∀ m ∈ M, k ∈ K\n- Same machine, next position: s_{m,k+1} ≥ c_mk, ∀ m ∈ M, k = 1,…,|K|−1\n- Same position, next machine: s_{m_{j+1},k} ≥ c_{m_j,k}, ∀ j = 1,…,|M|−1, k ∈ K\n- Makespan: C ≥ c_{m_|M|, |K|}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 73,
+    "num_constraints": 58,
+    "num_integer": 36
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 34.99999999999998,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 34.99999999999998,
+    "original": 35.0,
+    "abs_diff": 2.1316282072803006e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 397,
+    "model": 386,
+    "code": 1011,
+    "total": 1794
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/items.csv": "ac349792eec5c4fbf138eed1088ef4816a35da5541f8c7028973394ca44f9ee7",
+   "data/machines.csv": "9e7bbf13d9a600f768c8698a8b2ec78182c920eac7eb6aa731f49230d45071ba",
+   "data/processing_times.csv": "03c1ec61dc01dd3efd3616729fe3d6452dd89dbaa4e43f5fa233817f23a086bd"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

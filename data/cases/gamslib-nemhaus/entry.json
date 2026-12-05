@@ -1,0 +1,91 @@
+{
+ "case_id": "gamslib-nemhaus",
+ "source_dataset": "gamslib",
+ "source_id": "nemhaus (SEQ=194)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_nemhaus.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Carlson & Nemhauser, Operations Research 14 (1966), 52-58",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model 'two' at loop iteration jj = 'fac-3' (3 facilities fac-1..fac-3, the largest facility count with positive optimal interaction cost; loop solves |J|=1,2,3,4 give MIP objectives 31, 9, 3, 0 alongside companion NLP model 'one'). Defining objective variable z is substituted directly into the objective.",
+  "objective": 3.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: ordered activities to schedule\nJ: available facilities\nP: unordered pairs (i, k) with i < k that have positive pairwise interaction cost",
+  "parameters": "a_{i,k}: symmetric pairwise interaction cost incurred when distinct activities i and k are assigned to the same facility (evaluated on i < k to count each pair once)",
+  "variables": "xb_{i,j} binary assignment of activity i to facility j\ny_{i,j,k} >= 0 continuous linearized product variable indicating co-location of activities i and k on facility j",
+  "objective": "minimize total pairwise interaction cost sum_{(i,k) in P} sum_{j in J} a_{i,k} y_{i,j,k}",
+  "constraints": "each activity assigned to exactly one facility\nMcCormick lower-bound linearization y_{i,j,k} >= xb_{i,j} + xb_{k,j} - 1 for every positive-cost pair and facility"
+ },
+ "tags": [
+  "facility assignment",
+  "quadratic assignment linearization",
+  "graph partitioning",
+  "scheduling",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign",
+   "graph"
+  ],
+  "verdict": "clear",
+  "note": "Carlson & Nemhauser (1966) 5-activity interaction-cost partitioning example; mechanism relates to graph partitioning/assignment but no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    act_rows = read_csv(\"data/activities.csv\")\n    fac_rows = read_csv(\"data/facilities.csv\")\n    cost_rows = read_csv(\"data/interaction_costs.csv\")\n\n    I = [r[\"activity\"] for r in act_rows]\n    J = [r[\"facility\"] for r in fac_rows]\n    pos = {a: idx for idx, a in enumerate(I)}\n    a = {}\n    for r in cost_rows:\n        i, k, val = r[\"activity_1\"], r[\"activity_2\"], float(r[\"cost\"])\n        if pos[i] < pos[k] and val > 0:\n            a[i, k] = val\n    P = list(a.keys())\n\n    xb = {(i, j): f\"xb[{i},{j}]\" for i in I for j in J}\n    y = {(i, j, k): f\"y[{i},{j},{k}]\" for i, k in P for j in J}\n\n    variables = [{\"name\": xb[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for j in J]\n    variables.extend([{\"name\": y[i, j, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i, k in P for j in J])\n\n    obj = {y[i, j, k]: a[i, k] for i, k in P for j in J}\n    constraints = []\n    for i in I:\n        constraints.append({\"name\": f\"bsch[{i}]\", \"coefficients\": {xb[i, j]: 1.0 for j in J}, \"sense\": \"=\", \"rhs\": 1.0})\n    for i, k in P:\n        for j in J:\n            constraints.append({\"name\": f\"ydef[{i},{j},{k}]\", \"coefficients\": {y[i, j, k]: 1.0, xb[i, j]: -1.0, xb[k, j]: -1.0}, \"sense\": \">=\", \"rhs\": -1.0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A set of activities must be assigned to available facilities so that every activity is scheduled on exactly one facility. Multiple activities may share the same facility, including leaving a facility unused, and facilities have no capacity limit.\n\nWhenever two distinct activities are assigned to the same facility, a pairwise interaction cost is incurred once for that unordered pair of activities (the input cost table lists symmetric entries for ordered pairs, so each unordered pair of co-located activities is counted once using its upper-triangular entry where the first activity precedes the second in the activity ordering). Pairs not listed in the interaction cost table have zero interaction cost.\n\nDecide which facility each activity is assigned to in order to minimize the total pairwise interaction cost across all facilities.\n\nAvailable input files (paths relative to working directory):\n- data/activities.csv — ordered list of activities. Columns: activity.\n- data/facilities.csv — available facilities. Columns: facility.\n- data/interaction_costs.csv — symmetric pairwise interaction costs for scheduling two activities on the same facility. Columns: activity_1, activity_2, cost.\n",
+ "mathematical_model": "Sets\n- I: ordered activities (data/activities.csv: activity), with position pos(i) ∈ {0, …, |I|−1}\n- J: available facilities (data/facilities.csv: facility)\n- P = {(i, k) ∈ I × I : pos(i) < pos(k) and a_{i,k} > 0}: unordered conflicting activity pairs\n\nParameters\n- a_{i,k}: interaction cost when activities i and k are scheduled on the same facility, 0 if absent (data/interaction_costs.csv: cost, evaluated on pos(i) < pos(k) to count each unordered pair once)\n\nVariables\n- xb_{i,j} ∈ {0, 1}, binary: 1 if activity i is scheduled on facility j, ∀ i ∈ I, j ∈ J\n- y_{i,j,k} ≥ 0, continuous: co-location indicator for pair (i, k) on facility j, ∀ (i, k) ∈ P, j ∈ J\n\nObjective\n- min Σ_{(i,k)∈P} Σ_{j∈J} a_{i,k} · y_{i,j,k}\n\nConstraints\n- Activity assignment: Σ_{j∈J} xb_{i,j} = 1, ∀ i ∈ I\n- Co-location linearization: y_{i,j,k} − xb_{i,j} − xb_{k,j} ≥ −1, ∀ (i, k) ∈ P, j ∈ J\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 42,
+    "num_constraints": 32,
+    "num_integer": 15
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3.0,
+    "original": 3.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 264,
+    "model": 383,
+    "code": 636,
+    "total": 1283
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/activities.csv": "08d9c52477946d81e3cd6c43af9a6495d3feb494ca480487f911ec0ef9531b17",
+   "data/facilities.csv": "1ddf05038bb1d7cfb3884f6996439ab18789f3313bd31a7b608bf72cb3cf00f8",
+   "data/interaction_costs.csv": "17e47dd85298c7d44c1ff8ff031500c4d8492c2cee9ecb193b5ad6157e57f3f6"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

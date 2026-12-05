@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-cordeau2014",
+ "source_dataset": "FrontierOR",
+ "source_id": "cordeau2014",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/cordeau2014",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 15.295322596030568,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "C = {1..n}: customers, with start depot 0 and return depot r = n + 1 (V_arr = C U {r})\nA: directed tour arcs from 0 to C, between distinct customers in C, and from C to r\nP = {0..H-1}: consecutive time periods [T_h, T_{h+1}] partitioning the horizon",
+  "parameters": "L_{ij}: Euclidean travel distance on directed arc (i, j) in A\nv_{ijh}: piecewise-constant travel speed on arc (i, j) in A during period h in P\nU_h: duration T_{h+1} - T_h of period h < H - 1 and safe horizon tail bound for period H - 1",
+  "variables": "x_{ij} in {0,1}: binary indicator that the tour traverses directed arc (i, j) in A\ntau_{ijh} >= 0: continuous duration spent traversing arc (i, j) in A during period h in P\nS_{ijh} >= 0: continuous cumulative time elapsed in period h in P upon departing customer i in C on arc (i, j) in A\nq_{ih} in {0,1}: binary indicator that arrival time at node i in V_arr reaches or exceeds boundary T_{h+1} for h in {0..H-2}",
+  "objective": "minimize sum_{(i,j) in A} sum_{h in P} tau_{ijh}: total time-dependent tour duration from depot departure to return",
+  "constraints": "sum_{j in delta^+(i)} x_{ij} = 1 for all i in {0} U C, sum_{i in delta^-(j)} x_{ij} = 1 for all j in V_arr, and x_{ij} + x_{ji} <= 1 for all i < j in C: Hamiltonian tour degree and two-subtour constraints\nsum_{h in P} v_{ijh} * tau_{ijh} = L_{ij} * x_{ij} for all (i, j) in A: exact piecewise-constant speed distance completion across period boundaries\nsum_{j in delta^+(k)} S_{kjh} = sum_{i in delta^-(k)} tau_{ikh} + sum_{i in delta^-(k) \\ {0}} S_{ikh} for all k in C, h in P: Big-M-free disaggregated period-time flow conservation\ntau_{ijh} <= U_h * x_{ij} and S_{ijh} <= U_h * x_{ij}: arc-period flow activation bounds\nU_h * q_{ih} <= s_{ih} <= U_h * q_{i,h-1} (with s_{r,0} <= U_0 and q_{ih} <= q_{i,h-1}) for all i in V_arr: ordered period-filling regime enforcing FIFO time-slice overlap"
+ },
+ "tags": [
+  "time-dependent traveling salesman",
+  "step-speed FIFO travel time",
+  "time-period disaggregation",
+  "routing",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Cordeau, Ghiani & Guerriero 2014, Transportation Science)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    par = d[\"parameters\"]\n    n_tot, H = int(par[\"total_vertices\"]), int(par[\"H\"])\n    pb = [float(x) for x in par[\"period_boundaries\"]]\n    dep = int(d[\"depot\"][\"index\"])\n    L_raw, v_raw = d[\"arcs\"][\"distances\"], d[\"arcs\"][\"speeds_v_ijh\"]\n\n    C = [v for v in range(n_tot) if v != dep]\n    ret = n_tot\n    orig = {0: dep, ret: dep, **{c: c for c in C}}\n    A = [(0, j) for j in C] + [(i, j) for i in C for j in C if i != j] + [(i, ret) for i in C]\n    P = list(range(H))\n    Varr = C + [ret]\n\n    L = {(i, j): float(L_raw[orig[i]][orig[j]]) for i, j in A}\n    vel = {(i, j, h): float(v_raw[orig[i]][orig[j]][h]) for i, j in A for h in P}\n    min_v = min(v for v in vel.values() if v > 1e-12)\n    t_max = max(pb[H], sum(max(L[i, j] for a, j in A if a == i) for i in [0] + C) / min_v)\n    U = [pb[h + 1] - pb[h] if h < H - 1 else max(pb[H] - pb[H - 1], t_max - pb[H - 1]) for h in P]\n\n    out_n = {i: [] for i in [0] + C}\n    in_n = {j: [] for j in Varr}\n    for i, j in A:\n        out_n[i].append(j)\n        in_n[j].append(i)\n\n    x = {(i, j): f\"x_{i}_{j}\" for i, j in A}\n    tau = {(i, j, h): f\"tau_{i}_{j}_{h}\" for i, j in A for h in P}\n    S = {(i, j, h): f\"S_{i}_{j}_{h}\" for i in C for j in out_n[i] for h in P}\n    q = {(i, h): f\"q_{i}_{h}\" for i in Varr for h in range(H - 1)}\n\n    vars_list = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*x.values(), *q.values())]\n    vars_list += [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in (*tau.values(), *S.values())]\n\n    rows = []\n    for i in [0] + C:\n        rows.append(({x[i, j]: 1 for j in out_n[i]}, \"=\", 1))\n    for j in Varr:\n        rows.append(({x[i, j]: 1 for i in in_n[j]}, \"=\", 1))\n    for idx, i in enumerate(C):\n        for j in C[idx + 1:]:\n            rows.append(({x[i, j]: 1, x[j, i]: 1}, \"<=\", 1))\n\n    for i, j in A:\n        rows.append(({**{tau[i, j, h]: vel[i, j, h] for h in P}, x[i, j]: -L[i, j]}, \"=\", 0))\n        for h in P:\n            rows.append(({tau[i, j, h]: 1, x[i, j]: -U[h]}, \"<=\", 0))\n            if i != 0:\n                rows.append(({S[i, j, h]: 1, x[i, j]: -U[h]}, \"<=\", 0))\n\n    for k in C:\n        for h in P:\n            co = {**{S[k, j, h]: 1 for j in out_n[k]}, **{tau[i, k, h]: -1 for i in in_n[k]}}\n            for i in in_n[k]:\n                if i != 0:\n                    co[S[i, k, h]] = -1\n            rows.append((co, \"=\", 0))\n\n    rows.append(({tau[i, j, 0]: 1 for i, j in A}, \"<=\", U[0]))\n    for i in Varr:\n        for h in P:\n            sh = {S[i, j, h]: 1 for j in out_n[i]} if i != ret else {tau[a, b, h]: 1 for a, b in A}\n            if h < H - 1:\n                rows.append(({**sh, q[i, h]: -U[h]}, \">=\", 0))\n            if h >= 1:\n                rows.append(({**sh, q[i, h - 1]: -U[h]}, \"<=\", 0))\n            if 1 <= h < H - 1:\n                rows.append(({q[i, h]: 1, q[i, h - 1]: -1}, \"<=\", 0))\n\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {nm: 1 for nm in tau.values()}, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{m}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for m, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A single vehicle departs from a `depot` (`index = 0`) at time `0`, visits each of `n_customers` customers (`1..n`) on a complete directed graph exactly once without waiting, and returns to the depot. The planning horizon `[0, time_horizon_T]` is partitioned into `H` consecutive time periods `[T_h, T_{h+1}]` (`h = 0, ..., H - 1`) defined by `period_boundaries`, with `T_0 = 0` and `T_H = time_horizon_T` (if travel extends past `T_H`, period `H - 1` speeds continue to apply).\n\nEvery ordered pair of distinct locations `(i, j)` has a nonnegative Euclidean travel distance `distances[i][j]` (`L_{ij}`), free-flow speed `max_speeds_u_ij[i][j]`, and piecewise-constant period speeds `speeds_v_ijh[i][j][h]` (`v_{ijh} > 0`) during period `h`. Because speed changes at period boundaries, traversing arc `(i, j)` over time interval `[t_i, t_j]` covers distance `v_{ijh} * tau_{ijh}` during each period `h`, where `tau_{ijh} = |[t_i, t_j] cap [T_h, T_{h+1}]|` is the duration spent traversing `(i, j)` within period `h`, until total distance `sum_{h=0}^{H-1} v_{ijh} * tau_{ijh} = L_{ij}` is completed (satisfying the FIFO property).\n\nDetermine a single Hamiltonian tour starting and ending at the depot that minimizes total tour duration.\n\nAvailable input files:\n- data/instance.json: `parameters` (`n_customers`, `total_vertices`, `H`, `b_h`, `time_horizon_T`, `period_boundaries`), `depot` (`index`, `x`, `y`), `vertices` (`count`, `coordinates`, `zones`), and `arcs` (`distances`, `max_speeds_u_ij`, `speeds_v_ijh`, `delta_ijh`).\n",
+ "mathematical_model": "Sets\n- C = {1..n}: customers (instance.json: parameters.n_customers), with start depot 0 and return depot copy r = n + 1 (depot.index = 0); V^+ = {0} U C U {r}, V_arr = C U {r}\n- A = ({0} x C) U {(i, j) in C x C : i != j} U (C x {r}): directed tour arcs; delta^+(i) = {j : (i, j) in A}, delta^-(j) = {i : (i, j) in A}\n- P = {0..H-1}: consecutive time periods h with boundaries 0 = T_0 < T_1 < ... < T_H (parameters.H, period_boundaries)\n\nParameters (from data/instance.json)\n- L_{ij}: travel distance on arc (i, j) in A, using depot 0's column for j = r (arcs.distances)\n- v_{ijh}: travel speed on arc (i, j) in A during period h in P, using depot 0's column for j = r (arcs.speeds_v_ijh)\n- U_h: period duration T_{h+1} - T_h for h < H - 1, and safe horizon tail bound max(T_H - T_{H-1}, T_{max} - T_{H-1}) for h = H - 1\n\nVariables\n- x_{ij} in {0,1}: 1 if directed arc (i, j) in A is traversed in the tour\n- tau_{ijh} >= 0 (continuous): travel duration spent on arc (i, j) in A during period h in P\n- S_{ijh} >= 0 (continuous): cumulative time elapsed in period h in P upon departing customer i in C along arc (i, j) in A\n- q_{ih} in {0,1}: 1 if arrival time at node i in V_arr reaches or exceeds boundary T_{h+1}, for h in {0..H-2}\n\nObjective\n- Minimize total tour duration from depot departure to return:\n  min sum_{(i,j) in A} sum_{h in P} tau_{ijh}\n\nConstraints\n- Tour degree equations: sum_{j in delta^+(i)} x_{ij} = 1 for all i in {0} U C, and sum_{i in delta^-(j)} x_{ij} = 1 for all j in V_arr\n- Two-customer subtour elimination: x_{ij} + x_{ji} <= 1, for all i, j in C with i < j\n- Step-speed arc distance completion: sum_{h in P} v_{ijh} * tau_{ijh} - L_{ij} * x_{ij} = 0, for all (i, j) in A\n- Disaggregated period-time conservation at customers: sum_{j in delta^+(k)} S_{kjh} - sum_{i in delta^-(k)} tau_{ikh} - sum_{i in delta^-(k) \\ {0}} S_{ikh} = 0, for all k in C, h in P\n- Arc-period variable bounds: tau_{ijh} <= U_h * x_{ij} for all (i, j) in A, h in P; and S_{ijh} <= U_h * x_{ij} for all i in C, j in delta^+(i), h in P\n- Period-slice regime at arrival nodes (with s_{ih} = sum_{j in delta^+(i)} S_{ijh} for i in C, and s_{rh} = sum_{(a,b) in A} tau_{abh}):\n  s_{i,0} <= U_0 for i = r; s_{ih} >= U_h * q_{ih} for all i in V_arr, h in {0..H-2}; s_{ih} <= U_h * q_{i,h-1} for all i in V_arr, h in {1..H-1}; and q_{ih} <= q_{i,h-1} for all i in V_arr, h in {1..H-2}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1667,
+    "num_constraints": 1898,
+    "num_integer": 272
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 15.295322596030562,
+    "elapsed_seconds": 6.6,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 15.295322596030562,
+    "original": 15.295322596030568,
+    "abs_diff": 5.329070518200751e-15
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 603,
+    "model": 1079,
+    "code": 1509,
+    "total": 3191
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "63b08f008e259aaf5648ed356552ac76af33c75fc67d053ef1c400e6b1fffa98"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

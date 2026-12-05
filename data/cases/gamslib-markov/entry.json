@@ -1,0 +1,90 @@
+{
+ "case_id": "gamslib-markov",
+ "source_dataset": "gamslib",
+ "source_id": "markov (SEQ=82)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_markov.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Teisberg, A Dynamic Programming Model of the U.S. Strategic Petroleum Reserve, Bell Journal of Economics, 1981",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); single solve of model 'strategic' (LP). Defining variable pvcost is substituted directly into the objective.",
+  "objective": 2401.5772541458714,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "S: eight ordered reserve stockpile levels (0 to 21 million barrels in steps of 3)\nI: two world oil market states (normal, disrupted)",
+  "parameters": "discount factor b, initial state weight beta, US demand share g, constant-elasticity world oil demand curve parameters (d, k, e), base world supply q, disruption shock dis_i, reference normal price pn, unit storage cost h, reserve step size, Markov market transition matrix pr_ij, and derived market-clearing oil prices p_{s,s'',i} and single-period social/stockpiling costs c_{s,s'',i}",
+  "variables": "z_{s,i,s''} >= 0 continuous: discounted joint state-action frequency for choosing next reserve level s'' from state (s,i)",
+  "objective": "minimize present value of expected consumer-surplus loss, net oil acquisition expenditure, and reserve holding cost sum_{s,i,s''} c_{s,s'',i} z_{s,i,s''}",
+  "constraints": "discounted Markov state-visitation conservation for each (reserve level, market state) pair\nequilibrium restriction forbidding stockpile increases during disrupted market states"
+ },
+ "tags": [
+  "Markov decision process",
+  "stochastic dynamic programming",
+  "energy economics",
+  "strategic petroleum reserve",
+  "inventory policy",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Teisberg (1981) discounted Markov decision LP for US Strategic Petroleum Reserve policy; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    S = [r[\"state\"] for r in read_csv(\"data/reserve_states.csv\")]\n    ms = read_csv(\"data/market_states.csv\")\n    I = [r[\"market_state\"] for r in ms]\n    dis = {r[\"market_state\"]: float(r[\"supply_disruption\"]) for r in ms}\n    disrupted = [r[\"market_state\"] for r in ms if r[\"is_disrupted\"] == \"1\"]\n    pr = {(r[\"from_state\"], r[\"to_state\"]): float(r[\"probability\"]) for r in read_csv(\"data/transitions.csv\")}\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    b = par[\"discount_factor\"]\n    beta = par[\"initial_state_weight\"]\n    g = par[\"us_demand_share\"]\n    e = par[\"demand_elasticity\"]\n    q = par[\"world_supply\"]\n    d = par[\"demand_intercept\"]\n    k = par[\"demand_scale\"]\n    pn = par[\"normal_price\"]\n    h = par[\"storage_cost\"]\n    step = par[\"reserve_step\"]\n\n    ord_s = {s: idx + 1 for idx, s in enumerate(S)}\n    lev = {s: step * idx for idx, s in enumerate(S)}\n\n    variables = []\n    obj = {}\n    z = {}\n    for s in S:\n        for i in I:\n            for spp in S:\n                zn = f\"z[{s},{i},{spp}]\"\n                z[(s, i, spp)] = zn\n                variables.append({\"name\": zn, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n                delta = lev[spp] - lev[s]\n                p = (k / (q - dis[i] - d - delta)) ** (1.0 / e)\n                c = g * (d * (p - pn) + k * (p ** (1.0 - e) - pn ** (1.0 - e)) / (1.0 - e)) + p * delta + h * lev[spp]\n                obj[zn] = c\n\n    constraints = []\n    for sp in S:\n        for j in I:\n            coef = {}\n            for spp in S:\n                coef[z[(sp, j, spp)]] = coef.get(z[(sp, j, spp)], 0.0) + 1.0\n            for s in S:\n                for i in I:\n                    coef[z[(s, i, sp)]] = coef.get(z[(s, i, sp)], 0.0) - b * pr[(i, j)]\n            constraints.append({\"name\": f\"constr[{sp},{j}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": beta})\n\n    for i in disrupted:\n        for s in S:\n            for spp in S:\n                diff = ord_s[spp] - ord_s[s]\n                if diff != 0:\n                    constraints.append({\"name\": f\"equil[{i},{s},{spp}]\", \"coefficients\": {z[(s, i, spp)]: float(diff)}, \"sense\": \"<=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A government agency designs an optimal infinite-horizon stockpiling and drawdown policy for a strategic petroleum reserve via a discounted Markov decision linear program. Each system state is a pair consisting of an ordered discrete reserve level and a world oil market state (such as normal or disrupted). Starting from index zero for the first reserve state, the physical volume of a reserve state equals its zero-based ordinal position multiplied by the reserve step size. The world oil market transitions between market states from one period to the next according to known Markov transition probabilities, independently of the chosen stockpile action.\n\nIn any state (current reserve s, market state i), choosing next-period reserve state s'' changes the reserve by lev(s'') − lev(s). World oil supply is fixed at world_supply minus market state i's supply_disruption, and world oil demand as a function of price p follows d + k · p^(−e), where d is demand_intercept, k is demand_scale, and e is demand_elasticity. Clearing supply net of reserve additions against world demand yields the market-clearing oil price\np(s, s'', i) = (k / (world_supply − supply_disruption_i − d − (lev(s'') − lev(s))))^(1 / e).\n\nThe single-period economic cost c(s, s'', i) of transitioning from reserve s to s'' in market state i is the sum of three terms:\n- domestic consumer-surplus loss relative to the reference normal_price pn, equal to us_demand_share · [ d · (p(s, s'', i) − pn) + k · (p(s, s'', i)^(1 − e) − pn^(1 − e)) / (1 − e) ];\n- net stockpile purchase expenditure (or drawdown revenue if negative), equal to p(s, s'', i) · (lev(s'') − lev(s));\n- annual storage holding cost on the ending reserve, equal to storage_cost · lev(s'').\n\nFor each state (s, i) and target reserve s'', choose a nonnegative discounted state-action frequency weight z(s, i, s'') such that:\n- for every next-period state (s', j), total outflow Σ_{s''} z(s', j, s'') minus discount_factor times expected inflow Σ_{s,i} pr(i, j) · z(s, i, s') equals initial_state_weight;\n- in any market state flagged with is_disrupted = 1, the reserve is never allowed to grow: (ord(s'') − ord(s)) · z(s, i, s'') ≤ 0 for all reserve pairs (s, s'').\n\nMinimize the total present value of expected cost Σ_{s,i,s''} c(s, s'', i) · z(s, i, s'').\n\nAvailable input files (paths relative to working directory):\n- data/reserve_states.csv — discrete reserve states in ascending order of volume. Columns: state.\n- data/market_states.csv — world oil market states. Columns: market_state, supply_disruption, is_disrupted (1 if disrupted, 0 otherwise).\n- data/transitions.csv — Markov transition probabilities between market states. Columns: from_state, to_state, probability.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains discount_factor, initial_state_weight, us_demand_share, demand_elasticity, world_supply, demand_intercept, demand_scale, normal_price, storage_cost, reserve_step.\n",
+ "mathematical_model": "Sets\n- S: ordered discrete reserve states, ord(s) ∈ {1,…,|S|} (data/reserve_states.csv: state)\n- I: world oil market states (data/market_states.csv: market_state), subset I_dis = {i ∈ I : is_disrupted = 1}\n\nParameters\n- b, β, g, e, q, d, k, pn, h, Δ_s (data/parameters.csv: discount_factor, initial_state_weight, us_demand_share, demand_elasticity, world_supply, demand_intercept, demand_scale, normal_price, storage_cost, reserve_step)\n- dis_i: supply disruption in market state i (market_states.csv: supply_disruption)\n- pr_{ij}: transition probability from market state i to j (transitions.csv: probability)\n- lev_s = Δ_s · (ord(s) − 1): stockpile volume of reserve state s\n- p_{s,s'',i} = (k / (q − dis_i − d − (lev_{s''} − lev_s)))^{1/e}: market-clearing oil price\n- c_{s,s'',i} = g · [ d · (p_{s,s'',i} − pn) + k · (p_{s,s'',i}^{1−e} − pn^{1−e}) / (1 − e) ] + p_{s,s'',i} · (lev_{s''} − lev_s) + h · lev_{s''}: single-period expected cost\n\nVariables\n- z_{s,i,s''} ≥ 0, continuous: discounted state-action weight for choosing next reserve s'' in state (s,i), ∀ s ∈ S, i ∈ I, s'' ∈ S\n\nObjective\n- min Σ_{s∈S} Σ_{i∈I} Σ_{s''∈S} c_{s,s'',i} · z_{s,i,s''}\n\nConstraints\n- Discounted Markov balance: Σ_{s''∈S} z_{s',j,s''} − b · Σ_{s∈S} Σ_{i∈I} pr_{ij} · z_{s,i,s'} = β, ∀ s' ∈ S, j ∈ I\n- No stockpiling during disruption: (ord(s'') − ord(s)) · z_{s,i,s''} ≤ 0, ∀ i ∈ I_dis, s ∈ S, s'' ∈ S with s'' ≠ s\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 128,
+    "num_constraints": 72,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 2401.5772541458573,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 2401.5772541458573,
+    "original": 2401.5772541458714,
+    "abs_diff": 1.4097167877480388e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 881,
+    "model": 649,
+    "code": 931,
+    "total": 2461
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/market_states.csv": "cba908d47260a53e99093f019c23e3c07da1e30d2bdae1a8362ee24bbe9ab44d",
+   "data/parameters.csv": "8f420be01c0bd32a844b195b7328d34e6d05e8880459525a32d040162be137a0",
+   "data/reserve_states.csv": "23e43d633b7ddb7ce0923c749657f2463a536456173160a4097a6631d56877df",
+   "data/transitions.csv": "6db28adf1de4a967403c2e42285e9b4da32530bee5cb61d2b276370d95aaf68e"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

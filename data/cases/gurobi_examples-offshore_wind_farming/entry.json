@@ -1,0 +1,90 @@
+{
+ "case_id": "gurobi_examples-offshore_wind_farming",
+ "source_dataset": "gurobi_examples",
+ "source_id": "offshore_wind_farming/offshore_wind_farming.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/offshore_wind_farming",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (notebook code run unchanged; see original/run_summary.json, original/gurobi_log.txt)",
+  "objective": 17.0,
+  "sense": "min",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V: wind-farm network locations (turbines, transfer station, coastal power stations)\nE: candidate directed underwater cables between locations",
+  "parameters": "s_v: net MW supplied at each location (positive for turbines, zero at transfer station, negative at coastal stations)\nu_ij: cable capacity in MW\nc_ij: cost per MW carried on a cable\nf_ij: fixed cost of laying a cable",
+  "variables": "y_ij binary: lay cable (i,j) or not\nx_ij >= 0 continuous: MW of power transmitted along cable (i,j)",
+  "objective": "minimize total cable cost = per-MW flow cost of transmitted power plus fixed laying cost of installed cables",
+  "constraints": "power balance at every location (outflow minus inflow equals net supply)\npower may use a cable only if it is laid and up to its MW capacity (x_ij <= u_ij y_ij)"
+ },
+ "tags": [
+  "fixed-charge network flow",
+  "network design",
+  "energy",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "g200x740",
+   "h50x2450",
+   "h80x6320d",
+   "k16x240b",
+   "p200x1188c",
+   "r50x360"
+  ],
+  "verdict": "clear",
+  "note": "tiny fixed-charge network flow teaching example; shares the mechanism with the fixed-charge flow families but is not their origin"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    locs = read_csv(\"data/locations.csv\")\n    cables = read_csv(\"data/cables.csv\")\n    V = [r[\"location\"] for r in locs]\n    supply = {r[\"location\"]: float(r[\"supply_mw\"]) for r in locs}\n    E = [(r[\"from_location\"], r[\"to_location\"]) for r in cables]\n    cap = {(r[\"from_location\"], r[\"to_location\"]): float(r[\"capacity_mw\"]) for r in cables}\n    fcost = {(r[\"from_location\"], r[\"to_location\"]): float(r[\"flow_cost_per_mw\"]) for r in cables}\n    icost = {(r[\"from_location\"], r[\"to_location\"]): float(r[\"fixed_install_cost\"]) for r in cables}\n    x = {e: f\"flow[{e[0]},{e[1]}]\" for e in E}\n    y = {e: f\"install[{e[0]},{e[1]}]\" for e in E}\n\n    variables = [{\"name\": y[e], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for e in E]\n    variables += [{\"name\": x[e], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for e in E]\n    obj = {x[e]: fcost[e] for e in E}\n    for e in E:\n        obj[y[e]] = icost[e]\n    constraints = []\n    for v in V:\n        coef = {}\n        for e in E:\n            if e[0] == v:\n                coef[x[e]] = coef.get(x[e], 0) + 1\n            if e[1] == v:\n                coef[x[e]] = coef.get(x[e], 0) - 1\n        constraints.append({\"name\": f\"flow_conservation[{v}]\", \"coefficients\": coef, \"sense\": \"=\", \"rhs\": supply[v]})\n    for e in E:\n        constraints.append({\"name\": f\"install2flow[{e[0]},{e[1]}]\", \"coefficients\": {x[e]: 1, y[e]: -cap[e]}, \"sense\": \"<=\", \"rhs\": 0})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "An offshore wind farm is being built off the coast. Its network consists of wind turbines, which generate power, transfer stations, which collect power from several turbines and pass it on, and power stations on the coast, which absorb all the electricity and feed it into the grid. Each location has a net power supply in megawatts: positive at turbines, zero at transfer stations and negative (a demand) at the coastal power stations.\n\nPower can only move along candidate underwater cables. Each candidate cable connects one location to another, carries power only in its listed direction, and has a maximum capacity in megawatts. Laying a cable incurs a one-off fixed installation cost, and every megawatt transported along an installed cable incurs a per-megawatt flow cost (thicker cables are needed for larger currents). Power can only flow through cables that are installed, and the flow on a cable may be fractional.\n\nDecide which cables to lay and how much power to send through each so that, at every location, the power leaving minus the power entering equals that location's net supply, no cable carries more than its capacity, and the total of installation costs plus flow costs is as small as possible.\n\nAvailable input files (paths relative to working directory):\n- data/locations.csv — one row per network location. Columns: location, supply_mw (net power supplied; negative values are power absorbed by coastal stations).\n- data/cables.csv — one row per candidate directed cable. Columns: from_location, to_location, capacity_mw, flow_cost_per_mw, fixed_install_cost.\n",
+ "mathematical_model": "Sets\n- V: network locations — turbines, transfer stations, coastal power stations (data/locations.csv: location)\n- E ⊆ V × V: candidate directed cables (i, j) (data/cables.csv: from_location, to_location)\n\nParameters\n- s_v: net power supply at location v in MW; > 0 turbine, 0 transfer station, < 0 power station (locations.csv: supply_mw)\n- u_ij: capacity of cable (i, j) in MW (cables.csv: capacity_mw)\n- c_ij: cost per MW flowing on cable (i, j) (cables.csv: flow_cost_per_mw)\n- f_ij: fixed cost of installing cable (i, j) (cables.csv: fixed_install_cost)\n\nVariables\n- y_ij ∈ {0, 1}: 1 if cable (i, j) is installed, ∀ (i, j) ∈ E\n- x_ij ≥ 0, continuous: power (MW) sent along cable (i, j), ∀ (i, j) ∈ E\n\nObjective\n- min Σ_{(i,j)∈E} c_ij · x_ij + Σ_{(i,j)∈E} f_ij · y_ij\n\nConstraints\n- Flow conservation: Σ_{j:(v,j)∈E} x_vj − Σ_{i:(i,v)∈E} x_iv = s_v, ∀ v ∈ V\n- Capacity / install link: x_ij ≤ u_ij · y_ij, ∀ (i, j) ∈ E\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 12,
+    "num_constraints": 12,
+    "num_integer": 6
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 17.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 17.0,
+    "original": 17.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 385,
+    "model": 398,
+    "code": 695,
+    "total": 1478
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/cables.csv": "404280f1ea734341a215038af55034542737e017930a77bf115aebc822072dc0",
+   "data/locations.csv": "34fde88f801572b70077da44ed3c3783fdc0cb64d4b40dce9254a909c4f88352"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

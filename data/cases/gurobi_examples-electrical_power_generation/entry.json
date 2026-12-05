@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-electrical_power_generation",
+ "source_dataset": "gurobi_examples",
+ "source_id": "electrical_power_generation/electrical_power_2.ipynb (Part II: thermal + pumped-storage hydro)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/electrical_power_generation",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming (Tariff Rates)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook electrical_power_2.ipynb run as-is plus MIPGap=0 (default 1e-4 run stopped at the same incumbent 1000630 with gap 0.0087%); cross-checked by highspy on the written MPS (1000630.0)",
+  "objective": 1000630.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "K: thermal generator types\nT: five daily load periods of unequal length (cyclic for the reservoir)\nU: two pumped-storage hydro units",
+  "parameters": "per thermal type: units available, min/max MW per unit, hourly running cost, cost per MW-hour above minimum, start-up cost\nper period: hours and MW demand\nper hydro unit: fixed MW output, hourly cost, reservoir drop per hour, start-up cost\nunits running initially, 15% reserve factor, MWh of pumping per meter of reservoir",
+  "variables": "n_kt integer units running, s_kt integer units started, p_kt continuous MW output per type and period\nh_ut / hs_ut binary hydro run / start\npump_t continuous pumping load\nlevel_t continuous reservoir height",
+  "objective": "minimize daily cost: hourly running cost x hours x units + above-minimum MW cost x hours + start-up fees, plus hydro hourly running cost and hydro start-up fees",
+  "constraints": "units running <= units available\noutput between per-unit min and max times units running\nthermal + hydro output covers demand plus pumping\nthermal max capacity on covers 115% of demand minus total hydro capacity\ncyclic reservoir balance with pumping gain and hydro drawdown\nstart-ups cover increases in running units (thermal from initial count, hydro from off)"
+ },
+ "tags": [
+  "unit commitment",
+  "power generation",
+  "pumped storage",
+  "integer variables",
+  "multi-period",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "uccase8",
+   "uccase9",
+   "uccase10",
+   "uccase12"
+  ],
+  "verdict": "clear",
+  "note": "textbook (Williams) multi-type thermal unit commitment with pumped hydro; tiny instance, mechanism similar to uccase* but not their origin"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    thermal = read_csv(\"data/thermal_types.csv\")\n    periods = read_csv(\"data/periods.csv\")\n    hydro_rows = read_csv(\"data/hydro_units.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    K = [r[\"type\"] for r in thermal]\n    T = [r[\"period\"] for r in periods]\n    U = [r[\"unit\"] for r in hydro_rows]\n    avail = {r[\"type\"]: float(r[\"available_units\"]) for r in thermal}\n    pmin = {r[\"type\"]: float(r[\"min_output_mw\"]) for r in thermal}\n    pmax = {r[\"type\"]: float(r[\"max_output_mw\"]) for r in thermal}\n    base = {r[\"type\"]: float(r[\"base_cost_per_hour\"]) for r in thermal}\n    mwc = {r[\"type\"]: float(r[\"cost_per_mw_hour_above_min\"]) for r in thermal}\n    sc = {r[\"type\"]: float(r[\"startup_cost\"]) for r in thermal}\n    hours = {r[\"period\"]: float(r[\"hours\"]) for r in periods}\n    dem = {r[\"period\"]: float(r[\"demand_mw\"]) for r in periods}\n    hout = {r[\"unit\"]: float(r[\"output_mw\"]) for r in hydro_rows}\n    hcost = {r[\"unit\"]: float(r[\"cost_per_hour\"]) for r in hydro_rows}\n    hred = {r[\"unit\"]: float(r[\"height_reduction_m_per_hour\"]) for r in hydro_rows}\n    hsc = {r[\"unit\"]: float(r[\"startup_cost\"]) for r in hydro_rows}\n    n0 = params[\"units_on_before_first_period\"]\n    reserve = params[\"reserve_factor\"]\n    mwh_per_m = params[\"pumping_mwh_per_meter\"]\n    prev = {T[p]: T[p - 1] for p in range(len(T))}  # cyclic predecessor (T[-1] for the first period)\n\n    variables = []\n    obj = {}\n    for k in K:\n        for t in T:\n            variables.append({\"name\": f\"n[{k},{t}]\", \"type\": \"integer\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"s[{k},{t}]\", \"type\": \"integer\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"p[{k},{t}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[f\"n[{k},{t}]\"] = hours[t] * (base[k] - mwc[k] * pmin[k])\n            obj[f\"s[{k},{t}]\"] = sc[k]\n            obj[f\"p[{k},{t}]\"] = hours[t] * mwc[k]\n    for u in U:\n        for t in T:\n            variables.append({\"name\": f\"h[{u},{t}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            variables.append({\"name\": f\"hs[{u},{t}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            obj[f\"h[{u},{t}]\"] = hours[t] * hcost[u]\n            obj[f\"hs[{u},{t}]\"] = hsc[u]\n    for t in T:\n        variables.append({\"name\": f\"pump[{t}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n        variables.append({\"name\": f\"level[{t}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    cons = []\n    for k in K:\n        for t in T:\n            cons.append({\"name\": f\"avail[{k},{t}]\", \"coefficients\": {f\"n[{k},{t}]\": 1}, \"sense\": \"<=\", \"rhs\": avail[k]})\n            cons.append({\"name\": f\"minout[{k},{t}]\", \"coefficients\": {f\"p[{k},{t}]\": 1, f\"n[{k},{t}]\": -pmin[k]}, \"sense\": \">=\", \"rhs\": 0})\n            cons.append({\"name\": f\"maxout[{k},{t}]\", \"coefficients\": {f\"p[{k},{t}]\": 1, f\"n[{k},{t}]\": -pmax[k]}, \"sense\": \"<=\", \"rhs\": 0})\n    for t in T:\n        c = {f\"p[{k},{t}]\": 1 for k in K}\n        c.update({f\"h[{u},{t}]\": hout[u] for u in U})\n        c[f\"pump[{t}]\"] = -1\n        cons.append({\"name\": f\"demand[{t}]\", \"coefficients\": c, \"sense\": \">=\", \"rhs\": dem[t]})\n        c = {f\"level[{t}]\": 1, f\"level[{prev[t]}]\": -1, f\"pump[{t}]\": -hours[t] / mwh_per_m}\n        c.update({f\"h[{u},{t}]\": hred[u] * hours[t] for u in U})\n        cons.append({\"name\": f\"reservoir[{t}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": 0})\n        cons.append({\"name\": f\"reserve[{t}]\", \"coefficients\": {f\"n[{k},{t}]\": pmax[k] for k in K}, \"sense\": \">=\",\n                     \"rhs\": reserve * dem[t] - sum(hout.values())})\n    for p in range(len(T)):\n        t = T[p]\n        for k in K:\n            if p == 0:\n                cons.append({\"name\": f\"startup[{k},{t}]\", \"coefficients\": {f\"n[{k},{t}]\": 1, f\"s[{k},{t}]\": -1}, \"sense\": \"<=\", \"rhs\": n0})\n            else:\n                cons.append({\"name\": f\"startup[{k},{t}]\", \"coefficients\": {f\"n[{k},{t}]\": 1, f\"n[{k},{T[p - 1]}]\": -1, f\"s[{k},{t}]\": -1}, \"sense\": \"<=\", \"rhs\": 0})\n        for u in U:\n            if p == 0:\n                cons.append({\"name\": f\"hstartup[{u},{t}]\", \"coefficients\": {f\"h[{u},{t}]\": 1, f\"hs[{u},{t}]\": -1}, \"sense\": \"<=\", \"rhs\": 0})\n            else:\n                cons.append({\"name\": f\"hstartup[{u},{t}]\", \"coefficients\": {f\"h[{u},{t}]\": 1, f\"h[{u},{T[p - 1]}]\": -1, f\"hs[{u},{t}]\": -1}, \"sense\": \"<=\", \"rhs\": 0})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": cons}\n",
+ "description": "A power utility must plan which generating units to run over a typical day that is divided into a few consecutive periods of different lengths, each with its own electricity demand (in MW). It owns several types of thermal generators; for each type there is a limited number of identical units. Every unit that is switched on must produce between a minimum and a maximum output level (MW). Running a unit costs a fixed amount per hour while it is on, plus a cost per hour for each MW produced above its minimum level. Starting up a unit costs a one-off fee. At the start of the day a given number of units of each type are already running (and need no start-up fee); in every later period, the number of units started up must cover any increase over the number running in the previous period. The numbers of running and started units are whole numbers, while outputs may be fractional.\n\nThe utility also has two hydro units fed from a reservoir. A hydro unit is either off or running at its fixed output (MW); running it costs a fixed amount per hour and lowers the reservoir level by a given number of meters per hour, and switching it on costs a start-up fee (both hydro units are off before the first period). The reservoir is refilled by pumping water with surplus electricity: pumping a fixed number of MWh raises the level by one meter, and the power used for pumping is extra load that must also be supplied. The reservoir level can never be negative, and the plan is cyclic: the level at the end of the last period carries over to the start of the first period, so that the day can be repeated.\n\nIn every period, the thermal and hydro output must cover demand plus pumping load. In addition, as a safety reserve, the total maximum output of the thermal units switched on must be at least the demand multiplied by a reserve factor, minus the full output of both hydro units.\n\nDecide, for every period, how many units of each thermal type to run and start, their total output, which hydro units to run and start, and how much to pump, so as to minimize the total daily cost (thermal running, above-minimum and start-up costs plus hydro running and start-up costs).\n\nAvailable input files (paths relative to working directory):\n- data/thermal_types.csv — one row per thermal generator type. Columns: type, available_units, min_output_mw, max_output_mw, base_cost_per_hour (per running unit), cost_per_mw_hour_above_min, startup_cost (per unit started).\n- data/periods.csv — one row per period, in chronological order. Columns: period, hours (length of the period), demand_mw.\n- data/hydro_units.csv — one row per hydro unit. Columns: unit, output_mw, cost_per_hour, height_reduction_m_per_hour (reservoir drop in meters per hour of operation), startup_cost.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains units_on_before_first_period (units of each thermal type already running before the first period), reserve_factor, pumping_mwh_per_meter (MWh of pumping that raises the reservoir by one meter).\n",
+ "mathematical_model": "Sets\n- K: thermal generator types (thermal_types.csv: type)\n- T: periods in chronological order (periods.csv: period); t−1 is the previous period, and for the reservoir the predecessor of the first period is the last period (cyclic)\n- U: hydro units (hydro_units.csv: unit)\n\nParameters\n- N_k: available units of type k (thermal_types.csv: available_units)\n- Pmin_k, Pmax_k: min / max output per running unit in MW (min_output_mw, max_output_mw)\n- B_k: cost per hour per running unit (base_cost_per_hour); C_k: cost per MW-hour above minimum (cost_per_mw_hour_above_min); S_k: start-up cost (startup_cost)\n- L_t: length of period t in hours (periods.csv: hours); D_t: demand in MW (demand_mw)\n- Q_u: hydro output in MW (hydro_units.csv: output_mw); H_u: cost per hour (cost_per_hour); R_u: reservoir drop in m per hour (height_reduction_m_per_hour); G_u: start-up cost (startup_cost)\n- n0: units of each type running before the first period; ρ: reserve factor; E: pumping MWh per meter of level (parameters.csv)\n\nVariables\n- n_kt ∈ ℤ, n_kt ≥ 0: units of type k running in period t\n- s_kt ∈ ℤ, s_kt ≥ 0: units of type k started in period t\n- p_kt ≥ 0: total output of type k in period t (MW)\n- h_ut ∈ {0,1}: hydro unit u running in t; hs_ut ∈ {0,1}: hydro unit u started in t\n- pump_t ≥ 0: pumping load in t (MW); level_t ≥ 0: reservoir level at end of t (m)\n\nObjective\n- min Σ_{k∈K} Σ_{t∈T} [ B_k L_t n_kt + C_k L_t (p_kt − Pmin_k n_kt) + S_k s_kt ] + Σ_{u∈U} Σ_{t∈T} [ H_u L_t h_ut + G_u hs_ut ]\n\nConstraints\n- Availability: n_kt ≤ N_k, ∀ k∈K, t∈T\n- Output range: Pmin_k n_kt ≤ p_kt ≤ Pmax_k n_kt, ∀ k∈K, t∈T\n- Demand: Σ_{k∈K} p_kt + Σ_{u∈U} Q_u h_ut ≥ D_t + pump_t, ∀ t∈T\n- Reserve: Σ_{k∈K} Pmax_k n_kt ≥ ρ D_t − Σ_{u∈U} Q_u, ∀ t∈T\n- Reservoir (cyclic): level_t = level_{t−1} + L_t pump_t / E − Σ_{u∈U} R_u L_t h_ut, ∀ t∈T\n- Thermal start-up: n_{k,first} ≤ n0 + s_{k,first}; n_kt ≤ n_{k,t−1} + s_kt, ∀ k∈K, t∈T∖{first}\n- Hydro start-up: h_{u,first} ≤ hs_{u,first}; h_ut ≤ h_{u,t−1} + hs_ut, ∀ u∈U, t∈T∖{first}\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 75,
+    "num_constraints": 85,
+    "num_integer": 50
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1000629.9999999999,
+    "elapsed_seconds": 0.11,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1000629.9999999999,
+    "original": 1000630.0,
+    "abs_diff": 1.1641532182693481e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 800,
+    "model": 919,
+    "code": 2238,
+    "total": 3957
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/hydro_units.csv": "32161b0b52523cd666152b362d89d68b0a5fee78573f9b82a39e27d8a252b204",
+   "data/parameters.csv": "18ddf0b22b98877ab478156d3a19d930aea919487eba7c4ab00c44551c49020b",
+   "data/periods.csv": "1738e72f4fcb7a42e28f98ad21c3a4b300d7fc5feec49ca3c597209fa2e3cbd5",
+   "data/thermal_types.csv": "dc417aaa3dc737b18ff905b154575c80f7c4e027866d8b2ad331686c5b97b91d"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,88 @@
+{
+ "case_id": "gamspy_examples-EnergyHub",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/EnergyHub/EnergyHub.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/main/models/EnergyHub/EnergyHub.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license; LP model hub (Soroudi 2017, Chapter 10, Gcode10.3)",
+  "objective": 173570.38506981733,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: hourly operating periods across the scheduling horizon",
+  "parameters": "Dh_t, De_t, Dc_t: hourly heating, electrical, and cooling demands in hour t\nlambda_t, c_g: hourly grid electricity price and constant unit natural gas price\nCBmax: maximum thermal input capacity of the absorption chiller\neta_ee, eta_ghf, eta_hc: conversion efficiencies of the electrical transformer, gas furnace, and absorption chiller",
+  "variables": "E_t >= 0 continuous: imported grid electricity in hour t for all t in T\nG_t >= 0 continuous: natural gas consumed by the furnace in hour t for all t in T\nH1_t >= 0 continuous: direct heating thermal output in hour t for all t in T\n0 <= H2_t <= CBmax continuous: thermal input routed to the absorption chiller in hour t for all t in T",
+  "objective": "minimize total electricity and natural gas procurement cost sum_{t in T} (lambda_t * E_t + c_g * G_t)",
+  "constraints": "transformer electrical balance: eta_ee * E_t = De_t for all t in T\ndirect heating balance: H1_t = Dh_t for all t in T\ngas furnace thermal split: eta_ghf * G_t - H1_t - H2_t = 0 for all t in T\nabsorption chiller cooling balance: eta_hc * H2_t = Dc_t for all t in T"
+ },
+ "tags": [
+  "energy hub",
+  "multi-carrier energy system",
+  "power and gas dispatch",
+  "heating and cooling",
+  "energy systems",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Soroudi (2017) 24-hour multi-carrier energy hub dispatch LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    hr_rows = read_csv(\"data/hourly_data.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    T = [r[\"hour\"] for r in hr_rows]\n    Dh = {r[\"hour\"]: float(r[\"Dh\"]) for r in hr_rows}\n    De = {r[\"hour\"]: float(r[\"De\"]) for r in hr_rows}\n    Dc = {r[\"hour\"]: float(r[\"Dc\"]) for r in hr_rows}\n    lam = {r[\"hour\"]: float(r[\"lamda\"]) for r in hr_rows}\n\n    cb_max = par[\"CBmax\"]\n    eta_ee, eta_ghf, eta_hc = par[\"eta_ee\"], par[\"eta_ghf\"], par[\"eta_hc\"]\n    c_gas = par[\"gas_price\"]\n\n    E = {t: f\"E[{t}]\" for t in T}\n    G = {t: f\"G[{t}]\" for t in T}\n    H1 = {t: f\"H1[{t}]\" for t in T}\n    H2 = {t: f\"H2[{t}]\" for t in T}\n\n    variables = [{\"name\": E[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables += [{\"name\": G[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables += [{\"name\": H1[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables += [{\"name\": H2[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": cb_max} for t in T]\n\n    obj_coeff = {}\n    constraints = []\n    for t in T:\n        obj_coeff[E[t]] = lam[t]\n        obj_coeff[G[t]] = c_gas\n        constraints.append({\"name\": f\"eq2[{t}]\", \"coefficients\": {E[t]: eta_ee}, \"sense\": \"=\", \"rhs\": De[t]})\n        constraints.append({\"name\": f\"eq3[{t}]\", \"coefficients\": {H1[t]: 1.0}, \"sense\": \"=\", \"rhs\": Dh[t]})\n        constraints.append({\"name\": f\"eq4[{t}]\", \"coefficients\": {G[t]: eta_ghf, H1[t]: -1.0, H2[t]: -1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n        constraints.append({\"name\": f\"eq5[{t}]\", \"coefficients\": {H2[t]: eta_hc}, \"sense\": \"=\", \"rhs\": Dc[t]})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj_coeff, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An operator schedules the hourly multi-carrier energy dispatch of an integrated energy hub across a sequence of operating hours to satisfy time-varying electrical, heating, and cooling loads at minimum total energy purchase cost. In each hour, the hub purchases electrical energy from the power grid at that hour's electricity tariff and natural gas from the gas network at a constant unit gas price.\n\nImported grid electricity passes through an electrical transformer with a fixed electricity-to-electricity conversion efficiency to supply the hourly electrical demand exactly. Imported natural gas fuels a gas furnace with a fixed gas-to-heat conversion efficiency, producing thermal output that splits into two nonnegative streams: direct heating flow delivered to meet the hourly heating demand exactly, and thermal input fed into an absorption chiller. The thermal input routed to the absorption chiller cannot exceed the chiller's maximum thermal input capacity, and the chiller converts that thermal input at a fixed heat-to-cooling efficiency to satisfy the hourly cooling demand exactly.\n\nDetermine the nonnegative hourly grid electricity import, natural gas consumption, direct heating thermal flow, and chiller thermal input that satisfy all hourly conversion and load balances at minimum total electricity and gas procurement cost.\n\nAvailable input files (paths relative to working directory):\n- data/hourly_data.csv — hourly demands and electricity tariffs. Columns: hour, Dh (heating demand), De (electrical demand), Dc (cooling demand), lamda (electricity price).\n- data/parameters.csv — scalar equipment capacities, conversion efficiencies, and fuel price. Columns: parameter, value. Contains CBmax, eta_ee, eta_ghf, eta_hc, gas_price.\n",
+ "mathematical_model": "Sets\n- T: operating hours (data/hourly_data.csv: hour)\n\nParameters\n- Dh_t: heating demand in hour t (data/hourly_data.csv: Dh)\n- De_t: electrical demand in hour t (data/hourly_data.csv: De)\n- Dc_t: cooling demand in hour t (data/hourly_data.csv: Dc)\n- λ_t: grid electricity price in hour t (data/hourly_data.csv: lamda)\n- CBmax: upper bound on thermal input to the absorption chiller (data/parameters.csv: CBmax)\n- η_ee: transformer electricity conversion efficiency (data/parameters.csv: eta_ee)\n- η_ghf: gas furnace gas-to-heat conversion efficiency (data/parameters.csv: eta_ghf)\n- η_hc: absorption chiller heat-to-cooling conversion efficiency (data/parameters.csv: eta_hc)\n- c_g: unit natural gas price (data/parameters.csv: gas_price)\n\nVariables\n- E_t ≥ 0, continuous: grid electricity imported in hour t, ∀ t ∈ T\n- G_t ≥ 0, continuous: natural gas consumed by the furnace in hour t, ∀ t ∈ T\n- H1_t ≥ 0, continuous: furnace thermal output routed directly to heating load in hour t, ∀ t ∈ T\n- 0 ≤ H2_t ≤ CBmax, continuous: furnace thermal output routed to the absorption chiller in hour t, ∀ t ∈ T\n\nObjective\n- min Σ_{t∈T} (λ_t · E_t + c_g · G_t)\n\nConstraints\n- Electrical load balance (eq2): η_ee · E_t = De_t, ∀ t ∈ T\n- Direct heating load balance (eq3): H1_t = Dh_t, ∀ t ∈ T\n- Furnace thermal split balance (eq4): η_ghf · G_t − H1_t − H2_t = 0, ∀ t ∈ T\n- Cooling load balance (eq5): η_hc · H2_t = Dc_t, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 96,
+    "num_constraints": 96,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 173570.3850698174,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 173570.3850698174,
+    "original": 173570.38506981733,
+    "abs_diff": 5.820766091346741e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 440,
+    "model": 576,
+    "code": 893,
+    "total": 1909
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/hourly_data.csv": "b53ff7501980bb655af904a232687b02f2c03c840b01c0064bc74c8f9e362379",
+   "data/parameters.csv": "e8d5650b997d33ba781b99efb5da2ab17809fda075a76886863e00381c71558b"
+  }
+ }
+}

@@ -1,0 +1,93 @@
+{
+ "case_id": "gamslib-fiveleap",
+ "source_dataset": "gamslib",
+ "source_id": "fiveleap (SEQ=268)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_fiveleap.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Chlond, Daniel & Heipcke (2004); Gueret, Prins & Sevaux (2002)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); first solve: static MTZ MIP model 'leaper' (closed formulation of 5-leaper tour; the subsequent iterative subtour-cut loop 'leaperSE' solves the same tour problem via dynamic DFJ cuts). Defining scalar objective variable z is substituted directly into the objective.",
+  "objective": 64.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "R: ordered board rows\nC: ordered board columns\nS: designated starting square(s)\nM: directed legal leaper moves between squares separated by the prescribed squared Euclidean grid distance",
+  "parameters": "squared_move_length L^2 defining legal moves\nstart_move_number s0 fixed on starting square(s)\nderived board size N = |R|*|C|",
+  "variables": "xm_{r,c,r',c'} binary selection of legal move from (r,c) to (r',c')\nnm_{r,c} >= 0 continuous move-order variable at square (r,c), fixed to s0 on S",
+  "objective": "minimize total selected legal moves sum_{m in M} xm_m in the closed Hamiltonian tour",
+  "constraints": "out-degree 1 from every board square\nin-degree 1 into every board square\nMiller-Tucker-Zemlin move-ordering subtour elimination nm_{r,c} - nm_{r',c'} + N*xm_{r,c,r',c'} <= N - 1 on all legal moves not entering S"
+ },
+ "tags": [
+  "combinatorial puzzle",
+  "Hamiltonian tour",
+  "leaper tour",
+  "Miller-Tucker-Zemlin subtour elimination",
+  "chessboard",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "enlight",
+   "eil"
+  ],
+  "verdict": "clear",
+  "note": "Chlond, Daniel & Heipcke generalized knight (five-leaper) Hamiltonian tour on an 8x8 board; enlight is a grid toggling puzzle and eil is capacitated vehicle routing, neither deriving from GAMS fiveleap"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    R = [r[\"row\"] for r in read_csv(\"data/rows.csv\")]\n    C = [r[\"col\"] for r in read_csv(\"data/columns.csv\")]\n    S = set((r[\"row\"], r[\"col\"]) for r in read_csv(\"data/start_square.csv\"))\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    L2 = round(par[\"squared_move_length\"])\n    s0 = par[\"start_move_number\"]\n    N = len(R) * len(C)\n    ord_r = {r: idx + 1 for idx, r in enumerate(R)}\n    ord_c = {c: idx + 1 for idx, c in enumerate(C)}\n\n    M = [\n        (r, c, rp, cp)\n        for r in R\n        for c in C\n        for rp in R\n        for cp in C\n        if (ord_r[r] - ord_r[rp]) ** 2 + (ord_c[c] - ord_c[cp]) ** 2 == L2\n    ]\n    xm = {m: f\"xm[{m[0]},{m[1]},{m[2]},{m[3]}]\" for m in M}\n    nm = {(r, c): f\"nm[{r},{c}]\" for r in R for c in C}\n\n    variables = [{\"name\": xm[m], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for m in M]\n    for r in R:\n        for c in C:\n            is_start = (r, c) in S\n            variables.append({\n                \"name\": nm[r, c],\n                \"type\": \"continuous\",\n                \"lb\": s0 if is_start else 0,\n                \"ub\": s0 if is_start else None,\n            })\n\n    objective = {\"sense\": \"min\", \"coefficients\": {xm[m]: 1.0 for m in M}, \"constant\": 0}\n    constraints = []\n    for r in R:\n        for c in C:\n            constraints.append({\n                \"name\": f\"deffrom[{r},{c}]\",\n                \"coefficients\": {xm[m]: 1.0 for m in M if m[0] == r and m[1] == c},\n                \"sense\": \"=\",\n                \"rhs\": 1.0,\n            })\n            constraints.append({\n                \"name\": f\"defto[{r},{c}]\",\n                \"coefficients\": {xm[m]: 1.0 for m in M if m[2] == r and m[3] == c},\n                \"sense\": \"=\",\n                \"rhs\": 1.0,\n            })\n    for m in M:\n        r, c, rp, cp = m\n        if (rp, cp) not in S:\n            constraints.append({\n                \"name\": f\"deforder[{r},{c},{rp},{cp}]\",\n                \"coefficients\": {nm[r, c]: 1.0, nm[rp, cp]: -1.0, xm[m]: float(N)},\n                \"sense\": \"<=\",\n                \"rhs\": float(N - 1),\n            })\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A generalized chess leaper moves across a rectangular board of rows and columns. A move from one square to another is legal whenever the sum of squared differences between their ordinal row positions and ordinal column positions equals a specified squared step length.\n\nFind a closed Hamiltonian tour of legal moves that visits every square on the board exactly once and can return to the starting square in a single legal move. Every square must have exactly one outgoing legal move and exactly one incoming legal move selected. To eliminate disconnected subtours, each square is assigned a nonnegative continuous move-order value: the designated starting square has its move-order value fixed to the starting move number, and for every legal move whose destination is not a starting square, selecting that move forces the destination square's move-order value to exceed the origin square's move-order value by at least one unit (with big-M equal to the total number of squares on the board when the move is not selected).\n\nMinimize the total number of selected legal moves in the closed tour.\n\nAvailable input files (paths relative to working directory):\n- data/rows.csv — board rows in order. Columns: row.\n- data/columns.csv — board columns in order. Columns: col.\n- data/start_square.csv — designated starting square(s) of the tour. Columns: row, col.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains squared_move_length and start_move_number.\n",
+ "mathematical_model": "Sets\n- R: ordered board rows, with 1-based ordinal index ord(r) (data/rows.csv: row)\n- C: ordered board columns, with 1-based ordinal index ord(c) (data/columns.csv: col)\n- S ⊆ R × C: designated starting square(s) (data/start_square.csv: row, col)\n- M = {(r, c, r', c') ∈ R × C × R × C : (ord(r) − ord(r'))² + (ord(c) − ord(c'))² = L²}: legal leaper moves\n\nParameters\n- L²: squared Euclidean step length of a legal move (data/parameters.csv: squared_move_length)\n- s₀: fixed move-order value at the starting square (data/parameters.csv: start_move_number)\n- N = |R| · |C|: total number of squares on the board\n\nVariables\n- x_{r,c,r',c'} ∈ {0, 1}: 1 if the tour moves directly from square (r, c) to square (r', c'), ∀ (r, c, r', c') ∈ M\n- u_{r,c} ≥ 0, continuous (with u_{r,c} = s₀ for (r, c) ∈ S): move-order variable at square (r, c), ∀ r ∈ R, c ∈ C\n\nObjective\n- min Σ_{(r,c,r',c')∈M} x_{r,c,r',c'}\n\nConstraints\n- Outgoing move per square: Σ_{(r',c'): (r,c,r',c')∈M} x_{r,c,r',c'} = 1, ∀ r ∈ R, c ∈ C\n- Incoming move per square: Σ_{(r,c): (r,c,r',c')∈M} x_{r,c,r',c'} = 1, ∀ r' ∈ R, c' ∈ C\n- Move ordering (subtour elimination): u_{r,c} − u_{r',c'} + N · x_{r,c,r',c'} ≤ N − 1, ∀ (r, c, r', c') ∈ M with (r', c') ∉ S\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 320,
+    "num_constraints": 380,
+    "num_integer": 256
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 64.0,
+    "elapsed_seconds": 0.63,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 64.0,
+    "original": 64.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 389,
+    "model": 612,
+    "code": 865,
+    "total": 1866
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/columns.csv": "839e3246d0ba09637d2a258889d4009ae726fdae1ef7e39459154ed2e1bb4636",
+   "data/parameters.csv": "7db7ef18d58d86645085d1c337b4a9f2730715fcd807d8f26345adcd91f481ec",
+   "data/rows.csv": "f4390ada9c0dd574250c94e339c4013dd29b7e59bef08615aad0543ed05ed724",
+   "data/start_square.csv": "471217cbd7c24bcaaaa2e378b2cd3a7c47c27e582b0c2052f7635acf8448a7ad"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

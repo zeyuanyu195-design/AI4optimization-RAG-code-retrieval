@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-fischetti1997",
+ "source_dataset": "FrontierOR",
+ "source_id": "fischetti1997",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/fischetti1997",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 1083.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N = {0..n-1}: graph nodes partitioned into m disjoint clusters {C_h}_{h in H} with cluster membership h(v)\nE = {(i, j) : i < j in N, h(i) != h(j)}: undirected inter-cluster edges\ndelta(S) subseteq E: cutset of edges with exactly one endpoint in S subseteq N\nU subset H (h_0 in U, 2 <= |U| <= m - 2): nontrivial cluster subsets inducing S_U = union_{h in U} C_h for subtour elimination",
+  "parameters": "c_e: symmetric Euclidean travel cost of inter-cluster edge e = (i, j) in E",
+  "variables": "x_e in {0,1}: binary decision indicating whether inter-cluster edge e in E is traversed in the tour\ny_v in {0,1}: binary decision indicating whether node v in N is selected as its cluster's visited representative",
+  "objective": "minimize sum_{e in E} c_e * x_e: total travel cost of the closed tour visiting one node per cluster",
+  "constraints": "sum_{e in delta(v)} x_e = 2 * y_v for all v in N: visited nodes have degree 2 and unvisited nodes have degree 0\nsum_{v in C_h} y_v = 1 and sum_{e in delta(C_h)} x_e = 2 for all h in H: exactly one node visited per cluster and two tour edges crossing each cluster boundary\nsum_{e in delta(C_h) cap delta(w)} x_e <= y_w for all h in H, w in N \\ C_h: fan inequalities linking cluster-to-node edges with node selection\nsum_{e in delta(S_U)} x_e >= 2 for all U subset H (h_0 in U, 2 <= |U| <= m - 2): generalized subtour elimination ensuring a single connected cycle across all clusters"
+ },
+ "tags": [
+  "generalized traveling salesman problem",
+  "E-GTSP",
+  "clustered routing",
+  "subtour elimination",
+  "fan inequalities",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Fischetti, Salazar Gonzalez & Toth 1997, Operations Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n = int(d[\"problem_size\"][\"n\"])\n    vals = d[\"distance_matrix_upper_triangular\"][\"values\"]\n    clusters, cof = {}, {}\n    for c in d[\"clusters\"]:\n        cid = int(c[\"id\"])\n        cnodes = [int(v) for v in c[\"node_ids\"]]\n        clusters[cid] = cnodes\n        for v in cnodes:\n            cof[v] = cid\n    cids = list(clusters.keys())\n    m = len(cids)\n    edges, costs, dv, dc = [], [], [[] for _ in range(n)], {cid: [] for cid in cids}\n    for i in range(n):\n        for j in range(i + 1, n):\n            if cof[i] != cof[j]:\n                e = len(edges)\n                edges.append((i, j))\n                costs.append(float(vals[i * (2 * n - i - 1) // 2 + (j - i - 1)]))\n                dv[i].append(e)\n                dv[j].append(e)\n                dc[cof[i]].append(e)\n                dc[cof[j]].append(e)\n    ne = len(edges)\n    x = [f\"x_{e}\" for e in range(ne)]\n    y = [f\"y_{v}\" for v in range(n)]\n    V = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*x, *y)]\n    obj = {x[e]: costs[e] for e in range(ne)}\n    rows = []\n    for v in range(n):\n        rows.append(({**{x[e]: 1.0 for e in dv[v]}, y[v]: -2.0}, \"=\", 0.0))\n    for cid in cids:\n        cset = set(clusters[cid])\n        rows.append(({y[v]: 1.0 for v in clusters[cid]}, \"=\", 1.0))\n        rows.append(({x[e]: 1.0 for e in dc[cid]}, \"=\", 2.0))\n        for w in range(n):\n            if w not in cset:\n                fan = [e for e in dv[w] if cof[edges[e][1] if edges[e][0] == w else edges[e][0]] == cid]\n                if fan:\n                    rows.append(({**{x[e]: 1.0 for e in fan}, y[w]: -1.0}, \"<=\", 0.0))\n    for mask in range(1, 1 << (m - 1)):\n        uch = {cids[0], *[cids[b + 1] for b in range(m - 1) if (mask >> b) & 1]}\n        if 2 <= len(uch) <= m - 2:\n            cut = {x[e]: 1.0 for e, (i, j) in enumerate(edges) if (cof[i] in uch) != (cof[j] in uch)}\n            rows.append((cut, \">=\", 2.0))\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A traveler must form a minimum-cost closed tour across locations partitioned into clusters (the Symmetric Equality Generalized Traveling Salesman Problem, `E-GTSP`). A set of `n` nodes (`N = {0, ..., n - 1}`) is partitioned into `m` disjoint clusters `C_h` (`h in H`), covering all nodes. Every pair of nodes `(i, j)` with `0 <= i < j < n` in distinct clusters (`h(i) != h(j)`) defines an undirected inter-cluster edge `e = (i, j) in E` whose travel cost `c_e` is given in `distance_matrix_upper_triangular.values` at flat index `i * (2 * n - i - 1) // 2 + (j - i - 1)`. Intra-cluster links are excluded.\n\nExactly one node must be selected and visited in each of the `m` clusters. Each visited node has degree `2` in the selected edge set (and each unvisited node has degree `0`), each cluster boundary is crossed by exactly `2` tour edges, at most one edge connects any cluster `C_h` to an external node `w not in C_h` only when `w` is visited (fan inequalities), and every nontrivial partition of clusters is crossed by at least `2` tour edges so that the selected edges form a single connected cycle through the `m` cluster representatives.\n\nMinimize the total travel cost of the selected inter-cluster edges.\n\nAvailable input files:\n- `data/instance.json`: `problem_size` (`n`, `m`, `num_edges`), `nodes` (list of `{id, x, y, cluster}`), `clusters` (list of `{id, node_ids, size}`), and `distance_matrix_upper_triangular` (`values`: flat upper-triangular list for `0 <= i < j < n` indexed at `i * (2 * n - i - 1) // 2 + (j - i - 1)`).\n",
+ "mathematical_model": "Sets\n- N = {0, ..., n - 1}: nodes (`instance.json`: `problem_size.n`, `nodes[].id`)\n- H: cluster indices h with disjoint node partition {C_h}_{h in H} (`clusters[].id`, `clusters[].node_ids`), where h(v) denotes the cluster containing v in N, and m = |H| (`problem_size.m`)\n- E = {(i, j) : i, j in N, i < j, h(i) != h(j)}: undirected inter-cluster edges e\n- delta(S) = {(i, j) in E : |{i, j} cap S| = 1} for S subseteq N, with delta(v) = delta({v})\n- U subset H: proper cluster subsets containing anchor cluster h_0 with 2 <= |U| <= m - 2, inducing node set S_U = union_{h in U} C_h\n\nParameters (from `data/instance.json`)\n- c_e: symmetric travel cost of edge e = (i, j) in E (`distance_matrix_upper_triangular.values[i * (2 * n - i - 1) // 2 + (j - i - 1)]`)\n\nVariables\n- x_e in {0, 1}, binary: 1 if inter-cluster edge e in E is selected in the tour, 0 otherwise\n- y_v in {0, 1}, binary: 1 if node v in N is visited as its cluster representative, 0 otherwise\n\nObjective\n- Minimize total tour travel cost:\n  min sum_{e in E} c_e * x_e\n\nConstraints\n- Node degree: sum_{e in delta(v)} x_e - 2 * y_v = 0, for all v in N\n- Cluster selection (E-GTSP): sum_{v in C_h} y_v = 1, for all h in H\n- Cluster degree: sum_{e in delta(C_h)} x_e = 2, for all h in H\n- Fan inequalities: sum_{e in delta(C_h) cap delta(w)} x_e - y_w <= 0, for all h in H, w in N \\ C_h\n- Generalized subtour elimination (cluster cuts): sum_{e in delta(S_U)} x_e >= 2, for all U subset H with h_0 in U and 2 <= |U| <= m - 2\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 392,
+    "num_constraints": 217,
+    "num_integer": 392
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1082.9999999999866,
+    "elapsed_seconds": 0.69,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1082.9999999999866,
+    "original": 1083.0,
+    "abs_diff": 1.3415046851150692e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 528,
+    "model": 631,
+    "code": 909,
+    "total": 2068
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "85fb576c8bdef819ecbdc324076c3e125b07806a5782ac844c10b228ed044c83"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

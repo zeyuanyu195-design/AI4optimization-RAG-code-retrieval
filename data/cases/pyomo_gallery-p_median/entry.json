@@ -1,0 +1,90 @@
+{
+ "case_id": "pyomo_gallery-p_median",
+ "source_dataset": "pyomo_gallery",
+ "source_id": "p_median/p-median.py + p-median.dat",
+ "source_url": "https://github.com/Pyomo/PyomoGallery/tree/master/p_median",
+ "source_revision": "git 0c00b58439b6465cb30b9bf806519b1ade228ecc",
+ "license": "BSD-3-Clause (PyomoGallery LICENSE.md, Copyright NTESS/Sandia)",
+ "original": {
+  "tool": "pyomo AbstractModel + appsi_highs (original/run_original.py); matches gallery results.yml value 6.43118493936",
+  "objective": 6.431184939357673,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP",
+  "note": "unit costs c[i,j] are generated in the source by random.uniform(1,2) after random.seed(1000); values were materialised from the instantiated Pyomo model into data/costs.csv; demand uses the source default d[j]=1.0"
+ },
+ "five_elements": {
+  "sets": "M: 10 candidate facility sites\nN: 6 customers to be served",
+  "parameters": "c_ij: unit cost of serving customer j from site i\nd_j: customer demand (all equal to one)\np: exact number of facilities to open",
+  "variables": "x_ij in [0,1]: fraction of customer j's demand served from site i\ny_i binary: open a facility at site i",
+  "objective": "minimize demand-weighted assignment cost sum_ij d_j c_ij x_ij",
+  "constraints": "each customer's demand fully assigned (sum_i x_ij = 1)\nexactly p sites opened (sum_i y_i = p)\nassignment only to opened sites (x_ij <= y_i)"
+ },
+ "tags": [
+  "p-median",
+  "facility location",
+  "assignment",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "rmatr100-p10",
+   "rmatr200-p5",
+   "rmatr200-p10",
+   "rmatr200-p20"
+  ],
+  "verdict": "clear",
+  "note": "same p-median mechanism as the rmatr family, but this tiny 10x6 random-cost toy instance is not the origin of rmatr (Avella et al. p-median instances)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cost_rows = read_csv(\"data/costs.csv\")\n    customers = read_csv(\"data/customers.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    p = params[\"num_facilities_to_open\"]\n    N = [r[\"customer\"] for r in customers]\n    dem = {r[\"customer\"]: float(r[\"demand\"]) for r in customers}\n    M = []\n    for r in cost_rows:\n        if r[\"location\"] not in M:\n            M.append(r[\"location\"])\n    c = {(r[\"location\"], r[\"customer\"]): float(r[\"unit_cost\"]) for r in cost_rows}\n    x = {(i, j): f\"x[{i},{j}]\" for i in M for j in N}\n    y = {i: f\"y[{i}]\" for i in M}\n\n    variables = [{\"name\": x[i, j], \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for i in M for j in N]\n    variables += [{\"name\": y[i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in M]\n    objective = {\"sense\": \"min\", \"coefficients\": {x[i, j]: dem[j] * c[(i, j)] for i in M for j in N}, \"constant\": 0}\n    constraints = []\n    for j in N:\n        constraints.append({\"name\": f\"demand[{j}]\", \"coefficients\": {x[i, j]: 1 for i in M}, \"sense\": \"=\", \"rhs\": 1})\n    constraints.append({\"name\": \"facilities\", \"coefficients\": {y[i]: 1 for i in M}, \"sense\": \"=\", \"rhs\": p})\n    for i in M:\n        for j in N:\n            constraints.append({\"name\": f\"openfac[{i},{j}]\", \"coefficients\": {x[i, j]: 1, y[i]: -1}, \"sense\": \"<=\", \"rhs\": 0})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A service company wants to open a fixed number of facilities, chosen from a list of candidate sites, to serve a group of customers. Every customer has a demand, and serving one unit of a customer's demand from a given candidate site incurs a known unit cost that depends on the site–customer pair. The number of facilities that must be opened is given.\n\nEach customer's demand must be fully covered, but it may be split among several open facilities (decide what fraction of each customer's demand is served by each site). A customer can only be served from a site where a facility is actually opened, and exactly the required number of facilities must be opened.\n\nDecide which candidate sites to open and how to allocate each customer's demand among the open sites so as to minimize the total demand-weighted service cost.\n\nAvailable input files (paths relative to working directory):\n- data/costs.csv — one row per candidate site–customer pair. Columns: location (candidate site id), customer (customer id), unit_cost (cost per unit of demand served from that site).\n- data/customers.csv — one row per customer. Columns: customer, demand.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains num_facilities_to_open.\n",
+ "mathematical_model": "Sets\n- M: candidate facility locations (data/costs.csv: location)\n- N: customers (data/customers.csv: customer)\n\nParameters\n- d_j: demand of customer j (customers.csv: demand)\n- c_ij: unit cost of serving customer j from location i (costs.csv: unit_cost)\n- p: number of facilities to open (parameters.csv: num_facilities_to_open)\n\nVariables\n- x_ij ∈ [0, 1], continuous: fraction of customer j's demand served by location i, ∀ i ∈ M, j ∈ N\n- y_i ∈ {0, 1}: 1 if a facility is opened at location i, ∀ i ∈ M\n\nObjective\n- min Σ_{i∈M} Σ_{j∈N} d_j · c_ij · x_ij\n\nConstraints\n- Demand: Σ_{i∈M} x_ij = 1, ∀ j ∈ N\n- Facility count: Σ_{i∈M} y_i = p\n- Open facility: x_ij ≤ y_i, ∀ i ∈ M, j ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 70,
+    "num_constraints": 67,
+    "num_integer": 10
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 6.431184939357673,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 6.431184939357673,
+    "original": 6.431184939357673,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 306,
+    "model": 277,
+    "code": 646,
+    "total": 1229
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/costs.csv": "184349bf7de476a2b7586e520e391e3947c4f8ef89ed05138973f4c27e7123d7",
+   "data/customers.csv": "4950f5eac13731f34bc9d31e037bbbf58dea4f0dc64b9b24a6313a4cf2dbd0a2",
+   "data/parameters.csv": "13b1f6292f900cf74caf86fa26c9286fd2ccc7713e5d35220d66213dfcb65e49"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

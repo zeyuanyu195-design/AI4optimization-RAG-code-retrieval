@@ -1,0 +1,93 @@
+{
+ "case_id": "gamslib-vietman",
+ "source_dataset": "gamslib",
+ "source_id": "vietman (SEQ=30)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_vietman.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Manne & Vietorisz (1963)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); first solve: MIP model vietmip minimizing tc (the second solve is RMIP model viettag, an expanded tagged-flow LP relaxation with identical optimal value 64926.46). Defining variable tc (equation ta) is substituted directly into the objective.",
+  "objective": 64926.46,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: all supply sources (external import source plus candidate domestic sites)\nID subset of I: candidate domestic plant locations\nK: regional fertilizer demand centers",
+  "parameters": "fc^A_i and fc^F_j: fixed erection costs for domestic ammonia and fertilizer plants\nc_{i,j}: unit ammonia production and shipping cost from source i to domestic site j\nd_{j,k}: unit fertilizer production and shipping cost from source j to demand center k\nr_k: fertilizer demand at center k\nbigm = sum_k r_k: aggregate demand bound",
+  "variables": "x_{i,j} >= 0 continuous: ammonia shipments to domestic sites\ny_{j,k} >= 0 continuous: fertilizer shipments to demand centers\nw_i binary: erect ammonia plant at domestic site i\nz_j binary: erect fertilizer plant at domestic site j",
+  "objective": "minimize total fixed plant erection costs plus variable ammonia and fertilizer production and shipping costs",
+  "constraints": "ab: ammonia inflow at each domestic site j covers total fertilizer outflow from j\nfd: total fertilizer shipments to each center k meet demand r_k\nia: domestic ammonia shipments out of site i bounded by bigm * w_i\nifu: domestic fertilizer shipments out of site j bounded by bigm * z_j"
+ },
+ "tags": [
+  "facility location",
+  "two-echelon network",
+  "fixed-charge network flow",
+  "economies of scale",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "beasleyc",
+   "ran"
+  ],
+  "verdict": "clear",
+  "note": "Manne & Vietorisz (1963) two-echelon ammonia and fertilizer plant location MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    src_rows = read_csv(\"data/sources.csv\")\n    fc_rows = read_csv(\"data/fixed_costs.csv\")\n    dem_rows = read_csv(\"data/demand_centers.csv\")\n    amm_rows = read_csv(\"data/ammonia_costs.csv\")\n    fer_rows = read_csv(\"data/fertilizer_costs.csv\")\n\n    I = [r[\"source\"] for r in src_rows]\n    ID = [r[\"source\"] for r in src_rows if r[\"is_domestic\"] == \"1\"]\n    K = [r[\"demand_center\"] for r in dem_rows]\n\n    fc_a = {r[\"plant\"]: float(r[\"ammonia_fixed_cost\"]) for r in fc_rows}\n    fc_f = {r[\"plant\"]: float(r[\"fertilizer_fixed_cost\"]) for r in fc_rows}\n    dem = {r[\"demand_center\"]: float(r[\"demand\"]) for r in dem_rows}\n    c = {(r[\"source\"], r[\"plant\"]): float(r[\"unit_cost\"]) for r in amm_rows}\n    d = {(r[\"source\"], r[\"demand_center\"]): float(r[\"unit_cost\"]) for r in fer_rows}\n    bigm = sum(dem[k] for k in K)\n\n    x = {(i, jd): f\"x[{i},{jd}]\" for i in I for jd in ID}\n    y = {(j, k): f\"y[{j},{k}]\" for j in I for k in K}\n    w = {id_: f\"w[{id_}]\" for id_ in ID}\n    z = {jd: f\"z[{jd}]\" for jd in ID}\n\n    variables = []\n    for i in I:\n        for jd in ID:\n            variables.append({\"name\": x[i, jd], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    for j in I:\n        for k in K:\n            variables.append({\"name\": y[j, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    for id_ in ID:\n        variables.append({\"name\": w[id_], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n    for jd in ID:\n        variables.append({\"name\": z[jd], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n\n    obj_coef = {}\n    for id_ in ID:\n        obj_coef[w[id_]] = fc_a[id_]\n    for jd in ID:\n        obj_coef[z[jd]] = fc_f[jd]\n    for i in I:\n        for jd in ID:\n            obj_coef[x[i, jd]] = c[i, jd]\n    for j in I:\n        for k in K:\n            obj_coef[y[j, k]] = d[j, k]\n\n    constraints = []\n    for jd in ID:\n        coef = {x[i, jd]: 1 for i in I}\n        for k in K:\n            coef[y[jd, k]] = -1\n        constraints.append({\"name\": f\"ab[{jd}]\", \"coefficients\": coef, \"sense\": \">=\", \"rhs\": 0})\n\n    for k in K:\n        coef = {y[j, k]: 1 for j in I}\n        constraints.append({\"name\": f\"fd[{k}]\", \"coefficients\": coef, \"sense\": \">=\", \"rhs\": dem[k]})\n\n    for id_ in ID:\n        coef = {x[id_, jd]: -1 for jd in ID}\n        coef[w[id_]] = bigm\n        constraints.append({\"name\": f\"ia[{id_}]\", \"coefficients\": coef, \"sense\": \">=\", \"rhs\": 0})\n\n    for jd in ID:\n        coef = {y[jd, k]: -1 for k in K}\n        coef[z[jd]] = bigm\n        constraints.append({\"name\": f\"ifu[{jd}]\", \"coefficients\": coef, \"sense\": \">=\", \"rhs\": 0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj_coef, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An industrial planning agency must decide where to erect domestic ammonia and finished-fertilizer plants and how to route intermediate ammonia and finished fertilizer to meet demand across regional demand centers. Supply origins consist of candidate domestic plant sites together with non-domestic external supply sources. External sources can supply either intermediate ammonia to domestic fertilizer plants or finished fertilizer directly to demand centers without incurring any domestic plant erection cost.\n\nAt each domestic site, opening an ammonia plant incurs a site-specific fixed erection cost, and opening a fertilizer plant independently incurs its own site-specific fixed erection cost. Any domestic ammonia plant that is erected is uncapacitated (up to total system fertilizer demand) and can ship ammonia to any domestic site (including co-located fertilizer production at the same site) at a pair-specific unit production-and-shipping cost. Similarly, any domestic fertilizer plant that is erected is uncapacitated (up to total system fertilizer demand) and can ship finished fertilizer to any demand center at a pair-specific unit production-and-shipping cost, provided the total ammonia received at that domestic site from all sources (external and domestic) is at least the total finished fertilizer shipped out of that site. Each demand center must receive at least its required fertilizer demand from external and domestic sources combined. Shipment quantities are continuous and nonnegative.\n\nDetermine which domestic ammonia and fertilizer plants to erect and the shipment quantities of ammonia and fertilizer so as to minimize the sum of fixed plant erection costs and variable production-and-shipping costs.\n\nAvailable input files (paths relative to working directory):\n- data/sources.csv — supply sources. Columns: source, is_domestic (1 for candidate domestic plant sites, 0 for external sources).\n- data/fixed_costs.csv — fixed erection costs at candidate domestic plant sites. Columns: plant, ammonia_fixed_cost, fertilizer_fixed_cost.\n- data/demand_centers.csv — regional fertilizer demand centers. Columns: demand_center, demand.\n- data/ammonia_costs.csv — unit production and shipping cost for ammonia from any source to any domestic plant site. Columns: source, plant, unit_cost.\n- data/fertilizer_costs.csv — unit production and shipping cost for finished fertilizer from any source to any demand center. Columns: source, demand_center, unit_cost.\n",
+ "mathematical_model": "Sets\n- I: all ammonia and fertilizer supply sources (data/sources.csv: source)\n- ID ⊆ I: candidate domestic plant sites where is_domestic = 1 (data/sources.csv: source, is_domestic)\n- K: regional demand centers (data/demand_centers.csv: demand_center)\n\nParameters\n- fc^A_i: fixed erection cost of an ammonia plant at domestic site i ∈ ID (data/fixed_costs.csv: ammonia_fixed_cost)\n- fc^F_j: fixed erection cost of a fertilizer plant at domestic site j ∈ ID (data/fixed_costs.csv: fertilizer_fixed_cost)\n- c_{i,j}: unit production and shipping cost of ammonia from source i ∈ I to domestic site j ∈ ID (data/ammonia_costs.csv: unit_cost)\n- d_{j,k}: unit production and shipping cost of fertilizer from source j ∈ I to demand center k ∈ K (data/fertilizer_costs.csv: unit_cost)\n- r_k: required fertilizer demand at demand center k ∈ K (data/demand_centers.csv: demand)\n- M = Σ_{k∈K} r_k: aggregate fertilizer demand used as uncapacitated plant big-M bound\n\nVariables\n- x_{i,j} ≥ 0, continuous: ammonia shipped from source i ∈ I to domestic site j ∈ ID, ∀ i ∈ I, j ∈ ID\n- y_{j,k} ≥ 0, continuous: finished fertilizer shipped from source j ∈ I to demand center k ∈ K, ∀ j ∈ I, k ∈ K\n- w_i ∈ {0, 1}, binary: 1 if an ammonia plant is erected at domestic site i ∈ ID, ∀ i ∈ ID\n- z_j ∈ {0, 1}, binary: 1 if a fertilizer plant is erected at domestic site j ∈ ID, ∀ j ∈ ID\n\nObjective\n- min Σ_{i∈ID} fc^A_i · w_i + Σ_{j∈ID} fc^F_j · z_j + Σ_{i∈I} Σ_{j∈ID} c_{i,j} · x_{i,j} + Σ_{j∈I} Σ_{k∈K} d_{j,k} · y_{j,k}\n\nConstraints\n- Ammonia balance at domestic sites (ab): Σ_{i∈I} x_{i,j} − Σ_{k∈K} y_{j,k} ≥ 0, ∀ j ∈ ID\n- Final fertilizer demand satisfaction (fd): Σ_{j∈I} y_{j,k} ≥ r_k, ∀ k ∈ K\n- Ammonia plant erection limit (ia): M · w_i − Σ_{j∈ID} x_{i,j} ≥ 0, ∀ i ∈ ID\n- Fertilizer plant erection limit (ifu): M · z_j − Σ_{k∈K} y_{j,k} ≥ 0, ∀ j ∈ ID\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 112,
+    "num_constraints": 27,
+    "num_integer": 10
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 64926.46,
+    "elapsed_seconds": 0.04,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 64926.46,
+    "original": 64926.46,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 573,
+    "model": 768,
+    "code": 1213,
+    "total": 2554
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/ammonia_costs.csv": "ab7435ce927e06d6a6665fdbbabd37274159ffc9969d23c1894ca1407e3235a5",
+   "data/demand_centers.csv": "b196117271f32fe94de505393d316a87b3a3397ca2012c6340db6a68f792bf97",
+   "data/fertilizer_costs.csv": "50b7129d547a1ce66e15321f2f9c07a34c34c8db32b79d167ed8b3656e340a46",
+   "data/fixed_costs.csv": "faf28ed619a055f6e6e2903de5739ae2490b71f485a9d1debba3037634034b64",
+   "data/sources.csv": "c6595a096b429b5a897159c6ccbffbc5ad73b16e4779ff3e03a927481d799da7"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

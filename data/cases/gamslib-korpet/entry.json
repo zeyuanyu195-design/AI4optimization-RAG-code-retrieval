@@ -1,0 +1,99 @@
+{
+ "case_id": "gamslib-korpet",
+ "source_dataset": "gamslib",
+ "source_id": "korpet (SEQ=48)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_korpet.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Suh, An Investment Planning Model for the Oil-Refining and Petro-chemical Industries in Korea (1981)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model petro minimizing tcost (singleton crude index 'sa' flattened, dominated redundant mbip rows on CB omitted, and defining variables h, rawmat, operat, trans, ccost, import, export, tcost substituted directly)",
+  "objective": 123054531.9487891,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "T: four 5-year periods with expansion subset TE\nI: three refinery/petrochemical plant sites\nJ: seven regional demand markets\nU: nine productive units\nG: four piecewise-linear investment segments\nP: ten refining and petrochemical processes\nC: 24 commodities partitioned into crude (CR), refinery blending streams (CB), pure petrochemical intermediates (CI), refinery products (CFR), and petrochemical products (CFP), with interplant-shippable subset CS\nB: active (product, CB component) blending pairs\nQ: product quality specifications (octane, vapor pressure, sulfur)",
+  "parameters": "Leontief input-output matrix a_cp, unit utilization b_p, and process operating costs op_p\ninitial capacities cap0_ui uplifted in period 1 by exp_t1_i\nsite factors, economies-of-scale sizes, capital costs, scale exponents, capital recovery factor sigma, and period discount weights\nblending stream quality attributes (oc, va, su), static quality bounds, and tightening residual-fuel sulfur limits su_max_t\ncompounding regional final demands r_cjt\ninterplant and plant-market transport rates tc_id\ncrude/petrochemical import and export prices and aggregate trade caps eu and imu",
+  "variables": "z_pit >= 0 process levels, vr_cit >= 0 crude imports, w_bfit >= 0 refinery blending flows, xi_cikt >= 0 interplant intermediate shipments, xf_cijt >= 0 regional final shipments, vf_cjt >= 0 petrochemical imports, e_cit >= 0 petrochemical exports, s_ugit >= 0 investment segment weights on TE, and y_uit binary expansion triggers on TE",
+  "objective": "minimize discounted multi-period crude oil import, process operating, domestic transport, annualized capital, and petrochemical import costs net of petrochemical export revenues in thousand US dollars",
+  "constraints": "crude and intermediate material balances with interplant transfers\nexact refinery blending output equations and petrochemical output disposal inequalities\nlinear octane lower bounds and vapor-pressure/time-tightening sulfur upper bounds on blended refinery products\nproductive unit capacity bounds with cumulative piecewise-linear expansions and binary convex-combination equations\nregional demand satisfaction and aggregate petrochemical import/export limits"
+ },
+ "tags": [
+  "oil refining",
+  "petrochemical industry",
+  "blending quality",
+  "environmental regulation",
+  "dynamic capacity expansion",
+  "economies of scale",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Suh (1981) dynamic Korean oil-refining and petrochemical investment and blending planning MILP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    pe_r, lc_r, un_r, cp_r, pr_r, io_r, cm_r, bl_r, qb_r, ds_r, tc_r, pa_r = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"periods\", \"locations\", \"units\", \"capacities\", \"processes\", \"io_matrix\", \"commodities\", \"blending\", \"quality_bounds\", \"demand_shares\", \"transport_costs\", \"parameters\")]\n    pa = {k: float(v) for k, v in pa_r}\n    yr, my0, y0, rh, s3, s4 = pa[\"yr\"], pa[\"my0\"], pa[\"y0\"], pa[\"rho\"], pa[\"s3\"], pa[\"s4\"]\n    sig, C = rh / (1 - (1 + rh) ** (-pa[\"life\"])), \"continuous\"\n    T, TE, su_m, dt, wt = [], [], {}, {}, {}\n    for h, (t, ex, sm) in enumerate(pe_r):\n        T.append(t)\n        TE += [t] * (ex == \"1\")\n        su_m[t], dt[t] = float(sm), my0 + yr * (h + 1) - y0\n        wt[t] = yr * (1 + rh) ** (-dt[t])\n    I, J, ex1, site = [], [], {}, {}\n    for kd, l, e1, st in lc_r:\n        if kd == \"p\":\n            I.append(l)\n            ex1[l], site[l] = float(e1), float(st)\n        else:\n            J.append(l)\n    cap0, a, tc, sh = {(u, i): float(v) for u, i, v in cp_r}, {(c, p): float(v) for c, p, v in io_r}, {(i, d): float(v) for i, d, v in tc_r}, {(c, j): float(v) for c, j, v in ds_r}\n    P, up, bp, op = [], {}, {}, {}\n    for p, u, bu, oc_ in pr_r:\n        P.append(p)\n        up[p], bp[p], op[p] = u, float(bu), float(oc_)\n    CB, at = [c for c, rl, *_ in cm_r if rl == \"cb\"], {}\n    for c, _, _, _, _, _, _, oc, va, su in cm_r:\n        at[c, \"oc\"], at[c, \"va\"], at[c, \"su\"] = float(oc), float(va), float(su)\n    B = [(f, b) for f, b in bl_r if b in CB]\n    pk, bsp, rows = [], [], []\n    for u, sz, cs_, sc in un_r:\n        knots = [(0, 0.5 ** (float(sc) - 1) - 1), (1, 1), (s3, s3), (s4, s4 * pa[\"pen4\"])]\n        for ht, t in enumerate(T):\n            act = [tau for tau in T[: ht + 1] if tau in TE]\n            wc = sig * float(cs_) * sum(wt[q] for q in T[ht:])\n            for i in I:\n                if t in TE:\n                    bsp.append(((\"y\", u, i, t), \"binary\", 0, 1, 0))\n                    pk += [((\"s\", u, g, i, t), wc * site[i] * cm) for g, (_, cm) in enumerate(knots)]\n                    rows.append(({**{(\"s\", u, g, i, t): 1 for g in range(4)}, (\"y\", u, i, t): -1}, \"=\", 0))\n                co = {(\"z\", p, i, t): bp[p] for p in P if up[p] == u}\n                co.update({(\"s\", u, g, i, tau): -sm * float(sz) for tau in act for g, (sm, _) in enumerate(knots) if sm})\n                rows.append((co, \"<=\", cap0.get((u, i), 0) * (1 + ex1[i])))\n    for t in T:\n        w, e_co, v_co = wt[t], {}, {}\n        pk += [((\"z\", p, i, t), w * op[p]) for p in P for i in I] + [((\"w\", b, f, i, t), 0) for f, b in B for i in I]\n        for c, rl, sp_, q0, gw, pi, px, *_ in cm_r:\n            pif, pxf = float(pi), float(px)\n            if sp_ == \"1\":\n                pk += [((\"xi\", c, i, k, t), w * tc[i, k]) for i in I for k in I if tc.get((i, k), 0) > 0]\n            if rl in (\"cfr\", \"cfp\"):\n                pk += [((\"xf\", c, i, j, t), w * tc.get((i, j), 0)) for i in I for j in J]\n                for j in J:\n                    co = {(\"xf\", c, i, j, t): 1 for i in I}\n                    if rl == \"cfp\":\n                        pk.append(((\"vf\", c, j, t), w * pif))\n                        co[\"vf\", c, j, t] = v_co[\"vf\", c, j, t] = 1\n                    rows.append((co, \">=\", (float(q0) * sh.get((c, j), 0) / 100) * ((1 + float(gw)) ** dt[t])))\n            for i in I:\n                co = {(\"z\", p, i, t): a[c, p] for p in P if (c, p) in a}\n                if rl == \"cr\":\n                    pk.append(((\"vr\", c, i, t), w * pif))\n                    co[\"vr\", c, i, t] = 1\n                    rows.append((co, \">=\", 0))\n                elif rl in (\"cb\", \"ci\"):\n                    if sp_ == \"1\":\n                        co.update({(\"xi\", c, k, i, t): 1 for k in I if tc.get((i, k), 0) > 0})\n                        co.update({(\"xi\", c, i, k, t): -1 for k in I if tc.get((i, k), 0) > 0})\n                    if rl == \"cb\":\n                        co.update({(\"w\", c, f, i, t): -1 for f, b in B if b == c})\n                    rows.append((co, \">=\", 0))\n                elif rl == \"cfr\":\n                    rows.append(({**{(\"w\", b, c, i, t): 1 for f, b in B if f == c}, **{(\"xf\", c, i, j, t): -1 for j in J}}, \"=\", 0))\n                else:\n                    pk.append(((\"e\", c, i, t), -w * pxf))\n                    e_co[\"e\", c, i, t] = 1\n                    co[\"e\", c, i, t] = -1\n                    co.update({(\"xf\", c, i, j, t): -1 for j in J})\n                    rows.append((co, \">=\", 0))\n        for i in I:\n            for f, q, sn, bnd, dyn in qb_r:\n                lim = su_m[t] if dyn == \"1\" else float(bnd)\n                rows.append(({**{(\"w\", b, f, i, t): at[b, q] for f2, b in B if f2 == f and at[b, q]}, **{(\"xf\", f, i, j, t): -lim for j in J}}, sn, 0))\n        rows += [(e_co, \"<=\", pa[\"eu\"]), (v_co, \"<=\", pa[\"imu\"])]\n    sp = [(q, C, 0, None, v) for q, v in pk] + bsp\n    return {\"variables\": [{\"name\": str(q), \"type\": tp, \"lb\": lo, \"ub\": hi} for q, tp, lo, hi, _ in sp], \"objective\": {\"sense\": \"min\", \"coefficients\": {str(q): v for q, _, _, _, v in sp if v}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{q}\", \"coefficients\": {str(k): v for k, v in c.items()}, \"sense\": s, \"rhs\": b} for q, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A dynamic Korean oil-refining and petrochemical model coordinates crude imports, refining, blending, interplant transfers, regional shipments, trade, and capacity expansion over periods T (yr years each; TE has expand=1, mid-year my_t = my0 + yr * ord(t)).\n\nPlants import crude (cr) at p_imp and run processes at operating cost op_cost. Intermediates split into blending streams (cb) and petrochemical streams (ci); ship=1 streams transfer between plants where transport cost > 0. Allowed (product, cb) pairs blend into refinery products (cfr), whose plant blend total equals regional shipments and meets linear oc, va, and su bounds (using period rf_su_max when use_period_max=1). Petrochemical products (cfp) come from processes (excess may be disposed), ship to regions, import up to imu per period at p_imp, or export up to eu per period at p_exp.\n\nRegional demands (cfr, cfp) equal (tq0 * share_pct / 100) * (1 + growth)^(my_t - y0). Per plant and period, unit use is at most cap0 * (1 + exp_t1) plus cumulative capacity added over TE up to t. On TE, each unit and plant picks four segment weights summing to binary y at knots (0, cost*(0.5^(scale-1)-1)), (size, cost), (s3*size, s3*cost), (s4*size, s4*pen4*cost), scaled by site and capital recovery factor. Minimize discounted crude, operating, transport, capital, and cfp import costs minus export revenue (thousand dollars).\n\nAvailable input files:\n- data/periods.csv (period, expand, rf_su_max); data/locations.csv (kind, location, exp_t1, site); data/units.csv (unit, size, cost, scale); data/capacities.csv (unit, plant, cap0).\n- data/processes.csv (process, unit, util, op_cost); data/io_matrix.csv (commodity, process, coeff); data/commodities.csv (commodity, role, ship, tq0, growth, p_imp, p_exp, oc, va, su).\n- data/blending.csv (product, component); data/quality_bounds.csv (product, attr, sense, bound, use_period_max); data/demand_shares.csv (commodity, region, share_pct); data/transport_costs.csv (plant, dest, cost); data/parameters.csv (parameter, value).\n",
+ "mathematical_model": "Sets\n- T (periods.csv, h=1..|T|), TE (expand=1), TS = {(t,τ)∈T×TE : τ≤t}; I, J (locations.csv: kind=p, r)\n- U (units.csv), G = {1..4}; P (processes.csv: unit u_p, util b_p, cost op_p)\n- C (commodities.csv): roles CR, CB, CI, CFR, CFP, CF = CFR∪CFP, shippable CS (ship=1)\n- B = {(f,b)∈blending.csv : b∈CB}; Q (quality_bounds.csv: f, q, sense, bnd, dyn)\n\nParameters\n- yr, my0, y0, eu, imu, Y, ρ, s3, s4, pen4 (parameters.csv); my_t = my0+yr·h, δ_t = (1+ρ)^{y0−my_t}, σ = ρ/(1−(1+ρ)^{−Y})\n- su_t (periods.csv); kat_ui = cap0_ui(1+exp_t1_i), site_i (capacities.csv, locations.csv); a_cp (io_matrix.csv)\n- pv_c, pe_c, at_cq (commodities.csv); tc_id (transport_costs.csv); r_cjt = (tq0_c·share_pct_cj/100)(1+growth_c)^{my_t−y0}\n- ss_ug = (0, 1, s3, s4)_g·size_u, ω_ugi = site_i·cost_u·(0.5^{scale_u−1}−1, 1, s3, s4·pen4)_g (units.csv)\n\nVariables\n- z_pit, vr_cit, w_bfit, xi_cikt (tc_ik>0), xf_cijt, vf_cjt, e_cit, s_ugit ≥ 0; y_uit ∈ {0,1} (TE)\n\nObjective\n- min Σ_t yr·δ_t [σ Σ_{TS,u,g,i} ω_ugi s_ugiτ + Σ pv_c vr_cit + Σ op_p z_pit + Σ tc_ij xf_cijt + Σ tc_ik xi_cikt + Σ pv_c vf_cjt − Σ pe_c e_cit]\n\nConstraints\n- Σ_p a_cp z_pit + vr_cit ≥ 0 ∀ c∈CR, i, t; Σ_p a_cp z_pit + Σ_{tc_ik>0}(xi_ckit − xi_cikt)(CS) − Σ_{(f,c)∈B} w_cfit(CB) ≥ 0 ∀ c∈CB∪CI, i, t\n- Σ_{(f,b)∈B} w_bfit − Σ_j xf_fijt = 0 ∀ f∈CFR, i, t; Σ_p a_cp z_pit − Σ_j xf_cijt − e_cit ≥ 0 ∀ c∈CFP, i, t\n- Σ_{(f,b)∈B} at_bq w_bfit {≥,≤} (su_t if dyn=1 else bnd)·Σ_j xf_fijt ∀ (f,q,sense,bnd,dyn)∈Q, i, t\n- Σ_{u_p=u} b_p z_pit − Σ_{TS,g} ss_ug s_ugiτ ≤ kat_ui ∀ u, i, t; Σ_g s_ugit − y_uit = 0 ∀ u, i, t∈TE\n- Σ_i xf_cijt + vf_cjt(CFP) ≥ r_cjt ∀ c∈CF, j, t; Σ_{CFP,i} e_cit ≤ eu ∀ t; Σ_{CFP,j} vf_cjt ≤ imu ∀ t\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1845,
+    "num_constraints": 837,
+    "num_integer": 81
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 123054531.94878912,
+    "elapsed_seconds": 1.41,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 123054531.94878912,
+    "original": 123054531.9487891,
+    "abs_diff": 1.4901161193847656e-08
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 661,
+    "model": 992,
+    "code": 2314,
+    "total": 3967
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/blending.csv": "afbe95c2d64a08ccf0099b3f5f7dd16d51ab01c4a3edc58fd071c897191dba98",
+   "data/capacities.csv": "a9282fd272c4eae40994f7ee3011b4f0f4391463a078d37629210b5077ea8f16",
+   "data/commodities.csv": "ad00709a2e12d4f7856b661401fff9f7e598fd77b517949294d09377f300c812",
+   "data/demand_shares.csv": "5525486fedb4575e12859dde377173e8a68cf16bdeb742b67f1691874d9f8ae7",
+   "data/io_matrix.csv": "c968b201b81844932f5cdf1458ad487d551726b49b108c5800e6a69a01af6758",
+   "data/locations.csv": "4a459f8c3dbe1f25797887d34e2ab63d5c41c2f4980f07e5924b9715092b2167",
+   "data/parameters.csv": "f5c8201f1daadb3b00145fb39785256b565809d98f0aaca252bc5045166d1638",
+   "data/periods.csv": "5d9f4200bee2ade1f6fd61dad4e22d3549baeb3395c15509d763b41ba3db7d8f",
+   "data/processes.csv": "8590886748636de0689fa732768a74a3b81a92f72e45557e94545e4440c500e3",
+   "data/quality_bounds.csv": "69516d62f75df3d77e339a8121e9a43f1dd54287cf08e688e4aabe3e1b7e324e",
+   "data/transport_costs.csv": "3ac1c612cf9318e8c777869611aa0901ebe9ef9c623c33bd2e2de756ab8560b7",
+   "data/units.csv": "fc5423150bdf7f8f659b4293dbb95d7205b3921589bcb86fe6fcafe4ad966aa2"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

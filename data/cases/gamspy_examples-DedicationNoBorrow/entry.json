@@ -1,0 +1,89 @@
+{
+ "case_id": "gamspy_examples-DedicationNoBorrow",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/DedicationNoBorrow/DedicationNoBorrow.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/blob/main/models/DedicationNoBorrow/DedicationNoBorrow.py",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license; LP model Dedication without borrowing (Consiglio, Nielsen & Zenios 2008, Section 2.4)",
+  "objective": 800237.2480228352,
+  "sense": "min",
+  "model_status": "OptimalGlobal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "I: candidate fixed-income bonds\nT: ordered annual planning periods with 0-based year offset tau_t in {0..|T|-1}",
+  "parameters": "P_i, C_i, M_i: unit bond price, unit annual coupon, and maturity offset in years derived from quoted bond price, coupon, maturity year, initial year y_0, and par unit Pi\nL_t, r_t: scheduled liability stream and short-term reinvestment rate in year t\nF_{t,i}: ex-coupon principal plus coupon cashflow per unit face value of bond i in year t",
+  "variables": "x_i >= 0 continuous: face value purchased of bond i for all i in I\nsurplus_t >= 0 continuous: cash surplus reinvested at period t for all t in T\nv0 free continuous: upfront cash investment at tau_t = 0",
+  "objective": "minimize initial upfront cash investment v0",
+  "constraints": "initial cashflow balance (tau_t = 0): v0 + sum_{i in I} (F_{t,i} - P_i) * x_i - surplus_t = 0\nintertemporal liability matching (tau_t > 0): sum_{i in I} F_{t,i} * x_i + (1 + r_{t-1}) * surplus_{t-1} - surplus_t = L_t for all t in T with tau_t > 0"
+ },
+ "tags": [
+  "bond dedication",
+  "asset-liability management",
+  "cash flow matching",
+  "fixed-income portfolio",
+  "finance",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Consiglio, Nielsen & Zenios (2008) Danish bond cashflow dedication LP without borrowing; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    bonds = read_csv(\"data/bonds.csv\")\n    periods = read_csv(\"data/periods.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    now, fpar = par[\"now_year\"], par[\"face_value_par\"]\n    I = [r[\"bond\"] for r in bonds]\n    T = [r[\"year\"] for r in periods]\n    price = {r[\"bond\"]: float(r[\"price\"]) / fpar for r in bonds}\n    coupon = {r[\"bond\"]: float(r[\"coupon\"]) / fpar for r in bonds}\n    mat = {r[\"bond\"]: int(round(float(r[\"maturity\"]) - now)) for r in bonds}\n    liab = {r[\"year\"]: float(r[\"liability\"]) for r in periods}\n    rf = {r[\"year\"]: float(r[\"reinvestment_rate\"]) for r in periods}\n\n    tau = {t: k for k, t in enumerate(T)}\n    F = {(t, i): (1.0 if tau[t] == mat[i] else 0.0) + (coupon[i] if 0 < tau[t] <= mat[i] else 0.0) for t in T for i in I}\n\n    x = {i: f\"x[{i}]\" for i in I}\n    sur = {t: f\"surplus[{t}]\" for t in T}\n\n    variables = [{\"name\": x[i], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I]\n    variables += [{\"name\": sur[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n    variables.append({\"name\": \"v0\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n\n    constraints = []\n    for k, t in enumerate(T):\n        co = {sur[t]: -1.0}\n        for i in I:\n            val = F[t, i] - (price[i] if k == 0 else 0.0)\n            if val != 0.0:\n                co[x[i]] = val\n        if k == 0:\n            co[\"v0\"] = 1.0\n        else:\n            tp = T[k - 1]\n            co[sur[tp]] = 1.0 + rf[tp]\n        constraints.append({\"name\": f\"CashFlowCon[{t}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": liab[t] if k > 0 else 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {\"v0\": 1.0}, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An institutional investor constructs a buy-and-hold fixed-income bond portfolio at the initial planning year to fund a known sequence of annual liabilities over a multi-year horizon without short-term borrowing. Each candidate bond has a quoted price per par unit, an annual coupon rate per par unit, and a calendar maturity year. Dividing quoted price and coupon by the face-value par unit gives the unit purchase price and unit annual coupon per monetary unit of face value, and subtracting the initial calendar year from the maturity year gives the bond's maturity offset in years.\n\nAt time index zero (the initial year), the investor supplies upfront cash and purchases nonnegative face-value amounts of the candidate bonds, with any unspent cash carried forward as reinvested surplus. In each subsequent year up to a bond's maturity offset, the bond pays its unit annual coupon, plus 1 unit of principal redemption in its exact maturity year (and if a bond matures at time zero, its redemption occurs at time zero without coupon). No borrowing is permitted in any period, and short selling of bonds is not allowed.\n\nIn every year of the horizon, cash inflows must match cash outflows:\n- At time zero, upfront cash investment plus any time-zero bond redemptions equals the total purchase cost of bonds plus time-zero surplus reinvested.\n- In every subsequent year (time index greater than zero), bond coupon and principal cashflows plus prior-year surplus grown by 1 plus the prior year's reinvestment rate must equal the scheduled annual liability plus current-year surplus reinvested (or terminal surplus at the end of the horizon).\n\nDetermine the nonnegative face value to purchase of each bond and the nonnegative cash surplus reinvested in each year so as to minimize the upfront cash investment required at time zero.\n\nAvailable input files (paths relative to working directory):\n- data/bonds.csv — candidate fixed-income bonds. Columns: bond, price, maturity, coupon.\n- data/periods.csv — ordered annual planning years, scheduled liabilities, and annual reinvestment rates. Columns: year, liability, reinvestment_rate.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains now_year, face_value_par.\n",
+ "mathematical_model": "Sets\n- I: candidate fixed-income bonds (data/bonds.csv: bond)\n- T: ordered planning years (data/periods.csv: year), with 0-based year offset τ_t ∈ {0, …, |T| − 1}\n\nParameters\n- y_0: initial calendar year (data/parameters.csv: now_year)\n- Π: par quotation denominator (data/parameters.csv: face_value_par)\n- P_i = price_i / Π, C_i = coupon_i / Π, M_i = maturity_i − y_0: unit price, unit annual coupon, and maturity offset in years of bond i (data/bonds.csv: price, coupon, maturity)\n- L_t, r_t: scheduled liability and reinvestment rate in year t (data/periods.csv: liability, reinvestment_rate)\n- F_{t,i} = 𝟙(τ_t = M_i) + C_i · 𝟙(0 < τ_t ≤ M_i): unit ex-coupon cashflow of bond i in year t, ∀ t ∈ T, i ∈ I\n\nVariables\n- x_i ≥ 0, continuous: face value purchased of bond i, ∀ i ∈ I\n- surplus_t ≥ 0, continuous: cash surplus reinvested in year t, ∀ t ∈ T\n- v0 ∈ ℝ, continuous: upfront cash investment at τ_t = 0\n\nObjective\n- min v0\n\nConstraints\n- Initial cashflow balance (CashFlowCon, τ_t = 0): v0 + Σ_{i∈I} (F_{t,i} − P_i) · x_i − surplus_t = 0\n- Subsequent cashflow balance (CashFlowCon, ∀ t ∈ T with τ_t > 0, predecessor t−1): Σ_{i∈I} F_{t,i} · x_i + (1 + r_{t−1}) · surplus_{t−1} − surplus_t = L_t\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 22,
+    "num_constraints": 11,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 800237.2480228354,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 800237.2480228354,
+    "original": 800237.2480228352,
+    "abs_diff": 1.1641532182693481e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 560,
+    "model": 510,
+    "code": 758,
+    "total": 1828
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/bonds.csv": "42a7607646970fdfb984cf39b2035f8f546897d122122fb89c0b1ce1c5ff9499",
+   "data/parameters.csv": "305b6fcd22739b303be8a2abbfc2258fa2cc43d0757b4b8a800a0133e99306b5",
+   "data/periods.csv": "17722eb062a33032ce0f341d25969254d0a23af82d913edd1bef715b3ba70a28"
+  }
+ }
+}

@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-thaix",
+ "source_dataset": "gamslib",
+ "source_id": "thaix (SEQ=105)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_thaix.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Choypeng, Puakpong & Rosenthal, Interfaces 16(4), 356-366 (1986)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); third (final) scenario solve of MIP model 'thainavy' with pure man-miles weights (w1=0, w2=0, w3=1), matching out.gdx. Earlier single-criterion scenario solves in the file: minimize voyages (w1=1, w2=0, w3=0; obj=7) and minimize ship-miles (w1=0, w2=1, w3=0; obj=3770).",
+  "objective": 1640980.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "P: coastal recruitment ports\nV: candidate round-trip voyages\nK: ship classes\nKP: compatible (ship_class, port) docking pairs\nVP: ports visited by each voyage\nderived tuple sets VK of feasible (voyage, ship_class) assignments and VKP of feasible (voyage, ship_class, port) pickups",
+  "parameters": "d_p recruits awaiting transport at port p\nshipcap_k passenger capacity and n_k fleet count per ship class k\ndist_v round-trip voyage distance\nscenario weights w_1, w_2, w_3 for voyages, ship-miles, and man-miles",
+  "variables": "z_vk integer sailings of voyage v by class k in 0..n_k\ny_vkp >= 0 continuous recruits boarded at port p on voyage v by class k\naccounting totals voyages, shipmiles, and manmiles",
+  "objective": "minimize weighted sum w_1 * voyages + w_2 * shipmiles + w_3 * manmiles (evaluated at the third scenario w_1=0, w_2=0, w_3=1 minimizing personnel-miles)",
+  "constraints": "port recruit demand satisfaction\nvoyage passenger capacity bounded by shipcap_k * z_vk\nship class fleet sailing limit n_k\ndefining balances for total voyages, ship-miles, and man-miles"
+ },
+ "tags": [
+  "naval ship routing",
+  "personnel transport",
+  "fleet assignment",
+  "multi-criteria scenario",
+  "general integer",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "extended tuple-mapped Thai Navy ship routing and personnel assignment MIP (Choypeng et al. 1986); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    ports = read_csv(\"data/ports.csv\")\n    classes = read_csv(\"data/ship_classes.csv\")\n    voyages_rows = read_csv(\"data/voyages.csv\")\n    kp_set = set((r[\"ship_class\"], r[\"port\"]) for r in read_csv(\"data/port_capability.csv\"))\n    vp_rows = read_csv(\"data/voyage_ports.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    P = [r[\"port\"] for r in ports]\n    K = [r[\"ship_class\"] for r in classes]\n    V = [r[\"voyage\"] for r in voyages_rows]\n    d = {r[\"port\"]: float(r[\"men_needing_transport\"]) for r in ports}\n    shipcap = {r[\"ship_class\"]: float(r[\"ship_capacity\"]) for r in classes}\n    n = {r[\"ship_class\"]: float(r[\"ships_available\"]) for r in classes}\n    dist = {r[\"voyage\"]: float(r[\"distance\"]) for r in voyages_rows}\n\n    v_ports = {v: [] for v in V}\n    for r in vp_rows:\n        v_ports[r[\"voyage\"]].append(r[\"port\"])\n\n    VK = [(v, k) for v in V for k in K if all((k, p) in kp_set for p in v_ports[v])]\n    VKP = [(v, k, p) for v, k in VK for p in v_ports[v]]\n\n    z = {(v, k): f\"z[{v},{k}]\" for v, k in VK}\n    y = {(v, k, p): f\"y[{v},{k},{p}]\" for v, k, p in VKP}\n\n    variables = [{\"name\": z[v, k], \"type\": \"integer\", \"lb\": 0, \"ub\": n[k]} for v, k in VK]\n    variables += [{\"name\": y[v, k, p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for v, k, p in VKP]\n    for m in (\"voyages\", \"shipmiles\", \"manmiles\"):\n        variables.append({\"name\": m, \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n\n    obj = {\n        \"voyages\": par[\"w1_voyage_weight\"],\n        \"shipmiles\": par[\"w2_ship_miles_weight\"],\n        \"manmiles\": par[\"w3_man_miles_weight\"],\n    }\n\n    constraints = []\n    for p in P:\n        constraints.append({\"name\": f\"demand[{p}]\", \"coefficients\": {y[v, k, pp]: 1 for v, k, pp in VKP if pp == p}, \"sense\": \">=\", \"rhs\": d[p]})\n    for v, k in VK:\n        coef = {y[vv, kk, p]: 1 for vv, kk, p in VKP if vv == v and kk == k}\n        coef[z[v, k]] = -shipcap[k]\n        constraints.append({\"name\": f\"voycap[{v},{k}]\", \"coefficients\": coef, \"sense\": \"<=\", \"rhs\": 0})\n    for k in K:\n        constraints.append({\"name\": f\"shiplim[{k}]\", \"coefficients\": {z[v, kk]: 1 for v, kk in VK if kk == k}, \"sense\": \"<=\", \"rhs\": n[k]})\n\n    dv = {z[v, k]: -1 for v, k in VK}\n    dv[\"voyages\"] = 1\n    constraints.append({\"name\": \"dvoyages\", \"coefficients\": dv, \"sense\": \"=\", \"rhs\": 0})\n\n    ds = {z[v, k]: -dist[v] for v, k in VK}\n    ds[\"shipmiles\"] = 1\n    constraints.append({\"name\": \"dshipmiles\", \"coefficients\": ds, \"sense\": \"=\", \"rhs\": 0})\n\n    dm = {y[v, k, p]: -dist[v] for v, k, p in VKP}\n    dm[\"manmiles\"] = 1\n    constraints.append({\"name\": \"dmanmiles\", \"coefficients\": dm, \"sense\": \"=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A naval command must transport newly inducted recruits from several coastal ports to a central training base using a heterogeneous fleet of ships. Each port has a given number of recruits awaiting transport. Ships are grouped into classes, with each class characterized by its passenger capacity (in men per sailing), the number of ships available in the fleet, and the subset of ports it is physically capable of entering.\n\nA set of candidate round-trip voyages from the training base is predefined. Each voyage visits a specified subset of ports and covers a known round-trip distance. A ship class is eligible to sail a candidate voyage if and only if that class is capable of entering every port visited on that voyage. Each available ship can perform at most one voyage, so the integer number of sailings assigned across all eligible voyages for a ship class cannot exceed the fleet count of that class. Recruits picked up at ports along a feasible voyage–class pairing are treated as continuous quantities whose sum across all ports on that voyage cannot exceed the class passenger capacity multiplied by the integer number of times that voyage–class pairing is sailed, and every port's total pickup must meet or exceed its recruit demand.\n\nThree aggregate performance metrics are tracked: total voyages sailed, total ship-miles (round-trip voyage distance summed over sailings), and total man-miles (round-trip voyage distance multiplied by recruits transported across all ports and sailings). Minimize the weighted sum of total voyages, ship-miles, and man-miles using the given scenario weights.\n\nAvailable input files (paths relative to working directory):\n- data/ports.csv — coastal pickup ports. Columns: port, men_needing_transport.\n- data/ship_classes.csv — fleet ship classes. Columns: ship_class, ship_capacity, ships_available.\n- data/port_capability.csv — compatible (ship_class, port) pairs where the ship class can dock. Columns: ship_class, port.\n- data/voyages.csv — candidate round-trip voyages. Columns: voyage, distance.\n- data/voyage_ports.csv — ports visited on each candidate voyage. Columns: voyage, port.\n- data/parameters.csv — scalar objective weights. Columns: parameter, value. Contains w1_voyage_weight, w2_ship_miles_weight, w3_man_miles_weight.\n",
+ "mathematical_model": "Sets\n- P: ports (data/ports.csv: port)\n- V: candidate voyages (data/voyages.csv: voyage)\n- K: ship classes (data/ship_classes.csv: ship_class)\n- KP ⊆ K × P: compatible (ship_class, port) docking pairs (data/port_capability.csv: ship_class, port)\n- VP ⊆ V × P: (voyage, port) visit pairs (data/voyage_ports.csv: voyage, port)\n- VK = {(v, k) ∈ V × K : ∀ p ∈ P with (v, p) ∈ VP, (k, p) ∈ KP}: feasible (voyage, ship_class) pairs (derived)\n- VKP = {(v, k, p) ∈ VK × P : (v, p) ∈ VP}: feasible (voyage, ship_class, port) pickup triples (derived)\n\nParameters\n- d_p: recruits needing transport at port p (ports.csv: men_needing_transport)\n- shipcap_k: passenger capacity of ship class k in men (ship_classes.csv: ship_capacity)\n- n_k: number of available ships of class k (ship_classes.csv: ships_available)\n- dist_v: round-trip distance of voyage v (voyages.csv: distance)\n- w_1, w_2, w_3: weights on total voyages, ship-miles, and man-miles (parameters.csv: w1_voyage_weight, w2_ship_miles_weight, w3_man_miles_weight)\n\nVariables\n- z_vk ∈ {0, …, n_k}, integer: number of times voyage v is sailed by ship class k, ∀ (v, k) ∈ VK\n- y_vkp ≥ 0, continuous: number of men transported from port p via voyage v and ship class k, ∀ (v, k, p) ∈ VKP\n- voyages free, continuous: total number of voyages sailed\n- shipmiles free, continuous: total ship-miles traveled\n- manmiles free, continuous: total personnel-miles traveled\n\nObjective\n- min w_1 · voyages + w_2 · shipmiles + w_3 · manmiles\n\nConstraints\n- Port pickup demand: Σ_{(v,k):(v,k,p)∈VKP} y_vkp ≥ d_p, ∀ p ∈ P\n- Voyage capacity: Σ_{p:(v,k,p)∈VKP} y_vkp − shipcap_k · z_vk ≤ 0, ∀ (v, k) ∈ VK\n- Fleet availability: Σ_{v:(v,k)∈VK} z_vk ≤ n_k, ∀ k ∈ K\n- Voyages definition: voyages − Σ_{(v,k)∈VK} z_vk = 0\n- Ship-miles definition: shipmiles − Σ_{(v,k)∈VK} dist_v · z_vk = 0\n- Man-miles definition: manmiles − Σ_{(v,k,p)∈VKP} dist_v · y_vkp = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 71,
+    "num_constraints": 33,
+    "num_integer": 23
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1640980.0,
+    "elapsed_seconds": 0.06,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1640980.0,
+    "original": 1640980.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 598,
+    "model": 808,
+    "code": 1325,
+    "total": 2731
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "c3fcd6659b39a070b9a4f269647c7cbcacebd363ae733339b646c4172135c5c9",
+   "data/port_capability.csv": "4492f28af8fba86658e1bfed0afe4ce396608868616f434b9ee61d9d936813e2",
+   "data/ports.csv": "8084424cf7014cfdc9b217a237d5e4ebb5b9025c84d8c3fef5d9dbb681f3510d",
+   "data/ship_classes.csv": "cc09d21eb40bcef71b1e913101caa1a8fe36159d89fa083fbcdbd1cf86c818d5",
+   "data/voyage_ports.csv": "e0464daffbe80cffcd442956a73f82f8677cb92afe9836a631f7701fc5d4dca8",
+   "data/voyages.csv": "748e448ec54111f0c02906350dfcda567274acb67386b34c13c0f870b9bb626c"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

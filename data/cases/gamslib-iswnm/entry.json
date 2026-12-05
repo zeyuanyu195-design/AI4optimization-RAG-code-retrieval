@@ -1,0 +1,101 @@
+{
+ "case_id": "gamslib-iswnm",
+ "source_dataset": "gamslib",
+ "source_id": "iswnm (SEQ=89)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_iswnm.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Duloy & O'Mara, Issues of Efficiency and Interdependence in Water Resource Investments: Lessons from the Indus Basin of Pakistan, World Bank, 1984",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model 'canal' (exact GDX objective 114.03973000000002; defining variable vol substituted into the objective, and isolated node mr-tail with empty 0=0 equations omitted just as in GAMS).",
+  "objective": 114.03973000000002,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "N: forty Indus Basin river-system nodes with balance subset NB (excluding the Arabian Sea sink) and reservoir subset NR\nM: twelve ordered calendar months with circular wrap-around lag prev(m) and September fixed-storage reference\nC: forty-three irrigation canals mapped to head nodes\nI: nine rim-station river inflow sources mapped to entry nodes\nA: fifty directed transfer arcs (u, v) partitioned into capacitated link canals AL and uncapacitated river reaches AR\nG: six breakpoint grid points for the piecewise-linear canal-width seepage curve",
+  "parameters": "rcap_n, ircont_n: live reservoir capacity and initial September storage (MAF)\nccap_c, ncap_{u,v}: irrigation canal head capacity and link-canal transfer capacity (MAF)\nlen_{u,v}, wid_{u,v}, madj_{u,v,m}, pex_{u,v,m}, hcx_{u,v,m}, hwr_{u,v,m}: link-canal geometry, operational loss factor, pan evaporation, and canal/groundwater elevations used with piecewise-interpolated width factor ftn_{u,v} to derive monthly link transfer efficiency coeffl_{u,v,m}\ninflow_{i,m}, runoff_{n,m}, trib_{n,w,m}, seep_{u,v,m}, revap_{n,m}: monthly rim inflows, rainfall runoff, tributary inflows, river-reach seepage, and reservoir evaporation\nrlo_{n,m}, rup_{n,m}: monthly lower and upper reservoir rule-curve bounds (% of capacity)",
+  "variables": "rcont_{n,m} >= 0 continuous: end-of-month reservoir storage (MAF), fixed to ircont_n in September and bounded by rule curves otherwise\ncanaldiv_{c,m} in [0, ccap_c] continuous: monthly water diversion into irrigation canal c (MAF)\nf_{u,v,m} >= 0 continuous: monthly water transfer along arc (u, v) (MAF), capped at ncap_{u,v} on link canals",
+  "objective": "maximize total annual sum of end-of-month reservoir storage volumes sum_{n in NR, m in M} rcont_{n,m}",
+  "constraints": "monthly node water conservation sum_{v:(n,v) in A} f_{n,v,m} + sum_{c:nu(c)=n} canaldiv_{c,m} - sum_{u:(u,n) in AL} coeffl_{u,n,m} * f_{u,n,m} - sum_{u:(u,n) in AR} f_{u,n,m} + [n in NR](rcont_{n,m} - rcont_{n,prev(m)}) = sum_{i:eta(i)=n} infl_{i,m} + run_{n,m}/1000 + sum_w trib_{n,w,m} - sum_{u:(u,n) in AR} seep_{u,n,m}/1000 - [n in NR] revap_{n,m}/1000 for all active n in NB, m in M"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "water resources management",
+  "river basin network",
+  "multi-period network flow",
+  "reservoir rule curves",
+  "canal seepage and evaporation",
+  "irrigation distribution",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank Indus Basin surface-water network LP submodule (Duloy & O'Mara 1984); no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    nd, mo, ca, ar, lc, wc, lm, sp, rs, ri, ro, tr, rm, pa = [\n        read_csv_rows(f\"data/{f}.csv\")[1:]\n        for f in (\"nodes\", \"months\", \"canals\", \"arcs\", \"link_canals\", \"width_curve\", \"link_monthly\", \"river_seepage\", \"rim_stations\", \"rim_inflows\", \"node_runoff\", \"tributaries\", \"reservoir_monthly\", \"parameters\")\n    ]\n    par = {k: float(v) for k, v in pa}\n    lf, a_sq, t_sec, kp, st, sa = par[\"canal_mile_feet\"], par[\"sqft_per_acre\"], par[\"seconds_per_month\"], par[\"permeability\"], par[\"taf_per_maf\"], par[\"acre_feet_per_maf\"]\n    caf, cmft = t_sec / a_sq, lf / a_sq\n\n    NB = [n for n, hb, _, _ in nd if hb == \"1\"]\n    rcap = {n: float(rc) for n, _, rc, _ in nd if float(rc) > 0}\n    ircont = {n: float(ic) for n, _, rc, ic in nd if float(rc) > 0}\n    M = [m for m, _ in mo]\n    MF = {m for m, fx in mo if fx == \"1\"}\n    prv = {M[k]: M[k - 1] for k in range(len(M))}\n\n    C, cn, ccap = [c for c, _, _ in ca], {c: n for c, n, _ in ca}, {c: float(cp) for c, _, cp in ca}\n    A = [(u, v) for u, v in ar]\n    ncap = {(u, v): float(cp) for u, v, cp, _, _ in lc}\n    pts = [(float(x), float(y)) for _, x, y in wc]\n    lm_map = {(u, v, m): (float(ma), float(px), float(hc), float(hw)) for u, v, m, ma, px, hc, hw in lm}\n    cf = {}\n    for u, v, cp, ln_s, wd_s in lc:\n        cap, ln, wd = float(cp), float(ln_s), float(wd_s)\n        ftn = sum(y0 + (wd - x0) * (y1 - y0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(pts, pts[1:]) if x0 <= wd < x1)\n        ph = ln * lf * ftn * kp * caf\n        for m in M:\n            ma, px, hc, hw = lm_map.get((u, v, m), (0.0, 0.0, 0.0, 0.0))\n            cf[u, v, m] = 1.0 - (ln * wd * cmft * px + ph * ma * (hc - hw)) / (cap * sa)\n\n    seep = {(u, v, m): float(val) for u, v, m, val in sp}\n    infl, run, rm_map = {(i, m): float(v) for i, m, v in ri}, {(n, m): float(v) for n, m, v in ro}, {(n, m): (float(lo), float(up), float(ev)) for n, m, lo, up, ev in rm}\n    trib = {}\n    for n, _, m, val in tr:\n        trib[n, m] = trib.get((n, m), 0.0) + float(val)\n\n    V, obj = [], {}\n    for n, rc in rcap.items():\n        for m in M:\n            lo, up, _ = rm_map[n, m]\n            nm = f\"r[{n},{m}]\"\n            V.append({\"name\": nm, \"type\": \"continuous\", \"lb\": ircont[n] if m in MF else lo * rc / 100.0, \"ub\": ircont[n] if m in MF else up * rc / 100.0})\n            obj[nm] = 1.0\n    V += [{\"name\": f\"c[{c},{m}]\", \"type\": \"continuous\", \"lb\": 0.0, \"ub\": ccap[c]} for c in C for m in M]\n    V += [{\"name\": f\"f[{u},{v},{m}]\", \"type\": \"continuous\", \"lb\": 0.0, \"ub\": ncap.get((u, v))} for u, v in A for m in M]\n\n    rows = []\n    for n in NB:\n        iu, ov, oc, ir = [u for u, v in A if v == n], [v for u, v in A if u == n], [c for c in C if cn[c] == n], [i for i, nn in rs if nn == n]\n        for m in M:\n            co = {**{f\"f[{n},{v},{m}]\": 1.0 for v in ov}, **{f\"c[{c},{m}]\": 1.0 for c in oc}}\n            rhs = sum(infl.get((i, m), 0.0) for i in ir) + run.get((n, m), 0.0) / st + trib.get((n, m), 0.0)\n            for u in iu:\n                co[f\"f[{u},{n},{m}]\"] = -cf[u, n, m] if (u, n) in ncap else -1.0\n                if (u, n) not in ncap:\n                    rhs -= seep.get((u, n, m), 0.0) / st\n            if n in rcap:\n                co[f\"r[{n},{m}]\"], co[f\"r[{n},{prv[m]}]\"] = 1.0, -1.0\n                rhs -= rm_map[n, m][2] / st\n            if co:\n                rows.append({\"name\": f\"b[{n},{m}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": rhs})\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": rows}\n",
+ "description": "A river-basin authority schedules monthly surface-water flows, irrigation canal diversions, and reservoir storage over an annual cycle of ordered months (wrapping circularly from the last month to the first).\n\nMonthly water balances hold at every node with has_balance = 1 (excluding the sea sink). Directed network arcs carry water from upstream to downstream nodes. Arcs listed in link_canals.csv are capacitated link canals whose monthly flow (in million acre-feet, MAF) is capped at capacity and arrives downstream multiplied by a monthly transfer efficiency; all remaining network arcs are uncapacitated river reaches whose flow arrives downstream minus monthly reach seepage (TAF / taf_per_maf; negative values denote groundwater inflow).\n\nFor each link canal of length (in canal miles of canal_mile_feet feet) and width (feet), a width factor ftn is linearly interpolated on width_curve.csv (segment width_input <= width_feet < next width_input). With caf = seconds_per_month / sqft_per_acre, cmft = canal_mile_feet / sqft_per_acre, and philc = length * canal_mile_feet * ftn * permeability * caf, monthly link efficiency is 1 - (length * width * cmft * pan_evap_ft + philc * madjust * (canal_elev_ft - gw_elev_ft)) / (capacity * acre_feet_per_maf).\n\nEach node receives mapped rim-station inflows (MAF), rainfall runoff (TAF / taf_per_maf), and tributary inflows (MAF) keyed to that node, and diverts water into originating irrigation canals up to each canal's head capacity (MAF). Nodes with live_capacity > 0 are reservoirs: end-of-month storage is fixed to initial_storage when is_initial_fixed = 1 and bounded between rule_lo_pct% and rule_up_pct% of live_capacity otherwise, with circular storage change plus reservoir evaporation (TAF / taf_per_maf) entering the node balance. Maximize total end-of-month storage summed over all reservoirs and months.\n\nAvailable input files (under data/):\n- nodes.csv (node, has_balance, live_capacity, initial_storage); months.csv (month, is_initial_fixed); canals.csv (canal, node, capacity).\n- arcs.csv (from_node, to_node); link_canals.csv (from_node, to_node, capacity, length_miles, width_feet); width_curve.csv (grid, width_input, loss_output).\n- link_monthly.csv (from_node, to_node, month, madjust, pan_evap_ft, canal_elev_ft, gw_elev_ft); river_seepage.csv (from_node, to_node, month, seepage_taf).\n- rim_stations.csv (station, node); rim_inflows.csv (station, month, inflow_maf); node_runoff.csv (node, month, runoff_taf); tributaries.csv (node, reach_node, month, inflow_maf).\n- reservoir_monthly.csv (node, month, rule_lo_pct, rule_up_pct, evap_loss_taf); parameters.csv (parameter, value: canal_mile_feet, sqft_per_acre, seconds_per_month, permeability, taf_per_maf, acre_feet_per_maf).\n",
+ "mathematical_model": "Sets\n- N (nodes.csv: node): NB = {n : has_balance = 1}, NR = {n : live_capacity > 0}\n- M (months.csv: month): circular predecessor p(m), fixed subset MF = {m : is_initial_fixed = 1}\n- C (canals.csv: canal, head node ν(c)); I (rim_stations.csv: station, entry node η(i)); G (width_curve.csv: grid)\n- A (arcs.csv: from_node u, to_node v): link subset AL = A ∩ dom(ncap) (link_canals.csv), river subset AR = A ∖ AL\n\nParameters\n- rcap_n, ircont_n (nodes.csv: live_capacity, initial_storage); ccap_c (canals.csv: capacity)\n- ncap_uv, len_uv, wid_uv (link_canals.csv: capacity, length_miles, width_feet); x_g, y_g (width_curve.csv: width_input, loss_output)\n- madj_uvm, pex_uvm, hcx_uvm, hwr_uvm (link_monthly.csv); seep_uvm (river_seepage.csv: seepage_taf)\n- infl_im (rim_inflows.csv: inflow_maf); run_nm (node_runoff.csv: runoff_taf); trib_nwm (tributaries.csv: inflow_maf)\n- rlo_nm, rup_nm, revap_nm (reservoir_monthly.csv: rule_lo_pct, rule_up_pct, evap_loss_taf)\n- L_f, A_s, T_s, k_p, s_t, s_a (parameters.csv); caf = T_s/A_s, cmft = L_f/A_s\n- ftn_uv = y_g + (wid_uv − x_g)(y_{g+1} − y_g)/(x_{g+1} − x_g) for x_g ≤ wid_uv < x_{g+1}; philc_uv = len_uv · L_f · ftn_uv · k_p · caf\n- α_uvm = 1 − (len_uv · wid_uv · cmft · pex_uvm + philc_uv · madj_uvm · (hcx_uvm − hwr_uvm)) / (ncap_uv · s_a), ∀ (u, v) ∈ AL, m ∈ M\n\nVariables (≥ 0 continuous)\n- rcont_nm: fixed to ircont_n if m ∈ MF else in [rlo_nm·rcap_n/100, rup_nm·rcap_n/100], ∀ n ∈ NR, m ∈ M\n- canaldiv_cm ≤ ccap_c ∀ c ∈ C, m ∈ M; f_uvm ≤ ncap_uv ((u,v) ∈ AL) or < +∞ ((u,v) ∈ AR) ∀ (u, v) ∈ A, m ∈ M\n\nObjective\n- max Σ_{n∈NR} Σ_{m∈M} rcont_nm\n\nConstraints\n- Node water balance (∀ n ∈ NB, m ∈ M):\n  Σ_{v:(n,v)∈A} f_nvm + Σ_{c:ν(c)=n} canaldiv_cm − Σ_{u:(u,n)∈AL} α_unm f_unm − Σ_{u:(u,n)∈AR} f_unm + [n∈NR](rcont_nm − rcont_{n,p(m)}) = Σ_{i:η(i)=n} infl_im + run_nm/s_t + Σ_w trib_nwm − Σ_{u:(u,n)∈AR} seep_unm/s_t − [n∈NR] revap_nm/s_t\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1152,
+    "num_constraints": 456,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 114.03973,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 114.03973,
+    "original": 114.03973000000002,
+    "abs_diff": 1.4210854715202004e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 949,
+    "model": 1028,
+    "code": 1679,
+    "total": 3656
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arcs.csv": "0f28929f43c0d8781c726a1a599d12e7ac378a695130cbca5d20c670a19d5cd1",
+   "data/canals.csv": "d61a7ee8aea62edce75a750ab3ee46179daa1dc95d77b96a2eebe22bcc825029",
+   "data/link_canals.csv": "dd68f0f127741d09b4388cb5fcea12a7a83e2b1205dff7fa1ca577022b47a7d9",
+   "data/link_monthly.csv": "3adc196d3fd29e6d1ea5b834e1d5bbe56386fea48ecac1a3a20d522fbd0da276",
+   "data/months.csv": "3305d54132272018090ab98a72139fb1e1793ea9bd238667f14768f5c402f02d",
+   "data/node_runoff.csv": "df6e31e98594f4cd44fe00394d758b142831f9a662b7942af0f58f2c5e005dd1",
+   "data/nodes.csv": "b3c6389b86addf588b10697102ece361c478ee68d9d3608072045d7ed3d27347",
+   "data/parameters.csv": "3445a11688aed8da76fc49297c6dc48b10a14fd890a762eac1f6b39bae75e4cc",
+   "data/reservoir_monthly.csv": "faa8ec4911341dedfbefdce5257c2924b7d17e94e4c5c7158765d88ecd5719ab",
+   "data/rim_inflows.csv": "bf7b0c428f87bfee318fb3cd9fd730a25804942b6a54eee0e0a2bed9f494e9eb",
+   "data/rim_stations.csv": "da24830161dc59e4d71f6fa0877f43ceb0e05649f6060ddbf57ba1001d0e3cca",
+   "data/river_seepage.csv": "423a3e09c225c33f6ab325dab7216935bc5fb1344ac3256cec9579d86ff97187",
+   "data/tributaries.csv": "a25f11cc6804a6f9582ee1acde156569231fa20e6fe4dbf7af4545b1612a816b",
+   "data/width_curve.csv": "111acc20a6947be61ee04962c21977aeecfd4fe2dad4e6f4e04db59adf4ecfad"
+  }
+ }
+}

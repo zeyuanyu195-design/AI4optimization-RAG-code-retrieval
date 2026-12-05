@@ -1,0 +1,10 @@
+An adversary wants to disrupt an uncapacitated directed network in which an operator routes flow at minimum total traversal cost (for instance, sending one unit from an origin node to a destination node along a shortest path). Each node has a signed flow imbalance (negative at supply/origin nodes, positive at demand/destination nodes, and zero at intermediate transshipment nodes). Each directed arc has a unit traversal cost and an indicator specifying whether the arc may be attacked.
+
+The adversary can attack at most a given budget of arcs. After the attack, the operator chooses nonnegative arc flows, nonnegative unsatisfied supply at supply nodes, and nonnegative unsatisfied demand at demand nodes so that total inflow minus total outflow at every node equals its signed imbalance plus unsatisfied supply (at supply nodes) minus unsatisfied demand (at demand nodes). Let M equal the number of network nodes multiplied by the maximum arc cost across all arcs. Each unit of unsatisfied supply or unsatisfied demand incurs a penalty of M, and traversing an attacked attackable arc incurs an extra surcharge of 2M + 1 per unit of flow in addition to its normal cost.
+
+Formulate the bilevel shortest-path interdiction problem as a single maximization mixed-integer linear program by replacing the operator's inner minimum-cost routing problem with its linear programming dual (free node potentials) combined with binary arc-attack decisions, maximizing the operator's post-attack minimum total cost.
+
+Available input files (paths relative to working directory):
+- data/nodes.csv — one row per node. Columns: node, supply_demand (negative for net supply/origin, positive for net demand/destination, 0 for intermediate nodes).
+- data/arcs.csv — one row per directed arc. Columns: start_node, end_node, cost (unit traversal cost), attackable (1 if the arc may be interdicted, 0 otherwise).
+- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains attack_budget (maximum number of attacked arcs).

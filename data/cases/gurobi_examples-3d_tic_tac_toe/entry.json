@@ -1,0 +1,92 @@
+{
+ "case_id": "gurobi_examples-3d_tic_tac_toe",
+ "source_dataset": "gurobi_examples",
+ "source_id": "3d_tic_tac_toe/3d_tic_tac_toe.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/3d_tic_tac_toe",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); problem from H. P. Williams, Model Building in Mathematical Programming, 5th ed., Example 17",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license, 76 binary vars, 1 linear + 98 indicator constraints -> presolved 99 rows) with MIPGap=0 -> 4.0; see original/run_log.txt and original/run_summary.json",
+  "objective": 4.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP",
+  "note": "Gurobi indicator constraints (isLine[l] == 0 => 1 <= sum_{c in l} isX[c] <= 2) are written in their exact tight Big-M=1 linear form (sum_{c in l} isX[c] + isLine[l] >= 1 and sum_{c in l} isX[c] - isLine[l] <= 2)"
+ },
+ "five_elements": {
+  "sets": "G = {0, ..., n-1}^3: cells (i, j, k) of the 3D tic-tac-toe cube\nL: 49 straight lines, slice face diagonals, and space diagonals of length n = 3",
+  "parameters": "n: side length of the cubical board\nK_X: required number of X symbols placed on the board (14 X's and 13 O's)",
+  "variables": "x_{i,j,k} in {0, 1} binary: 1 if cell (i, j, k) holds X and 0 if O, for all (i, j, k) in G\ny_l in {0, 1} binary: 1 if line l is completed with all identical symbols, for all l in L",
+  "objective": "minimize total completed monochromatic lines and diagonals sum_{l in L} y_l",
+  "constraints": "turn-taking symbol count: sum_{(i,j,k) in G} x_{i,j,k} = K_X\nnot all O when line l is incomplete: sum_{c in l} x_c + y_l >= 1 for all l in L\nnot all X when line l is incomplete: sum_{c in l} x_c - (n - 2) * y_l <= n - 1 for all l in L"
+ },
+ "tags": [
+  "combinatorial puzzle",
+  "3D tic-tac-toe",
+  "indicator constraints",
+  "logical constraints",
+  "binary programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "enlight4",
+   "enlight8",
+   "pigeon-08"
+  ],
+  "verdict": "clear",
+  "note": "Williams textbook 3x3x3 tic-tac-toe line-minimization puzzle (Example 17); combinatorial grid logic mechanism only, unrelated to MIPLIB-NL test instances"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    params = {r[\"parameter\"]: int(float(r[\"value\"])) for r in read_csv(\"data/parameters.csv\")}\n    n = params[\"board_size\"]\n    num_x = params[\"num_x\"]\n\n    lines = []\n    for i in range(n):\n        for j in range(n):\n            for k in range(n):\n                if i == 0:\n                    lines.append(tuple((t, j, k) for t in range(n)))\n                if j == 0:\n                    lines.append(tuple((i, t, k) for t in range(n)))\n                if k == 0:\n                    lines.append(tuple((i, j, t) for t in range(n)))\n                if i == 0 and j == 0:\n                    lines.append(tuple((t, t, k) for t in range(n)))\n                if i == 0 and j == n - 1:\n                    lines.append(tuple((t, n - 1 - t, k) for t in range(n)))\n                if i == 0 and k == 0:\n                    lines.append(tuple((t, j, t) for t in range(n)))\n                if i == 0 and k == n - 1:\n                    lines.append(tuple((t, j, n - 1 - t) for t in range(n)))\n                if j == 0 and k == 0:\n                    lines.append(tuple((i, t, t) for t in range(n)))\n                if j == 0 and k == n - 1:\n                    lines.append(tuple((i, t, n - 1 - t) for t in range(n)))\n    lines.append(tuple((t, t, t) for t in range(n)))\n    lines.append(tuple((n - 1 - t, t, t) for t in range(n)))\n    lines.append(tuple((t, n - 1 - t, t) for t in range(n)))\n    lines.append(tuple((t, t, n - 1 - t) for t in range(n)))\n\n    cells = [(i, j, k) for i in range(n) for j in range(n) for k in range(n)]\n    x = {c: f\"isX[{c[0]},{c[1]},{c[2]}]\" for c in cells}\n    y = {idx: f\"isLine[{idx}]\" for idx in range(len(lines))}\n\n    variables = [{\"name\": x[c], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for c in cells]\n    variables += [{\"name\": y[idx], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for idx in range(len(lines))]\n    objective = {\"sense\": \"min\", \"coefficients\": {y[idx]: 1 for idx in range(len(lines))}, \"constant\": 0}\n\n    constraints = [{\"name\": \"x_count\", \"coefficients\": {x[c]: 1 for c in cells}, \"sense\": \"=\", \"rhs\": num_x}]\n    for idx, ln in enumerate(lines):\n        c_lo = {x[c]: 1 for c in ln}\n        c_lo[y[idx]] = 1\n        constraints.append({\"name\": f\"not_all_O[{idx}]\", \"coefficients\": c_lo, \"sense\": \">=\", \"rhs\": 1})\n        c_hi = {x[c]: 1 for c in ln}\n        c_hi[y[idx]] = -(n - 2)\n        constraints.append({\"name\": f\"not_all_X[{idx}]\", \"coefficients\": c_hi, \"sense\": \"<=\", \"rhs\": n - 1})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "Two players alternate placing X's and O's on a cubical three-dimensional tic-tac-toe grid of side length board_size until every cell of the grid is filled. Because X moves first, a specified total number of cells (num_x) contain an X and the remaining cells contain an O.\n\nA winning line is any straight sequence of board_size cells aligned along one of the three grid axes, along a face diagonal within any slice parallel to a coordinate plane, or along one of the main space diagonals of the cube. A line counts as completed whenever all cells on that line hold X or all cells on that line hold O; a line is incomplete only if it contains at least one X and at least one O.\n\nArrange the X's and O's across the grid cells to minimize the total number of completed monochromatic lines and diagonals.\n\nAvailable input files (paths relative to working directory):\n- data/parameters.csv — scalar board parameters. Columns: parameter, value. Contains board_size (grid side length) and num_x (required total number of X symbols placed on the board).\n",
+ "mathematical_model": "Sets\n- G = {0, …, n − 1}³: cells (i, j, k) of the n × n × n board, where n = board_size (data/parameters.csv)\n- L: all straight lines and diagonals l = (c_{l,0}, …, c_{l,n−1}) ⊂ G of length n (axis-parallel lines, slice face diagonals across all three coordinate planes, and the four main space diagonals; |L| = 49 when n = 3)\n\nParameters\n- n: grid side length (data/parameters.csv: board_size)\n- K_X: total number of X symbols on the board (data/parameters.csv: num_x)\n\nVariables\n- x_{i,j,k} ∈ {0, 1}, binary: 1 if cell (i, j, k) contains X and 0 if it contains O, ∀ (i, j, k) ∈ G\n- y_l ∈ {0, 1}, binary: 1 if line l contains n identical symbols (all X or all O), ∀ l ∈ L\n\nObjective\n- min Σ_{l∈L} y_l\n\nConstraints\n- Symbol count: Σ_{(i,j,k)∈G} x_{i,j,k} = K_X\n- Not all O when incomplete: Σ_{c∈l} x_c + y_l ≥ 1, ∀ l ∈ L\n- Not all X when incomplete: Σ_{c∈l} x_c − (n − 2) · y_l ≤ n − 1, ∀ l ∈ L\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 76,
+    "num_constraints": 99,
+    "num_integer": 76
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3.999999999999991,
+    "elapsed_seconds": 0.29,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3.999999999999991,
+    "original": 4.0,
+    "abs_diff": 8.881784197001252e-15
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 276,
+    "model": 394,
+    "code": 997,
+    "total": 1667
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "09eac8d3b9ab2f43f4edc2669b90278f504b2ae4acd2d3d506e210d3920913bf"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

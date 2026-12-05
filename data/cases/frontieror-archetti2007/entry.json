@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-archetti2007",
+ "source_dataset": "FrontierOR",
+ "source_id": "archetti2007",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/archetti2007",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 1750.321712,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "M = {1..n}: retailers indexed by s; M' = {0} U M: all vertices including supplier 0\nT = {1..H}: delivery periods indexed by t; T' = {1..H+1}: extended inventory-accounting horizon\nS subseteq M (|S| >= 2): retailer subsets for subtour elimination",
+  "parameters": "B_0, r_0, h_0: supplier starting inventory, per-period production quantity, and unit holding cost\nI_{s,0}, r_s, U_s, h_s: starting inventory, per-period consumption, maximum inventory level, and unit holding cost of retailer s in M\nC: single-vehicle delivery capacity\nc_{i,j}: symmetric transportation cost between vertices i, j in M'",
+  "variables": "x_{s,t} >= 0: continuous shipment quantity to retailer s in M in period t in T\nB_t: continuous supplier inventory level at period t in T'\nI_{s,t} >= 0: continuous inventory level at retailer s in M at period t in T'\nz_{i,t} in {0,1}: binary indicator that vertex i in M' is visited in period t in T\ny^t_{i,0} in {0,1,2}: integer traversal count of supplier-retailer edge (i,0) in period t in T\ny^t_{i,j} in {0,1}: binary traversal indicator of retailer-retailer edge (i,j) (j < i) in period t in T",
+  "objective": "minimize sum_{t in T'} h_0 * B_t + sum_{s in M} sum_{t in T'} h_s * I_{s,t} + sum_{t in T} sum_{i in M'} sum_{j < i} c_{i,j} * y^t_{i,j}: total supplier and retailer holding costs plus routing costs",
+  "constraints": "B_1 = B_0 and B_t = B_{t-1} + r_0 - sum_{s in M} x_{s,t-1} for all t in T' \\ {1}, with B_t >= sum_{s in M} x_{s,t} for all t in T: supplier inventory balance and availability\nI_{s,1} = I_{s,0} and I_{s,t} = I_{s,t-1} + x_{s,t-1} - r_s >= 0 for all s in M, t in T' \\ {1}: retailer inventory balance without stockouts\nx_{s,t} >= U_s * z_{s,t} - I_{s,t}, x_{s,t} <= U_s - I_{s,t}, and x_{s,t} <= U_s * z_{s,t} for all s in M, t in T: order-up-to replenishment policy\nsum_{s in M} x_{s,t} <= C and sum_{s in M} x_{s,t} <= C * z_{0,t} for all t in T: vehicle capacity and depot inclusion\nsum_{j < i} y^t_{i,j} + sum_{j > i} y^t_{j,i} = 2 * z_{i,t} for all i in M', t in T: single-tour degree equations\nsum_{i in S} sum_{j in S, j < i} y^t_{i,j} <= sum_{i in S \\ {k}} z_{i,t} for all S subseteq M (|S| >= 2), k in S, t in T: subtour elimination"
+ },
+ "tags": [
+  "inventory routing",
+  "vendor-managed inventory",
+  "order-up-to policy",
+  "vehicle routing",
+  "subtour elimination",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Archetti, Bertazzi, Laporte & Speranza 2007, Transportation Science)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n, H, C = int(d[\"num_retailers\"]), int(d[\"time_horizon\"]), float(d[\"vehicle_capacity\"])\n    sup, dist = d[\"supplier\"], d[\"distance_matrix\"]\n    B0, r0, h0 = float(sup[\"starting_inventory\"]), float(sup[\"production_rate\"]), float(sup[\"inventory_cost\"])\n    r, U, I0, h = {}, {}, {}, {}\n    for rt in d[\"retailers\"]:\n        s = int(rt[\"id\"])\n        r[s], U[s], I0[s], h[s] = float(rt[\"demand\"]), float(rt[\"max_inventory\"]), float(rt[\"starting_inventory\"]), float(rt[\"inventory_cost\"])\n    M, MP, T, TP = list(range(1, n + 1)), list(range(n + 1)), list(range(1, H + 1)), list(range(1, H + 2))\n    x = {(s, t): f\"x_{s}_{t}\" for s in M for t in T}\n    B = {t: f\"B_{t}\" for t in TP}\n    Iv = {(s, t): f\"I_{s}_{t}\" for s in M for t in TP}\n    z = {(i, t): f\"z_{i}_{t}\" for i in MP for t in T}\n    y = {(i, j, t): f\"y_{i}_{j}_{t}\" for t in T for i in MP for j in MP if j < i}\n    V = [{\"name\": nm, \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for nm in (*x.values(), *Iv.values())]\n    V += [{\"name\": nm, \"type\": \"continuous\", \"lb\": None, \"ub\": None} for nm in B.values()]\n    V += [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in z.values()]\n    V += [{\"name\": y[i, j, t], \"type\": \"integer\" if j == 0 else \"binary\", \"lb\": 0, \"ub\": 2 if j == 0 else 1} for i, j, t in y]\n    obj = {**{B[t]: h0 for t in TP}, **{Iv[s, t]: h[s] for s in M for t in TP}, **{y[i, j, t]: float(dist[i][j]) for i, j, t in y}}\n    rows = [({B[1]: 1}, \"=\", B0)]\n    for t in TP[1:]:\n        rows.append(({**{x[s, t - 1]: 1 for s in M}, B[t]: 1, B[t - 1]: -1}, \"=\", r0))\n    for s in M:\n        rows.append(({Iv[s, 1]: 1}, \"=\", I0[s]))\n        for t in TP[1:]:\n            rows.append(({Iv[s, t]: 1, Iv[s, t - 1]: -1, x[s, t - 1]: -1}, \"=\", -r[s]))\n    for t in T:\n        xs = {x[s, t]: 1 for s in M}\n        rows.append(({**{x[s, t]: -1 for s in M}, B[t]: 1}, \">=\", 0))\n        rows.append((xs, \"<=\", C))\n        rows.append(({**xs, z[0, t]: -C}, \"<=\", 0))\n        for s in M:\n            rows.append(({x[s, t]: 1, Iv[s, t]: 1, z[s, t]: -U[s]}, \">=\", 0))\n            rows.append(({x[s, t]: 1, Iv[s, t]: 1}, \"<=\", U[s]))\n            rows.append(({x[s, t]: 1, z[s, t]: -U[s]}, \"<=\", 0))\n        for i in MP:\n            co = {z[i, t]: -2}\n            for j in MP:\n                if j < i:\n                    co[y[i, j, t]] = 1\n                elif j > i:\n                    co[y[j, i, t]] = 1\n            rows.append((co, \"=\", 0))\n    for mask in range(1, 1 << n):\n        S = [s for s in M if (mask >> (s - 1)) & 1]\n        if len(S) >= 2:\n            for t in T:\n                ey = {y[i, j, t]: 1 for i in S for j in S if j < i}\n                for k in S:\n                    rows.append(({**ey, **{z[i, t]: -1 for i in S if i != k}}, \"<=\", 0))\n    return {\n        \"variables\": V,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for i, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A supplier (vertex `0`) distributes a single product to `num_retailers` retailers (`1, ..., n`) over a discrete delivery horizon of `H` periods (`T = {1, ..., H}`), with inventory holding costs evaluated over the extended horizon `T' = {1, ..., H + 1}`. The supplier begins period 1 with `starting_inventory`, produces `production_rate` units in each period `t in T`, and incurs per-period holding cost `inventory_cost` per unit. Each retailer `s` begins period 1 with `starting_inventory`, consumes `demand` units per period `t in T`, has storage cap `max_inventory`, and incurs per-period holding cost `inventory_cost` per unit. A single vehicle with capacity `vehicle_capacity` performs at most one delivery tour starting and ending at the supplier in each period `t in T`, incurring symmetric edge traversal costs from `distance_matrix`.\n\nInventory transitions follow period-end accounting: period-1 inventories equal the starting inventories, and for `t >= 2` in `T'`, supplier inventory equals prior inventory plus prior production minus total prior shipments, while each retailer's inventory equals prior inventory plus prior shipment minus prior demand. In every delivery period `t in T`, supplier inventory must cover total shipments in period `t`, and no retailer may experience a stockout in any period of `T'`.\n\nReplenishments follow an order-up-to (`OU`) policy: if retailer `s` is visited in period `t`, the quantity shipped equals `max_inventory - I_{s,t}` (raising inventory to `max_inventory`); otherwise zero is shipped. Total shipments in any period cannot exceed `vehicle_capacity`, and any positive shipment requires visiting the supplier. In each period `t in T`, edge variables form a single tour over visited vertices (degree `2` at every visited vertex and `0` otherwise, where supplier–retailer edges may take value `2` for a single-retailer round trip and retailer–retailer edges are binary), with subtour elimination forbidding disconnected retailer cycles.\n\nMinimize total supplier holding cost plus retailer holding cost across `T'` plus vehicle routing cost across `T`.\n\nAvailable input files:\n- data/instance.json: `num_retailers`, `time_horizon`, `supplier` (`id`, `starting_inventory`, `production_rate`, `inventory_cost`), `retailers` (list of `{id, demand, max_inventory, starting_inventory, inventory_cost}`), `vehicle_capacity`, and `distance_matrix`.\n",
+ "mathematical_model": "Sets\n- M = {1..n}: retailers s (instance.json: num_retailers, retailers[].id); M' = {0} ∪ M: all vertices including supplier 0\n- T = {1..H}: delivery periods t (time_horizon); T' = {1..H+1}: extended inventory-accounting horizon\n- S ⊆ M (|S| ≥ 2): retailer subsets for subtour elimination\n\nParameters (from data/instance.json)\n- B_0, r_0, h_0: supplier starting inventory, per-period production rate, and unit holding cost (supplier)\n- I_{s,0}, r_s, U_s, h_s: starting inventory, per-period demand, max inventory, and unit holding cost of retailer s ∈ M (retailers)\n- C: vehicle capacity (vehicle_capacity)\n- c_{ij}: symmetric travel cost between vertices i, j ∈ M' (distance_matrix)\n\nVariables\n- x_{st} ≥ 0, continuous: quantity shipped to retailer s ∈ M in period t ∈ T\n- B_t, continuous (free): supplier inventory at period t ∈ T'\n- I_{st} ≥ 0, continuous: inventory of retailer s ∈ M at period t ∈ T'\n- z_{it} ∈ {0,1}: 1 if vertex i ∈ M' is visited in period t ∈ T\n- y^t_{i0} ∈ {0,1,2}, integer: traversals of supplier–retailer edge (i, 0) in period t ∈ T, ∀ i ∈ M\n- y^t_{ij} ∈ {0,1}: traversal of retailer–retailer edge (i, j) in period t ∈ T, ∀ i, j ∈ M with j < i\n\nObjective\n- Minimize supplier and retailer holding costs over T' plus routing costs over T:\n  min Σ_{t∈T'} h_0 · B_t + Σ_{s∈M} Σ_{t∈T'} h_s · I_{st} + Σ_{t∈T} Σ_{i∈M'} Σ_{j∈M': j<i} c_{ij} · y^t_{ij}\n\nConstraints\n- Supplier inventory balance: B_1 = B_0; B_t − B_{t−1} + Σ_{s∈M} x_{s,t−1} = r_0, ∀ t ∈ T' ∖ {1}\n- Supplier availability: B_t − Σ_{s∈M} x_{st} ≥ 0, ∀ t ∈ T\n- Retailer inventory balance: I_{s,1} = I_{s,0}, ∀ s ∈ M; I_{st} − I_{s,t−1} − x_{s,t−1} = −r_s, ∀ s ∈ M, t ∈ T' ∖ {1}\n- Order-up-to policy: x_{st} + I_{st} − U_s · z_{st} ≥ 0, x_{st} + I_{st} ≤ U_s, and x_{st} − U_s · z_{st} ≤ 0, ∀ s ∈ M, t ∈ T\n- Vehicle capacity and depot visit: Σ_{s∈M} x_{st} ≤ C and Σ_{s∈M} x_{st} − C · z_{0t} ≤ 0, ∀ t ∈ T\n- Tour degree: Σ_{j∈M': j<i} y^t_{ij} + Σ_{j∈M': j>i} y^t_{ji} − 2 · z_{it} = 0, ∀ i ∈ M', t ∈ T\n- Subtour elimination: Σ_{i∈S} Σ_{j∈S: j<i} y^t_{ij} − Σ_{i∈S∖{k}} z_{it} ≤ 0, ∀ S ⊆ M (|S| ≥ 2), k ∈ S, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 102,
+    "num_constraints": 321,
+    "num_integer": 63
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1750.3217119999765,
+    "elapsed_seconds": 0.17,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1750.3217119999765,
+    "original": 1750.321712,
+    "abs_diff": 2.3419488570652902e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 697,
+    "model": 1012,
+    "code": 1443,
+    "total": 3152
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "58fe8eb7fa5dcf8cd316a5b85b02458a4144f4debf1a83dbfe9880287ca8c3cb"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

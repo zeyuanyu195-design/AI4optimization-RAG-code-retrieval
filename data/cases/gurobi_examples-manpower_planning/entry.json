@@ -1,0 +1,84 @@
+{
+ "case_id": "gurobi_examples-manpower_planning",
+ "source_dataset": "gurobi_examples",
+ "source_id": "manpower_planning/manpower_planning.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/manpower_planning",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed., example 5",
+ "original": {
+  "tool": "gurobipy 14.0.0 (notebook code run unchanged; model solved = objective 0.1 'minimize layoffs', the only objective set in the notebook code; see original/run_summary.json, original/gurobi_log.txt). DSL omits the 9 unused self-transfer train[t,s,s] variables of the notebook (63 vs 72 vars).",
+  "objective": 841.796875,
+  "sense": "min",
+  "model_status": "OPTIMAL (Gurobi status 2)",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: three planning years\nS: skill categories unskilled / semi-skilled / skilled ordered by rank",
+  "parameters": "current workforce per skill\nfirst-year and experienced attrition rates per skill\nyearly workforce requirement and recruitment limit per skill\ndowngrade attrition rate\ntotal overmanning limit\npart-time limit and part-time productivity\ncap on unskilled-to-semi-skilled retraining\nsemi-skilled-to-skilled retraining as fraction of skilled workforce",
+  "variables": "continuous recruits, part-time workers, available workforce, layoffs, overmanning per year and skill\nretraining/downgrading flows between each pair of distinct skills per year",
+  "objective": "minimize total number of layoffs over all years and skills",
+  "constraints": "workforce balance per year and skill linking previous workforce after attrition, discounted recruits, upgrades (experienced attrition), downgrades (downgrade attrition) and layoffs\nrequirement = demand + overmanning + part-time equivalent\nyearly unskilled retraining cap\nno unskilled-to-skilled upgrade\nsemi-skilled upgrades limited by a fraction of skilled workforce\nyearly total overmanning cap"
+ },
+ "tags": [
+  "workforce planning",
+  "multi-period",
+  "manpower",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "small multi-period staffing LP (Williams textbook); no MIPLIB-NL instance family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    sk = read_csv(\"data/skills.csv\")\n    req = read_csv(\"data/requirements.csv\")\n    p = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    S = [r[\"skill\"] for r in sk]\n    rank = {r[\"skill\"]: int(r[\"rank\"]) for r in sk}\n    cur = {r[\"skill\"]: float(r[\"current_workforce\"]) for r in sk}\n    rook = {r[\"skill\"]: float(r[\"rookie_attrition\"]) for r in sk}\n    vet = {r[\"skill\"]: float(r[\"veteran_attrition\"]) for r in sk}\n    T = sorted(set(int(r[\"year\"]) for r in req))\n    dem = {(int(r[\"year\"]), r[\"skill\"]): float(r[\"demand\"]) for r in req}\n    hmax = {(int(r[\"year\"]), r[\"skill\"]): float(r[\"max_hiring\"]) for r in req}\n    by_rank = {rank[s]: s for s in S}\n    uns, semi, skl = by_rank[1], by_rank[2], by_rank[3]\n    variables = []\n    for t in T:\n        for s in S:\n            variables.append({\"name\": f\"hire[{t},{s}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": hmax[(t, s)]})\n            variables.append({\"name\": f\"part[{t},{s}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": p[\"max_parttime\"]})\n            for v in [\"work\", \"layoff\", \"excess\"]:\n                variables.append({\"name\": f\"{v}[{t},{s}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            for s2 in S:\n                if s2 != s:\n                    variables.append({\"name\": f\"train[{t},{s},{s2}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n    obj = {f\"layoff[{t},{s}]\": 1 for t in T for s in S}\n    cons = []\n    for k, t in enumerate(T):\n        for s in S:\n            c = {f\"work[{t},{s}]\": 1, f\"hire[{t},{s}]\": -(1 - rook[s]), f\"layoff[{t},{s}]\": 1}\n            rhs = 0\n            if k == 0:\n                rhs = (1 - vet[s]) * cur[s]\n            else:\n                c[f\"work[{T[k - 1]},{s}]\"] = -(1 - vet[s])\n            for s2 in S:\n                if rank[s2] < rank[s]:\n                    c[f\"train[{t},{s2},{s}]\"] = -(1 - vet[s])\n                    c[f\"train[{t},{s},{s2}]\"] = 1\n                if rank[s2] > rank[s]:\n                    c[f\"train[{t},{s2},{s}]\"] = -(1 - p[\"demoted_attrition\"])\n                    c[f\"train[{t},{s},{s2}]\"] = 1\n            cons.append({\"name\": f\"balance[{t},{s}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": rhs})\n            cons.append({\"name\": f\"requirement[{t},{s}]\", \"coefficients\": {f\"work[{t},{s}]\": 1, f\"excess[{t},{s}]\": -1, f\"part[{t},{s}]\": -p[\"parttime_productivity\"]}, \"sense\": \"=\", \"rhs\": dem[(t, s)]})\n        cons.append({\"name\": f\"train_unskilled[{t}]\", \"coefficients\": {f\"train[{t},{uns},{semi}]\": 1}, \"sense\": \"<=\", \"rhs\": p[\"max_train_unskilled\"]})\n        cons.append({\"name\": f\"no_direct_train[{t}]\", \"coefficients\": {f\"train[{t},{uns},{skl}]\": 1}, \"sense\": \"=\", \"rhs\": 0})\n        cons.append({\"name\": f\"train_semiskilled[{t}]\", \"coefficients\": {f\"train[{t},{semi},{skl}]\": 1, f\"work[{t},{skl}]\": -p[\"max_train_semiskilled_ratio\"]}, \"sense\": \"<=\", \"rhs\": 0})\n        cons.append({\"name\": f\"overmanning[{t}]\", \"coefficients\": {f\"excess[{t},{s}]\": 1 for s in S}, \"sense\": \"<=\", \"rhs\": p[\"max_overmanning\"]})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": cons}\n",
+ "description": "A manufacturing company is restructuring: new machinery will reduce its need for unskilled labour and raise its need for semi-skilled and skilled labour, while an economic slowdown lowers overall labour needs. Management must plan its workforce for each of the next few years and for each skill category (unskilled, semi-skilled, skilled), starting from the current workforce in each category.\n\nEach year the company decides, per skill category, how many workers to recruit from outside (up to a yearly recruitment limit per category), how many to lay off, how many to put on part-time work and how many to retrain between categories. Workers leave naturally every year: newly recruited workers leave at a higher \"first-year\" attrition rate than experienced workers, and all current employees count as experienced. The workforce available in a category in a year equals the experienced workforce of the previous year after experienced attrition, plus new recruits after first-year attrition, plus workers retrained into the category, minus workers retrained out of it, minus layoffs. Workers upgraded to a higher category are subject to the experienced attrition rate of their new category; workers downgraded to a lower category leave at a special, higher downgrade attrition rate.\n\nRetraining rules: each year at most a fixed number of unskilled workers can be upgraded to semi-skilled; unskilled workers cannot be upgraded directly to skilled; the number of semi-skilled workers upgraded to skilled cannot exceed a given fraction of that year's skilled workforce. Downgrading to any lower category is allowed. Up to a fixed number of workers per category can work part-time each year, and a part-time worker counts only as a fraction of a full-time worker. The available workforce in each category must exactly cover that year's requirement plus any overmanning plus the part-time equivalent; total overmanning across all categories may not exceed a limit in any year. All quantities may be fractional.\n\nFind a plan for recruitment, retraining, layoffs, part-time work and overmanning that minimizes the total number of workers laid off over the planning horizon.\n\nAvailable input files (paths relative to working directory):\n- data/skills.csv — one row per skill category. Columns: skill, rank (1 = unskilled, 2 = semi-skilled, 3 = skilled), current_workforce, rookie_attrition (fraction of first-year recruits who leave), veteran_attrition (fraction of experienced workers who leave per year).\n- data/requirements.csv — one row per year and skill. Columns: year, skill, demand (workers required), max_hiring (recruitment limit).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains demoted_attrition, max_overmanning (total over categories per year), max_parttime (per category per year), parttime_productivity, max_train_unskilled (unskilled→semi-skilled per year), max_train_semiskilled_ratio (semi-skilled→skilled as a fraction of the skilled workforce).\n",
+ "mathematical_model": "Sets\n- T: planning years, ordered (data/requirements.csv: year); t−1 is the previous year\n- S: skill categories with rank r_s (data/skills.csv: skill, rank); u, m, k denote ranks 1 (unskilled), 2 (semi-skilled), 3 (skilled)\n\nParameters\n- w0_s: current workforce (skills.csv: current_workforce)\n- a_s: first-year attrition of recruits (skills.csv: rookie_attrition)\n- b_s: attrition of experienced workers (skills.csv: veteran_attrition)\n- d_ts: workforce requirement (requirements.csv: demand)\n- H_ts: recruitment limit (requirements.csv: max_hiring)\n- δ: attrition of downgraded workers; O: max total overmanning per year; P: max part-time per skill; ρ: part-time productivity; U: max unskilled→semi-skilled trainees; θ: max semi-skilled→skilled trainees as fraction of the skilled workforce (parameters.csv)\n\nVariables (all continuous)\n- 0 ≤ h_ts ≤ H_ts: recruits; 0 ≤ p_ts ≤ P: part-time workers\n- w_ts ≥ 0: available workforce; l_ts ≥ 0: layoffs; e_ts ≥ 0: overmanning\n- x_tss' ≥ 0: workers moved from skill s to skill s' (s ≠ s')\n\nObjective\n- min Σ_{t∈T} Σ_{s∈S} l_ts\n\nConstraints\n- Balance: w_ts = (1−b_s)·w_{t−1,s} + (1−a_s)·h_ts + Σ_{s': r_s' < r_s} [(1−b_s)·x_ts's − x_tss'] + Σ_{s': r_s' > r_s} [(1−δ)·x_ts's − x_tss'] − l_ts, ∀ t ∈ T, s ∈ S, with w_{0,s} = w0_s\n- Requirement: w_ts = d_ts + e_ts + ρ·p_ts, ∀ t ∈ T, s ∈ S\n- Unskilled training: x_tum ≤ U, ∀ t ∈ T\n- No direct upgrade: x_tuk = 0, ∀ t ∈ T\n- Semi-skilled training: x_tmk ≤ θ·w_tk, ∀ t ∈ T\n- Overmanning: Σ_{s∈S} e_ts ≤ O, ∀ t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 63,
+    "num_constraints": 30,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 841.796875,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 841.796875,
+    "original": 841.796875,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 741,
+    "model": 662,
+    "code": 1483,
+    "total": 2886
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "15e89c26ea56c1b9df11ec08eaf89b151fabfedc91d5eb59ef4c109fe4202dd1",
+   "data/requirements.csv": "da24e038db0abd83273c0e005bce380113de039d7757a34c721ebe17cc229398",
+   "data/skills.csv": "9f9b8ebacb728c326da9ddcff6f26f241a5c9439a1fd624ad0f466719439ac07"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

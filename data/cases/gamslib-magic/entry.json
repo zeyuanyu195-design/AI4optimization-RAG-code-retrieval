@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-magic",
+ "source_dataset": "gamslib",
+ "source_id": "magic (SEQ=12)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_magic.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Garver 1963; Day & Williams 1982; Williams, Model Building in Mathematical Programming",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optcr=0; single solve 'william' (MIP)",
+  "objective": 988540.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "T: daily demand blocks in cyclic chronological order\nG: thermal generator types",
+  "parameters": "D_t block demand (1000 MW)\nh_t block length in hours\nm_g, M_g per-unit min/max output\nc_g hourly cost per unit at minimum output\ne_g extra cost per MW-hour above minimum\ns_g start-up cost\nN_g units available\nrho spinning reserve factor",
+  "variables": "x_gt free continuous total output of type g in block t\nn_gt integer number of running units (0..N_g)\nu_gt >= 0 start-ups of type g at start of block t",
+  "objective": "minimize daily cost = running cost at minimum h_t c_g n_gt + start-up cost s_g u_gt + incremental output cost 1000 h_t e_g (x_gt - m_g n_gt)",
+  "constraints": "demand cover sum_g x_gt >= D_t\nspinning reserve sum_g M_g n_gt >= rho D_t\ncyclic start-up definition u_gt >= n_gt - n_g,prev(t)\noutput between m_g n_gt and M_g n_gt"
+ },
+ "tags": [
+  "unit commitment",
+  "power generation scheduling",
+  "start-up costs",
+  "cyclic time horizon",
+  "general integer",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "uccase8",
+   "uccase9",
+   "uccase10",
+   "uccase12"
+  ],
+  "verdict": "clear",
+  "note": "tiny textbook unit-commitment (Garver/Williams) with 15 integer variables; shares only the unit-commitment mechanism with the uccase family, which does not derive from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    blocks = read_csv(\"data/demand_blocks.csv\")\n    gens = read_csv(\"data/generator_types.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    rho = params[\"spinning_reserve_factor\"]\n    T = [r[\"block\"] for r in blocks]\n    G = [r[\"generator_type\"] for r in gens]\n    dem = {r[\"block\"]: float(r[\"demand_thousand_mw\"]) for r in blocks}\n    dur = {r[\"block\"]: float(r[\"duration_hours\"]) for r in blocks}\n    gd = {r[\"generator_type\"]: r for r in gens}\n    mn = {g: float(gd[g][\"min_output_thousand_mw\"]) for g in G}\n    mx = {g: float(gd[g][\"max_output_thousand_mw\"]) for g in G}\n    cmin = {g: float(gd[g][\"cost_at_min_per_hour\"]) for g in G}\n    cinc = {g: float(gd[g][\"extra_cost_per_mw_hour\"]) for g in G}\n    cst = {g: float(gd[g][\"startup_cost\"]) for g in G}\n    num = {g: float(gd[g][\"units_available\"]) for g in G}\n    prev = {T[k]: T[k - 1] for k in range(len(T))}  # cyclic: T[-1] precedes T[0]\n\n    variables = []\n    obj = {}\n    for g in G:\n        for t in T:\n            x, n, s = f\"x[{g},{t}]\", f\"n[{g},{t}]\", f\"s[{g},{t}]\"\n            variables.append({\"name\": x, \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n            variables.append({\"name\": n, \"type\": \"integer\", \"lb\": 0, \"ub\": num[g]})\n            variables.append({\"name\": s, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[x] = 1000.0 * dur[t] * cinc[g]\n            obj[n] = dur[t] * cmin[g] - 1000.0 * dur[t] * cinc[g] * mn[g]\n            obj[s] = cst[g]\n    constraints = []\n    for t in T:\n        constraints.append({\"name\": f\"pow[{t}]\", \"coefficients\": {f\"x[{g},{t}]\": 1 for g in G}, \"sense\": \">=\", \"rhs\": dem[t]})\n        constraints.append({\"name\": f\"res[{t}]\", \"coefficients\": {f\"n[{g},{t}]\": mx[g] for g in G}, \"sense\": \">=\", \"rhs\": rho * dem[t]})\n    for g in G:\n        for t in T:\n            n, x = f\"n[{g},{t}]\", f\"x[{g},{t}]\"\n            constraints.append({\"name\": f\"st[{g},{t}]\", \"coefficients\": {f\"s[{g},{t}]\": 1, n: -1, f\"n[{g},{prev[t]}]\": 1}, \"sense\": \">=\", \"rhs\": 0})\n            constraints.append({\"name\": f\"minu[{g},{t}]\", \"coefficients\": {x: 1, n: -mn[g]}, \"sense\": \">=\", \"rhs\": 0})\n            constraints.append({\"name\": f\"maxu[{g},{t}]\", \"coefficients\": {x: 1, n: -mx[g]}, \"sense\": \"<=\", \"rhs\": 0})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A power utility must schedule its thermal generating units to meet electricity demand over one representative day. The day is divided into consecutive demand blocks of different lengths, each with a required power demand (in thousands of MW); the block sequence repeats every day, so the block that follows the last block of the day is the first block of the next day.\n\nThree types of generating units are available, each with a limited number of identical units. In every block the utility decides how many units of each type are switched on (a whole number, at most the number of units of that type) and how much power each type produces in total. A unit that is on must run between its minimum and maximum output level, so the total output of a type lies between its per-unit minimum and maximum output times the number of units switched on.\n\nIn every block, total generation must cover the demand. In addition, for spinning reserve, the total maximum output of all switched-on units must be at least a given reserve factor times the block demand, so that a sudden load increase can be handled without starting new units.\n\nCosts (in pounds) consist of:\n- a fixed running cost per hour for each switched-on unit while it runs at minimum output (charged for the whole block duration),\n- an extra cost per MW per hour for output above the minimum level (outputs are in thousands of MW, so convert to MW),\n- a start-up cost each time a unit is started; the number of start-ups of a type at the beginning of a block is at least the increase in its number of running units compared with the previous block (cyclically).\n\nDecide the number of running units, start-ups and output of each generator type in each block so that demand and reserve requirements are met at minimum total daily cost.\n\nAvailable input files (paths relative to working directory):\n- data/demand_blocks.csv — one row per demand block, in chronological order. Columns: block, demand_thousand_mw, duration_hours.\n- data/generator_types.csv — one row per generator type. Columns: generator_type, min_output_thousand_mw, max_output_thousand_mw (per unit), cost_at_min_per_hour (per unit), extra_cost_per_mw_hour, startup_cost (per start-up), units_available.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains spinning_reserve_factor.\n",
+ "mathematical_model": "Sets\n- T: demand blocks in chronological order, treated cyclically; prev(t) is the block before t, and the block before the first one is the last one (demand_blocks.csv: block)\n- G: generator types (generator_types.csv: generator_type)\n\nParameters\n- D_t: demand in block t, 1000 MW (demand_blocks.csv: demand_thousand_mw)\n- h_t: duration of block t in hours (demand_blocks.csv: duration_hours)\n- m_g, M_g: minimum / maximum output per unit, 1000 MW (generator_types.csv: min_output_thousand_mw, max_output_thousand_mw)\n- c_g: hourly cost per unit running at minimum output (generator_types.csv: cost_at_min_per_hour)\n- e_g: extra cost per MW per hour above minimum (generator_types.csv: extra_cost_per_mw_hour)\n- s_g: start-up cost per unit (generator_types.csv: startup_cost)\n- N_g: number of units available (generator_types.csv: units_available)\n- ρ: spinning reserve factor (parameters.csv: spinning_reserve_factor)\n\nVariables\n- x_gt free, continuous: total output of type g in block t (1000 MW), ∀ g ∈ G, t ∈ T\n- n_gt ∈ {0,…,N_g} integer: number of units of type g running in block t\n- u_gt ≥ 0, continuous: number of units of type g started at the beginning of block t\n\nObjective\n- min Σ_{g∈G} Σ_{t∈T} [ h_t·c_g·n_gt + s_g·u_gt + 1000·h_t·e_g·(x_gt − m_g·n_gt) ]\n\nConstraints\n- Demand: Σ_{g∈G} x_gt ≥ D_t, ∀ t ∈ T\n- Spinning reserve: Σ_{g∈G} M_g·n_gt ≥ ρ·D_t, ∀ t ∈ T\n- Start-ups: u_gt ≥ n_gt − n_{g,prev(t)}, ∀ g ∈ G, t ∈ T\n- Minimum output: x_gt ≥ m_g·n_gt, ∀ g ∈ G, t ∈ T\n- Maximum output: x_gt ≤ M_g·n_gt, ∀ g ∈ G, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 45,
+    "num_constraints": 55,
+    "num_integer": 15
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 988540.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 988540.0,
+    "original": 988540.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 596,
+    "model": 640,
+    "code": 1167,
+    "total": 2403
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demand_blocks.csv": "a38a42735357ab1651540df2d7ce41d2a3cd7c033304b097feab694f9fa62a90",
+   "data/generator_types.csv": "c0d743e9bd2aba02c5dc72aa7fc0a8c2d96ad511347f2f00b7c49d91548513a9",
+   "data/parameters.csv": "87c12f632c413a8e1ca4f8e06170e6815daf0ca5d56956091bc655579fab8e99"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

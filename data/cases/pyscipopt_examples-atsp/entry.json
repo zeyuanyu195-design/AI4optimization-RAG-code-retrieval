@@ -1,0 +1,92 @@
+{
+ "case_id": "pyscipopt_examples-atsp",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/atsp.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/atsp.py",
+ "source_revision": "git 0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP); source script solves four exact ATSP MILP formulations (mtz, mtz_strong, scf, mcf) on the same 5-node asymmetric instance, all yielding optimal value 330.0. The final multi-commodity flow formulation mcf(n, c) is represented in model.md and build_model.py.",
+  "objective": 330.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V: ordered set of locations with origin r and non-origin destinations V_0 = V \\ {r}\nA = {(i, j) in V x V : i != j}: directed inter-location travel arcs\nF = {(i, j, k) : (i, j) in A, j != r, k in V_0, i != k}: multi-commodity flow arc-destination triples",
+  "parameters": "c_ij: asymmetric directed traversal cost from location i to location j for all (i, j) in A",
+  "variables": "x_ij in {0, 1} binary: 1 if directed arc (i, j) is traversed in the Hamiltonian tour, for all (i, j) in A\n0 <= f_ijk <= 1 continuous: connectivity flow of destination commodity k along arc (i, j), for all (i, j, k) in F",
+  "objective": "minimize total directed tour traversal cost sum_{(i,j) in A} c_ij * x_ij",
+  "constraints": "sum_{j != i} x_ij = 1 for all i in V: depart each location once\nsum_{j != i} x_ji = 1 for all i in V: enter each location once\nsum_{j in V_0} f_{r,j,k} = 1 and sum_{i != k} f_{i,k,k} = 1 for all k in V_0: send and absorb one unit of flow per non-origin destination\nsum_j f_{j,i,k} - sum_j f_{i,j,k} = 0 for all k in V_0, i in V_0 \\ {k}: conserve commodity k flow at intermediate locations\nf_ijk <= x_ij for all (i, j, k) in F: allow commodity flow only on selected tour arcs to eliminate subtours"
+ },
+ "tags": [
+  "asymmetric traveling salesman problem",
+  "routing",
+  "multi-commodity flow",
+  "subtour elimination",
+  "network design",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "eil",
+   "eila",
+   "eilc"
+  ],
+  "verdict": "clear",
+  "note": "Pedroso & Kubo (2012) 5-node asymmetric TSP tutorial instance; MIPLIB-NL test set includes symmetric CVRP families (eil*) but no instance derived from this example"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    V = [r[\"node\"] for r in read_csv(\"data/nodes.csv\")]\n    r0, V0 = V[0], V[1:]\n    c = {(r[\"from_node\"], r[\"to_node\"]): float(r[\"cost\"]) for r in read_csv(\"data/arc_costs.csv\") if r[\"from_node\"] != r[\"to_node\"]}\n    A = [(i, j) for i in V for j in V if i != j]\n    F = [(i, j, k) for i, j in A if j != r0 for k in V0 if i != k]\n    fset = set(F)\n\n    x = {(i, j): f\"x[{i},{j}]\" for i, j in A}\n    f = {(i, j, k): f\"f[{i},{j},{k}]\" for i, j, k in F}\n\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i, j in A]\n    variables += [{\"name\": f[i, j, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": 1} for i, j, k in F]\n\n    objective = {\"sense\": \"min\", \"coefficients\": {x[i, j]: c[i, j] for i, j in A}, \"constant\": 0}\n\n    constraints = []\n    for i in V:\n        constraints.append({\"name\": f\"out[{i}]\", \"coefficients\": {x[i, j]: 1 for j in V if j != i}, \"sense\": \"=\", \"rhs\": 1})\n        constraints.append({\"name\": f\"in[{i}]\", \"coefficients\": {x[j, i]: 1 for j in V if j != i}, \"sense\": \"=\", \"rhs\": 1})\n\n    for k in V0:\n        constraints.append({\"name\": f\"fout[{k}]\", \"coefficients\": {f[r0, i, k]: 1 for i in V0 if (r0, i, k) in fset}, \"sense\": \"=\", \"rhs\": 1})\n        constraints.append({\"name\": f\"fin[{k}]\", \"coefficients\": {f[i, k, k]: 1 for i in V if (i, k, k) in fset}, \"sense\": \"=\", \"rhs\": 1})\n        for i in V0:\n            if i != k:\n                co = {f[j, i, k]: 1 for j in V if (j, i, k) in fset}\n                for j in V:\n                    if (i, j, k) in fset:\n                        co[f[i, j, k]] = -1\n                constraints.append({\"name\": f\"fcons[{i},{k}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0})\n\n    for i, j, k in F:\n        constraints.append({\"name\": f\"fub[{i},{j},{k}]\", \"coefficients\": {f[i, j, k]: 1, x[i, j]: -1}, \"sense\": \"<=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A courier service must route a single vehicle across a set of regional locations on a closed directed tour. Starting from the first location in the ordered node list, the vehicle must visit every other location once and return to its starting location, forming a single connected Hamiltonian cycle with no disconnected subtours.\n\nDirect travel is permitted between any two distinct locations, and travel costs are asymmetric: traversing the directed link from location i to location j can have a different cost than traveling in the opposite direction from j to i. Self-loops from a location to itself cannot be used in the tour.\n\nDetermine which directed inter-location links to include in the tour so that every location is entered once and exited once, all locations are connected in one closed route, and the total directed travel cost is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/nodes.csv — ordered list of locations on the route, with the first row denoting the origin location. Columns: node.\n- data/arc_costs.csv — directed travel cost matrix across location pairs. Columns: from_node, to_node, cost.\n",
+ "mathematical_model": "Sets\n- V: ordered set of locations (data/nodes.csv: node), with origin r = first element of V and non-origin subset V_0 = V \\setminus \\{r\\}\n- A = \\{(i, j) \\in V \\times V : i \\neq j\\}: directed inter-location arcs\n- F = \\{(i, j, k) : (i, j) \\in A,\\; j \\neq r,\\; k \\in V_0,\\; i \\neq k\\}: multi-commodity arc-destination triples carrying unit connectivity flow from r to destination k\n\nParameters\n- c_{ij}: directed traversal cost on arc (i, j), \\forall (i, j) \\in A (data/arc_costs.csv: from_node, to_node, cost)\n\nVariables\n- x_{ij} \\in \\{0, 1\\}, binary: 1 if directed arc (i, j) is selected in the tour, \\forall (i, j) \\in A\n- 0 \\le f_{ijk} \\le 1, continuous: flow of commodity k on arc (i, j) from origin r to destination k, \\forall (i, j, k) \\in F\n\nObjective\n- \\min \\sum_{(i,j) \\in A} c_{ij} \\cdot x_{ij}\n\nConstraints\n- Out-degree: \\sum_{j \\in V : j \\neq i} x_{ij} = 1, \\forall i \\in V\n- In-degree: \\sum_{j \\in V : j \\neq i} x_{ji} = 1, \\forall i \\in V\n- Commodity dispatch at origin: \\sum_{j \\in V_0 : (r,j,k) \\in F} f_{rjk} = 1, \\forall k \\in V_0\n- Commodity absorption at destination: \\sum_{i \\in V : (i,k,k) \\in F} f_{ikk} = 1, \\forall k \\in V_0\n- Intermediate flow conservation: \\sum_{j \\in V : (j,i,k) \\in F} f_{jik} - \\sum_{j \\in V : (i,j,k) \\in F} f_{ijk} = 0, \\forall k \\in V_0,\\; \\forall i \\in V_0 \\setminus \\{k\\}\n- Arc flow linking: f_{ijk} \\le x_{ij}, \\forall (i, j, k) \\in F\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 72,
+    "num_constraints": 82,
+    "num_integer": 20
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 330.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 330.0,
+    "original": 330.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 271,
+    "model": 702,
+    "code": 926,
+    "total": 1899
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/arc_costs.csv": "a282c35f2645d08bcdb338057dc19311350034d4b446d2c5b3fa90aa402b365b",
+   "data/nodes.csv": "edef0c38701cf0744e005dd7ca994f3ee99e9579dde53781f65c335628550f3e"
+  }
+ }
+}

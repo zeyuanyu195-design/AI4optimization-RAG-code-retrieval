@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-li2020",
+ "source_dataset": "FrontierOR",
+ "source_id": "li2020",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/li2020",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 64110554.71073925,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: customers\nS1, S2: level-I (type-I only) and level-II (nested type-I and type-II) facilities, with combined facility set F = S1 union S2\nK = {0, ..., k_max} and K+ = {1, ..., k_max}: facility interdiction intensity levels",
+  "parameters": "theta, sigma: customer type-I demand share and facility type-I to type-II referral rate\nalpha, beta, gamma and alpha', beta', gamma': distance-based unit service/referral transport costs and unit outsourcing costs\nz_i: customer demand; c1_j, cs1_j, cs2_j: initial type-I and type-II facility capacities\nh1_k, h2_k, d1_k, d2_k, B: interdiction attack costs, capacity-reduction ratios, and total interdiction budget\nl1_{i,j}, l2_{i,j}, lf_{j,f}: customer-to-facility and inter-facility Euclidean distances; M = 2 * max(alpha' + sigma * gamma', beta', gamma') dual linearization bound",
+  "variables": "x_{j,k} in {0, 1}: binary indicator equal to 1 if facility j in F is interdicted at intensity k in K\nu1_{i,j}, u2_{i,j}, u3_{j,f} >= 0 and o1_i, o2_i, o3_j >= 0: continuous defender demand, referral, and outsourcing allocations\nlam_i <= alpha' + sigma * gamma', mu_i <= beta', nu_j <= gamma' and pi_j, rho_j, tau_j in [-M, 0]: continuous lower-level LP dual variables\nw1_{j,k}, w2_{j,k}, w3_{j,k} in [-M, 0]: continuous McCormick variables linearizing x_{j,k} * pi_j, x_{n1+j,k} * rho_j, and x_{n1+j,k} * tau_j",
+  "objective": "maximize linearized lower-level dual objective sum_{i in I} (theta * z_i * lam_i + (1 - theta) * z_i * mu_i) + sum_{j in S1} c1_j * (pi_j - sum_{k in K+} d1_k * w1_{j,k}) + sum_{j in S2} cs1_j * (rho_j - sum_{k in K+} d2_k * w2_{j,k}) + sum_{j in S2} cs2_j * (tau_j - sum_{k in K+} d2_k * w3_{j,k})",
+  "constraints": "interdiction level assignment and budget: sum_{k in K} x_{j,k} = 1 for all j in F, and sum_{j in S1, k in K} h1_k * x_{j,k} + sum_{j in S2, k in K} h2_k * x_{n1+j,k} <= B\nlower-level LP dual feasibility: lam_i - sigma * nu_j + pi_j <= alpha * l1_{i,j}, lam_i - sigma * nu_{n1+j} + rho_j <= beta * l2_{i,j}, mu_i + tau_j <= beta * l2_{i,j}, and nu_j + tau_f <= gamma * lf_{j,f}\nbig-M bilinear product linearization: w - y - M * x >= -M, w - y + M * x <= M, and w + M * x >= 0 for w1_{j,k}, w2_{j,k}, w3_{j,k}\nlower-level primal demand/referral balances, surviving interdicted capacities, and primal-dual strong duality equality"
+ },
+ "tags": [
+  "bilevel optimization",
+  "facility interdiction",
+  "hierarchical facility location",
+  "LP duality reformulation",
+  "McCormick linearization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Forghani et al. 2020 bi-level partial interdiction on hierarchical facilities)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    gp, ip, it = d[\"global_parameters\"], d[\"instance_parameters\"], d[\"interdiction_parameters\"]\n    th, sg, al, be, ga = gp[\"theta\"], gp[\"sigma\"], gp[\"alpha\"], gp[\"beta\"], gp[\"gamma\"]\n    ap, bp, gp_ = gp[\"alpha_prime\"], gp[\"beta_prime\"], gp[\"gamma_prime\"]\n    nI, n1, n2, km, B = ip[\"num_customers\"], ip[\"num_level1_facilities\"], ip[\"num_level2_facilities\"], ip[\"k_max\"], ip[\"total_interdiction_budget\"]\n    I, S1, S2, F, K, KP = range(nI), range(n1), range(n2), range(n1 + n2), range(km + 1), range(1, km + 1)\n    h1, h2, d1, d2 = [{0: 0, **{int(k): v for k, v in it[q].items()}} for q in (\"interdiction_cost_level1_h1\", \"interdiction_cost_level2_h2\", \"capacity_reduction_level1_d1\", \"capacity_reduction_level2_d2\")]\n    z, c1, f2, ds = d[\"customers\"][\"demands\"], d[\"level1_facilities\"][\"capacity_type1\"], d[\"level2_facilities\"], d[\"distances\"]\n    cs1, cs2, sx, sy = f2[\"capacity_type1\"], f2[\"capacity_type2\"], f2[\"x_coordinates\"], f2[\"y_coordinates\"]\n    l1, l2 = ds[\"customer_to_level1_facility\"], ds[\"customer_to_level2_facility\"]\n    lf = list(ds[\"level1_to_level2_facility\"]) + [[((sx[j] - sx[f]) ** 2 + (sy[j] - sy[f]) ** 2) ** 0.5 for f in S2] for j in S2]\n    M, C = max(ap + sg * gp_, bp, gp_) * 2.0, \"continuous\"\n    tiers = ((S1, c1, d1, \"p\", \"a\", 0), (S2, cs1, d2, \"r\", \"b\", n1), (S2, cs2, d2, \"t\", \"g\", n1))\n    sp = [((\"x\", j, k), \"binary\", 0, 1) for j in F for k in K]\n    sp += [((\"l\", i), C, None, ap + sg * gp_) for i in I] + [((\"m\", i), C, None, bp) for i in I] + [((\"n\", j), C, None, gp_) for j in F]\n    for J, _, _, yn, wn, _ in tiers:\n        sp += [((yn, j), C, -M, 0) for j in J] + [((wn, j, k), C, -M, 0) for j in J for k in KP]\n    pk = [(\"u\", i, j) for i in I for j in F] + [(\"v\", i, j) for i in I for j in S2] + [(\"w\", j, f) for j in F for f in S2]\n    sp += [(k, C, 0, None) for k in pk + [(\"d\", i) for i in I] + [(\"e\", i) for i in I] + [(\"f\", j) for j in F]]\n    N = {k: str(k) for k, *_ in sp}\n    rows = [({N[\"x\", j, k]: 1 for k in K}, \"=\", 1) for j in F]\n    rows.append(({**{N[\"x\", j, k]: h1[k] for j in S1 for k in K}, **{N[\"x\", n1 + j, k]: h2[k] for j in S2 for k in K}}, \"<=\", B))\n    obj, sd = {}, {}\n    for i in I:\n        li, mi = N[\"l\", i], N[\"m\", i]\n        obj[li], obj[mi], sd[N[\"d\", i]], sd[N[\"e\", i]] = th * z[i], (1 - th) * z[i], ap + sg * gp_, bp\n        for j in S1:\n            c = l1[i][j] * al\n            sd[N[\"u\", i, j]] = c\n            rows.append(({li: 1, N[\"n\", j]: -sg, N[\"p\", j]: 1}, \"<=\", c))\n        for j in S2:\n            c = l2[i][j] * be\n            sd[N[\"u\", i, n1 + j]] = sd[N[\"v\", i, j]] = c\n            rows.extend([({li: 1, N[\"n\", n1 + j]: -sg, N[\"r\", j]: 1}, \"<=\", c), ({mi: 1, N[\"t\", j]: 1}, \"<=\", c)])\n        rows.extend([({**{N[\"u\", i, j]: 1 for j in F}, N[\"d\", i]: 1}, \"=\", th * z[i]), ({**{N[\"v\", i, j]: 1 for j in S2}, N[\"e\", i]: 1}, \"=\", (1 - th) * z[i])])\n    for j in F:\n        sd[N[\"f\", j]] = gp_\n        for f in S2:\n            c = lf[j][f] * ga\n            sd[N[\"w\", j, f]] = c\n            rows.append(({N[\"n\", j]: 1, N[\"t\", f]: 1}, \"<=\", c))\n        rows.append(({**{N[\"u\", i, j]: sg for i in I}, **{N[\"w\", j, f]: -1 for f in S2}, N[\"f\", j]: -1}, \"=\", 0))\n    for J, cap, dr, yn, wn, off in tiers:\n        for j in J:\n            yj, cj = N[yn, j], cap[j]\n            obj[yj] = cj\n            for k in KP:\n                xk, wk = N[\"x\", off + j, k], N[wn, j, k]\n                obj[wk] = -cj * dr[k]\n                rows.extend([({wk: 1, yj: -1, xk: -M}, \">=\", -M), ({wk: 1, yj: -1, xk: M}, \"<=\", M), ({wk: 1, xk: M}, \">=\", 0)])\n            fl = {**{N[\"v\", i, j]: 1 for i in I}, **{N[\"w\", f, j]: 1 for f in F}} if yn == \"t\" else {N[\"u\", i, off + j]: 1 for i in I}\n            rows.append(({**fl, **{N[\"x\", off + j, k]: cj * dr[k] for k in KP}}, \"<=\", cj))\n    for k, v in obj.items():\n        sd[k] = -v\n    rows.append((sd, \"=\", 0))\n    return {\"variables\": [{\"name\": N[k], \"type\": tp, \"lb\": lo, \"ub\": hi} for k, tp, lo, hi in sp], \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A region operates a capacitated nested two-level service network for planar customers. Level-I sites provide only type-I service, while level-II sites provide both type-I and type-II services. Of each customer's demand, fraction theta needs type-I service and 1 - theta needs type-II service; fraction sigma of type-I demand served at any site (or outsourced) generates referential type-II demand sent to a level-II site or outsourced (using Euclidean distances among level-II sites).\n\nAn interdictor picks an attack intensity in 0..k_max per site within a budget, cutting initial capacities by tier ratios. A defender then routes service, referral, and outsourcing flows to minimize transport and outsourcing costs. Via LP strong duality and big-M linearization (M = 2 * max(alpha' + sigma * gamma', beta', gamma')) of the follower LP, maximize the defender's minimum cost.\n\nAvailable input files:\n- data/instance.json: global_parameters (theta, sigma, alpha, beta, gamma, alpha_prime, beta_prime, gamma_prime); instance_parameters (num_level1_facilities, num_level2_facilities, num_customers, k_max, total_interdiction_budget); interdiction_parameters (interdiction_cost_level1_h1, interdiction_cost_level2_h2, capacity_reduction_level1_d1, capacity_reduction_level2_d2); customers (demands); level1_facilities (capacity_type1); level2_facilities (x_coordinates, y_coordinates, capacity_type1, capacity_type2); distances (customer_to_level1_facility, customer_to_level2_facility, level1_to_level2_facility).\n",
+ "mathematical_model": "Sets\n- I = 0..nI-1: customers (num_customers); S1 = 0..n1-1, S2 = 0..n2-1: tier-1/2 sites; F = 0..n1+n2-1: all sites (S1 then S2)\n- K = 0..k_max, KP = 1..k_max: interdiction levels (k_max)\n\nParameters\n- th, sg, al, be, ga, ap, bp, gp: demand/referral shares and transport/outsourcing costs (global_parameters)\n- B (total_interdiction_budget); h1_k, h2_k, d1_k, d2_k with h_0 = d_0 = 0 (interdiction_parameters)\n- z_i (customers.demands); c1_j (level1_facilities.capacity_type1); cs1_j, cs2_j (level2_facilities.capacity_type1, capacity_type2)\n- l1_ij, l2_ij (customer_to_level1_facility, customer_to_level2_facility); lf_jf (level1_to_level2_facility for j < n1; Euclidean on level2_facilities coordinates for j >= n1)\n- M = 2*max(ap + sg*gp, bp, gp)\n\nVariables\n- x_jk in {0,1} for all j in F, k in K\n- u1_ij >= 0 (I x F), u2_ij >= 0 (I x S2), u3_jf >= 0 (F x S2), o1_i, o2_i >= 0 (I), o3_j >= 0 (F): primal flows/outsourcing\n- lam_i <= ap + sg*gp, mu_i <= bp (I), nu_j <= gp (F) free below; -M <= pi_j <= 0 (S1); -M <= rho_j, tau_j <= 0 (S2): duals\n- -M <= w1_jk <= 0 (S1 x KP), -M <= w2_jk, w3_jk <= 0 (S2 x KP): linearized x*pi, x*rho, x*tau\n\nObjective\n- max D = sum_{i in I} z_i*(th*lam_i + (1-th)*mu_i) + sum_{j in S1} c1_j*(pi_j - sum_{k in KP} d1_k*w1_jk) + sum_{j in S2} [cs1_j*(rho_j - sum_{k in KP} d2_k*w2_jk) + cs2_j*(tau_j - sum_{k in KP} d2_k*w3_jk)]\n\nConstraints\n- Leader: sum_{k in K} x_jk = 1 for all j in F; sum_{j in S1, k in K} h1_k*x_jk + sum_{j in S2, k in K} h2_k*x_{n1+j,k} <= B\n- Duals: lam_i - sg*nu_j + pi_j <= al*l1_ij for all (i,j) in I x S1; lam_i - sg*nu_{n1+j} + rho_j <= be*l2_ij, mu_i + tau_j <= be*l2_ij for all (i,j) in I x S2; nu_j + tau_f <= ga*lf_jf for all (j,f) in F x S2\n- McCormick (w1_jk = x_jk*pi_j on S1 x KP; w2_jk = x_{n1+j,k}*rho_j, w3_jk = x_{n1+j,k}*tau_j on S2 x KP): w - y - M*x >= -M, w - y + M*x <= M, w + M*x >= 0\n- Balances: sum_{j in F} u1_ij + o1_i = th*z_i, sum_{j in S2} u2_ij + o2_i = (1-th)*z_i for all i in I; sg*sum_{i in I} u1_ij - sum_{f in S2} u3_jf - o3_j = 0 for all j in F\n- Capacities: sum_{i in I} u1_ij + c1_j*sum_{k in KP} d1_k*x_jk <= c1_j for all j in S1; sum_{i in I} u1_{i,n1+j} + cs1_j*sum_{k in KP} d2_k*x_{n1+j,k} <= cs1_j, sum_{i in I} u2_ij + sum_{f in F} u3_fj + cs2_j*sum_{k in KP} d2_k*x_{n1+j,k} <= cs2_j for all j in S2\n- Strong duality: sum_{i in I, j in S1} al*l1_ij*u1_ij + sum_{i in I, j in S2} be*l2_ij*(u1_{i,n1+j} + u2_ij) + sum_{j in F, f in S2} ga*lf_jf*u3_jf + sum_{i in I} ((ap + sg*gp)*o1_i + bp*o2_i) + sum_{j in F} gp*o3_j - D = 0\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1008,
+    "num_constraints": 918,
+    "num_integer": 20
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 64110554.71073932,
+    "elapsed_seconds": 1.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 64110554.71073932,
+    "original": 64110554.71073925,
+    "abs_diff": 7.450580596923828e-08
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 457,
+    "model": 1378,
+    "code": 2105,
+    "total": 3940
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "2cca5b5dcb6b6a415fad24a75e275b082abf733b9bb588e24516b3acd0a45689"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

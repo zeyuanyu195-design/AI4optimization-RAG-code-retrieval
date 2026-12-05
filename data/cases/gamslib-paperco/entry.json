@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-paperco",
+ "source_dataset": "gamslib",
+ "source_id": "paperco (SEQ=102)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_paperco.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Thompson & Thore, Computational Economics (1991), Chapter 9",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model 'wood' evaluated on final scenario 'scenario-3' (third of three pulp-trade parameter scenarios in loop, where external pulp trade bounds are active and GDX objective is 4615.4242268041235; defining variable profit is substituted out).",
+  "objective": 4615.4242268041235,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "L: timber log suppliers\nW: intermediate wood products\nP: pulp grades\nQ: finished paper grades",
+  "parameters": "plog: unit log price\ngamma: wood yield per ton of logs\npc_w: unit wood-product price\nap_{w,p}, cw_{w,p}: wood input requirement per ton of pulp and shipment cost\npp_p, s_max_p, b_max_p: pulp trade price and sales/purchase upper bounds\naq_{p,q}, cp_{p,q}: pulp input requirement per ton of paper and shipment cost\npq_q, q_min_q, q_max_q: paper sales price and sales bounds",
+  "variables": "logs_l >= 0 continuous: log purchases\nxw_{w,p} >= 0 continuous: wood shipments to pulp\npulp_p >= 0 continuous: internal pulp output\nxp_{p,q} >= 0 continuous: pulp shipments to paper\npaper_q in [q_min_q, q_max_q] continuous: paper output/sales\nsales_p in [0, s_max_p] and purchase_p in [0, b_max_p] continuous: external pulp sales and purchases",
+  "objective": "maximize net operating income from paper and external pulp sales minus log purchase, wood processing/shipping, pulp shipping, and external pulp purchase costs",
+  "constraints": "log-to-wood conversion balance gamma sum_l logs_l = sum_{w,p} xw_{w,p}\nwood-to-pulp recipe xw_{w,p} = ap_{w,p} pulp_p\npulp material balance sum_q xp_{p,q} = purchase_p - sales_p + pulp_p\npulp-to-paper recipe xp_{p,q} = aq_{p,q} paper_q"
+ },
+ "tags": [
+  "vertically integrated manufacturing",
+  "pulp and paper",
+  "multi-stage material balance",
+  "blending and conversion",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Thompson & Thore (1991) vertically integrated pulp-and-paper production LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    sup_rows = read_csv(\"data/log_suppliers.csv\")\n    wood_rows = read_csv(\"data/wood_products.csv\")\n    pulp_rows = read_csv(\"data/pulp_types.csv\")\n    paper_rows = read_csv(\"data/paper_types.csv\")\n    wp_rows = read_csv(\"data/wood_to_pulp.csv\")\n    pq_rows = read_csv(\"data/pulp_to_paper.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    L = [r[\"supplier\"] for r in sup_rows]\n    W = [r[\"wood_product\"] for r in wood_rows]\n    P = [r[\"pulp_type\"] for r in pulp_rows]\n    Q = [r[\"paper_type\"] for r in paper_rows]\n\n    pc = {r[\"wood_product\"]: float(r[\"wood_price\"]) for r in wood_rows}\n    pp = {r[\"pulp_type\"]: float(r[\"pulp_price\"]) for r in pulp_rows}\n    s_max = {r[\"pulp_type\"]: float(r[\"max_sales\"]) for r in pulp_rows}\n    b_max = {r[\"pulp_type\"]: float(r[\"max_purchase\"]) for r in pulp_rows}\n\n    pq = {r[\"paper_type\"]: float(r[\"sales_price\"]) for r in paper_rows}\n    q_min = {r[\"paper_type\"]: float(r[\"min_sales\"]) for r in paper_rows}\n    q_max = {r[\"paper_type\"]: float(r[\"max_sales\"]) for r in paper_rows}\n\n    ap = {(r[\"wood_product\"], r[\"pulp_type\"]): float(r[\"input_req\"]) for r in wp_rows}\n    cw = {(r[\"wood_product\"], r[\"pulp_type\"]): float(r[\"shipment_cost\"]) for r in wp_rows}\n    aq = {(r[\"pulp_type\"], r[\"paper_type\"]): float(r[\"input_req\"]) for r in pq_rows}\n    cp = {(r[\"pulp_type\"], r[\"paper_type\"]): float(r[\"shipment_cost\"]) for r in pq_rows}\n\n    plog = params[\"log_price\"]\n    gamma = params[\"log_yield\"]\n\n    logs = {l: f\"logs[{l}]\" for l in L}\n    xw = {(w, p): f\"xw[{w},{p}]\" for w in W for p in P}\n    pulp = {p: f\"pulp[{p}]\" for p in P}\n    xp = {(p, q): f\"xp[{p},{q}]\" for p in P for q in Q}\n    paper = {q: f\"paper[{q}]\" for q in Q}\n    sales = {p: f\"sales[{p}]\" for p in P}\n    purchase = {p: f\"purchase[{p}]\" for p in P}\n\n    variables = [{\"name\": logs[l], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for l in L]\n    variables.extend([{\"name\": xw[w, p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for w in W for p in P])\n    variables.extend([{\"name\": pulp[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P])\n    variables.extend([{\"name\": xp[p, q], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P for q in Q])\n    variables.extend([{\"name\": paper[q], \"type\": \"continuous\", \"lb\": q_min[q], \"ub\": q_max[q]} for q in Q])\n    variables.extend([{\"name\": sales[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": s_max[p]} for p in P])\n    variables.extend([{\"name\": purchase[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": b_max[p]} for p in P])\n\n    obj_coeffs = {}\n    for l in L:\n        obj_coeffs[logs[l]] = -plog\n    for w in W:\n        for p in P:\n            obj_coeffs[xw[w, p]] = -(cw[w, p] + pc[w])\n    for p in P:\n        for q in Q:\n            obj_coeffs[xp[p, q]] = -cp[p, q]\n    for q in Q:\n        obj_coeffs[paper[q]] = pq[q]\n    for p in P:\n        obj_coeffs[sales[p]] = pp[p]\n        obj_coeffs[purchase[p]] = -pp[p]\n\n    objective = {\"sense\": \"max\", \"coefficients\": obj_coeffs, \"constant\": 0}\n\n    logbal_coeffs = {logs[l]: gamma for l in L}\n    logbal_coeffs.update({xw[w, p]: -1.0 for w in W for p in P})\n    constraints = [{\"name\": \"logbal\", \"coefficients\": logbal_coeffs, \"sense\": \"=\", \"rhs\": 0.0}]\n\n    for w in W:\n        for p in P:\n            constraints.append({\n                \"name\": f\"wbal[{w},{p}]\",\n                \"coefficients\": {xw[w, p]: 1.0, pulp[p]: -ap[w, p]},\n                \"sense\": \"=\",\n                \"rhs\": 0.0,\n            })\n    for p in P:\n        pbal_coeffs = {xp[p, q]: 1.0 for q in Q}\n        pbal_coeffs[purchase[p]] = -1.0\n        pbal_coeffs[sales[p]] = 1.0\n        pbal_coeffs[pulp[p]] = -1.0\n        constraints.append({\"name\": f\"pbal[{p}]\", \"coefficients\": pbal_coeffs, \"sense\": \"=\", \"rhs\": 0.0})\n\n    for p in P:\n        for q in Q:\n            constraints.append({\n                \"name\": f\"qbal[{p},{q}]\",\n                \"coefficients\": {xp[p, q]: 1.0, paper[q]: -aq[p, q]},\n                \"sense\": \"=\",\n                \"rhs\": 0.0,\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A vertically integrated forest-products company converts purchased timber logs into intermediate wood products, manufactures chemical and mechanical pulp grades, trades pulp on an external market within specified trade limits, and produces finished paper grades to maximize net operating income.\n\nTimber logs are purchased in tons from multiple log suppliers at a uniform per-ton log price. Processing logs incurs a fixed conversion loss, so total tons of intermediate wood products shipped to pulp mills must equal the log conversion yield multiplied by total tons of logs purchased across all suppliers. Each ton of intermediate wood product shipped to a pulp type incurs both the unit wood-product processing price and a wood-to-pulp unit shipment cost, and the shipment of each wood product to each pulp type must equal that pulp type's wood input requirement per ton multiplied by internal production of that pulp type.\n\nFor each pulp type, internal pulp production plus external pulp purchases minus external pulp sales must equal total pulp shipments across all finished paper grades. External pulp purchases and external pulp sales of each pulp type are both priced at that pulp type's market price and cannot exceed their respective upper bounds. Shipping pulp of a given type to a finished paper grade incurs a pulp-to-paper unit shipment cost and must equal that paper grade's pulp input requirement per ton multiplied by production of that paper grade. Production and sales of each finished paper grade earn its unit sales price and must lie between its minimum and maximum market sales bounds. All quantities are nonnegative continuous decisions (in tons).\n\nDetermine log purchases, wood-product shipments, pulp production, external pulp purchases and sales, pulp shipments, and paper production to maximize net operating income.\n\nAvailable input files (paths relative to working directory):\n- data/log_suppliers.csv — log supply sources. Columns: supplier.\n- data/wood_products.csv — intermediate wood products and unit wood processing prices. Columns: wood_product, wood_price.\n- data/pulp_types.csv — pulp grades, market prices, and external trade caps. Columns: pulp_type, pulp_price, max_sales, max_purchase.\n- data/paper_types.csv — finished paper grades, sales prices, and sales bounds. Columns: paper_type, sales_price, min_sales, max_sales.\n- data/wood_to_pulp.csv — wood input requirements per ton of pulp and unit wood shipment costs. Columns: wood_product, pulp_type, input_req, shipment_cost.\n- data/pulp_to_paper.csv — pulp input requirements per ton of paper and unit pulp shipment costs. Columns: pulp_type, paper_type, input_req, shipment_cost.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains log_price, log_yield.\n",
+ "mathematical_model": "Sets\n- L: log suppliers (data/log_suppliers.csv: supplier)\n- W: intermediate wood products (data/wood_products.csv: wood_product)\n- P: pulp types (data/pulp_types.csv: pulp_type)\n- Q: finished paper types (data/paper_types.csv: paper_type)\n\nParameters\n- pc_w: unit wood-product price for wood product w (wood_products.csv: wood_price)\n- pp_p: market trading price per ton of pulp type p (pulp_types.csv: pulp_price)\n- s_max_p: maximum external sales of pulp type p in tons (pulp_types.csv: max_sales)\n- b_max_p: maximum external purchases of pulp type p in tons (pulp_types.csv: max_purchase)\n- pq_q: unit sales price per ton of paper type q (paper_types.csv: sales_price)\n- q_min_q, q_max_q: lower and upper bounds on production/sales of paper type q in tons (paper_types.csv: min_sales, max_sales)\n- ap_{w,p}: tons of wood product w required per ton of pulp type p produced (wood_to_pulp.csv: input_req)\n- cw_{w,p}: unit shipment cost of wood product w to pulp type p (wood_to_pulp.csv: shipment_cost)\n- aq_{p,q}: tons of pulp type p required per ton of paper type q produced (pulp_to_paper.csv: input_req)\n- cp_{p,q}: unit shipment cost of pulp type p to paper type q (pulp_to_paper.csv: shipment_cost)\n- plog: purchase price per ton of logs (parameters.csv: log_price)\n- γ: usable wood-product yield per ton of logs purchased (parameters.csv: log_yield)\n\nVariables\n- logs_l ≥ 0, continuous: tons of logs purchased from supplier l, ∀ l ∈ L\n- xw_{w,p} ≥ 0, continuous: tons of wood product w shipped to pulp type p, ∀ w ∈ W, p ∈ P\n- pulp_p ≥ 0, continuous: tons of pulp type p produced internally, ∀ p ∈ P\n- xp_{p,q} ≥ 0, continuous: tons of pulp type p shipped to paper type q, ∀ p ∈ P, q ∈ Q\n- q_min_q ≤ paper_q ≤ q_max_q, continuous: tons of paper type q produced and sold, ∀ q ∈ Q\n- 0 ≤ sales_p ≤ s_max_p, continuous: tons of pulp type p sold externally, ∀ p ∈ P\n- 0 ≤ purchase_p ≤ b_max_p, continuous: tons of pulp type p purchased externally, ∀ p ∈ P\n\nObjective\n- max Σ_{p∈P} pp_p · sales_p + Σ_{q∈Q} pq_q · paper_q − Σ_{l∈L} plog · logs_l − Σ_{p∈P} Σ_{q∈Q} cp_{p,q} · xp_{p,q} − Σ_{w∈W} Σ_{p∈P} (cw_{w,p} + pc_w) · xw_{w,p} − Σ_{p∈P} pp_p · purchase_p\n\nConstraints\n- Log conversion balance: γ · Σ_{l∈L} logs_l − Σ_{w∈W} Σ_{p∈P} xw_{w,p} = 0\n- Wood-to-pulp recipe balance: xw_{w,p} − ap_{w,p} · pulp_p = 0, ∀ w ∈ W, p ∈ P\n- Pulp material balance: Σ_{q∈Q} xp_{p,q} − purchase_p + sales_p − pulp_p = 0, ∀ p ∈ P\n- Pulp-to-paper recipe balance: xp_{p,q} − aq_{p,q} · paper_q = 0, ∀ p ∈ P, q ∈ Q\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 21,
+    "num_constraints": 13,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4615.4242268041235,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4615.4242268041235,
+    "original": 4615.4242268041235,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 721,
+    "model": 1065,
+    "code": 1846,
+    "total": 3632
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/log_suppliers.csv": "9048031399af19ea131f355ebd0a79fbd37f3dfb5e660a9a70215339492ba1d1",
+   "data/paper_types.csv": "7adec5634e431345432f7d283a84a6a03587bdc62c127c594ef9f1789fbdb468",
+   "data/parameters.csv": "73d0bcacab3088fa9346ba1426fc516fbff6f7a657c1acb33124269c25e2b47e",
+   "data/pulp_to_paper.csv": "e2cbb8993cd15fb4efd4518ac3f85a572f8d94f2a248d24f69c22dba23bc79d3",
+   "data/pulp_types.csv": "ad37bf479bc547cd284f23e5ff9d78173fc30243d6aeeb14c440e0f5c816c75d",
+   "data/wood_products.csv": "f3bf14b47b0dcc21fde99eda6001a8a5e0a059d9ea4449dd4764acb01d596003",
+   "data/wood_to_pulp.csv": "8184e9d8bba5c4a1d369733bcc7604394e918f9b880f3c1ccfda4b3091c6afc6"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

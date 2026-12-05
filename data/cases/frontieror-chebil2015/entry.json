@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-chebil2015",
+ "source_dataset": "FrontierOR",
+ "source_id": "chebil2015",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/chebil2015",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 11516.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "C = {1..N}: item classes (families)\nJ_i = {1..n_i}: candidate items belonging to class i in C",
+  "parameters": "b >= 0: total knapsack capacity\nf_i < 0: negative setup profit contribution when activating class i\nd_i >= 0: setup capacity consumed when activating class i\nc_ij >= 0: profit of item j in class i\na_ij >= 0: weight (capacity consumption) of item j in class i",
+  "variables": "y_i in {0, 1}: 1 if class i in C is activated (set up)\nx_ij in {0, 1}: 1 if item j in J_i of class i is placed in the knapsack",
+  "objective": "maximize net profit from selected items and negative class setup costs: max sum_{i in C} sum_{j in J_i} c_ij * x_ij + sum_{i in C} f_i * y_i",
+  "constraints": "Joint item and setup capacity limit: sum_{i in C} sum_{j in J_i} a_ij * x_ij + sum_{i in C} d_i * y_i <= b\nClass setup forcing: x_ij <= y_i for all i in C, j in J_i"
+ },
+ "tags": [
+  "knapsack",
+  "knapsack with setup",
+  "fixed-charge activation",
+  "item families",
+  "combinatorial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Chebil & Khemakhem, 2015)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    b = float(data[\"b\"])\n    classes = data[\"classes\"]\n\n    variables, obj, cap_co, rows = [], {}, {}, []\n    for cls in classes:\n        i = int(cls[\"class_id\"])\n        yn = f\"y[{i}]\"\n        variables.append({\"name\": yn, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n        obj[yn] = float(cls[\"f_i\"])\n        cap_co[yn] = float(cls[\"d_i\"])\n        for item in cls[\"items\"]:\n            j = int(item[\"item_id\"])\n            xn = f\"x[{i},{j}]\"\n            variables.append({\"name\": xn, \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            obj[xn] = float(item[\"c_ij\"])\n            cap_co[xn] = float(item[\"a_ij\"])\n            rows.append(({xn: 1.0, yn: -1.0}, \"<=\", 0.0))\n\n    constraints = [{\"name\": \"capacity\", \"coefficients\": cap_co, \"sense\": \"<=\", \"rhs\": b}]\n    constraints += [{\"name\": f\"link[{k}]\", \"coefficients\": co, \"sense\": s, \"rhs\": rhs} for k, (co, s, rhs) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A planner selects items to pack into a single knapsack of fixed nonnegative integer capacity `b`. Items are partitioned into `N` disjoint classes (families), where class `i` contains `n_i` candidate items. Each item `(i, j)` has a nonnegative integer profit `c_ij` and a nonnegative integer weight `a_ij`.\n\nSelecting any item from class `i` requires activating (setting up) class `i`. Activating class `i` consumes `d_i` units of knapsack capacity and adds a negative setup contribution `f_i < 0` to total profit (reducing net profit by `|f_i|`). The sum of weights of all selected items plus the setup capacity consumptions of all activated classes must not exceed `b`. Choose binary class activation decisions and binary item selection decisions to maximize net profit.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `N` (number of classes), `b` (knapsack capacity), and `classes` (list of `{class_id, n_i, f_i, d_i, items}`, where `f_i` is a negative integer setup profit term, `d_i` is class setup capacity consumption, and `items` is a list of `{item_id, a_ij, c_ij}`).\n",
+ "mathematical_model": "Sets\n- C = {class_id : cls in classes}: item classes (data/instance.json: classes[].class_id, size N).\n- J_i = {item_id : item in cls.items}: items belonging to class i in C (classes[].items[].item_id, size n_i).\n\nParameters\n- b >= 0: total knapsack capacity (data/instance.json: b).\n- f_i < 0: negative setup profit term of class i in C (classes[].f_i).\n- d_i >= 0: setup capacity consumption of class i in C (classes[].d_i).\n- c_ij >= 0: profit of item j in J_i of class i in C (items[].c_ij).\n- a_ij >= 0: weight (capacity consumption) of item j in J_i of class i in C (items[].a_ij).\n\nVariables\n- y_i in {0, 1}: 1 if class i is activated, 0 otherwise, for all i in C.\n- x_ij in {0, 1}: 1 if item j of class i is packed in the knapsack, 0 otherwise, for all i in C, j in J_i.\n\nObjective\n- Maximize net item profit including negative class setup terms:\n  max sum_{i in C} sum_{j in J_i} c_ij * x_ij + sum_{i in C} f_i * y_i\n\nConstraints\n- Knapsack capacity:\n  sum_{i in C} sum_{j in J_i} a_ij * x_ij + sum_{i in C} d_i * y_i <= b\n- Class activation linking:\n  x_ij - y_i <= 0, for all i in C, j in J_i\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 505,
+    "num_constraints": 501,
+    "num_integer": 505
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 11516.0,
+    "elapsed_seconds": 0.04,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 11516.0,
+    "original": 11516.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 337,
+    "model": 442,
+    "code": 484,
+    "total": 1263
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "3e4648b9f58fafa9d03488fac31150eafdc264564b728c568e72b301e78e69e5"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

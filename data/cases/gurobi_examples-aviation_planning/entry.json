@@ -1,0 +1,94 @@
+{
+ "case_id": "gurobi_examples-aviation_planning",
+ "source_dataset": "gurobi_examples",
+ "source_id": "aviation_planning/airlineplanning.ipynb (n_airports=4, alpha=0.5)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/aviation_planning",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt); dataset from Amadeus / ROADEF 2009 Challenge",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license, 1930 vars / 536 cons <= 2000 limit) with MIPGap=0 -> 561087.0 (original/run_log.txt); verified identically via highspy on exported MPS -> 561087.0 (original/highs_mps_check.json)",
+  "objective": 561087.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP",
+  "note": "encodes the notebook's main solve (n_airports=4 top-degree airports CDG/ORY/LYS/NCE, 222 retained flights across 21 aircraft, disruption level alpha=0.5); the final ipywidgets slider cell is an interactive sensitivity wrapper over the same model. Faithful to the notebook code, source_a and sink_a dummy nodes remain in aircraft_flights[a] (with origin=end_pos[a], dest=start_pos[a]) when counting airport departure/arrival capacities"
+ },
+ "five_elements": {
+  "sets": "N: top n_airports=4 French airports by flight degree (CDG, ORY, LYS, NCE)\nA: 21 aircraft operating retained flights\nF_a: retained flights of aircraft a augmented with source_a (00:00) and sink_a (23:59)\nE_a: time- and airport-compatible flight transition arcs plus direct (source_a, sink_a) idle arc",
+  "parameters": "origin, destination, departure and arrival times per flight\nrequired start and end airports per aircraft\nflight ticket revenue r_f summed from passenger itinerary fares x passenger counts\nairport survival fraction alpha = 0.5",
+  "variables": "x_{a,f} binary: 1 if node f in F_a is operated by aircraft a\ny_{a,f1,f2} binary: 1 if aircraft a traverses transition arc (f1, f2) in E_a",
+  "objective": "minimize total lost ticket revenue from cancelled flights sum_{a, f} r_f (1 - x_{a,f})",
+  "constraints": "unit flow out of source_a and into sink_a\nflow conservation at every retained flight node of aircraft a\nlinking x_{a,f} <= sum_{f2} y_{a,f,f2} so a flight is operated only if traversed\ndisrupted departure and arrival capacity caps alpha * |D_i| and alpha * |R_i| at each airport i in N"
+ },
+ "tags": [
+  "airline disruption management",
+  "aircraft rerouting",
+  "flight cancellation",
+  "DAG path flow",
+  "airport capacity",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "air03",
+   "air04",
+   "air05",
+   "flugplinf"
+  ],
+  "verdict": "clear",
+  "note": "French domestic airline recovery MILP on pre-processed Amadeus / ROADEF 2009 data (4 busiest airports, 222 flights); unrelated in origin to MIPLIB-NL crew-pairing air03/04/05 or flugplinf families"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    rot = read_csv(\"data/flight_rotations_2006-07-01.csv\")\n    sp = {r[\"aircraft\"]: r[\"airport\"] for r in read_csv(\"data/starting_positions.csv\")}\n    ep = {r[\"aircraft\"]: r[\"airport\"] for r in read_csv(\"data/ending_positions.csv\")}\n    it = read_csv(\"data/flight_iterinaries.csv\")\n    par = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    n_ap = int(par[\"n_airports\"])\n    alpha = par[\"alpha\"]\n\n    order = []\n    deg = {}\n    for r in rot:\n        for ap in (r[\"ori\"], r[\"des\"]):\n            if ap not in deg:\n                deg[ap] = 0\n                order.append(ap)\n            deg[ap] += 1\n    top = set([ap for _, _, ap in sorted([(-deg[ap], k, ap) for k, ap in enumerate(order)])[:n_ap]])\n    N = [ap for ap in order if ap in top]\n\n    A = []\n    af = {}\n    ori = {}\n    des = {}\n    t0 = {}\n    t1 = {}\n    for r in rot:\n        if r[\"ori\"] in top and r[\"des\"] in top:\n            f = str(int(r[\"flight\"]))\n            a = r[\"aircraft\"]\n            if a not in af:\n                A.append(a)\n                af[a] = []\n            af[a].append(f)\n            ori[f] = r[\"ori\"]\n            des[f] = r[\"des\"]\n            s = r[\"start_time\"].split(\":\")\n            e = r[\"end_time\"].split(\":\")\n            t0[f] = int(s[0]) * 60 + int(s[1])\n            t1[f] = int(e[0]) * 60 + int(e[1])\n\n    rev = {}\n    for r in it:\n        f = str(int(float(r[\"flight\"])))\n        rev[f] = rev.get(f, 0.0) + float(r[\"cost\"]) * float(r[\"n_pass\"])\n\n    arcs = {}\n    dp = {}\n    dm = {}\n    for a in A:\n        src = f\"source_{a}\"\n        snk = f\"sink_{a}\"\n        af[a].extend([src, snk])\n        for u in (src, snk):\n            ori[u] = ep[a]\n            des[u] = sp[a]\n        t0[src] = 0\n        t1[src] = 0\n        t0[snk] = 1439\n        t1[snk] = 1439\n        arcs[a] = []\n        dp[a] = {f: [] for f in af[a]}\n        dm[a] = {f: [] for f in af[a]}\n        for u in af[a]:\n            for v in af[a]:\n                if (u != v and t1[u] < t0[v] and des[u] == ori[v]) or (u == src and v == snk):\n                    arcs[a].append((u, v))\n                    dp[a][u].append(v)\n                    dm[a][v].append(u)\n\n    x = {(a, f): f\"x[{a},{f}]\" for a in A for f in af[a]}\n    y = {(a, u, v): f\"y[{a},{u},{v}]\" for a in A for (u, v) in arcs[a]}\n    variables = [{\"name\": x[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in x]\n    variables += [{\"name\": y[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in y]\n    objective = {\n        \"sense\": \"min\",\n        \"coefficients\": {x[a, f]: -rev[f] for a in A for f in af[a] if f in rev},\n        \"constant\": sum(rev[f] for a in A for f in af[a] if f in rev),\n    }\n\n    cons = []\n    for a in A:\n        src = f\"source_{a}\"\n        snk = f\"sink_{a}\"\n        cons.append({\"name\": f\"src[{a}]\", \"coefficients\": {y[a, src, v]: 1 for v in dp[a][src]}, \"sense\": \"=\", \"rhs\": 1})\n        cons.append({\"name\": f\"snk[{a}]\", \"coefficients\": {y[a, u, snk]: 1 for u in dm[a][snk]}, \"sense\": \"=\", \"rhs\": 1})\n        for f in af[a]:\n            if not f.startswith(\"s\"):\n                c = {y[a, f, v]: 1 for v in dp[a][f]}\n                for u in dm[a][f]:\n                    c[y[a, u, f]] = c.get(y[a, u, f], 0) - 1\n                cons.append({\"name\": f\"flow[{a},{f}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": 0})\n            c2 = {y[a, f, v]: -1 for v in dp[a][f]}\n            c2[x[a, f]] = 1\n            cons.append({\"name\": f\"link[{a},{f}]\", \"coefficients\": c2, \"sense\": \"<=\", \"rhs\": 0})\n\n    for i in N:\n        dep = [(a, f) for a in A for f in af[a] if ori[f] == i]\n        arr = [(a, f) for a in A for f in af[a] if des[f] == i]\n        cons.append({\"name\": f\"dep[{i}]\", \"coefficients\": {x[a, f]: 1 for (a, f) in dep}, \"sense\": \"<=\", \"rhs\": alpha * len(dep)})\n        cons.append({\"name\": f\"arr[{i}]\", \"coefficients\": {x[a, f]: 1 for (a, f) in arr}, \"sense\": \"<=\", \"rhs\": alpha * len(arr)})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": cons}\n",
+ "description": "An airline must revise its single-day flight schedule and reroute its aircraft when weather reduces airport capacity. The baseline schedule lists all planned flights for the day with assigned aircraft, origin, destination, departure time, and arrival time. Each aircraft also has a required start-of-day airport and end-of-day airport so next-day operations remain unaffected. Passenger booking records give ticket price and passenger count per itinerary row; a flight's revenue is the sum of price times passengers over its rows (zero if absent).\n\nFirst, rank all airports in the baseline schedule by total incident planned flight endpoints (departures plus arrivals across the full table, breaking ties by first appearance) and select the top n_airports busiest airports. Retain only planned flights whose origin and destination are both selected, and consider only aircraft operating at least one retained flight.\n\nFor each retained aircraft, augment its retained flights with a start-of-day source node (start and end time 00:00) and an end-of-day sink node (start and end time 23:59); both boundary nodes have origin set to the aircraft's required ending airport and destination set to its required starting airport. Between any two distinct nodes of an aircraft, a directed transition is feasible if the first ends strictly before the second starts and the first's destination equals the second's origin; also include the direct source-to-sink idle transition so an aircraft may stay unused even when its start and end airports differ.\n\nEach aircraft must traverse a path with one transition leaving its source, one entering its sink, and equal incoming and outgoing transitions at every retained flight. Each node in an aircraft's node set has a binary selection variable that may equal one only if an outgoing transition from that node is traversed. At each selected airport, total selected nodes across all retained aircraft having that airport as origin (including boundary nodes) may not exceed fraction alpha of all nodes in the aircraft node sets with that origin, and similarly for nodes having that airport as destination.\n\nChoose operated flights and aircraft transitions to minimize total revenue lost from cancelled flights.\n\nAvailable input files (paths relative to working directory):\n- data/flight_rotations_2006-07-01.csv — baseline flights. Columns: flight, date, aircraft, ori, des, start_time (HH:MM), end_time (HH:MM), duration (HH:MM).\n- data/starting_positions.csv — start-of-day positions. Columns: aircraft, airport.\n- data/ending_positions.csv — end-of-day positions. Columns: aircraft, airport.\n- data/flight_iterinaries.csv — passenger bookings. Columns: cost, n_pass, flight.\n- data/parameters.csv — scalar parameters (parameter, value): n_airports, alpha.\n",
+ "mathematical_model": "Sets\n- N: top n_airports airports by total degree (ori + des counts) in flight_rotations_2006-07-01.csv (parameters.csv: n_airports)\n- F_0: flights in flight_rotations_2006-07-01.csv with ori ∈ N and des ∈ N; A: aircraft operating ≥ 1 flight in F_0\n- F_a^0 ⊆ F_0: retained flights of aircraft a; F_a = F_a^0 ∪ {src_a, snk_a}\n- E_a = {(u, v) ∈ F_a × F_a : u ≠ v, (e_u < b_v ∧ d_u = o_v) ∨ (u = src_a ∧ v = snk_a)}\n- δ_a^+(u) = {v : (u, v) ∈ E_a}, δ_a^−(v) = {u : (u, v) ∈ E_a}\n- D_i = {(a, f) : a ∈ A, f ∈ F_a, o_f = i}, R_i = {(a, f) : a ∈ A, f ∈ F_a, d_f = i}, ∀ i ∈ N\n\nParameters\n- s_a, g_a: start and end airports of aircraft a (starting_positions.csv, ending_positions.csv: airport)\n- o_f, d_f: origin and destination of f ∈ F_a (ori, des for f ∈ F_a^0; o_f = g_a, d_f = s_a for src_a, snk_a)\n- b_f, e_f: start and end minutes since 00:00 (start_time, end_time for f ∈ F_a^0; 0 for src_a; 1439 for snk_a)\n- r_f: revenue of f ∈ F_a^0, summing cost · n_pass from flight_iterinaries.csv (0 if absent)\n- α: airport capacity survival fraction (parameters.csv: alpha)\n\nVariables\n- x_{a,f} ∈ {0,1}: node f selected for aircraft a, ∀ a ∈ A, f ∈ F_a\n- y_{a,u,v} ∈ {0,1}: aircraft a traverses arc (u, v), ∀ a ∈ A, (u, v) ∈ E_a\n\nObjective\n- min Σ_{a∈A} Σ_{f∈F_a^0} r_f · (1 − x_{a,f})\n\nConstraints\n- Source / sink: Σ_{v∈δ_a^+(src_a)} y_{a,src_a,v} = 1 and Σ_{u∈δ_a^−(snk_a)} y_{a,u,snk_a} = 1, ∀ a ∈ A\n- Flow balance: Σ_{v∈δ_a^+(f)} y_{a,f,v} − Σ_{u∈δ_a^−(f)} y_{a,u,f} = 0, ∀ a ∈ A, f ∈ F_a^0\n- Linking: x_{a,f} − Σ_{v∈δ_a^+(f)} y_{a,f,v} ≤ 0, ∀ a ∈ A, f ∈ F_a\n- Airport caps: Σ_{(a,f)∈D_i} x_{a,f} ≤ α · |D_i| and Σ_{(a,f)∈R_i} x_{a,f} ≤ α · |R_i|, ∀ i ∈ N\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1930,
+    "num_constraints": 536,
+    "num_integer": 1930
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 561087.0,
+    "elapsed_seconds": 0.03,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 561087.0,
+    "original": 561087.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 710,
+    "model": 914,
+    "code": 1711,
+    "total": 3335
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/ending_positions.csv": "01efdf5289ce18463bccf402b8659219fb8a8d91136dd3fdf9874dd27b1e6dcb",
+   "data/flight_iterinaries.csv": "d8471683ed5d2079acf2f6556e3940f2c0599f919f675d07becc63879db1cb87",
+   "data/flight_rotations_2006-07-01.csv": "1ffbd14213f381965f356427748de5c63c1ca1260373d3e8b32b6c0aeff0e84b",
+   "data/parameters.csv": "2b41368ca0c7ccc3997463be78b41800370cb6c4bbf4ce55c2fa1979f678be7b",
+   "data/starting_positions.csv": "8a6e5dd24fd9adbc069aae8bfdd5272d495f6b9b8846ad4a458e945fb5e379f3"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

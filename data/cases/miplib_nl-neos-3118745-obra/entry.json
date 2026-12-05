@@ -1,0 +1,94 @@
+{
+ "case_id": "miplib_nl-neos-3118745-obra",
+ "source_dataset": "MIPLIB-NL",
+ "source_id": "neos-3118745-obra",
+ "source_url": "https://github.com/optsuite/MIPLIB-NL/tree/9f14ad1782eaa547f7dad982d1edb186321ffd88/dataset/neos-3118745-obra",
+ "source_revision": "9f14ad1782eaa547f7dad982d1edb186321ffd88",
+ "license": "CC-BY-SA-4.0",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 255.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "I: construction project sub-tasks i\nJ: candidate subcontractors j\nK: spatial/temporal project zones k, each covering contiguous task subset Z_k = {i in I : s_k <= i <= e_k}",
+  "parameters": "Y: benchmark total potential project value\nCap_j: maximum global resource capacity of subcontractor j\nP_{i,j}: profit generated when task i is assigned to subcontractor j\nG_{i,j}: global subcontractor resource consumed when task i is assigned to subcontractor j\nL_{i,j}: local zone resource consumed when task i is assigned to subcontractor j\ns_k, e_k: start and end task IDs defining zone k\nLim_k: maximum local resource capacity available in zone k",
+  "variables": "x_{i,j} in {0, 1}: binary variable equal to 1 if task i is assigned to subcontractor j, for all i in I, j in J\nU >= 0, continuous: unrealized project profit relative to benchmark value Y",
+  "objective": "Minimize unrealized project profit (opportunity cost): min U",
+  "constraints": "Unrealized profit definition: U + sum_{i in I} sum_{j in J} P_{i,j} * x_{i,j} = Y\nAt-most-one task assignment: sum_{j in J} x_{i,j} <= 1 for all i in I\nGlobal subcontractor capacity: sum_{i in I} G_{i,j} * x_{i,j} <= Cap_j for all j in J\nLocal zone resource limit: sum_{i in Z_k} sum_{j in J} L_{i,j} * x_{i,j} <= Lim_k for all k in K"
+ },
+ "tags": [
+  "construction project management",
+  "generalized assignment",
+  "subcontractor scheduling",
+  "multi-resource knapsack",
+  "zone resource limits",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "neos"
+  ],
+  "verdict": "clear",
+  "note": "Official held-out corpus split (overlap_v4)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    target_revenue = params[\"Y\"]\n\n    c1_rows = read_csv(\"data/C1.csv\")\n    capacity = {int(r[\"Subcontractor_ID\"]): float(r[\"Capacity\"]) for r in c1_rows}\n\n    c2_raw = read_csv_rows(\"data/C2.csv\")\n    c3_raw = read_csv_rows(\"data/C3.csv\")\n    c4_raw = read_csv_rows(\"data/C4.csv\")\n    subcontractors = [int(col) for col in c2_raw[0][1:]]\n\n    tasks = []\n    profit = {}\n    global_usage = {}\n    local_usage = {}\n    for r2, r3, r4 in zip(c2_raw[1:], c3_raw[1:], c4_raw[1:]):\n        i = int(r2[0])\n        tasks.append(i)\n        for j, v2, v3, v4 in zip(subcontractors, r2[1:], r3[1:], r4[1:]):\n            profit[(i, j)] = float(v2)\n            global_usage[(i, j)] = float(v3)\n            local_usage[(i, j)] = float(v4)\n\n    c5_rows = read_csv(\"data/C5.csv\")\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in tasks for j in subcontractors}\n    u_var = \"C0001\"\n\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in tasks for j in subcontractors]\n    variables.append({\"name\": u_var, \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    objective = {\"sense\": \"min\", \"coefficients\": {u_var: 1.0}, \"constant\": 0}\n\n    constraints = []\n    prof_coeffs = {x[i, j]: profit[(i, j)] for i in tasks for j in subcontractors if profit[(i, j)] != 0.0}\n    prof_coeffs[u_var] = 1.0\n    constraints.append({\"name\": \"R0124_ProfitDefinition\", \"coefficients\": prof_coeffs, \"sense\": \"=\", \"rhs\": target_revenue})\n\n    for i in tasks:\n        constraints.append({\"name\": f\"AssignOnce[{i}]\", \"coefficients\": {x[i, j]: 1.0 for j in subcontractors}, \"sense\": \"<=\", \"rhs\": 1.0})\n\n    for j in subcontractors:\n        constraints.append({\"name\": f\"GlobalCapacity[{j}]\", \"coefficients\": {x[i, j]: global_usage[(i, j)] for i in tasks if global_usage[(i, j)] != 0.0}, \"sense\": \"<=\", \"rhs\": capacity[j]})\n\n    for row in c5_rows:\n        zone_id = int(row[\"Zone_ID\"])\n        start_task = int(row[\"Start_Task_ID\"])\n        end_task = int(row[\"End_Task_ID\"])\n        limit = float(row[\"Local_Resource_Limit\"])\n        zone_tasks = [t for t in tasks if start_task <= t <= end_task]\n        if zone_tasks:\n            coeffs = {x[i, j]: local_usage[(i, j)] for i in zone_tasks for j in subcontractors if local_usage[(i, j)] != 0.0}\n            constraints.append({\"name\": f\"ZoneLimit[{zone_id}]\", \"coefficients\": coeffs, \"sense\": \"<=\", \"rhs\": limit})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A construction project manager must schedule and subcontract a large project decomposed into `N1` distinct sub-tasks (such as foundation, wiring, and plumbing work) across `N2` available subcontractors. Each task may be assigned to at most one subcontractor, and assigning a task to a subcontractor generates a task- and subcontractor-specific profit.\n\nTwo types of resource limits govern the assignments:\n1. Global subcontractor capacity: Each subcontractor has a maximum global resource capacity across the entire project (for example, total workforce or equipment hours), and executing a given task consumes a specified amount of that subcontractor's global resource.\n2. Local zone limits: The project is partitioned into `M` zones (or phases), each covering a contiguous range of task IDs from `Start_Task_ID` through `End_Task_ID`. Each zone has a strict cap on local resource consumption (such as on-site storage space or local power load), and assigning a task within that zone to a subcontractor consumes a specified amount of local resource.\n\nThe project's total benchmark potential value is given by scalar parameter `Y`. Unrealized profit (opportunity cost) is defined as `Y` minus the total profit earned from all assigned tasks, and is nonnegative. Assign each task to at most one subcontractor while respecting all subcontractor global capacities and zone local resource limits so as to minimize unrealized profit.\n\nAvailable input files:\n- `data/parameters.csv` — scalar parameters with columns `parameter, value` (`N1`, `N2`, `M`, `Y`).\n- `data/C1.csv` — global subcontractor capacities with columns `Subcontractor_ID, Capacity`.\n- `data/C2.csv` — task-subcontractor profit matrix with column `Task_ID` followed by subcontractor columns `1..N2`.\n- `data/C3.csv` — task-subcontractor global resource consumption matrix with column `Task_ID` followed by subcontractor columns `1..N2`.\n- `data/C4.csv` — task-subcontractor local zone resource consumption matrix with column `Task_ID` followed by subcontractor columns `1..N2`.\n- `data/C5.csv` — zone definitions and local resource caps with columns `Zone_ID, Start_Task_ID, End_Task_ID, Local_Resource_Limit`.\n",
+ "mathematical_model": "Sets\n- `I`: project sub-tasks `i` (`data/C2.csv`: `Task_ID`)\n- `J`: available subcontractors `j` (`data/C1.csv`: `Subcontractor_ID`, matching columns `1..N2` in `C2.csv`–`C4.csv`)\n- `K`: project zones `k` (`data/C5.csv`: `Zone_ID`), each defining contiguous task subset `Z_k = {i in I : s_k <= i <= e_k}`\n\nParameters\n- `Y`: benchmark total potential project value (`data/parameters.csv`: `Y`)\n- `Cap_j`: maximum global resource capacity of subcontractor `j` (`data/C1.csv`: `Capacity`)\n- `P_{i,j}`: profit earned when task `i` is assigned to subcontractor `j` (`data/C2.csv`)\n- `G_{i,j}`: global resource consumed by subcontractor `j` when performing task `i` (`data/C3.csv`)\n- `L_{i,j}`: local zone resource consumed when task `i` is performed by subcontractor `j` (`data/C4.csv`)\n- `s_k, e_k`: start and end task IDs defining zone `k` (`data/C5.csv`: `Start_Task_ID, End_Task_ID`)\n- `Lim_k`: maximum local resource limit in zone `k` (`data/C5.csv`: `Local_Resource_Limit`)\n\nVariables\n- `x_{i,j} in {0, 1}`: binary decision equal to 1 if task `i` is assigned to subcontractor `j`, for all `i in I, j in J`\n- `U >= 0, continuous`: unrealized project profit (opportunity cost relative to `Y`)\n\nObjective\n- Minimize unrealized project profit:\n  `min U`\n\nConstraints\n- Unrealized profit accounting: `U + sum_{i in I} sum_{j in J} P_{i,j} * x_{i,j} = Y`\n- Single-subcontractor task assignment: `sum_{j in J} x_{i,j} <= 1`, for all `i in I`\n- Global subcontractor resource capacity: `sum_{i in I} G_{i,j} * x_{i,j} <= Cap_j`, for all `j in J`\n- Local zone resource limit: `sum_{i in Z_k} sum_{j in J} L_{i,j} * x_{i,j} <= Lim_k`, for all `k in K` with `Z_k != empty`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1131,
+    "num_constraints": 144,
+    "num_integer": 1130
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 255.0,
+    "elapsed_seconds": 21.6,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 255.0,
+    "original": 255.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 623,
+    "model": 710,
+    "code": 1084,
+    "total": 2417
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/C1.csv": "644b5f161fcb867ae2daa90961b54c44d448709b11c679db8f079621f3c68783",
+   "data/C2.csv": "64ed92cdc62ddb2b17c42a1b3b139807c97a46a53d1af7ccf244978f57f28a14",
+   "data/C3.csv": "29d632b72356a1579054a844dfa93bf901754d7df8e447e7eb38655ec1b73bee",
+   "data/C4.csv": "a0fadbda2b64c0a884ae50f6b0ed898bb47dee5246751fedc4f74e620ba86d5c",
+   "data/C5.csv": "9207169713f3b6c9a72339ec6da602dddf68d7be4d71ffb9256f5bfb1bcec4d9",
+   "data/parameters.csv": "b0107417a9ef680c38e9d8a1b5b21fe4c928565d72c11ea1e8c34c8f501246b6"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

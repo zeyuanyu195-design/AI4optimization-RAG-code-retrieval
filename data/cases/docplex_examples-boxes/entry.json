@@ -1,0 +1,90 @@
+{
+ "case_id": "docplex_examples-boxes",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/jupyter/boxes.ipynb",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/06257af242274e2a08eccab9b15d55d8f938133d/examples/mp/jupyter/boxes.ipynb",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex 2.32.264 export_as_lp + HiGHS (highspy, mip_rel_gap=0); final model (solve #3, d3) including both relative placement constraints (object 1 immediately left of object 2, and object 5 adjacent to object 6); intermediate solves d1=8858.0 and d2=8878.0 are unconstrained/partially constrained steps leading to the complete model.",
+  "objective": 9078.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "B = (b_1, ..., b_n): ordered row of storage boxes from left to right\nO: scattered objects in the 2D plane\nL subset O x O: immediate-left object pairs (u, v)\nA subset O x O: adjacent-box object pairs (p, q)",
+  "parameters": "(x^B_i, y^B_i): planar coordinates of box i in B\n(x^O_j, y^O_j): planar coordinates of object j in O\nd_ij = (x^O_j - x^B_i)^2 + (y^O_j - y^B_i)^2: squared Euclidean displacement cost of storing object j in box i",
+  "variables": "x_ij in {0, 1} binary: 1 if object j in O is assigned to box i in B, for all i in B, j in O",
+  "objective": "minimize total squared Euclidean storage displacement sum_{i in B} sum_{j in O} d_ij * x_ij",
+  "constraints": "box capacity: sum_{j in O} x_ij = 1 for all i in B (exactly one object per box)\nobject assignment: sum_{i in B} x_ij = 1 for all j in O (each object stored in one box)\nimmediate-left placement: x_{b_1, v} = 0 and x_{b_{k-1}, u} >= x_{b_k, v} for all (u, v) in L and k = 2..n\nneighboring-box adjacency: x_{b_1, p} <= x_{b_2, q}, x_{b_k, p} <= x_{b_{k-1}, q} + x_{b_{k+1}, q} for k = 2..n-1, and x_{b_n, p} <= x_{b_{n-1}, q} for all (p, q) in A"
+ },
+ "tags": [
+  "assignment",
+  "spatial allocation",
+  "logical implications",
+  "adjacency constraints",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "assign"
+  ],
+  "verdict": "clear",
+  "note": "Tutorial 15x15 planar object-to-box assignment with immediate-left and neighbor-adjacency implications; no MIPLIB-NL test family derives from it."
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    boxes = read_csv(\"data/boxes.csv\")\n    objects = read_csv(\"data/objects.csv\")\n    rules = read_csv(\"data/placement_rules.csv\")\n\n    B = [r[\"box_id\"] for r in boxes]\n    O = [r[\"object_id\"] for r in objects]\n    bx = {r[\"box_id\"]: (float(r[\"x\"]), float(r[\"y\"])) for r in boxes}\n    ox = {r[\"object_id\"]: (float(r[\"x\"]), float(r[\"y\"])) for r in objects}\n\n    x = {(i, j): f\"x[{i},{j}]\" for i in B for j in O}\n    variables = [{\"name\": x[i, j], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in B for j in O]\n\n    obj = {}\n    for i in B:\n        for j in O:\n            dx = ox[j][0] - bx[i][0]\n            dy = ox[j][1] - bx[i][1]\n            obj[x[i, j]] = dx * dx + dy * dy\n\n    rows = []\n    for i in B:\n        rows.append(({x[i, j]: 1 for j in O}, \"=\", 1))\n    for j in O:\n        rows.append(({x[i, j]: 1 for i in B}, \"=\", 1))\n\n    n = len(B)\n    for r in rules:\n        rt, u, v = r[\"rule_type\"], r[\"first_object\"], r[\"second_object\"]\n        if rt == \"immediate_left\":\n            rows.append(({x[B[0], v]: 1}, \"=\", 0))\n            for k in range(1, n):\n                rows.append(({x[B[k - 1], u]: 1, x[B[k], v]: -1}, \">=\", 0))\n        elif rt == \"adjacent\":\n            rows.append(({x[B[0], u]: 1, x[B[1], v]: -1}, \"<=\", 0))\n            for k in range(1, n - 1):\n                rows.append(({x[B[k], u]: 1, x[B[k - 1], v]: -1, x[B[k + 1], v]: -1}, \"<=\", 0))\n            rows.append(({x[B[n - 1], u]: 1, x[B[n - 2], v]: -1}, \"<=\", 0))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for k, (c, s, b) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": constraints}\n",
+ "description": "A set of scattered objects located at known coordinates in a two-dimensional plane must be stored in an ordered row of boxes aligned from left to right along a line. Each box has known planar coordinates, and the displacement cost of storing an object in a box is measured by the squared Euclidean distance between the object's position and the box's position.\n\nEvery box must hold exactly one object, and every object must be placed in exactly one box. In addition, pairs of objects are subject to relative placement rules along the left-to-right sequence of boxes:\n- For each `immediate_left` pair `(first_object, second_object)`, `first_object` must be placed in the box immediately to the left of the box assigned to `second_object` (so `second_object` cannot occupy the leftmost box).\n- For each `adjacent` pair `(first_object, second_object)`, whenever `first_object` is assigned to a box, `second_object` must be assigned to an immediately neighboring box (either immediately to the left or immediately to the right, respecting the two end boxes of the row).\n\nDetermine the assignment of objects to boxes that satisfies all one-to-one assignment and relative placement rules while minimizing the total squared Euclidean displacement across all objects.\n\nAvailable input files:\n- `data/boxes.csv` — ordered left-to-right list of storage boxes. Columns: `box_id`, `x`, `y`.\n- `data/objects.csv` — objects to store and their planar coordinates. Columns: `object_id`, `x`, `y`.\n- `data/placement_rules.csv` — pairwise relative placement rules. Columns: `rule_type` (`immediate_left` or `adjacent`), `first_object`, `second_object`.\n",
+ "mathematical_model": "Sets\n- $B = (b_1, \\dots, b_n)$: ordered sequence of boxes from left to right (`data/boxes.csv`: `box_id`)\n- $O$: set of objects (`data/objects.csv`: `object_id`)\n- $L \\subseteq O \\times O$: ordered pairs $(u, v)$ with `rule_type = immediate_left` (`data/placement_rules.csv`: `first_object`, `second_object`)\n- $A \\subseteq O \\times O$: ordered pairs $(p, q)$ with `rule_type = adjacent` (`data/placement_rules.csv`: `first_object`, `second_object`)\n\nParameters\n- $(x^B_i, y^B_i)$: planar coordinates of box $i \\in B$ (`data/boxes.csv`: `x`, `y`)\n- $(x^O_j, y^O_j)$: planar coordinates of object $j \\in O$ (`data/objects.csv`: `x`, `y`)\n- $d_{i,j} = (x^O_j - x^B_i)^2 + (y^O_j - y^B_i)^2$: squared Euclidean distance between box $i \\in B$ and object $j \\in O$\n\nVariables\n- $x_{i,j} \\in \\{0, 1\\}$: 1 if object $j \\in O$ is stored in box $i \\in B$, 0 otherwise, $\\forall i \\in B, j \\in O$\n\nObjective\n- $\\min \\sum_{i \\in B} \\sum_{j \\in O} d_{i,j} x_{i,j}$\n\nConstraints\n- One object per box: $\\sum_{j \\in O} x_{i,j} = 1, \\quad \\forall i \\in B$\n- One box per object: $\\sum_{i \\in B} x_{i,j} = 1, \\quad \\forall j \\in O$\n- Immediate-left boundary exclusion: $x_{b_1, v} = 0, \\quad \\forall (u, v) \\in L$\n- Immediate-left implication: $x_{b_{k-1}, u} - x_{b_k, v} \\ge 0, \\quad \\forall (u, v) \\in L, \\forall k \\in \\{2, \\dots, n\\}$\n- Left-end adjacency: $x_{b_1, p} - x_{b_2, q} \\le 0, \\quad \\forall (p, q) \\in A$\n- Interior adjacency: $x_{b_k, p} - x_{b_{k-1}, q} - x_{b_{k+1}, q} \\le 0, \\quad \\forall (p, q) \\in A, \\forall k \\in \\{2, \\dots, n-1\\}$\n- Right-end adjacency: $x_{b_n, p} - x_{b_{n-1}, q} \\le 0, \\quad \\forall (p, q) \\in A$\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 225,
+    "num_constraints": 60,
+    "num_integer": 225
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 9078.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 9078.0,
+    "original": 9078.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 475,
+    "model": 876,
+    "code": 805,
+    "total": 2156
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/boxes.csv": "449ab5edc2ca73007cf45f2a21fc1a0331ef0f8b8a3533a9b6711a27ee8da17d",
+   "data/objects.csv": "9912c195583027d6427849873e705c9fd42cdfad7622ed5c9ca47860b87ddb55",
+   "data/placement_rules.csv": "57d4752db3db03ac193664f245c6d34b35794890c8f2e727a941ca277da401b6"
+  }
+ }
+}

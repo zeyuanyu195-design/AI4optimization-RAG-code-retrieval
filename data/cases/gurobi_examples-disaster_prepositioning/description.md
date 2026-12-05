@@ -1,0 +1,15 @@
+A humanitarian logistics initiative evaluates national relief-supply readiness across historical disaster scenarios by allocating pre-positioned stock of a designated relief item (target_item) from regional warehouses to meet scenario demands in minimum expected driving time.
+
+First, filter the historical disaster records to rows whose disaster type is marked included (include = 1) in the disaster-type selection table and whose affected population is present. Group the retained rows in ascending lexicographic order of DisasterID: for each disaster scenario, sum TotAffected across its rows to obtain total affected people, and identify the reference disaster location as the first row's gglAddress of the scenario at 0-based position reference_disaster_index.
+
+Next, standardize warehouse addresses in the actual inventory table using the address mapping table, aggregate Total inventory by (ItemName, gglAddress), and select all warehouses holding target_item, ordered lexicographically by standardized gglAddress. The sum of target_item stock across these warehouses gives total national inventory; each disaster scenario's item demand equals the lesser of its total affected people and total national inventory, and all scenarios have equal occurrence probability (one divided by the number of scenarios). From the depot-to-disaster distance matrix (which has a repeated gglCountryAscii header column), select rows whose depot address is among the selected warehouses and whose disaster address equals the reference disaster location, ordered lexicographically by depotCity, to obtain the driving time in hours for each warehouse index.
+
+For every disaster scenario and every warehouse, decide the nonnegative quantity of supplies shipped so that total shipments in each scenario equal that scenario's demand, shipments from each warehouse in each scenario do not exceed that warehouse's inventory, and probability-weighted expected total driving time (shipment quantity times driving hours) across all scenarios is minimized.
+
+Available input files (paths relative to working directory):
+- data/disasterTypeSelection.csv — disaster types to retain. Columns: disasterType, include (1 to include).
+- data/disasters.csv — historical regional disaster impact rows. Columns: Day, Month, Year, origDistrictAddress, gglCountry, Type, DisasterID, TotAffected, gglAddress.
+- data/depotMapping.csv — warehouse address canonicalization map. Columns: gglAddressAsciiMapFrom, gglAddressAsciiMapTo.
+- data/actual.csv — current warehouse inventories by item. Columns: ItemName, Warehouse(Region), gglAddress, gglCountry, Total.
+- data/distanceMatrix.csv — depot-to-disaster travel table (note duplicate gglCountryAscii column name). Columns: depotCity, depotCountry, gglCountryAscii, depotGglAddressAscii, depotGglLat, depotGglLong, emdatCity, emdatCountry, gglCountryAscii, disasterGglAddressAscii, disasterGglLat, disasterGglLong, drivingTime_hrs, distance_km.
+- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains target_item and reference_disaster_index.

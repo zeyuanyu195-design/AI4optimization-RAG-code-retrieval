@@ -1,0 +1,92 @@
+{
+ "case_id": "gamslib-paklive",
+ "source_dataset": "gamslib",
+ "source_id": "paklive (SEQ=55)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_paklive.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: World Bank (1977), Pakistan Punjab Livestock Project",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model pakistan maximizing return. Defining variables rev, lcost, dcost, wcost, rcost, and return are substituted into the objective and credit constraint, and zero-coefficient xtransf(protein,t) variables (where eff=0) are omitted.",
+  "objective": 19468.087696947638,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "C: 10 Punjab crops\nH: 3 livestock types (bullocks, bufflocows, cattlecows)\nT: 2 ordered cropping seasons (kharif, rabi)\nN: 2 feed nutrients (tdn, protein) with transferable subset N_tr",
+  "parameters": "crop output prices, yields, seasonal land/water/labor/draftpower requirements, fodder nutrient outputs, annual credit needs, third-season bullock requirements, and sugarcane acreage cap\nlivestock gross margins, seasonal labor/nutrient requirements, seasonal draftpower and third-season bullock supplies, and annual credit needs\nfarm size, free seasonal water per acre, seasonal family labor, water/labor/ration/draftpower prices, water purchase cap, nutrient transfer efficiency, and annual credit limit",
+  "variables": "continuous nonnegative crop acreages xcrop_c (with upper bound on sugar), seasonal purchased water wpurchase_t (bounded by wpup), seasonal purchased rations xrations_nt, seasonal hired labor xlabor_t, seasonal fodder transfers xtransf_nt, hired third-season draftpower dhire, and livestock herd sizes xlivestk_h",
+  "objective": "maximize annual net farm return equal to crop revenues plus livestock gross margins minus cash costs of hired labor, purchased water, purchased rations, and hired draftpower",
+  "constraints": "seasonal land, irrigation water, labor, draftpower, and nutrient balances across kharif and rabi, plus third-season bullock work-day balance and annual working-capital credit limit"
+ },
+ "tags": [
+  "agricultural economics",
+  "crop-livestock integration",
+  "farm planning",
+  "seasonal resource allocation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "World Bank (1977) Pakistan Punjab crop-livestock farm planning LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    cr, lv, se, nu, ci, li, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"crops\", \"livestock\", \"seasons\", \"nutrients\", \"crop_io\", \"livestock_io\", \"parameters\")]\n    par = {k: float(v) for k, v in pa}\n    C = [c for c, *_ in cr]\n    pr = {c: float(p) for c, p, _, _ in cr}\n    br = {c: float(b) for c, _, b, _ in cr}\n    uc = {c: (float(u) if u.strip() else None) for c, _, _, u in cr}\n    H = [h for h, *_ in lv]\n    gm = {h: float(g) for h, g, _ in lv}\n    ba = {h: float(b) for h, _, b in lv}\n    T = [t for t, *_ in se]\n    waf = {t: float(w) for t, w, _ in se}\n    flab = {t: float(l) for t, _, l in se}\n    N = [n for n, *_ in nu]\n    rc = {n: float(r) for n, r, _ in nu}\n    eff = {n: float(e) for n, _, e in nu}\n    Ntr = [n for n in N if eff[n] > 0]\n    A = {(f, p, c): float(v) for f, p, c, v in ci}\n    B = {(f, p, h): float(v) for f, p, h, v in li}\n    fs, wc, lc, cmx, wpup, dc = par[\"farm_size\"], par[\"water_cost\"], par[\"labor_cost\"], par[\"max_credit\"], par[\"max_water_purchase\"], par[\"draft_cost\"]\n    crev = {c: -pr[c] * A.get((\"yield\", \"annual\", c), 0.0) for c in C}\n\n    sp = [((\"xc\", c), uc[c]) for c in C] + [((\"wp\", t), wpup) for t in T]\n    sp += [((\"xr\", n, t), None) for n in N for t in T] + [((\"xl\", t), None) for t in T]\n    sp += [((\"xt\", n, t), None) for n in Ntr for t in T] + [(\"dh\", None)] + [((\"xh\", h), None) for h in H]\n    VN = {k: str(k) for k, _ in sp}\n    V = [{\"name\": VN[k], \"type\": \"continuous\", \"lb\": 0.0, \"ub\": hi} for k, hi in sp]\n\n    obj = {**{VN[\"xc\", c]: crev[c] for c in C if crev[c]}, **{VN[\"xh\", h]: gm[h] for h in H if gm[h]}}\n    obj.update({**{VN[\"xl\", t]: -lc for t in T}, **{VN[\"wp\", t]: -wc for t in T}, **{VN[\"xr\", n, t]: -rc[n] for n in N for t in T}, VN[\"dh\"]: -dc})\n\n    rows = []\n    for t in T:\n        rows.append(({VN[\"xc\", c]: A[\"landuse\", t, c] for c in C if (\"landuse\", t, c) in A}, \"<=\", fs))\n        rows.append(({**{VN[\"xc\", c]: A[\"irrwat\", t, c] for c in C if (\"irrwat\", t, c) in A}, VN[\"wp\", t]: -1.0}, \"<=\", fs * waf[t]))\n        rows.append(({**{VN[\"xc\", c]: A[\"labor\", t, c] for c in C if (\"labor\", t, c) in A}, **{VN[\"xh\", h]: B[\"labor\", t, h] for h in H if (\"labor\", t, h) in B}, VN[\"xl\", t]: -1.0}, \"<=\", flab[t]))\n        rows.append(({**{VN[\"xc\", c]: A[\"draftpower\", t, c] for c in C if (\"draftpower\", t, c) in A}, **{VN[\"xh\", h]: B[\"draftpower\", t, h] for h in H if (\"draftpower\", t, h) in B}}, \"<=\", 0.0))\n\n    rows.append(({**{VN[\"xc\", c]: br[c] for c in C if br[c]}, **{VN[\"xh\", h]: -ba[h] for h in H if ba[h]}, VN[\"dh\"]: -1.0}, \"<=\", 0.0))\n    rows.append(({\n        **{VN[\"xc\", c]: A[\"credit\", \"annual\", c] for c in C if (\"credit\", \"annual\", c) in A},\n        **{VN[\"xh\", h]: B[\"credit\", \"annual\", h] for h in H if (\"credit\", \"annual\", h) in B},\n        **{VN[\"xr\", n, t]: rc[n] for n in N for t in T},\n        **{VN[\"xl\", t]: lc for t in T},\n        **{VN[\"wp\", t]: wc for t in T},\n        VN[\"dh\"]: dc,\n    }, \"<=\", cmx))\n\n    for n in N:\n        for i, t in enumerate(T):\n            co = {**{VN[\"xc\", c]: -A[n, t, c] for c in C if (n, t, c) in A}, **{VN[\"xh\", h]: -B[n, t, h] for h in H if (n, t, h) in B}, VN[\"xr\", n, t]: 1.0}\n            if n in Ntr:\n                co[VN[\"xt\", n, T[(i - 1) % len(T)]]] = eff[n]\n            rows.append((co, \">=\", 0.0))\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A farm in Punjab plans crop acreages, livestock herd sizes, seasonal irrigation water purchases, seasonal hired labor, seasonal purchased feed rations, seasonal fodder transfers, and third-season hired draftpower across ordered cropping seasons to maximize annual net return.\n\nEach crop uses seasonal land, irrigation water, labor, and draftpower per acre, requires annual credit per acre, and may produce fodder nutrients and marketable yield (both recorded as negative entries in the crop input–output table, so per-acre crop revenue equals minus crop price times its annual yield entry). Crop acreages are nonnegative continuous quantities subject to optional crop-specific acreage caps. Each livestock type yields an annual gross margin per animal, requires seasonal labor, seasonal nutrients, and annual credit per animal, supplies seasonal draftpower (recorded as negative draftpower entries in the livestock input–output table), and supplies third-season bullock work-days.\n\nIn each season, crop land use cannot exceed farm_size; crop irrigation water cannot exceed free farm water (farm_size times free_water_per_acre) plus purchased water (capped at max_water_purchase per season); crop plus livestock labor cannot exceed max_family_labor plus hired labor; and crop draftpower plus livestock net draftpower input cannot exceed zero. For each nutrient and season, crop nutrient output (minus the crop nutrient input–output sum) plus purchased rations plus transfer_efficiency times fodder transferred from the cyclically preceding season must cover livestock nutrient demand (transfer variables carry zero direct cost and enter only with positive transfer_efficiency in the receiving season). Annually, crop third-season bullock demand cannot exceed livestock bullock supply plus hired draftpower, and crop plus livestock annual credit plus all cash input costs (rations, hired labor, purchased water, hired draftpower) cannot exceed max_credit. Maximize crop revenue plus livestock gross margins minus cash input costs.\n\nAvailable input files:\n- data/crops.csv (crop, price, third_season_bullock, max_acres — blank if unbounded).\n- data/livestock.csv (livestock, gross_margin, third_season_bullock_avail).\n- data/seasons.csv (season, free_water_per_acre, max_family_labor).\n- data/nutrients.csv (nutrient, ration_cost, transfer_efficiency).\n- data/crop_io.csv (item, period, crop, value); data/livestock_io.csv (item, period, livestock, value).\n- data/parameters.csv (parameter, value: farm_size, water_cost, labor_cost, max_credit, max_water_purchase, draft_cost).\n",
+ "mathematical_model": "Sets\n- C: crops (crops.csv: crop); H: livestock types (livestock.csv: livestock)\n- T: ordered seasons (seasons.csv: season), with cyclic predecessor prev(t)\n- N: nutrients (nutrients.csv: nutrient), N_{tr} = {n ∈ N : eff_n > 0}\n\nParameters\n- p_c, br_c, u_c (crops.csv: price, third_season_bullock, max_acres or +∞ if blank)\n- gm_h, ba_h (livestock.csv: gross_margin, third_season_bullock_avail)\n- waf_t, flab_t (seasons.csv: free_water_per_acre, max_family_labor)\n- rc_n, eff_n (nutrients.csv: ration_cost, transfer_efficiency)\n- A_{f,τ,c} (crop_io.csv: value), B_{f,τ,h} (livestock_io.csv: value), 0 if absent\n- fsize, wc, lc, C^{max}, wp^{up}, dc (parameters.csv: farm_size, water_cost, labor_cost, max_credit, max_water_purchase, draft_cost)\n- crev_c = −p_c · A_{yield,annual,c}; wav_t = fsize · waf_t\n\nVariables\n- 0 ≤ xcrop_c ≤ u_c (∀ c ∈ C); 0 ≤ wpurchase_t ≤ wp^{up}, xlabor_t ≥ 0 (∀ t ∈ T)\n- xrations_{n,t} ≥ 0 (∀ n ∈ N, t ∈ T); xtransf_{n,t} ≥ 0 (∀ n ∈ N_{tr}, t ∈ T)\n- dhire ≥ 0; xlivestk_h ≥ 0 (∀ h ∈ H); all continuous\n\nObjective\n- max Σ_{c∈C} crev_c xcrop_c + Σ_{h∈H} gm_h xlivestk_h − lc Σ_{t∈T} xlabor_t − wc Σ_{t∈T} wpurchase_t − Σ_{n∈N} Σ_{t∈T} rc_n xrations_{n,t} − dc · dhire\n\nConstraints\n- Land: Σ_{c∈C} A_{landuse,t,c} xcrop_c ≤ fsize, ∀ t ∈ T\n- Water: Σ_{c∈C} A_{irrwat,t,c} xcrop_c − wpurchase_t ≤ wav_t, ∀ t ∈ T\n- Labor: Σ_{c∈C} A_{labor,t,c} xcrop_c + Σ_{h∈H} B_{labor,t,h} xlivestk_h − xlabor_t ≤ flab_t, ∀ t ∈ T\n- Draftpower: Σ_{c∈C} A_{draftpower,t,c} xcrop_c + Σ_{h∈H} B_{draftpower,t,h} xlivestk_h ≤ 0, ∀ t ∈ T\n- Bullock: Σ_{c∈C} br_c xcrop_c − Σ_{h∈H} ba_h xlivestk_h − dhire ≤ 0\n- Credit: Σ_{c∈C} A_{credit,annual,c} xcrop_c + Σ_{h∈H} B_{credit,annual,h} xlivestk_h + Σ_{n∈N} Σ_{t∈T} rc_n xrations_{n,t} + lc Σ_{t∈T} xlabor_t + wc Σ_{t∈T} wpurchase_t + dc · dhire ≤ C^{max}\n- Nutrients: −Σ_{c∈C} A_{n,t,c} xcrop_c + [eff_n xtransf_{n,prev(t)}]_{n∈N_{tr}} + xrations_{n,t} − Σ_{h∈H} B_{n,t,h} xlivestk_h ≥ 0, ∀ n ∈ N, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 24,
+    "num_constraints": 14,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 19468.087696947638,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 19468.087696947638,
+    "original": 19468.087696947638,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 712,
+    "model": 1086,
+    "code": 1709,
+    "total": 3507
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/crop_io.csv": "b750b97982fa54531e5c2061aba2abffc1b047dfba024ae9bc1f75ebaacc9bfc",
+   "data/crops.csv": "f0a42ec6dcf8630b26b03aa58a7eaeed02b95f1ccb0466c0a1fa7fdf5c2cead9",
+   "data/livestock.csv": "ef8aedf059362734ac4613fbf0a703e48a7f3e48fc2cfa3e502b42e1e504c5c5",
+   "data/livestock_io.csv": "d7d98f139f73d2f240266f6559efc8f50ecc77d5308b90d4aba7abc12b6264ec",
+   "data/nutrients.csv": "f5ca6aa7904e168cab9508bd1d42fc3c4564c6ac4ea15da80ded9808e6d216cd",
+   "data/parameters.csv": "5c8a9f4c77cefbea819bc3d652482f92e3cd6433b58a05131df2e1cf46374bcc",
+   "data/seasons.csv": "76a906fcfa89052657b2bbfd43be6baba2bcfa1648f6a8c31b7e950b048ceb82"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

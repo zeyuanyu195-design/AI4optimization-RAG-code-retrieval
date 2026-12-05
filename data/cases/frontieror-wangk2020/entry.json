@@ -1,0 +1,89 @@
+{
+ "case_id": "frontieror-wangk2020",
+ "source_dataset": "FrontierOR",
+ "source_id": "wangk2020",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/wangk2020",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 0.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: discrete daily time periods\nF: flights with airport subsets F_k^{dep} and F_k^{arr} for each airport k in H\nE^2: aircraft turnaround connection flight pairs; E^1: aircraft and passenger connection flight pairs\nS: weather scenarios specifying VMC/IMC operating conditions\nbTd_i, bTa_i: first-stage scheduled departure/arrival period windows for flight i\nTd_i, Ta_i: second-stage operated departure/arrival period windows for flight i\nD_k(phi): piecewise-linear capacity envelope segments at airport k under condition phi",
+  "parameters": "delta: maximum allowed schedule displacement\nrho: weight balancing first-stage schedule displacement against second-stage expected delay\nSd_i, Sa_i, dsch_i, dmin_i, dmax_i: requested departure/arrival periods and scheduled/min/max en-route durations for flight i\nld_i, la_i, cd_i, ca_i: maximum departure/arrival delays and unit delay costs for flight i\ng_{i,t} = |t - Sd_i|: schedule displacement penalty for flight i at period t\ntau^{(1)}_{i,j}, tau^{(2)}_{i,j}: minimum connection times on E^1 and E^2\np_s, phi_{k,t,s}: scenario probability and realized weather condition\na_{k,q}, b_{k,q}, Q_{k,q}(phi): departure/arrival weights and capacity limit of airport envelope segment q",
+  "variables": "wd_{i,t} in {0,1}, wa_{i,t} in {0,1}: non-increasing binary step indicators that flight i is scheduled to depart/arrive no earlier than period t\nxd_{i,t,s} in {0,1}, xa_{i,t,s} in {0,1}: non-increasing binary step indicators that flight i operates departure/arrival no earlier than period t in scenario s\nvd_{i,s} >= 0, va_{i,s} >= 0: continuous departure and arrival delays of flight i in scenario s",
+  "objective": "minimize rho sum_{i in F, t in bTd_i} g_{i,t} (wd_{i,t-1} - wd_{i,t}) + (1 - rho) sum_{s in S} p_s sum_{i in F} (cd_i vd_{i,s} + ca_i va_{i,s})",
+  "constraints": "step indicator monotonicity: wd_{i,t} <= wd_{i,t-1}, wa_{i,t} <= wa_{i,t-1}, xd_{i,t,s} <= xd_{i,t-1,s}, xa_{i,t,s} <= xa_{i,t-1,s}\nscheduled duration and connection precedence: sum_t (wa_{i,t} - wd_{i,t}) = dsch_i for all i in F; sum_t (wd_{j,t} - wa_{i,t}) >= tau^{(1)}_{i,j} for all (i,j) in E^1\nscenario delay accounting and caps: sum_t (xd_{i,t,s} - wd_{i,t}) = vd_{i,s} <= ld_i and sum_t (xa_{i,t,s} - wa_{i,t}) <= va_{i,s} <= la_i for all i in F, s in S\noperated aircraft turnaround and en-route time bounds: sum_t (xd_{j,t,s} - xa_{i,t,s}) >= tau^{(2)}_{i,j} for all (i,j) in E^2, s in S; dmin_i <= sum_t (xa_{i,t,s} - xd_{i,t,s}) <= dmax_i for all i in F, s in S\nairport VMC/IMC capacity envelopes: a_{k,q} sum_{i in F_k^{dep}} (xd_{i,t-1,s} - xd_{i,t,s}) + b_{k,q} sum_{i in F_k^{arr}} (xa_{i,t-1,s} - xa_{i,t,s}) <= Q_{k,q}(phi_{k,t,s}) for all k, t, q, s\nindicator dominance links: xd_{i,t,s} >= wd_{i,t} and xa_{i,t-(dsch_i-dmin_i),s} >= wa_{i,t} for all i, t, s"
+ },
+ "tags": [
+  "air traffic management",
+  "flight scheduling",
+  "ground holding",
+  "two-stage stochastic programming",
+  "time-indexed step indicators",
+  "capacity envelope",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Wang & Jacquillat, 2020)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    inst = read_json(\"data/instance.json\")\n    rho = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}[\"rho\"]\n    T, dl, fls, scs, aps, ce = inst[\"num_time_periods\"], inst[\"maximum_displacement_delta\"], inst[\"flights\"], inst[\"scenarios\"], inst[\"airports\"], inst[\"capacity_envelopes\"]\n    S, flt = range(len(scs)), {f[\"id\"]: f for f in fls}\n    F = list(flt)\n    ac = inst[\"aircraft_connections\"]\n    E2 = [(c[\"flight_i\"], c[\"flight_j\"], c[\"min_connection_time\"]) for c in ac]\n    e1 = {}\n    for c in ac + inst[\"passenger_connections\"]:\n        ij = (c[\"flight_i\"], c[\"flight_j\"])\n        e1[ij] = max(e1.get(ij, 0), c[\"min_connection_time\"])\n    Fd, Fa = {k: [] for k in aps}, {k: [] for k in aps}\n    Bd, Ba, Td, Ta, ld, la0, la = {}, {}, {}, {}, {}, {}, {}\n    for f in fls:\n        i, sd, sa, dm = f[\"id\"], f[\"dep_period\"], f[\"arr_period\"], f[\"delta_min\"]\n        Fd[f[\"dep_airport\"]].append(i)\n        Fa[f[\"arr_airport\"]].append(i)\n        ld[i], la0[i], la[i] = sd - dl, sa - dl, sd - dl + dm\n        Bd[i], Ba[i] = range(ld[i] + 1, sd + dl + 1), range(la0[i] + 1, sa + dl + 1)\n        Td[i], Ta[i] = range(ld[i] + 1, sd + dl + f[\"max_dep_delay\"] + 1), range(la[i] + 1, sa + dl + f[\"max_arr_delay\"] + 1)\n    bk = [(\"w\", i, t) for i in F for t in Bd[i]] + [(\"a\", i, t) for i in F for t in Ba[i]]\n    bk += [(\"x\", i, t, s) for s in S for i in F for t in Td[i]] + [(\"y\", i, t, s) for s in S for i in F for t in Ta[i]]\n    ck = [(g, i, s) for s in S for i in F for g in (\"d\", \"r\")]\n    N = {k: str(k) for k in bk + ck}\n    V = [{\"name\": N[k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in bk] + [{\"name\": N[k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for k in ck]\n    obj, c0 = {}, 0.0\n    for i in F:\n        sd = flt[i][\"dep_period\"]\n        for t in Bd[i]:\n            w = rho * abs(t - sd)\n            if t - 1 <= ld[i]:\n                c0 += w\n            elif (\"w\", i, t - 1) in N:\n                obj[N[\"w\", i, t - 1]] = obj.get(N[\"w\", i, t - 1], 0) + w\n            obj[N[\"w\", i, t]] = obj.get(N[\"w\", i, t], 0) - w\n    for s in S:\n        ps = (1 - rho) * scs[s][\"probability\"]\n        obj.update({**{N[\"d\", i, s]: ps * flt[i][\"cost_dep_delay\"] for i in F}, **{N[\"r\", i, s]: ps * flt[i][\"cost_arr_delay\"] for i in F}})\n    rows = []\n    for g, W, lo in ((\"w\", Bd, ld), (\"a\", Ba, la0)):\n        for i in F:\n            for t in W[i]:\n                rows.append(({N[g, i, t]: 1, N[g, i, t - 1]: -1}, \"<=\", 0) if (g, i, t - 1) in N else ({N[g, i, t]: 1}, \"<=\", int(t - 1 <= lo[i])))\n    for i in F:\n        rows.append(({**{N[\"a\", i, t]: 1 for t in Ba[i]}, **{N[\"w\", i, t]: -1 for t in Bd[i]}}, \"=\", flt[i][\"delta_sch\"] - la0[i] + ld[i]))\n    for (fi, fj), tau in e1.items():\n        rows.append(({**{N[\"w\", fj, t]: 1 for t in Bd[fj]}, **{N[\"a\", fi, t]: -1 for t in Ba[fi]}}, \">=\", tau - ld[fj] + la0[fi]))\n    for s in S:\n        for g, W, lo in ((\"x\", Td, ld), (\"y\", Ta, la)):\n            for i in F:\n                for t in W[i]:\n                    rows.append(({N[g, i, t, s]: 1, N[g, i, t - 1, s]: -1}, \"<=\", 0) if (g, i, t - 1, s) in N else ({N[g, i, t, s]: 1}, \"<=\", int(t - 1 <= lo[i])))\n        for i in F:\n            f = flt[i]\n            rows.append(({**{N[\"x\", i, t, s]: 1 for t in Td[i]}, **{N[\"w\", i, t]: -1 for t in Bd[i]}, N[\"d\", i, s]: -1}, \"=\", 0))\n            rows.append(({**{N[\"y\", i, t, s]: 1 for t in Ta[i]}, **{N[\"a\", i, t]: -1 for t in Ba[i]}, N[\"r\", i, s]: -1}, \"<=\", la0[i] - la[i]))\n            rows.append(({N[\"d\", i, s]: 1}, \"<=\", f[\"max_dep_delay\"]))\n            rows.append(({N[\"r\", i, s]: 1}, \"<=\", f[\"max_arr_delay\"]))\n            co = {**{N[\"y\", i, t, s]: 1 for t in Ta[i]}, **{N[\"x\", i, t, s]: -1 for t in Td[i]}}\n            rows.append((co, \">=\", f[\"delta_min\"] - la[i] + ld[i]))\n            rows.append((co.copy(), \"<=\", f[\"delta_max\"] - la[i] + ld[i]))\n            for t in Bd[i]:\n                if (\"x\", i, t, s) in N:\n                    rows.append(({N[\"x\", i, t, s]: 1, N[\"w\", i, t]: -1}, \">=\", 0))\n            sh = f[\"delta_sch\"] - f[\"delta_min\"]\n            for t in Ba[i]:\n                if (\"y\", i, t - sh, s) in N:\n                    rows.append(({N[\"y\", i, t - sh, s]: 1, N[\"a\", i, t]: -1}, \">=\", 0))\n        for fi, fj, tau in E2:\n            rows.append(({**{N[\"x\", fj, t, s]: 1 for t in Td[fj]}, **{N[\"y\", fi, t, s]: -1 for t in Ta[fi]}}, \">=\", tau - ld[fj] + la[fi]))\n        for k in aps:\n            oc = scs[s][\"operating_conditions\"][k]\n            for t in range(1, T + 1):\n                for sg in ce[k][oc[t - 1]]:\n                    co, cs = {}, 0\n                    for w, g, fk, lo in ((sg[\"a\"], \"x\", Fd[k], ld), (sg[\"b\"], \"y\", Fa[k], la)):\n                        if w:\n                            for i in fk:\n                                for tt, v in ((t - 1, w), (t, -w)):\n                                    if tt <= lo[i]:\n                                        cs += v\n                                    elif (g, i, tt, s) in N:\n                                        co[N[g, i, tt, s]] = co.get(N[g, i, tt, s], 0) + v\n                    rows.append((co, \"<=\", sg[\"Q\"] - cs))\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": c0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "An air traffic authority coordinates strategic flight scheduling and stochastic ground-holding across an airport network over discrete daily periods. Each flight specifies departure/arrival airports, requested departure/arrival periods, scheduled/min/max en-route durations, maximum departure/arrival delays, and unit delay costs. Aircraft turnaround and passenger transfer connections require minimum separation periods between arrival of the first flight and departure of the second. Each airport has piecewise-linear departure-arrival capacity envelopes under visual (VMC) and instrument (IMC) conditions across weighted weather scenarios.\n\nFirst-stage decisions set scheduled departure/arrival periods within a symmetric displacement window via non-increasing binary step indicators (1 up to the scheduled period, 0 after; fixed to 1 before window and 0 after). Scheduled block time equals scheduled en-route duration, and all connections hold.\n\nSecond-stage recourse decisions per scenario set non-increasing operated departure/arrival step indicators and nonnegative delays satisfying delay definitions and caps, aircraft turnarounds, en-route bounds, airport VMC/IMC capacity segments on period indicator drops, and dominance links preventing early departures or arrivals faster than minimum en-route savings relative to schedule. Minimize rho-weighted schedule displacement cost plus (1 - rho)-weighted expected delay cost.\n\nAvailable input files:\n- data/instance.json: num_time_periods, maximum_displacement_delta, airports, flights (id, dep_airport, arr_airport, dep_period, arr_period, delta_sch, delta_min, delta_max, max_dep_delay, max_arr_delay, cost_dep_delay, cost_arr_delay), aircraft_connections and passenger_connections (flight_i, flight_j, min_connection_time), capacity_envelopes (VMC/IMC {a, b, Q} segments), scenarios (id, probability, operating_conditions).\n- data/parameters.csv: parameter, value (rho).\n",
+ "mathematical_model": "Sets\n- T = {1..nT}, F (flights), H (airports), S (scenarios); Fd_k, Fa_k ⊆ F: departing/arriving flights at k ∈ H\n- E2: aircraft connections; E1 = E2 ∪ passenger_connections; D_k(φ): envelope segments q under φ ∈ {VMC, IMC}\n- Bd_i = {Sd_i−δ+1..Sd_i+δ}, Ba_i = {Sa_i−δ+1..Sa_i+δ}; Td_i = {Sd_i−δ+1..Sd_i+δ+ld_i}, Ta_i = {Sd_i−δ+dm_i+1..Sa_i+δ+la_i}\n\nParameters\n- nT, δ (instance.json); ρ (parameters.csv: rho); Sd_i, Sa_i, ds_i, dm_i, dx_i, ld_i, la_i, cd_i, ca_i (flights); g_it = |t−Sd_i|\n- τ2_ij (E2), τ1_ij (max connection time on E1); p_s, φ_kts (scenarios); a_kq, b_kq, Q_kq(φ) (capacity_envelopes)\n- Indicators = 1 before window, 0 after; Sum(z) = Σ_{t∈T} z_t including fixed leading 1s\n\nVariables\n- wd_it ∈ {0,1} (Bd_i), wa_it ∈ {0,1} (Ba_i) ∀ i ∈ F; xd_its ∈ {0,1} (Td_i), xa_its ∈ {0,1} (Ta_i), vd_is, va_is ≥ 0 ∀ i ∈ F, s ∈ S\n\nObjective\n- min ρ Σ_{i∈F, t∈Bd_i} g_it(wd_{i,t-1} − wd_it) + (1−ρ) Σ_{s∈S} p_s Σ_{i∈F}(cd_i vd_is + ca_i va_is)\n\nConstraints\n- Monotonicity: wd_it ≤ wd_{i,t-1}, wa_it ≤ wa_{i,t-1}, xd_its ≤ xd_{i,t-1,s}, xa_its ≤ xa_{i,t-1,s} on active windows\n- First stage: Sum(wa_i) − Sum(wd_i) = ds_i ∀ i ∈ F; Sum(wd_j) − Sum(wa_i) ≥ τ1_ij ∀ (i,j) ∈ E1\n- Recourse ∀ i ∈ F, s ∈ S: Sum(xd_is) − Sum(wd_i) = vd_is ≤ ld_i; Sum(xa_is) − Sum(wa_i) ≤ va_is ≤ la_i; dm_i ≤ Sum(xa_is) − Sum(xd_is) ≤ dx_i\n- Turnaround & capacity: Sum(xd_js) − Sum(xa_is) ≥ τ2_ij ∀ (i,j) ∈ E2, s; a_kq Σ_{Fd_k}(xd_{i,t-1,s}−xd_its) + b_kq Σ_{Fa_k}(xa_{i,t-1,s}−xa_its) ≤ Q_kq(φ_kts) ∀ k, t, q, s\n- Dominance ∀ i ∈ F, s ∈ S: xd_its ≥ wd_it (t ∈ Bd_i ∩ Td_i); xa_{i,t-ds_i+dm_i,s} ≥ wa_it (t ∈ Ba_i, t−ds_i+dm_i ∈ Ta_i)\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 11133,
+    "num_constraints": 27895,
+    "num_integer": 9333
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 0.0,
+    "elapsed_seconds": 0.81,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 0.0,
+    "original": 0.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 535,
+    "model": 978,
+    "code": 2484,
+    "total": 3997
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "6cd44f65dca9894a1df90ec4b7a88db14ad7d8cac300de1af5160bcf445791ac",
+   "data/parameters.csv": "5fa3ab62b10d0d5e1e00851b9de451c8246902d828ff1d46f717de8ae9e57a03"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

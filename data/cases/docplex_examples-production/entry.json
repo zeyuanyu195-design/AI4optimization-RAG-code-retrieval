@@ -1,0 +1,90 @@
+{
+ "case_id": "docplex_examples-production",
+ "source_dataset": "docplex_examples",
+ "source_id": "examples/mp/modeling/production.py",
+ "source_url": "https://github.com/IBMDecisionOptimization/docplex-examples/blob/master/examples/mp/modeling/production.py",
+ "source_revision": "06257af242274e2a08eccab9b15d55d8f938133d",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "DOcplex model.export_as_lp + HiGHS (highspy)",
+  "objective": 372.0,
+  "sense": "min",
+  "model_status": "Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "P: pasta products\nR: scarce internal raw-material resources",
+  "parameters": "d_p: customer demand for product p\nc^in_p, c^out_p: unit inside production cost and unit outside procurement cost for product p\nb_r: available capacity of internal resource r\na_{p,r}: units of resource r consumed per unit of inside production of product p",
+  "variables": "x^in_p >= 0 continuous: in-house production quantity of product p, for all p in P\nx^out_p >= 0 continuous: outsourced procurement quantity of product p, for all p in P",
+  "objective": "minimize total inside manufacturing and outside outsourcing cost sum_{p in P} (c^in_p x^in_p + c^out_p x^out_p)",
+  "constraints": "demand fulfillment: x^in_p + x^out_p >= d_p for all p in P\ninternal resource capacity: sum_{p in P} a_{p,r} x^in_p <= b_r for all r in R"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "production planning",
+  "make-or-buy",
+  "outsourcing",
+  "resource allocation",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "prod"
+  ],
+  "verdict": "clear",
+  "note": "Classic 3-product 2-resource pasta make-or-buy LP tutorial from IBM DOcplex/OPL; unrelated to MIPLIB binary/integer prod1/prod2 instances."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    prows = read_csv(\"data/products.csv\")\n    rrows = read_csv(\"data/resources.csv\")\n    crows = read_csv(\"data/consumptions.csv\")\n    P = [r[\"product\"] for r in prows]\n    R = [r[\"resource\"] for r in rrows]\n    dem = {r[\"product\"]: float(r[\"demand\"]) for r in prows}\n    cin = {r[\"product\"]: float(r[\"inside_cost\"]) for r in prows}\n    cout = {r[\"product\"]: float(r[\"outside_cost\"]) for r in prows}\n    cap = {r[\"resource\"]: float(r[\"capacity\"]) for r in rrows}\n    use = {(r[\"product\"], r[\"resource\"]): float(r[\"consumption\"]) for r in crows}\n\n    xin = {p: f\"inside[{p}]\" for p in P}\n    xout = {p: f\"outside[{p}]\" for p in P}\n    V = [{\"name\": xin[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P]\n    V += [{\"name\": xout[p], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for p in P]\n    obj = {**{xin[p]: cin[p] for p in P}, **{xout[p]: cout[p] for p in P}}\n    C = [{\"name\": f\"demand[{p}]\", \"coefficients\": {xin[p]: 1, xout[p]: 1}, \"sense\": \">=\", \"rhs\": dem[p]} for p in P]\n    for r in R:\n        C.append({\"name\": f\"res[{r}]\", \"coefficients\": {xin[p]: use[p, r] for p in P if (p, r) in use}, \"sense\": \"<=\", \"rhs\": cap[r]})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "A pasta manufacturer plans how much of each product to manufacture in-house (\"inside\") versus procure from external subcontractors (\"outside\") so that customer demand for every product is satisfied at minimum total cost.\n\nIn-house production incurs a lower unit production cost per product, but each unit manufactured internally consumes fixed amounts of scarce internal raw-material resources whose total usage cannot exceed available resource capacities. External production incurs a higher unit procurement cost per product, consumes none of the company's internal resources, and has unlimited availability. Production and procurement quantities may be fractional.\n\nDetermine nonnegative inside and outside quantities for each product to meet or exceed all product demands without exceeding any internal resource capacity, while minimizing total combined inside and outside cost.\n\nAvailable input files:\n- data/products.csv — product catalog, customer demands, and unit inside/outside costs. Columns: product, demand, inside_cost, outside_cost.\n- data/resources.csv — internal raw-material capacities. Columns: resource, capacity.\n- data/consumptions.csv — internal resource usage per unit of inside production. Columns: product, resource, consumption.\n",
+ "mathematical_model": "Sets\n- P: products (data/products.csv: product)\n- R: internal raw-material resources (data/resources.csv: resource)\n\nParameters\n- d_p: customer demand for product p (products.csv: demand)\n- c^{in}_p, c^{out}_p: unit cost of inside and outside production for product p (products.csv: inside_cost, outside_cost)\n- b_r: available capacity of resource r (resources.csv: capacity)\n- a_{p,r}: units of resource r consumed per unit of inside production of product p (consumptions.csv: consumption)\n\nVariables\n- x^{in}_p ≥ 0, continuous: inside production quantity of product p, ∀ p ∈ P\n- x^{out}_p ≥ 0, continuous: outside procurement quantity of product p, ∀ p ∈ P\n\nObjective\n- min Σ_{p∈P} (c^{in}_p · x^{in}_p + c^{out}_p · x^{out}_p)\n\nConstraints\n- Demand satisfaction: x^{in}_p + x^{out}_p ≥ d_p, ∀ p ∈ P\n- Resource capacity: Σ_{p∈P} a_{p,r} · x^{in}_p ≤ b_r, ∀ r ∈ R\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 6,
+    "num_constraints": 5,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 372.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 372.0,
+    "original": 372.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 274,
+    "model": 338,
+    "code": 600,
+    "total": 1212
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/consumptions.csv": "d58401ed908e06626f8ad74edcdda7c75d3695e8a000a1e959e9230579ff5ada",
+   "data/products.csv": "8465b1412e689a80169e2d5616db1b435565bcde3e9591eccd3b2bd0aa5d8d7b",
+   "data/resources.csv": "09cb564aaa63cb9b2e9998d5e97ec968062ffd2537a6da6b416bb0fd8b9d403f"
+  }
+ }
+}

@@ -1,0 +1,89 @@
+{
+ "case_id": "pyscipopt_examples-pfs",
+ "source_dataset": "pyscipopt_examples",
+ "source_id": "examples/finished/pfs.py",
+ "source_url": "https://github.com/scipopt/PySCIPOpt/blob/0fe3212d3d89e6ea3c4f6cad036f7f7761fda905/examples/finished/pfs.py",
+ "source_revision": "0fe3212d3d89e6ea3c4f6cad036f7f7761fda905",
+ "license": "Apache-2.0",
+ "original": {
+  "tool": "PySCIPOpt 6.3.0 (SCIP), canonical __main__ instance (random.seed(1), n=15, m=10)",
+  "objective": 152.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "M = {1, ..., m}: ordered flow-shop machines\nJ = {1, ..., n}: jobs to be processed\nK = {1, ..., n}: permutation sequence positions",
+  "parameters": "n: total number of jobs\nm: total number of machines\np_{i,j}: processing time of job j on machine i",
+  "variables": "x_{j,k} in {0, 1} binary: 1 if job j is placed in sequence position k for all j in J, k in K\ns_{i,k} >= 0 continuous: start time of sequence position k on machine i for all i in M, k in K\nf_{i,k} >= 0 continuous: finish time of sequence position k on machine i for all i in M, k in K",
+  "objective": "minimize makespan f_{m,n} on the last machine at the final sequence position",
+  "constraints": "each job assigned once: sum_{k in K} x_{j,k} = 1 for all j in J\neach position filled once: sum_{j in J} x_{j,k} = 1 for all k in K\nno overlap on machines: f_{i,k} <= s_{i,k+1} for all i in M, k < n\nmachine precedence per position: f_{i,k} <= s_{i+1,k} for all i < m, k in K\noperation duration: s_{i,k} + sum_{j in J} p_{i,j} * x_{j,k} <= f_{i,k} for all i in M, k in K"
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "tags": [
+  "scheduling",
+  "permutation flow shop",
+  "makespan minimization",
+  "position-indexed formulation",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched"
+  ],
+  "verdict": "clear",
+  "note": "Wagner position-indexed permutation flow shop MILP with seeded synthetic 15x10 processing times by Pedroso & Kubo (2012); unrelated to MIPLIB-NL test instances."
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    params = {r[\"parameter\"]: int(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    n = params[\"num_jobs\"]\n    m = params[\"num_machines\"]\n    p = {(int(r[\"machine\"]), int(r[\"job\"])): float(r[\"processing_time\"]) for r in read_csv(\"data/processing_times.csv\")}\n    J = list(range(1, n + 1))\n    K = list(range(1, n + 1))\n    M = list(range(1, m + 1))\n\n    x = {(j, k): f\"x[{j},{k}]\" for j in J for k in K}\n    s = {(i, k): f\"s[{i},{k}]\" for i in M for k in K}\n    f = {(i, k): f\"f[{i},{k}]\" for i in M for k in K}\n\n    variables = [{\"name\": x[j, k], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in J for k in K]\n    for i in M:\n        for k in K:\n            variables.append({\"name\": s[i, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f[i, k], \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    objective = {\"sense\": \"min\", \"coefficients\": {f[m, n]: 1}, \"constant\": 0}\n    constraints = []\n    for j in J:\n        constraints.append({\"name\": f\"assign_job[{j}]\", \"coefficients\": {x[j, k]: 1 for k in K}, \"sense\": \"=\", \"rhs\": 1})\n    for k in K:\n        constraints.append({\"name\": f\"assign_pos[{k}]\", \"coefficients\": {x[j, k]: 1 for j in J}, \"sense\": \"=\", \"rhs\": 1})\n    for i in M:\n        for k in K:\n            if k != n:\n                constraints.append({\"name\": f\"seq[{i},{k}]\", \"coefficients\": {f[i, k]: 1, s[i, k + 1]: -1}, \"sense\": \"<=\", \"rhs\": 0})\n            if i != m:\n                constraints.append({\"name\": f\"route[{i},{k}]\", \"coefficients\": {f[i, k]: 1, s[i + 1, k]: -1}, \"sense\": \"<=\", \"rhs\": 0})\n            co = {x[j, k]: p[i, j] for j in J}\n            co[s[i, k]] = 1\n            co[f[i, k]] = -1\n            constraints.append({\"name\": f\"proc[{i},{k}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0})\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A manufacturing shop schedules a set of jobs across an ordered series of machines in a permutation flow shop. Every job must visit all machines in the same machine order from the first machine to the last machine, and all machines process the jobs in the identical permutation of sequence positions from first position to last position. Each job has a known nonnegative processing time on each machine, operations are non-preemptive, each machine can process at most one job at a time, and a job at a given sequence position cannot begin on the next machine until it has finished on the preceding machine.\n\nUsing a position-assignment formulation, assign exactly one job to each sequence position and determine the nonnegative start and finish times of each sequence position on each machine so as to minimize the overall makespan (the finish time of the last sequence position on the final machine).\n\nAvailable input files (paths relative to working directory):\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains num_jobs and num_machines.\n- data/processing_times.csv — processing duration of each job on each machine. Columns: machine, job, processing_time.\n",
+ "mathematical_model": "Sets\n- M = {1, ..., m}: ordered machines (data/parameters.csv: num_machines)\n- J = {1, ..., n}: jobs to be scheduled (data/parameters.csv: num_jobs)\n- K = {1, ..., n}: sequence positions in the common permutation\n\nParameters\n- n: number of jobs (data/parameters.csv: num_jobs)\n- m: number of machines (data/parameters.csv: num_machines)\n- p_{i,j}: processing time of job j on machine i (data/processing_times.csv: processing_time)\n\nVariables\n- x_{j,k} in {0, 1}: 1 if job j is assigned to sequence position k, 0 otherwise, for all j in J, k in K\n- s_{i,k} >= 0, continuous: start time of the job in sequence position k on machine i, for all i in M, k in K\n- f_{i,k} >= 0, continuous: finish time of the job in sequence position k on machine i, for all i in M, k in K\n\nObjective\n- min f_{m,n}\n\nConstraints\n- Job assignment: sum_{k in K} x_{j,k} = 1, for all j in J\n- Position assignment: sum_{j in J} x_{j,k} = 1, for all k in K\n- Machine sequencing: f_{i,k} <= s_{i,k+1}, for all i in M, k in {1, ..., n - 1}\n- Job routing across machines: f_{i,k} <= s_{i+1,k}, for all i in {1, ..., m - 1}, k in K\n- Processing duration: s_{i,k} + sum_{j in J} p_{i,j} * x_{j,k} <= f_{i,k}, for all i in M, k in K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 525,
+    "num_constraints": 455,
+    "num_integer": 225
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 151.99999999999838,
+    "elapsed_seconds": 108.61,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 151.99999999999838,
+    "original": 152.0,
+    "abs_diff": 1.6200374375330284e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 278,
+    "model": 492,
+    "code": 857,
+    "total": 1627
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/parameters.csv": "cd4d32b9c854aa80d4925c6938be0fcf92e1379ae95cc7799fb03cbcdbd14066",
+   "data/processing_times.csv": "91a537c4642a0a6afd01eb893b269491206a0ac5815d3138e78c710620ca3370"
+  }
+ }
+}

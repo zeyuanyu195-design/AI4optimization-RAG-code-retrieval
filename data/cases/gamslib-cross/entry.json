@@ -1,0 +1,89 @@
+{
+ "case_id": "gamslib-cross",
+ "source_dataset": "gamslib",
+ "source_id": "cross (SEQ=191)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_cross.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Borndoerfer, Groetschel & Loebel, Alcuin's Transportation Problem and Integer Programming, ZIB Berlin (1995)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license), optCr=0; single MIP solve 'river' maximizing non-crossing completion periods nocross (defining variable nocross omitted; fixed initial state y.fx(i,'t1')=0 represented as equality constraints on binary y[i,t1])",
+  "objective": 3.0,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "I: possessions to transport across the river\nT: ordered discrete time periods with transition subset T' = T \\ {last}\nP subset of I x I: incompatible item pairs that cannot be left alone without the farmer",
+  "parameters": "C: boat item capacity per trip\ndir_t = (-1)^{ord(t)-1}: alternating river crossing direction (+1 near-to-far on odd periods, -1 far-to-near on even periods)",
+  "variables": "y_{i,t} binary: 1 if item i is on the far bank at period t, for all i in I, t in T\ncross_{i,t} >= 0 continuous: crossing indicator of item i during transition out of period t, for all i in I, t in T'\ndone_t >= 0 continuous: indicator that all items have reached the far bank at period t, for all t in T",
+  "objective": "maximize total post-arrival completion periods sum_{t in T} done_t",
+  "constraints": "initial bank condition: y_{i,t_1} = 0 for all i in I\nstate transition: y_{i,t_{k+1}} = y_{i,t_k} + dir_{t_k} * cross_{i,t_k} for all i in I, t_k in T'\ncompletion bound: done_t <= y_{i,t} for all i in I, t in T\nboat capacity: sum_{i in I} cross_{i,t} <= C for all t in T'\nincompatible pair safety: dir_t * (y_{u,t} + y_{v,t} - 1) <= done_t for all (u, v) in P, t in T"
+ },
+ "tags": [
+  "river crossing puzzle",
+  "multi-period state transition",
+  "Alcuin transportation problem",
+  "scheduling",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Borndoerfer, Groetschel & Loebel (1995) Alcuin river-crossing MIP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    I = [r[\"item\"] for r in read_csv(\"data/items.csv\")]\n    T = [r[\"period\"] for r in read_csv(\"data/periods.csv\")]\n    P = [(r[\"item1\"], r[\"item2\"]) for r in read_csv(\"data/incompatible_pairs.csv\")]\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n\n    cap = params[\"boat_item_capacity\"]\n    TP = T[:-1]\n    dr = {t: 1.0 if k % 2 == 0 else -1.0 for k, t in enumerate(T)}\n\n    y = {(i, t): f\"y[{i},{t}]\" for i in I for t in T}\n    cr = {(i, t): f\"cross[{i},{t}]\" for i in I for t in TP}\n    dn = {t: f\"done[{t}]\" for t in T}\n\n    variables = [{\"name\": y[i, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for i in I for t in T]\n    variables += [{\"name\": cr[i, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for i in I for t in TP]\n    variables += [{\"name\": dn[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in T]\n\n    objective = {\"sense\": \"max\", \"coefficients\": {dn[t]: 1.0 for t in T}, \"constant\": 0}\n    constraints = []\n\n    for i in I:\n        constraints.append({\"name\": f\"init[{i}]\", \"coefficients\": {y[i, T[0]]: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n        for t in T:\n            constraints.append({\"name\": f\"done_ub[{i},{t}]\", \"coefficients\": {dn[t]: 1.0, y[i, t]: -1.0}, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    for k, t in enumerate(TP):\n        tn = T[k + 1]\n        for i in I:\n            constraints.append({\n                \"name\": f\"def_cross[{i},{tn}]\",\n                \"coefficients\": {y[i, tn]: 1.0, y[i, t]: -1.0, cr[i, t]: -dr[t]},\n                \"sense\": \"=\",\n                \"rhs\": 0.0,\n            })\n        constraints.append({\n            \"name\": f\"lim_cross[{tn}]\",\n            \"coefficients\": {cr[i, t]: 1.0 for i in I},\n            \"sense\": \"<=\",\n            \"rhs\": cap,\n        })\n\n    for idx, (u, v) in enumerate(P):\n        for t in T:\n            d = dr[t]\n            constraints.append({\n                \"name\": f\"safe[{idx},{t}]\",\n                \"coefficients\": {y[u, t]: d, y[v, t]: d, dn[t]: -1.0},\n                \"sense\": \"<=\",\n                \"rhs\": d,\n            })\n\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A farmer must ferry a collection of items from the near bank to the far bank of a river across an ordered sequence of discrete time periods. At the initial period, all items start on the near bank, and the farmer alternates banks between consecutive periods: in odd-numbered periods (1st, 3rd, …) the trip goes from the near bank to the far bank (direction +1), and in even-numbered periods (2nd, 4th, …) the return trip goes from the far bank to the near bank (direction −1), until all items reach the far bank.\n\nDuring each transition between consecutive periods, the boat carries the farmer together with at most a specified item capacity of possessions along that period's crossing direction (or the farmer may cross empty-handed, or stop crossing once all items have reached the far bank). Certain pairs of items are mutually incompatible and cannot be left unattended together on the bank opposite the farmer unless every item has already arrived on the far bank: specifically, in any period prior to completion, the two items of an incompatible pair cannot both reside on the near bank when the farmer is about to depart from the near bank without taking at least one of them, nor both reside on the unvisited bank while the farmer is on the other side, modeled via the signed directional safety inequality against the completion indicator.\n\nAt each period, a nonnegative completion indicator cannot exceed the far-bank presence indicator of any item, so it can reach 1 only when every item is on the far bank. Plan the item locations and river crossings across the horizon to maximize the sum of completion indicators over all time periods (equivalently completing the crossing as early as possible and remaining done thereafter).\n\nAvailable input files (paths relative to working directory):\n- data/items.csv — items to transport across the river. Columns: item.\n- data/periods.csv — ordered discrete time periods. Columns: period.\n- data/incompatible_pairs.csv — pairs of items that cannot be left alone together without the farmer. Columns: item1, item2.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains boat_item_capacity.\n",
+ "mathematical_model": "Sets\n- I: items to ferry across the river (data/items.csv: item)\n- T = (t_1, …, t_{|T|}): ordered time periods, with 1-based ordinal ord(t) ∈ {1, …, |T|} and transition periods T' = T \\ {t_{|T|}} (data/periods.csv: period)\n- P ⊆ I × I: incompatible item pairs (u, v) that cannot be left unattended together (data/incompatible_pairs.csv: item1, item2)\n\nParameters\n- C: maximum number of items carried in the boat per crossing (parameters.csv: boat_item_capacity)\n- dir_t = (−1)^{ord(t)−1}: crossing direction at period t (+1 near-to-far for odd ord(t), −1 far-to-near for even ord(t)), ∀ t ∈ T\n\nVariables\n- y_{i,t} ∈ {0, 1}, binary: 1 if item i is on the far bank at time t, ∀ i ∈ I, t ∈ T\n- cross_{i,t} ≥ 0, continuous: amount of item i transported during the transition starting at period t, ∀ i ∈ I, t ∈ T'\n- done_t ≥ 0, continuous: completion indicator at period t (1 when all items are on the far bank), ∀ t ∈ T\n\nObjective\n- max Σ_{t∈T} done_t\n\nConstraints\n- Initial bank state: y_{i,t_1} = 0, ∀ i ∈ I\n- State transition across river: y_{i,t_{k+1}} − y_{i,t_k} − dir_{t_k} · cross_{i,t_k} = 0, ∀ i ∈ I, k ∈ {1, …, |T| − 1}\n- Completion upper bound: done_t − y_{i,t} ≤ 0, ∀ i ∈ I, t ∈ T\n- Boat capacity per transition: Σ_{i∈I} cross_{i,t_k} ≤ C, ∀ k ∈ {1, …, |T| − 1}\n- Incompatible pair safety: dir_t · y_{u,t} + dir_t · y_{v,t} − done_t ≤ dir_t, ∀ (u, v) ∈ P, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 67,
+    "num_constraints": 89,
+    "num_integer": 30
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 3.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 3.0,
+    "original": 3.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 524,
+    "model": 600,
+    "code": 914,
+    "total": 2038
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/incompatible_pairs.csv": "c8ee427d06372297c6b8b65b88b4518b93ebf22c41d5edea787cb38145bdde4f",
+   "data/items.csv": "47f9f3c79fe09eed6d0252dd5431925d93e681c5a1cd4156524842c0bf0d397d",
+   "data/parameters.csv": "1abfe289fdcb5dbe73f9249fc68636a4110a6779eb382772d50e23fe6532c039",
+   "data/periods.csv": "0a04b683f665a51f45993b011d74975570cd0ab4538e66a931e4830a2cfd3d79"
+  }
+ }
+}

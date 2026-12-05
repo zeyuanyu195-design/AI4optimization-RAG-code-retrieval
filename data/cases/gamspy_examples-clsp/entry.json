@@ -1,0 +1,96 @@
+{
+ "case_id": "gamspy_examples-clsp",
+ "source_dataset": "gamspy_examples",
+ "source_id": "models/clsp/clsp.py",
+ "source_url": "https://github.com/GAMS-dev/gamspy-examples/tree/main/models/clsp",
+ "source_revision": "git 2df5897748cc783e1f9df5b72a31804cfc6fa300",
+ "license": "MIT",
+ "original": {
+  "tool": "GAMSPy + GAMS demo license (clsp.py)",
+  "objective": 1694.0,
+  "sense": "min",
+  "model_status": "ModelStatus.OptimalGlobal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "K: manufactured products\nT = (t_1, ..., t_|T|): ordered planning periods with terminal period t_last\nJ: shared production resources\nKJ subseteq K x J: product-resource compatibility pairs",
+  "parameters": "s_k: fixed setup cost for manufacturing product k in any period\nh_k: unit end-of-period inventory holding cost for product k\nd_kt: demand for product k in period t, with cumulative horizon demand D_k = sum_{tau in T} d_k,tau\nc_jt: production capacity of resource j in period t",
+  "variables": "X_kt >= 0 continuous: production lot size of product k in period t, for all k in K, t in T\nY_kt in {0, 1} binary: 1 if product k is produced in period t, for all k in K, t in T\nZ_kt >= 0 continuous (fixed Z_{k,t_last} = 0): ending inventory of product k in period t, for all k in K, t in T",
+  "objective": "minimize total setup and holding cost sum_{k in K} sum_{t in T} (s_k * Y_kt + h_k * Z_kt)",
+  "constraints": "inventory flow balance: Z_kt = Z_{k,t-1} + X_kt - d_kt (with Z_{k,0} = 0) for all k in K, t in T\nbig-M setup linking: X_kt <= D_k * Y_kt for all k in K, t in T\nshared resource capacity: sum_{k : (k,j) in KJ} X_kt <= c_jt for all j in J, t in T"
+ },
+ "tags": [
+  "capacitated lot sizing",
+  "production planning",
+  "inventory balance",
+  "fixed setup cost",
+  "multi-period",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "bienst2",
+   "prod1",
+   "prod2"
+  ],
+  "verdict": "clear",
+  "note": "canonical 3-product 4-period 2-resource Capacitated Lot-Sizing Problem (CLSP) tutorial; shares general lot-sizing structure with production MIPs, not the source of any MIPLIB-NL test instance"
+ },
+ "status": "admitted",
+ "five_elements_policy": "self_authored_query_aligned_v3",
+ "code": "def build_model():\n    pr_rows = read_csv(\"data/products.csv\")\n    pe_rows = read_csv(\"data/periods.csv\")\n    re_rows = read_csv(\"data/resources.csv\")\n    kj_rows = read_csv(\"data/product_resources.csv\")\n    de_rows = read_csv(\"data/demands.csv\")\n    ca_rows = read_csv(\"data/capacities.csv\")\n\n    K = [r[\"product\"] for r in pr_rows]\n    T = [r[\"period\"] for r in pe_rows]\n    J = [r[\"resource\"] for r in re_rows]\n    s = {r[\"product\"]: float(r[\"setup_cost\"]) for r in pr_rows}\n    h = {r[\"product\"]: float(r[\"holding_cost\"]) for r in pr_rows}\n    KJ = {(r[\"product\"], r[\"resource\"]) for r in kj_rows}\n    d = {(r[\"product\"], r[\"period\"]): float(r[\"demand\"]) for r in de_rows}\n    c = {(r[\"resource\"], r[\"period\"]): float(r[\"capacity\"]) for r in ca_rows}\n    tot_d = {k: sum(d[k, t] for t in T) for k in K}\n    last_t = T[-1]\n\n    X = {(k, t): f\"X[{k},{t}]\" for k in K for t in T}\n    Y = {(k, t): f\"Y[{k},{t}]\" for k in K for t in T}\n    Z = {(k, t): f\"Z[{k},{t}]\" for k in K for t in T}\n\n    variables = [{\"name\": X[k, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for k in K for t in T]\n    variables += [{\"name\": Y[k, t], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for k in K for t in T]\n    variables += [{\"name\": Z[k, t], \"type\": \"continuous\", \"lb\": 0, \"ub\": 0 if t == last_t else None} for k in K for t in T]\n\n    obj = {}\n    for k in K:\n        for t in T:\n            obj[Y[k, t]] = s[k]\n            obj[Z[k, t]] = h[k]\n\n    constraints = []\n    for k in K:\n        for idx, t in enumerate(T):\n            co = {Z[k, t]: 1.0, X[k, t]: -1.0}\n            if idx > 0:\n                co[Z[k, T[idx - 1]]] = -1.0\n            constraints.append({\"name\": f\"stock[{k},{t}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": -d[k, t]})\n            constraints.append({\"name\": f\"prod[{k},{t}]\", \"coefficients\": {X[k, t]: 1.0, Y[k, t]: -tot_d[k]}, \"sense\": \"<=\", \"rhs\": 0.0})\n\n    for j in J:\n        for t in T:\n            constraints.append({\n                \"name\": f\"cap[{j},{t}]\",\n                \"coefficients\": {X[k, t]: 1.0 for k in K if (k, j) in KJ},\n                \"sense\": \"<=\",\n                \"rhs\": c[j, t],\n            })\n\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "A manufacturer plans multi-period lot sizes and end-of-period inventories for a set of products over an ordered sequence of planning periods using shared production resources. Each product has a known demand in every period, a fixed setup cost incurred whenever any positive quantity of that product is manufactured in a period, and a per-unit inventory holding cost charged on end-of-period stock. Initial inventory prior to the first period is zero, and end-of-horizon inventory at the final period must be zero.\n\nIn each period and for each product, ending stock equals the previous period's ending stock (zero in the first period) plus current-period production minus current-period demand. Manufacturing a product in a period requires activating its binary setup indicator, which bounds that period's lot size by the product's cumulative demand over the entire planning horizon. Each shared production resource has a period-specific capacity, and the sum of lot sizes in a period across all products assigned to that resource cannot exceed the resource's capacity. Minimize total setup and inventory holding costs across all products and periods.\n\nAvailable input files:\n- data/products.csv — product cost parameters: product, setup_cost, holding_cost.\n- data/periods.csv — ordered planning periods: period.\n- data/resources.csv — shared production resources: resource.\n- data/product_resources.csv — product–resource usage pairs: product, resource.\n- data/demands.csv — product demands by period: product, period, demand.\n- data/capacities.csv — resource capacities by period: resource, period, capacity.\n",
+ "mathematical_model": "Sets\n- K: products (data/products.csv: product)\n- T = (t_1, …, t_{|T|}): ordered time periods (data/periods.csv: period), with final period t_last = t_{|T|}\n- J: production resources (data/resources.csv: resource)\n- KJ ⊆ K × J: pairs (k, j) where product k uses resource j (data/product_resources.csv: product, resource)\n\nParameters\n- s_k, h_k: fixed setup cost and unit holding cost for product k (data/products.csv: setup_cost, holding_cost)\n- d_{k,t}: demand of product k in period t (data/demands.csv: demand)\n- D_k = Σ_{τ∈T} d_{k,τ}: total horizon demand of product k, ∀ k ∈ K\n- c_{j,t}: production capacity of resource j in period t (data/capacities.csv: capacity)\n\nVariables\n- X_{k,t} ≥ 0, continuous: production lot size of product k in period t, ∀ k ∈ K, t ∈ T\n- Y_{k,t} ∈ {0, 1}, binary: 1 if product k is manufactured in period t, ∀ k ∈ K, t ∈ T\n- Z_{k,t} ≥ 0, continuous (with Z_{k,t_last} = 0): ending stock of product k in period t, ∀ k ∈ K, t ∈ T\n\nObjective\n- min Σ_{k∈K} Σ_{t∈T} (s_k · Y_{k,t} + h_k · Z_{k,t})\n\nConstraints\n- First-period stock balance: Z_{k,t_1} − X_{k,t_1} = −d_{k,t_1}, ∀ k ∈ K\n- Subsequent-period stock balance: Z_{k,t_m} − Z_{k,t_{m−1}} − X_{k,t_m} = −d_{k,t_m}, ∀ k ∈ K, m ∈ {2, …, |T|}\n- Setup forcing (big-M): X_{k,t} − D_k · Y_{k,t} ≤ 0, ∀ k ∈ K, t ∈ T\n- Resource capacity: Σ_{k : (k,j)∈KJ} X_{k,t} ≤ c_{j,t}, ∀ j ∈ J, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 36,
+    "num_constraints": 32,
+    "num_integer": 12
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1694.0,
+    "elapsed_seconds": 0.02,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1694.0,
+    "original": 1694.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 384,
+    "model": 631,
+    "code": 1006,
+    "total": 2021
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/capacities.csv": "d30123795da045f4b7199add3149fb538bbb28d403738949ff3c2ecbdab235fd",
+   "data/demands.csv": "59737029a19479cab2a501c8c8e589fd1f623f1a2e650a6e5a27daa3989d8344",
+   "data/periods.csv": "a0c4715a25a9b37a45ec407b424773b87632a7409a972357c2122c4dc9d12752",
+   "data/product_resources.csv": "be158a3e2ad53e3cb899f3f399ad3ef1d4e1d73c024a6ef835b7596950c67d7f",
+   "data/products.csv": "74769845fb468426c82cfde70295072fce83e4c11ef5628435a33b4c1147f4cd",
+   "data/resources.csv": "8824f90d5b7a56c42a66b5c58323c37596d1d881b685528c539f68ffa846f9b2"
+  }
+ }
+}

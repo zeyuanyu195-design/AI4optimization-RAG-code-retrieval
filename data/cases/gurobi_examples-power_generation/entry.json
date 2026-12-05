@@ -1,0 +1,94 @@
+{
+ "case_id": "gurobi_examples-power_generation",
+ "source_dataset": "gurobi_examples",
+ "source_id": "power_generation/optimize_power_schedule.ipynb (small_plant_data, July 1 2011, final model)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/power_generation",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE.txt)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license), notebook code run with local data paths (default small_plant_data) plus MIPGap=0 (default-gap run: 4495153.45903, gap 0.0006%); cross-checked by highspy on the written MPS (4495153.45903014)",
+  "objective": 4495153.45903014,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "P: ten Georgia power plants (coal, nuclear, gas, hydro, oil, biomass)\nP_N: nuclear must-run plants\nH: 24 hours of July 1 2011",
+  "parameters": "hourly demand\nplant capacity\nminimum output fraction and ramp fraction by plant type\nfuel cost per MWh, operating cost per on-hour and start-up cost by fuel type (2011)\nshut-down cost equal to start-up cost\nhour-dependent health cost per MWh for three coal plants",
+  "variables": "z_ih continuous MWh generated\nu_ih binary on/off\nv_ih binary start-up\nw_ih binary shut-down",
+  "objective": "minimize fuel + health costs per MWh plus operating cost per on-hour plus start-up and shut-down costs",
+  "constraints": "generation equals demand each hour\ngeneration between minimum fraction and full capacity when on, zero when off\nnuclear plants always at least minimum output\nhour-to-hour ramp limits\nstart-up only when on, shut-down only when off\nv - w equals the change in on-status between consecutive hours"
+ },
+ "tags": [
+  "unit commitment",
+  "power generation",
+  "ramping",
+  "start-up/shut-down",
+  "hourly scheduling",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "uccase7",
+   "uccase8",
+   "uccase9",
+   "uccase10",
+   "uccase12"
+  ],
+  "verdict": "clear",
+  "note": "single-day unit commitment for Georgia plants (Gurobi example data); mechanism similar to uccase* families but not their origin"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    plants = read_csv(\"data/plants.csv\")\n    types = {r[\"plant_type\"]: r for r in read_csv(\"data/plant_types.csv\")}\n    fuels = {r[\"fuel_type\"]: r for r in read_csv(\"data/fuel_costs.csv\")}\n    demand_rows = read_csv(\"data/demand.csv\")\n    health_rows = read_csv(\"data/health_costs.csv\")\n    P = [r[\"plant\"] for r in plants]\n    H = sorted([int(r[\"hour\"]) for r in demand_rows])\n    dem = {int(r[\"hour\"]): float(r[\"demand_mwh\"]) for r in demand_rows}\n    cap = {r[\"plant\"]: float(r[\"capacity_mwh\"]) for r in plants}\n    ptype = {r[\"plant\"]: r[\"plant_type\"] for r in plants}\n    fuel = {r[\"plant\"]: fuels[r[\"fuel_type\"]] for r in plants}\n    fc = {i: float(fuel[i][\"fuel_cost_per_mwh\"]) for i in P}\n    oc = {i: float(fuel[i][\"operating_cost_per_hour_on\"]) for i in P}\n    sc = {i: float(fuel[i][\"startup_cost\"]) for i in P}  # shutdown cost assumed equal to startup cost\n    mfrac = {i: float(types[ptype[i]][\"min_output_fraction\"]) for i in P}\n    ramp = {i: float(types[ptype[i]][\"ramp_fraction\"]) for i in P}\n    must = {i: int(types[ptype[i]][\"must_run\"]) == 1 for i in P}\n    health = {(i, h): 0.0 for i in P for h in H}\n    for r in health_rows:\n        health[(r[\"plant\"], int(r[\"hour\"]))] = float(r[\"health_cost_per_mwh\"])\n\n    variables = []\n    obj = {}\n    for i in P:\n        for h in H:\n            variables.append({\"name\": f\"z[{i},{h}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            variables.append({\"name\": f\"u[{i},{h}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            variables.append({\"name\": f\"v[{i},{h}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            variables.append({\"name\": f\"w[{i},{h}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            obj[f\"z[{i},{h}]\"] = fc[i] + health[(i, h)]\n            obj[f\"u[{i},{h}]\"] = oc[i]\n            obj[f\"v[{i},{h}]\"] = sc[i]\n            obj[f\"w[{i},{h}]\"] = sc[i]\n    cons = []\n    for h in H:\n        cons.append({\"name\": f\"demand[{h}]\", \"coefficients\": {f\"z[{i},{h}]\": 1 for i in P}, \"sense\": \"=\", \"rhs\": dem[h]})\n    for i in P:\n        for k in range(len(H)):\n            h = H[k]\n            z = f\"z[{i},{h}]\"\n            u = f\"u[{i},{h}]\"\n            cons.append({\"name\": f\"maxgen[{i},{h}]\", \"coefficients\": {z: 1, u: -cap[i]}, \"sense\": \"<=\", \"rhs\": 0})\n            cons.append({\"name\": f\"mingen[{i},{h}]\", \"coefficients\": {z: 1, u: -mfrac[i] * cap[i]}, \"sense\": \">=\", \"rhs\": 0})\n            if must[i]:\n                cons.append({\"name\": f\"mustrun[{i},{h}]\", \"coefficients\": {z: 1}, \"sense\": \">=\", \"rhs\": mfrac[i] * cap[i]})\n            cons.append({\"name\": f\"start_on[{i},{h}]\", \"coefficients\": {f\"v[{i},{h}]\": 1, u: -1}, \"sense\": \"<=\", \"rhs\": 0})\n            cons.append({\"name\": f\"stop_off[{i},{h}]\", \"coefficients\": {f\"w[{i},{h}]\": 1, u: 1}, \"sense\": \"<=\", \"rhs\": 1})\n            if k > 0:\n                g = H[k - 1]\n                cons.append({\"name\": f\"rampdown[{i},{h}]\", \"coefficients\": {z: 1, f\"z[{i},{g}]\": -1}, \"sense\": \">=\", \"rhs\": -ramp[i] * cap[i]})\n                cons.append({\"name\": f\"rampup[{i},{h}]\", \"coefficients\": {z: 1, f\"z[{i},{g}]\": -1}, \"sense\": \"<=\", \"rhs\": ramp[i] * cap[i]})\n                cons.append({\"name\": f\"switch[{i},{h}]\", \"coefficients\": {f\"v[{i},{h}]\": 1, f\"w[{i},{h}]\": -1, u: -1, f\"u[{i},{g}]\": 1}, \"sense\": \"=\", \"rhs\": 0})\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": cons}\n",
+ "description": "A regional electricity system operator in Georgia must schedule its power plants hour by hour for one summer day so that the hourly electricity demand (in MWh) is met exactly by the total generation of all plants. Each plant has an hourly generation capacity and belongs to a plant type and uses a fuel type.\n\nIn every hour each plant is either on or off. A plant that is off generates nothing; a plant that is on must generate at least a minimum fraction of its capacity and at most its capacity. The minimum fraction and the ramping limit depend on the plant type, and nuclear plants are must-run units that may never generate less than their minimum fraction of capacity in any hour. Between consecutive hours, a plant's generation may increase or decrease by at most its ramp fraction times its capacity. The plant is \"started up\" in an hour when it changes from off to on and \"shut down\" when it changes from on to off; a start-up can only be recorded in an hour in which the plant is on, and a shut-down only in an hour in which it is off. No on/off history before the first hour is considered.\n\nCosts come from the fuel type of each plant: a fuel cost per MWh generated, an operating cost for every hour the plant is on, and a start-up cost each time the plant is started; shutting a plant down costs the same as starting it up. In addition, three coal plants cause an hour-dependent public health cost per MWh generated; all other plants have no health cost.\n\nDecide for every plant and hour whether it is on, whether it starts up or shuts down, and how much it generates, so as to minimize the total of fuel, health, operating, start-up and shut-down costs over the day.\n\nAvailable input files (paths relative to working directory):\n- data/plants.csv — one row per power plant. Columns: plant, plant_type, fuel_type, capacity_mwh (maximum generation per hour).\n- data/plant_types.csv — operating rules per plant type. Columns: plant_type, min_output_fraction (minimum generation as a fraction of capacity when on), ramp_fraction (maximum hour-to-hour change as a fraction of capacity), must_run (1 if plants of this type must always generate at least their minimum).\n- data/fuel_costs.csv — cost data per fuel type for the planning year. Columns: fuel_type, fuel_cost_per_mwh, operating_cost_per_hour_on, startup_cost.\n- data/health_costs.csv — hourly health cost of the plants that have one. Columns: plant, hour, health_cost_per_mwh (plants not listed have zero health cost).\n- data/demand.csv — one row per hour of the day. Columns: hour (1 to 24), demand_mwh.\n",
+ "mathematical_model": "Sets\n- P: power plants (plants.csv: plant); P_N ⊆ P: must-run (nuclear) plants, whose plant_type has must_run = 1 (plant_types.csv)\n- H: hours 1..24 in order (demand.csv: hour); h−1 is the previous hour\n\nParameters\n- d_h: demand in hour h, MWh (demand.csv: demand_mwh)\n- c_i: capacity of plant i, MWh per hour (plants.csv: capacity_mwh)\n- m_i: minimum output fraction, r_i: ramp fraction, from the plant's type (plant_types.csv: min_output_fraction, ramp_fraction)\n- f_i: fuel cost per MWh, o_i: operating cost per hour on, s_i: start-up cost, from the plant's fuel type (fuel_costs.csv); shut-down cost t_i = s_i\n- a_ih: health cost per MWh of plant i in hour h (health_costs.csv: health_cost_per_mwh; 0 if not listed)\n\nVariables\n- z_ih ≥ 0: generation of plant i in hour h (MWh)\n- u_ih ∈ {0,1}: plant i on in hour h\n- v_ih ∈ {0,1}: plant i started up in hour h\n- w_ih ∈ {0,1}: plant i shut down in hour h\n\nObjective\n- min Σ_{i∈P} Σ_{h∈H} [ (f_i + a_ih) z_ih + o_i u_ih + s_i v_ih + t_i w_ih ]\n\nConstraints\n- Demand: Σ_{i∈P} z_ih = d_h, ∀ h∈H\n- Capacity: m_i c_i u_ih ≤ z_ih ≤ c_i u_ih, ∀ i∈P, h∈H\n- Must-run: z_ih ≥ m_i c_i, ∀ i∈P_N, h∈H\n- Ramping: −r_i c_i ≤ z_ih − z_{i,h−1} ≤ r_i c_i, ∀ i∈P, h∈H, h > 1\n- Start/stop consistency: v_ih ≤ u_ih and w_ih ≤ 1 − u_ih, ∀ i∈P, h∈H\n- Switching: v_ih − w_ih = u_ih − u_{i,h−1}, ∀ i∈P, h∈H, h > 1\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 960,
+    "num_constraints": 1722,
+    "num_integer": 720
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4495153.459030141,
+    "elapsed_seconds": 0.1,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4495153.459030141,
+    "original": 4495153.45903014,
+    "abs_diff": 9.313225746154785e-10
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 678,
+    "model": 624,
+    "code": 1669,
+    "total": 2971
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/demand.csv": "43ac2d74695356f76b6c45af514a99b7f7c0b4151debdbc677138a570d41b226",
+   "data/fuel_costs.csv": "f5625f0a212d6eb05d8876dc360796662641d21f8f9979271d601edf9f202f26",
+   "data/health_costs.csv": "d01f9cafb7f00e7174ddc5b15027d030c7b6d0a554ce7f51b6a4d3579a0328c1",
+   "data/plant_types.csv": "a2ab44244d3e4d1c14c49a942252efce91d3f472b105ec4fb72dd95d46ee7961",
+   "data/plants.csv": "85e2a0300596dadd3823b8e37d60c846a7331ab8fc8bdb80e4b6e17c9f670adb"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

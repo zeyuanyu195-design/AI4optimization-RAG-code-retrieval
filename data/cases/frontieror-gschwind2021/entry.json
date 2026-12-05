@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-gschwind2021",
+ "source_dataset": "FrontierOR",
+ "source_id": "gschwind2021",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/gschwind2021",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 11.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V: vertices of undirected graph G = (V, E) indexed by i\nE: undirected edges of G\nS_all: all nonempty s-plex vertex subsets S subseteq V satisfying deg_{G[S]}(i) >= |S| - s for all i in S (and connected induced subgraph G[S] when connectivity_required is true)",
+  "parameters": "s >= 1: s-plex relaxation parameter bounding missing intra-group neighbors to s - 1\nmode in {partitioning, covering}: exact vertex partition (= 1) vs vertex cover (>= 1)\nconn in {true, false}: indicator requiring induced subgraph connectivity of every feasible s-plex\na_{i,S} in {0, 1}: vertex-subset membership equal to 1 if vertex i belongs to s-plex S in S_all",
+  "variables": "lambda_S in {0, 1} binary: 1 if feasible (connected) s-plex subset S in S_all is chosen in the graph decomposition",
+  "objective": "min sum_{S in S_all} lambda_S: minimize the total number of relaxed cliques (s-plexes) in the decomposition",
+  "constraints": "sum_{S in S_all : i in S} lambda_S = 1 (partitioning) or >= 1 (covering) for all i in V: every graph vertex belongs to exactly one (PGMRC) or at least one (CGMRC) selected s-plex"
+ },
+ "tags": [
+  "graph partitioning",
+  "set partitioning",
+  "s-plex",
+  "relaxed clique decomposition",
+  "connected subgraphs",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Gschwind, Irnich, Furini, and Wolfler Calvo 2021, INFORMS J. Comput.)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    inst = read_json(\"data/instance.json\")\n    vertices = inst[\"graph\"][\"vertices\"]\n    edges = inst[\"graph\"][\"edges\"]\n    n = len(vertices)\n    v_idx = {v: i for i, v in enumerate(vertices)}\n    adj = {i: {} for i in range(n)}\n    for u, v in edges:\n        iu, iv = v_idx[u], v_idx[v]\n        adj[iu][iv] = 1\n        adj[iv][iu] = 1\n\n    settings = inst[\"problem_settings\"]\n    s = int(settings.get(\"parameter_s\", 2))\n    partitioning = settings[\"decomposition_type\"] == \"partitioning\"\n    conn_req = settings.get(\"connectivity_required\", False)\n\n    columns = []\n    frontier = [([], {}, list(range(n)))]\n    for _ in range(n):\n        if not frontier:\n            break\n        next_frontier = []\n        for chosen, counts, cands in frontier:\n            for idx_c, v in enumerate(cands):\n                misses = [u for u in chosen if u not in adj[v]]\n                if len(misses) <= s - 1 and all(counts[u] < s - 1 for u in misses):\n                    nc = chosen + [v]\n                    ncnt = counts.copy()\n                    ncnt[v] = len(misses)\n                    for u in misses:\n                        ncnt[u] += 1\n                    ok_conn = True\n                    if conn_req and len(nc) > 1:\n                        cset = {u: 1 for u in nc}\n                        seen = {nc[0]: 1}\n                        q = [nc[0]]\n                        for qi in range(len(nc)):\n                            if qi < len(q):\n                                cur = q[qi]\n                                for w in adj[cur]:\n                                    if w in cset and w not in seen:\n                                        seen[w] = 1\n                                        q.append(w)\n                        ok_conn = len(seen) == len(nc)\n                    if ok_conn:\n                        columns.append(nc)\n                    rem = []\n                    for cand in cands[idx_c + 1:]:\n                        cm = [u for u in nc if u not in adj[cand]]\n                        if len(cm) <= s - 1 and all(ncnt[u] < s - 1 for u in cm):\n                            rem.append(cand)\n                    if rem:\n                        next_frontier.append((nc, ncnt, rem))\n        frontier = next_frontier\n\n    variables = [{\"name\": f\"lam_{j}\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for j in range(len(columns))]\n    obj = {f\"lam_{j}\": 1.0 for j in range(len(columns))}\n    memberships = {i: [] for i in range(n)}\n    for j, col in enumerate(columns):\n        for i in col:\n            memberships[i].append(j)\n\n    sense_str = \"=\" if partitioning else \">=\"\n    constraints = [\n        {\n            \"name\": f\"vtx_{i}\",\n            \"coefficients\": {f\"lam_{j}\": 1.0 for j in memberships[i]},\n            \"sense\": sense_str,\n            \"rhs\": 1.0,\n        }\n        for i in range(n)\n    ]\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "Given an undirected graph `G = (V, E)`, decompose the vertex set `V` into the minimum number of relaxed cliques of type `s`-plex. A nonempty vertex subset `S subseteq V` is an `s`-plex if every vertex `i in S` has degree at least `|S| - s` in the induced subgraph `G[S]` — equivalently, each member of `S` has at most `s - 1` non-neighbors among the other vertices in `S` (reducing to a standard clique when `s = 1`, and always admitting singleton subsets).\n\nProblem settings specify the integer parameter `s`, whether the decomposition mode is `\"partitioning\"` or `\"covering\"`, and whether induced connectivity is required. When connectivity is required, the induced subgraph `G[S]` of every eligible `s`-plex `S` must also be connected. Under `\"partitioning\"`, every vertex in `V` must belong to exactly one selected group; under `\"covering\"`, every vertex in `V` must belong to at least one selected group. Decide which feasible (and, if required, connected) `s`-plex subsets to select so as to minimize the total number of selected groups.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing:\n  - `graph`: dict with `vertices` (list of vertex IDs) and `edges` (list of `[u, v]` undirected edge pairs).\n  - `problem_settings`: dict with `relaxed_clique_type` (`\"s-plex\"`), `parameter_s` (integer `s >= 1`), `decomposition_type` (`\"partitioning\"` or `\"covering\"`), and `connectivity_required` (boolean).\n",
+ "mathematical_model": "Sets\n- `V`: vertices of undirected graph `G = (V, E)` (`data/instance.json: graph.vertices`), indexed by `i`.\n- `E`: undirected edges (`graph.edges`).\n- `S_all`: family of all nonempty vertex subsets `S subseteq V` such that `deg_{G[S]}(i) >= |S| - s` for all `i in S` (every vertex in `S` misses at most `s - 1` other vertices of `S`), and such that `G[S]` is connected whenever `connectivity_required` is `true`.\n\nParameters\n- `s in Z_{>=1}`: `s`-plex parameter (`problem_settings.parameter_s`).\n- `mode`: `\"partitioning\"` or `\"covering\"` (`problem_settings.decomposition_type`).\n- `conn in {true, false}`: whether `G[S]` must be connected (`problem_settings.connectivity_required`).\n- `a_{i,S} in {0, 1}`: `1` if vertex `i in V` belongs to feasible `s`-plex `S in S_all`, else `0`.\n\nVariables\n- `lambda_S in {0, 1}` (binary): `1` if relaxed clique `S in S_all` is selected in the decomposition, `0` otherwise.\n\nObjective\n- Minimize the number of selected `s`-plexes:\n  `min sum_{S in S_all} lambda_S`\n\nConstraints\n- Vertex partitioning (if `mode == \"partitioning\"`):\n  `sum_{S in S_all : i in S} lambda_S = 1`, for all `i in V`\n- Vertex covering (if `mode == \"covering\"`):\n  `sum_{S in S_all : i in S} lambda_S >= 1`, for all `i in V`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 271,
+    "num_constraints": 34,
+    "num_integer": 271
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 11.0,
+    "elapsed_seconds": 0.02,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 11.0,
+    "original": 11.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 467,
+    "model": 515,
+    "code": 881,
+    "total": 1863
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "bf212355a968c27e5aef30e4a18075a0c1f6cf43c2c7b199baf0670cdceacb57"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

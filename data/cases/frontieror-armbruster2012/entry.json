@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-armbruster2012",
+ "source_dataset": "FrontierOR",
+ "source_id": "armbruster2012",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/armbruster2012",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 58.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V = {0..num_nodes-1}: graph nodes with central star node 0\nE_0: input undirected edges {i, j} (i < j)\nE = E_0 union {{0, j} : j = 1..num_nodes-1}: star-augmented edge set\nT_tri = {(a, b, c) : a < b < c and {a, b}, {b, c}, {a, c} in E}: triangles in (V, E)",
+  "parameters": "f_i >= 0: weight of node i in V\nw_ij: cost of edge {i, j} in E (0 for added star edges {0, j} not in E_0)\nF: bisection capacity upper bound on total node weight in either cluster",
+  "variables": "y_ij in {0, 1}: 1 if edge {i, j} in E is cut (endpoints in opposite clusters), with star variables y_{0,j} encoding cluster membership relative to node 0",
+  "objective": "minimize total weight of cut edges: min sum_{{i,j} in E} w_ij * y_ij",
+  "constraints": "Opposite-cluster weight limit: sum_{j=1..num_nodes-1} f_j * y_{0,j} <= F\nNode-0 cluster weight limit: f_0 + sum_{j=1..num_nodes-1} f_j * (1 - y_{0,j}) <= F\nTriangle odd-cycle cut inequalities: y_ab - y_ac - y_bc <= 0, y_ac - y_ab - y_bc <= 0, y_bc - y_ab - y_ac <= 0, and y_ab + y_ac + y_bc <= 2 for all (a, b, c) in T_tri"
+ },
+ "tags": [
+  "graph partitioning",
+  "minimum graph bisection",
+  "cut polytope",
+  "triangle inequalities",
+  "combinatorial optimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Armbruster et al., 2012)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    n = int(data[\"num_nodes\"])\n    F = float(data[\"bisection_capacity_F\"])\n    f = [float(v) for v in data[\"node_weights\"]]\n\n    w = {}\n    for (u, v), ew in zip(data[\"edges\"], data[\"edge_weights\"]):\n        a, b = (int(u), int(v)) if int(u) < int(v) else (int(v), int(u))\n        w[a, b] = float(ew)\n    for j in range(1, n):\n        if (0, j) not in w:\n            w[0, j] = 0.0\n\n    E = sorted(w.keys())\n    adj = {v: [] for v in range(n)}\n    for a, b in E:\n        adj[a].append(b)\n        adj[b].append(a)\n    nbr = {v: set(adj[v]) for v in range(n)}\n\n    y = {(a, b): f\"y[{a},{b}]\" for a, b in E}\n    variables = [{\"name\": y[a, b], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for a, b in E]\n    obj = {y[a, b]: w[a, b] for a, b in E if w[a, b] != 0.0}\n\n    rows = [\n        ({y[0, j]: f[j] for j in range(1, n)}, \"<=\", F),\n        ({y[0, j]: -f[j] for j in range(1, n)}, \"<=\", F - sum(f)),\n    ]\n    for a, b in E:\n        for c in sorted(nbr[a] & nbr[b]):\n            if c > b:\n                yab, yac, ybc = y[a, b], y[a, c], y[b, c]\n                rows.append(({yab: 1.0, yac: -1.0, ybc: -1.0}, \"<=\", 0.0))\n                rows.append(({yac: 1.0, yab: -1.0, ybc: -1.0}, \"<=\", 0.0))\n                rows.append(({ybc: 1.0, yab: -1.0, yac: -1.0}, \"<=\", 0.0))\n                rows.append(({yab: 1.0, yac: 1.0, ybc: 1.0}, \"<=\", 2.0))\n\n    constraints = [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": rhs} for k, (co, s, rhs) in enumerate(rows)]\n    return {\"variables\": variables, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0.0}, \"constraints\": constraints}\n",
+ "description": "Given an undirected graph with nonnegative node weights, real-valued edge costs, and a bisection capacity, partition all nodes into two disjoint clusters so that every node belongs to one cluster and the sum of node weights in each cluster does not exceed the bisection capacity. An edge is cut whenever its two endpoints belong to different clusters. Minimize the total cost of all cut edges.\n\nTo model cluster membership purely with edge-cut variables, the graph is augmented (if needed) with zero-cost star edges connecting reference node `0` to every other node `1..num_nodes-1`, so star edge `(0, j)` indicates whether node `j` lies in the cluster opposite node `0`, and triangle odd-cycle inequalities over all triangles of the augmented graph enforce cut consistency.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `num_nodes`, `num_edges`, `bisection_capacity_F`, `node_weights` (list of length `num_nodes`), `edges` (list of `[u, v]` 0-indexed node pairs of length `num_edges`), and `edge_weights` (list of corresponding edge costs of length `num_edges`).\n",
+ "mathematical_model": "Sets\n- V = {0, ..., num_nodes - 1}: graph nodes, with central star reference node 0 (data/instance.json: num_nodes).\n- E_0: original undirected edges {i, j} with i < j (data/instance.json: edges).\n- E = E_0 union {{0, j} : j in {1, ..., num_nodes - 1}}: star-augmented edge set with canonical ordering i < j.\n- T_tri = {(a, b, c) in V^3 : a < b < c and {a, b}, {b, c}, {a, c} in E}: all triangles in the augmented graph (V, E).\n\nParameters\n- f_i >= 0: weight of node i in V (node_weights[i]).\n- w_ij: cost of edge {i, j} in E, equal to the input edge cost for {i, j} in E_0 and 0 for added star edges {0, j} not in E_0 (edge_weights).\n- F: maximum allowed total node weight in either cluster (bisection_capacity_F).\n\nVariables\n- y_ij in {0, 1}: 1 if edge {i, j} in E lies in the cut (endpoints in opposite clusters), 0 otherwise, for all {i, j} in E (i < j).\n\nObjective\n- Minimize total cost of cut edges:\n  min sum_{{i,j} in E} w_ij * y_ij\n\nConstraints\n- Capacity of cluster separated from node 0:\n  sum_{j=1..num_nodes-1} f_j * y_{0,j} <= F\n- Capacity of cluster containing node 0:\n  f_0 + sum_{j=1..num_nodes-1} f_j * (1 - y_{0,j}) <= F\n- Triangle odd-cycle inequalities (|D| = 1 and |D| = 3):\n  y_ab - y_ac - y_bc <= 0, for all (a, b, c) in T_tri\n  y_ac - y_ab - y_bc <= 0, for all (a, b, c) in T_tri\n  y_bc - y_ab - y_ac <= 0, for all (a, b, c) in T_tri\n  y_ab + y_ac + y_bc <= 2, for all (a, b, c) in T_tri\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 308,
+    "num_constraints": 1094,
+    "num_integer": 308
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 57.999999999999986,
+    "elapsed_seconds": 57.13,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 57.999999999999986,
+    "original": 58.0,
+    "abs_diff": 1.4210854715202004e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 332,
+    "model": 597,
+    "code": 750,
+    "total": 1679
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "3073ada84a73a37e87562d8feda12827e030aa113230da66c6b696e853568a07"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

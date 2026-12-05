@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-rothenbacher2019",
+ "source_dataset": "FrontierOR",
+ "source_id": "rothenbacher2019",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/rothenbacher2019",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 1072.0332108486161,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "P = {0..|P|-1}: cyclic planning-horizon days; N: customers; O = {d} U N: depot d and customers\nS_n: offered visiting schedules for customer n in N; Pi_n: distinct (day p, coverage length l) schedule parts of customer n\nR^p: feasible elementary daily routes on day p in P satisfying capacity Q, time windows, and minimum route duration <= D",
+  "parameters": "m, Q, D: daily available vehicles, vehicle capacity, and maximum route duration\n[a_o, b_o], sigma_o: time window and service time at location o in O\nc_{u,v}, t_{u,v} = c_{u,v} + sigma_u: Euclidean travel cost and travel-plus-service time between u, v in O\nq_n^{p:l}: delivery demand of customer n for schedule part (p, l) in Pi_n\nb_{n,s}^{p:l} in {0,1}: indicator that schedule s in S_n contains part (p, l)\nc_r, a_{r,n}^{p:l} in {0,1}: Euclidean route cost and indicator that route r in R^p serves customer n with part (p, l)",
+  "variables": "lambda_r^p in {0,1}: binary selection of feasible route r in R^p on day p in P\nz_n^s in {0,1}: binary selection of offered schedule s in S_n for customer n in N",
+  "objective": "minimize sum_{p in P} sum_{r in R^p} c_r * lambda_r^p: total Euclidean routing cost across the planning horizon",
+  "constraints": "sum_{s in S_n} z_n^s = 1 for all n in N: exactly one visiting schedule chosen per customer\nsum_{r in R^p} a_{r,n}^{p:l} * lambda_r^p = sum_{s in S_n} b_{n,s}^{p:l} * z_n^s for all n in N, (p, l) in Pi_n: exact matching between chosen schedule parts and daily routes\nsum_{r in R^p} lambda_r^p <= m for all p in P: daily fleet size limit"
+ },
+ "tags": [
+  "periodic vehicle routing",
+  "time windows",
+  "flexible schedules",
+  "set partitioning",
+  "route enumeration",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Rothenbacher 2019, Transportation Science)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    dat = read_json(\"data/instance.json\")\n    dep, custs = dat[\"depot\"], dat[\"customers\"]\n    nd, nv, Q, D = int(dat[\"num_days\"]), int(dat[\"num_vehicles\"]), float(dat[\"vehicle_capacity\"]), float(dat[\"max_route_duration\"])\n    did, ad, bd = int(dep[\"id\"]), float(dep[\"time_window\"][0]), float(dep[\"time_window\"][1])\n    locs = [dep] + custs\n    dist, tt = {}, {}\n    for u in locs:\n        uid, ux, uy, us = int(u[\"id\"]), float(u[\"x\"]), float(u[\"y\"]), float(u[\"service_time\"])\n        for v in locs:\n            vid = int(v[\"id\"])\n            dv = ((ux - float(v[\"x\"])) ** 2 + (uy - float(v[\"y\"])) ** 2) ** 0.5\n            dist[uid, vid], tt[uid, vid] = dv, dv + us\n    all_routes = {}\n    for p in range(nd):\n        vis = []\n        for cu in custs:\n            cid, tw0, tw1 = int(cu[\"id\"]), float(cu[\"time_window\"][0]), float(cu[\"time_window\"][1])\n            seen, uq = set(), []\n            for sc in cu[\"schedules\"]:\n                for pt in sc[\"parts\"]:\n                    if int(pt[\"visit_day\"]) == p and int(pt[\"days_covered\"]) not in seen:\n                        seen_l = int(pt[\"days_covered\"])\n                        seen.update([seen_l])\n                        uq.append((seen_l, float(pt[\"demand_per_visit\"])))\n            if uq:\n                vis.append((cid, tw0, tw1, uq))\n        rts, front = [], [(did, (), 0.0, ad, 0.0, -bd, 0.0, ())]\n        for _ in range(len(vis)):\n            nxt = []\n            for prev, used, dem, et, ed, eh, c0, pts in front:\n                for cid, tw0, tw1, uq in vis:\n                    if cid not in used:\n                        tij = tt[prev, cid]\n                        et2 = max(tw0, et + tij)\n                        ed2 = max(ed + tij, eh + tw0)\n                        eh2 = max(ed + tij - tw1, eh)\n                        if et2 <= tw1 and ed2 <= D:\n                            c2, tb = c0 + dist[prev, cid], tt[cid, did]\n                            ok_ret = et2 + tb <= bd and max(ed2 + tb, eh2 + ad) <= D\n                            for l, dpv in uq:\n                                if dem + dpv <= Q:\n                                    npts = pts + ((cid, l),)\n                                    if ok_ret:\n                                        rts.append((c2 + dist[cid, did], dict(npts)))\n                                    nxt.append((cid, used + (cid,), dem + dpv, et2, ed2, eh2, c2, npts))\n            front = nxt\n        all_routes[p] = rts\n    lam = {(p, r): f\"lam_{p}_{r}\" for p in range(nd) for r in range(len(all_routes[p]))}\n    z = {(int(cu[\"id\"]), s): f\"z_{int(cu['id'])}_{s}\" for cu in custs for s in range(len(cu[\"schedules\"]))}\n    vars_list = [{\"name\": nm, \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for nm in (*lam.values(), *z.values())]\n    obj = {lam[p, r]: all_routes[p][r][0] for p in range(nd) for r in range(len(all_routes[p])) if all_routes[p][r][0]}\n    rows = []\n    for cu in custs:\n        cid, scs = int(cu[\"id\"]), cu[\"schedules\"]\n        rows.append(({z[cid, s]: 1 for s in range(len(scs))}, \"=\", 1))\n        for p in range(nd):\n            ls = sorted({int(pt[\"days_covered\"]) for sc in scs for pt in sc[\"parts\"] if int(pt[\"visit_day\"]) == p})\n            for l in ls:\n                co = {lam[p, r]: 1 for r, (_, mp) in enumerate(all_routes[p]) if mp.get(cid) == l}\n                for s, sc in enumerate(scs):\n                    if any(int(pt[\"visit_day\"]) == p and int(pt[\"days_covered\"]) == l for pt in sc[\"parts\"]):\n                        co[z[cid, s]] = -1\n                if co:\n                    rows.append((co, \"=\", 0))\n    for p in range(nd):\n        rows.append(({lam[p, r]: 1 for r in range(len(all_routes[p]))}, \"<=\", nv))\n    return {\n        \"variables\": vars_list,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0},\n        \"constraints\": [{\"name\": f\"c{k}\", \"coefficients\": co, \"sense\": s, \"rhs\": b} for k, (co, s, b) in enumerate(rows)],\n    }\n",
+ "description": "A distribution company dispatches up to `num_vehicles` homogeneous vehicles per day from a single depot (`depot.id`) over a cyclic `num_days`-day planning horizon (`P = {0, ..., num_days - 1}`) to serve `num_customers` customers. Each vehicle has capacity `vehicle_capacity` and maximum allowable route duration `max_route_duration`. Locations have planar `(x, y)` coordinates, time windows `[a, b]`, and `service_time`; travel cost between two locations equals their Euclidean distance, and travel time equals Euclidean distance plus `service_time` at the origin location.\n\nEach customer offers a finite set of candidate `schedules`. Every schedule consists of visit `parts`, each specifying a `visit_day`, `days_covered`, and delivered quantity `demand_per_visit`. Exactly one offered schedule must be selected per customer, and every schedule part `(visit_day, days_covered)` induced by the selected schedules must be realized by an elementary daily vehicle route. On any day, a feasible route departs from and returns to the depot within `depot.time_window`, visits each customer on the route at most once using a compatible day-part within that customer's `time_window`, delivers total demand at most `vehicle_capacity`, and achieves minimum possible route duration (allowing optimal departure postponement within time windows) at most `max_route_duration`. At most `num_vehicles` routes may operate on each day.\n\nSelect one schedule per customer and daily feasible routes to minimize total Euclidean distance traveled across the horizon.\n\nAvailable input files:\n- data/instance.json: `num_customers`, `num_days`, `num_vehicles`, `vehicle_capacity`, `max_route_duration`, `depot` (`id`, `x`, `y`, `time_window`, `service_time`), and `customers` (list of `{id, x, y, demand_per_day, time_window, service_time, visit_frequency_original, schedules}`, where each schedule has `days`, `visit_frequency`, and `parts` of `{visit_day, days_covered, demand_per_visit}`).\n",
+ "mathematical_model": "Sets\n- P = {0, ..., |P|-1}: days in the cyclic planning horizon (instance.json: num_days)\n- N: customers (customers[].id); O = {d} U N: depot d (depot.id) and customers\n- S_n: offered schedules s for customer n in N (customers[].schedules)\n- Π_n = {(p, l) : exists s in S_n containing part (visit_day = p, days_covered = l)}: distinct (day, coverage-length) schedule parts of customer n\n- R^p: elementary routes r on day p in P satisfying capacity Q, customer and depot time windows, and minimum route duration <= D (enumerated via forward time/duration labeling)\n\nParameters (from data/instance.json)\n- m, Q, D: daily fleet limit (num_vehicles), vehicle_capacity, and max_route_duration\n- [a_o, b_o], sigma_o: time_window and service_time of location o in O (depot, customers)\n- c_{uv} = sqrt((x_u - x_v)^2 + (y_u - y_v)^2), t_{uv} = c_{uv} + sigma_u: Euclidean travel cost and travel-plus-service time for u, v in O\n- q_n^{p:l}: demand_per_visit of customer n's part (p, l) in Π_n (schedules[].parts)\n- b_{ns}^{p:l} in {0, 1}: 1 if schedule s in S_n includes part (p, l)\n- c_r: sum of Euclidean arc costs along feasible route r in R^p\n- a_{rn}^{p:l} in {0, 1}: 1 if route r in R^p serves customer n with schedule part (p, l)\n- Route duration check along sequence (d = o_0, o_1, ..., o_k, o_{k+1} = d): E_0^{time} = a_d, E_0^{dur} = 0, E_0^{help} = -b_d; for j = 1..k, E_j^{time} = max(a_{o_j}, E_{j-1}^{time} + t_{o_{j-1},o_j}) <= b_{o_j}, E_j^{dur} = max(E_{j-1}^{dur} + t_{o_{j-1},o_j}, E_{j-1}^{help} + a_{o_j}) <= D, E_j^{help} = max(E_{j-1}^{dur} + t_{o_{j-1},o_j} - b_{o_j}, E_{j-1}^{help}); at return, E_k^{time} + t_{o_k,d} <= b_d and max(E_k^{dur} + t_{o_k,d}, E_k^{help} + a_d) <= D, with sum_{j=1..k} q_{o_j}^{p:l_j} <= Q\n\nVariables\n- lambda_r^p in {0, 1}: 1 if feasible route r in R^p is performed on day p in P\n- z_n^s in {0, 1}: 1 if schedule s in S_n is selected for customer n in N\n\nObjective\n- Minimize total routing distance across all days:\n  min sum_{p in P} sum_{r in R^p} c_r * lambda_r^p\n\nConstraints\n- Schedule selection: sum_{s in S_n} z_n^s = 1, for all n in N\n- Schedule-part to route linking: sum_{r in R^p} a_{rn}^{p:l} * lambda_r^p - sum_{s in S_n} b_{ns}^{p:l} * z_n^s = 0, for all n in N, (p, l) in Π_n\n- Daily vehicle limit: sum_{r in R^p} lambda_r^p <= m, for all p in P\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 541,
+    "num_constraints": 54,
+    "num_integer": 541
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1072.0332108486161,
+    "elapsed_seconds": 0.06,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1072.0332108486161,
+    "original": 1072.0332108486161,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 599,
+    "model": 1064,
+    "code": 1491,
+    "total": 3154
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "ed67708d32bf330ec0c1e235beddb1c2b93e622c833a774eb19aa3b1ff41ee65"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

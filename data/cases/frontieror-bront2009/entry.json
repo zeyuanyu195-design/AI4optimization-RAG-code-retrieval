@@ -1,0 +1,87 @@
+{
+ "case_id": "frontieror-bront2009",
+ "source_dataset": "FrontierOR",
+ "source_id": "bront2009",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/bront2009",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 7900.0,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "N: itinerary-fare products indexed by j, h\nM: flight legs (capacity resources) indexed by i\nL: customer segments indexed by l with overlapping consideration sets C_l subseteq N\nOmega = {S subseteq N : S != empty}: nonempty product offer sets (assortments)",
+  "parameters": "T: booking horizon length in discrete periods\nlambda: per-period customer arrival probability\nc_i: initial seat capacity on flight leg i\nr_j: unit fare revenue of product j\na_{i,j} in {0, 1}: leg-product incidence equal to 1 if product j uses leg i\nlambda_l, p_l = lambda_l / lambda: arrival rate and conditional arrival share of segment l\nv_{l,j} >= 0, v_{l,0} > 0: MNL preference weight for product j in C_l and no-purchase weight in segment l\nP_j(S) = sum_{l in L : j in C_l} p_l * v_{l,j} / (v_{l,0} + sum_{h in C_l cap S} v_{l,h}): aggregate purchase probability of j in S\nR(S) = sum_{j in S} r_j * P_j(S), Q_i(S) = sum_{j in S} a_{i,j} * P_j(S): expected per-arrival revenue and leg-i seat consumption of offer set S",
+  "variables": "t_S >= 0 continuous: number of booking periods during which nonempty offer set S in Omega is offered",
+  "objective": "max sum_{S in Omega} lambda * R(S) * t_S: maximize total expected ticket revenue over the booking horizon",
+  "constraints": "sum_{S in Omega} lambda * Q_i(S) * t_S <= c_i for all i in M: expected seat consumption on each flight leg within seat capacity\nsum_{S in Omega} t_S <= T: total duration allocated across offer sets within the booking horizon"
+ },
+ "tags": [
+  "choice-based revenue management",
+  "assortment optimization",
+  "multinomial logit choice",
+  "airline network",
+  "offer-set master LP",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Bront, Mendez-Diaz, and Vulcano 2009, Operations Research)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    data = read_json(\"data/instance.json\")\n    prods = data[\"products\"]\n    legs = data[\"network\"][\"legs\"]\n    segs = data[\"segments\"]\n    n, m = len(prods), len(legs)\n    T = float(data[\"booking_horizon\"][\"T\"])\n    lam = float(data[\"lambda\"])\n\n    r = [float(p[\"fare\"]) for p in prods]\n    legs_used = [[lid - 1 for lid in p[\"legs_used\"]] for p in prods]\n    cap = {leg[\"leg_id\"] - 1: float(leg[\"capacity\"]) for leg in legs}\n\n    seg_data = []\n    for seg in segs:\n        v_map = {pid - 1: float(seg[\"preference_vector\"][k]) for k, pid in enumerate(seg[\"consideration_set\"])}\n        seg_data.append((float(seg[\"lambda_l\"]) / lam, float(seg[\"no_purchase_preference\"]), v_map))\n\n    subsets = [[]]\n    for j in range(n):\n        subsets = subsets + [s + [j] for s in subsets]\n    nonempty = subsets[1:]\n\n    variables = []\n    obj = {}\n    cap_co = {i: {} for i in range(m)}\n    time_co = {}\n\n    for idx, S in enumerate(nonempty):\n        vname = f\"t_{idx}\"\n        variables.append({\"name\": vname, \"type\": \"continuous\", \"lb\": 0.0, \"ub\": None})\n        time_co[vname] = 1.0\n\n        P = {}\n        for j in S:\n            pj = 0.0\n            for p_l, v0, v_map in seg_data:\n                if j in v_map:\n                    denom = v0 + sum(v_map[h] for h in S if h in v_map)\n                    pj += p_l * (v_map[j] / denom)\n            P[j] = pj\n\n        rev = lam * sum(r[j] * P[j] for j in S)\n        if rev:\n            obj[vname] = rev\n        for i in range(m):\n            qi = lam * sum(P[j] for j in S if i in legs_used[j])\n            if qi:\n                cap_co[i][vname] = qi\n\n    constraints = [\n        {\"name\": f\"cap_{i}\", \"coefficients\": cap_co[i], \"sense\": \"<=\", \"rhs\": cap[i]}\n        for i in range(m)\n    ]\n    constraints.append({\"name\": \"time\", \"coefficients\": time_co, \"sense\": \"<=\", \"rhs\": T})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An airline manages seat inventory across a network of flight legs over a discrete booking horizon of `T` periods. Each flight leg has a fixed initial seat capacity. The airline sells products representing itinerary-and-fare-class combinations, each associated with a fixed unit fare and consuming one seat on every flight leg along its route.\n\nIn each booking period, at most one customer arrives with overall arrival probability `lambda`. Arriving customers belong to one of several market segments, each having arrival rate `lambda_l` (with conditional segment share `p_l = lambda_l / lambda`). Each segment considers a subset of products (which may overlap across segments), assigning positive preference weights to products in its consideration set and a strictly positive weight to the no-purchase option. When the airline displays a nonempty offer set `S` of products, a segment-`l` customer chooses product `j` in the intersection of `S` and segment `l`'s consideration set according to the multinomial logit (MNL) probability: preference weight of `j` divided by the sum of preference weights in that intersection plus segment `l`'s no-purchase weight (zero outside the intersection). Weighting across segments by `p_l` yields the aggregate purchase probability `P_j(S)` of each product `j in S`, determining both expected single-period revenue `R(S)` and expected leg seat consumption `Q_i(S)`.\n\nChoose a nonnegative number of periods `t(S)` to offer each nonempty product subset `S` so that total offered time across all nonempty subsets does not exceed `T`, expected seat consumption across the horizon does not exceed initial seat capacity on any leg, and total expected revenue over the booking horizon is maximized.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing:\n  - `network.legs`: list of flight leg dicts with 1-based `leg_id`, `origin`, `destination`, and `capacity`.\n  - `products`: list of product dicts with 1-based `product_id`, `fare`, and `legs_used` (list of 1-based `leg_id`s).\n  - `segments`: list of customer segment dicts with `segment_id`, `lambda_l`, `consideration_set` (1-based `product_id`s), `preference_vector` (aligned with `consideration_set`), and `no_purchase_preference`.\n  - `booking_horizon`: dict `{\"T\": ...}` giving total booking periods `T`.\n  - `lambda`: scalar overall per-period arrival probability.\n",
+ "mathematical_model": "Sets\n- `N = {0, ..., n - 1}`: products (`data/instance.json: products`), indexed by `j, h`.\n- `M = {0, ..., m - 1}`: flight legs (`network.legs`), indexed by `i`.\n- `L = {0, ..., |segments| - 1}`: customer segments (`segments`), indexed by `l`.\n- `C_l subseteq N`: consideration set of segment `l` (`pid - 1` for `pid` in `segments[l].consideration_set`).\n- `Omega = {S subseteq N : S != empty}`: all `2^n - 1` nonempty offer sets.\n\nParameters\n- `T`: booking horizon length (`booking_horizon.T`); `lambda`: per-period arrival probability (`lambda`).\n- `c_i`: seat capacity of leg `i` (`network.legs[i].capacity`, where `leg_id = i + 1`).\n- `r_j`: fare of product `j` (`products[j].fare`); `a_{i,j} in {0, 1}`: `1` if `i + 1 in products[j].legs_used`, else `0`.\n- `lambda_l`: segment arrival rate (`segments[l].lambda_l`), `p_l = lambda_l / lambda`.\n- `v_{l,j}`: preference weight of segment `l` for `j in C_l` (`segments[l].preference_vector`); `v_{l,0} > 0`: no-purchase weight (`segments[l].no_purchase_preference`).\n- `P_{l,j}(S) = v_{l,j} / (v_{l,0} + sum_{h in C_l cap S} v_{l,h})` if `j in C_l cap S` else `0`.\n- `P_j(S) = sum_{l in L} p_l * P_{l,j}(S)`; `R(S) = sum_{j in S} r_j * P_j(S)`; `Q_i(S) = sum_{j in S} a_{i,j} * P_j(S)`.\n\nVariables\n- `t_S >= 0` (continuous): number of booking periods during which nonempty offer set `S in Omega` is offered.\n\nObjective\n- Maximize expected booking-horizon revenue:\n  `max sum_{S in Omega} lambda * R(S) * t_S`\n\nConstraints\n- Flight leg seat capacities:\n  `sum_{S in Omega} lambda * Q_i(S) * t_S <= c_i`, for all `i in M`\n- Booking horizon time budget:\n  `sum_{S in Omega} t_S <= T`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 255,
+    "num_constraints": 4,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 7900.0000000000055,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 7900.0000000000055,
+    "original": 7900.0,
+    "abs_diff": 5.4569682106375694e-12
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 681,
+    "model": 746,
+    "code": 758,
+    "total": 2185
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "4abf7ea13410b0fe7471d3af523c6a37e362d903cdfdb1ec2d226427c2a8f206"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

@@ -1,0 +1,97 @@
+{
+ "case_id": "gamslib-sarf",
+ "source_dataset": "gamslib",
+ "source_id": "sarf (SEQ=49)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_sarf.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); reference: Husain & Inman, World Bank (1977)",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); LP model iran (maximize profit). Accounting defining variables revenue, cost(cc), and profit are substituted into the objective.",
+  "objective": 79122.65991391966,
+  "sense": "max",
+  "model_status": "1 Optimal",
+  "type": "LP"
+ },
+ "five_elements": {
+  "sets": "T: 24 fortnight periods\nC: 6 crops\nS: cropping schedules with feasible subset CS\nW: irrigation stress levels with feasible subset CW\nG: agricultural field tasks\nMN: implements M and power sources N\nK: feasible (task, implement, power_source) technologies",
+  "parameters": "circular fortnightly land occupancy luse_{c,t,s}, task demands treq_{g,t,c,s} (with transport yield/distance adjustment and extra spray task for mechanical cotton picking), direct schedule labor lreq_{c,s,t}, irrigation-dependent crop yields y_{c,w} and water use wat_{c,w}, agronomic area limits agrol_c, mechanical cotton harvest loss, technology hours tech_{g,m,n} and operating costs oc_{g,m,n}, equipment availability avail_u and amortized capital charges cap_u, input costs pmisc_c, crop prices pcrop_c, water/wage rates, wheat sales floor, and annual water cap",
+  "variables": "xcrop_{c,s} >= 0 scheduled crop area\nxwater_{c,w} >= 0 crop area by irrigation level\nbounded awater annual water use\nsales_c >= min_sales crop sales\ntask_{g,t,m,n} >= 0 task execution by technology\nequipp_u >= 0 equipment units purchased\nemply_t >= 0 hired fortnightly labor",
+  "objective": "maximize net annual farm profit: crop sales revenue minus miscellaneous crop inputs, irrigation water cost, machinery operating costs, amortized equipment capital charges, and hired labor wages",
+  "constraints": "crop sales balances net of mechanical cotton-picking loss\ntask execution balances per fortnight including extra defoliation spraying for mechanical cotton picking\ncrop-schedule to irrigation-area consistency\nannual water accounting and cap\nagronomic crop limits and circular fortnightly farm land limits\nfortnightly labor balances\nfortnightly implement and power-source capacity bounds"
+ },
+ "tags": [
+  "agricultural planning",
+  "farm mechanization",
+  "irrigation scheduling",
+  "credit pricing",
+  "technology choice",
+  "circular horizon",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Husain & Inman (1977) World Bank Iranian farm mechanization and credit-pricing LP; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n pe, eq, tc, cr, st, cs, at, bt, lr, pa = [read_csv_rows(f\"data/{f}.csv\")[1:] for f in (\"periods\", \"equipment\", \"technologies\", \"crops\", \"irrigation_stress\", \"crop_schedules\", \"task_schedule\", \"task_profile\", \"labor_requirements\", \"parameters\")]\n T, p = [t for (t,) in pe], {k: float(v) for k, v in pa}\n nT, rho, L, U = len(T), p[\"rho\"], p[\"land\"], p[\"scale\"]\n MN, M, N, op, av, cap = [], [], [], {}, {}, {}\n for u, im, ip, c, lf, o, a in eq:\n  MN.append(u); lf, c = float(lf), float(c)\n  if u not in (\"self-prop\", \"manual\"): M += [u] * (im == \"1\"); N += [u] * (ip == \"1\")\n  op[u], av[u], cap[u] = float(o), float(a), c * rho * (1 + rho) ** lf / ((1 + rho) ** lf - 1) if lf > 0 else 0\n tech = {(g, m, n): float(h) for g, m, n, h in tc}\n G, oc = list({g: 1 for g, _, _ in tech}), {k: (op[k[1]] + op[k[2]]) * h / U for k, h in tech.items()}\n C, pm, ag, ta, pc, y0, w0 = [], {}, {}, {}, {}, {}, {}\n for c, sd, ft, hb, ps, cl, tj, pr, ny, nw in cr:\n  C.append(c); pm[c] = float(sd) + float(ft) + float(hb) + float(ps)\n  ag[c], ta[c], pc[c], y0[c], w0[c] = L * float(cl), float(tj), float(pr), float(ny), float(nw)\n CW = [(c, w) for c, w, ym, _ in st if float(ym) * y0[c] > 0]\n yld, wat = {(c, w): y0[c] * float(ym) for c, w, ym, _ in st}, {(c, w): w0[c] * float(wm) for c, w, _, wm in st}\n CS, lu, tr = [], {}, {}\n for c, s, s0, e0 in cs:\n  CS.append((c, s)); s0, e0 = int(s0), int(e0)\n  for k in range((nT + e0 - s0) % nT + 1): lu[c, T[(s0 - 1 + k) % nT], s] = 1\n atm, btm, lreq = {(c, g, s): int(tp) for c, g, s, tp in at}, {(c, g, s, t): float(v) for c, g, s, t, v in bt}, {(c, s, t): float(h) for c, s, t, h in lr}\n for g in G:\n  for k, t in enumerate(T):\n   for c, s in CS:\n    v = (atm.get((c, g, s)) == k + 1) + btm.get((c, g, s, t), 0)\n    if v: tr[g, t, c, s] = v * (ta[c] * y0[c] if g == \"transport\" else 1)\n TP = {(g, t) for g, t, _, _ in tr}\n HT = [t for g, t in TP if g == \"harvest-c\"]\n TP.update([(\"spray\", t) for t in HT])\n TK = [(g, t, m, n) for g in G for t in T if (g, t) in TP for g2, m, n in tech if g2 == g]\n sp = [((\"xc\", c, s), 0, None) for c, s in CS] + [((\"xw\", c, w), 0, None) for c, w in CW] + [(\"aw\", 0, p[\"max_water\"])] + [((\"sl\", c), p[\"min_wheat\"] if c == \"wheat\" else 0, None) for c in C] + [((\"tk\", *q), 0, None) for q in TK] + [((\"eq\", u), 0, None) for u in MN] + [((\"em\", t), 0, None) for t in T]\n VN = {k: str(k) for k, *_ in sp}\n V = [{\"name\": VN[k], \"type\": \"continuous\", \"lb\": lo, \"ub\": hi} for k, lo, hi in sp]\n obj = {**{VN[\"sl\", c]: pc[c] for c in C}, **{VN[\"xc\", c, s]: -pm[c] for c, s in CS}, \"aw\": -p[\"watercost\"], **{VN[\"em\", t]: -p[\"lcost\"] for t in T}, **{VN[\"tk\", *q]: -oc[q[0], q[2], q[3]] for q in TK if oc[q[0], q[2], q[3]]}, **{VN[\"eq\", u]: -cap[u] for u in MN if cap[u]}}\n mp = {t: VN[\"tk\", \"harvest-c\", t, \"cotton-p\", \"self-prop\"] for t in HT}\n rows = [({\"aw\": 1, **{VN[\"xw\", c, w]: -wat[c, w] / U for c, w in CW}}, \"=\", 0)]\n for c in C:\n  cb = {VN[\"sl\", c]: 1, **{VN[\"xw\", c2, w]: -yld[c2, w] for c2, w in CW if c2 == c}, **({mp[t]: p[\"cotton_loss\"] * y0[c] for t in HT} if c == \"cotton\" else {})}\n  xc = {VN[\"xc\", c2, s]: 1 for c2, s in CS if c2 == c}\n  rows += [(cb, \"=\", 0), ({**xc, **{VN[\"xw\", c2, w]: -1 for c2, w in CW if c2 == c}}, \"=\", 0), (xc, \"<=\", ag[c])]\n for g, t in sorted(TP):\n  tb = {**{VN[\"xc\", c, s]: tr[g, t, c, s] for c, s in CS if (g, t, c, s) in tr}, **{VN[\"tk\", g, t, m, n]: -1 for g2, m, n in tech if g2 == g}}\n  if g == \"spray\" and t in mp: tb[mp[t]] = tb.get(mp[t], 0) + p[\"extra_spray\"]\n  rows.append((tb, \"=\", 0))\n for t in T:\n  rows += [({VN[\"xc\", c, s]: lu[c, t, s] for c, s in CS if (c, t, s) in lu}, \"<=\", L), ({**{VN[\"xc\", c, s]: lreq[c, s, t] for c, s in CS if (c, s, t) in lreq}, **{VN[\"tk\", *q]: tech[q[0], q[2], q[3]] for q in TK if q[1] == t}, VN[\"em\", t]: -p[\"hrtoday\"]}, \"<=\", 0)]\n  for ix, grp in ((2, M), (3, N)):\n   for u in grp:\n    ec = {VN[\"tk\", *q]: tech[q[0], q[2], q[3]] for q in TK if q[1] == t and q[ix] == u}\n    if ec: rows.append(({**ec, VN[\"eq\", u]: -av[u]}, \"<=\", 0))\n return {\"variables\": V, \"objective\": {\"sense\": \"max\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A farm planner schedules crops, irrigation levels, field-task technologies, equipment purchases, and fortnightly labor over a circular horizon of ordered fortnights to maximize annual profit.\n\nEach valid `(crop, schedule)` occupies land circularly from `start_period` through `end_period`, bounded each fortnight by `land` and in total crop area by `land · crop_limit`. Scheduled crop area equals total area across irrigation levels, where `(crop, irrigation)` yields `yield · yield_mult` tons/ha and uses `water · water_mult` water units/ha; annual water divided by `scale` is at most `max_water`. Wheat sales are at least `min_wheat`, and sales equal output minus mechanical cotton-picking loss (`cotton_loss · yield` per ha picked by `(cotton-p, self-prop)`).\n\nPer-ha task demands sum unit tasks at `single_period` and profile `req` (`transport` scaled by `trans_adj · yield`), while `(cotton-p, self-prop)` adds `extra_spray` ha of `spray` demand in that fortnight. Active `(task, period)` demands are met by `(implement, power_source)` technologies taking `hours` per unit at operating cost `(opcost_m + opcost_n) · hours / scale`. Fortnightly technology plus schedule labor `hours` cannot exceed `hrtoday` times hired `man-days`. Purchased non-manual, non-self-propelled implements and power sources supply `avail` fortnightly hours at amortized cost `cost · rho(1+rho)^life / ((1+rho)^life − 1)`. Maximize crop revenue minus input (`seed + fertilize + herbicide + pesticide`), water (`watercost`), operating, capital, and wage (`lcost`) costs.\n\nAvailable input files:\n- data/periods.csv (period); data/equipment.csv (item, is_implement, is_power_source, cost, life, opcost, avail); data/technologies.csv (task, implement, power_source, hours).\n- data/crops.csv (crop, seed, fertilize, herbicide, pesticide, crop_limit, trans_adj, price, yield, water); data/irrigation_stress.csv (crop, irrigation, yield_mult, water_mult).\n- data/crop_schedules.csv (crop, schedule, start_period, end_period); data/task_schedule.csv (crop, task, schedule, single_period); data/task_profile.csv (crop, task, schedule, period, req); data/labor_requirements.csv (crop, schedule, period, hours); data/parameters.csv (parameter, value).\n",
+ "mathematical_model": "Sets\n- T: ordered fortnights (periods.csv: period), ord(t) ∈ {1,…,|T|}; C: crops (crops.csv: crop)\n- MN: equipment, E = MN∖{self-prop, manual}, M = {is_implement=1}∩E, N = {is_power_source=1}∩E (equipment.csv)\n- CW: (c,w) (irrigation_stress.csv); CS: (c,s) (crop_schedules.csv); K: (g,m,n) triples, tasks G (technologies.csv)\n\nParameters\n- cost_u, life_u, op_u, av_u (equipment.csv); h_gmn (technologies.csv: hours); oc_gmn = (op_m + op_n)h_gmn/U\n- pm_c = seed_c + fertilize_c + herbicide_c + pesticide_c, p_c, y0_c, w0_c, lim_c, ta_c (crops.csv)\n- y_cw = y0_c·yield_mult_cw, wat_cw = w0_c·water_mult_cw (irrigation_stress.csv); lr_cst (labor_requirements.csv: hours)\n- ρ, L, lc, wc, hd, wmax, swmin, lf, exs, U (parameters.csv); ag_c = L·lim_c; cap_u = cost_u·ρ(1+ρ)^{life_u}/((1+ρ)^{life_u}−1)\n- lu_cts = 1 on ((|T|+end_cs−start_cs) mod |T|)+1 circular fortnights from start_cs; tr_gtcs = [single_period_cgs=ord(t)] + req_cgst (×ta_c·y0_c if transport)\n- TP = {(g,t) : ∃(c,s), tr_gtcs>0} ∪ {(spray,t) : (harvest-c,t)∈TP}\n\nVariables\n- xc_cs ≥ 0 (CS); xw_cw ≥ 0 (CW); 0 ≤ aw ≤ wmax; sl_c ≥ 0 (sl_wheat ≥ swmin); tk_gtmn ≥ 0 (TP×K; mp_t = tk_{harvest-c,t,cotton-p,self-prop}); eq_u ≥ 0 (MN); em_t ≥ 0 (T)\n\nObjective\n- max Σ_C p_c sl_c − Σ_{CS} pm_c xc_cs − wc·aw − Σ_{TP,K} oc_gmn tk_gtmn − Σ_{MN} cap_u eq_u − lc Σ_T em_t\n\nConstraints\n- sl_c = Σ_w y_cw xw_cw − [c=cotton]·lf·y0_c Σ_t mp_t, and Σ_s xc_cs = Σ_w xw_cw ≤ ag_c, ∀ c ∈ C; aw = Σ_{CW} wat_cw xw_cw / U\n- Σ_{CS} tr_gtcs xc_cs = Σ_{(g,m,n)∈K} tk_gtmn − [g=spray]·exs·mp_t, ∀ (g,t) ∈ TP\n- Σ_{CS} lu_cts xc_cs ≤ L, and Σ_{CS} lr_cst xc_cs + Σ_{g,m,n} h_gmn tk_gtmn ≤ hd·em_t, ∀ t ∈ T\n- Σ_{g,n} h_gmn tk_gtmn ≤ av_m eq_m ∀ m ∈ M, t ∈ T; Σ_{g,m} h_gmn tk_gtmn ≤ av_n eq_n ∀ n ∈ N, t ∈ T\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 525,
+    "num_constraints": 525,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 79122.65991391968,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 79122.65991391968,
+    "original": 79122.65991391966,
+    "abs_diff": 1.4551915228366852e-11
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 730,
+    "model": 996,
+    "code": 2268,
+    "total": 3994
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/crop_schedules.csv": "3c1a7d4005b67b17082cab6b2731a0e717e676ef29a3a922eb8dd149e6185c23",
+   "data/crops.csv": "608c0322e01ee792948feb1c4b43185ace5b07b5dc8880ad5064630c2d27b3de",
+   "data/equipment.csv": "17fe09ca46c700f46d3076695c0ae94ec92f7537180df657f4b69fcce45fc49c",
+   "data/irrigation_stress.csv": "002772f94c3554c4643cd854da23be297a0dedaee2bcdc2873b05aaf6032414c",
+   "data/labor_requirements.csv": "4d19fa0b197295ca574e23edf7fa0d91c55c5ce8efdb2072414dee4343705cea",
+   "data/parameters.csv": "88a1345e5b77a6453b59fc5b3be707cc53f961baa91075f443c2e80bde3afe9f",
+   "data/periods.csv": "a6f983d7744f73f80ca976510c42b92558c1198d602882beee4ea5eeeee61c0c",
+   "data/task_profile.csv": "899df2fa1126fbeda0c04655ca783e3a3ae5b0c5fb774ec967189a941af4e85c",
+   "data/task_schedule.csv": "f3f781cb529384849df2523e6c055332483b214d1bd2115d422f37f080c84019",
+   "data/technologies.csv": "826692eec3a5ac0b68e2a55114032e9a0c5f76686773eddef8d253bd47efbe13"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

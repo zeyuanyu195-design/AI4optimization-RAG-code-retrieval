@@ -1,0 +1,88 @@
+{
+ "case_id": "gamslib-reaction",
+ "source_dataset": "gamslib",
+ "source_id": "reaction (SEQ=121)",
+ "source_url": "https://www.gams.com/latest/gamslib_ml/libhtml/gamslib_reaction.html",
+ "source_revision": "GAMS 54.7.0 model library",
+ "license": "GAMS Model Library (see source page); references: Morari & Grossmann (1991), Raman & Grossmann, Computers & Chemical Engineering 15(2) (1991) 73-84",
+ "original": {
+  "tool": "GAMS 54.7.0 + CPLEX (demo license); MIP model rulebase minimizing totsum (= y('y06')). Defining variable totsum is substituted into the objective, and fixed variable bounds on yavail/ynotavail are represented as explicit equality constraints on the 0-1 variables.",
+  "objective": 1.0,
+  "sense": "min",
+  "model_status": "1 Optimal",
+  "type": "MIP"
+ },
+ "five_elements": {
+  "sets": "V: 34 chemical species with available subset A, unavailable subset U, and target subset T\nRXV: 22 logical reaction rule-product pairs\nR_{rx,v}: antecedent reactant and catalyst species for each rule-product pair",
+  "parameters": "initial availability/unavailability indicators, target species indicator, and antecedent counts |R_{rx,v}| derived from the reaction rule triples",
+  "variables": "y_v in {0,1} binary logical truth/presence indicator for each chemical species v in V",
+  "objective": "minimize the binary presence indicator of the target chemical (acetone) to test logical entailment of its synthesizability",
+  "constraints": "propositional Horn-clause reaction implications forcing product presence whenever all required reactants/catalysts are present, plus equality fixings for available and unavailable chemical species"
+ },
+ "tags": [
+  "logical inference",
+  "reaction path synthesis",
+  "Horn clauses",
+  "chemical process synthesis",
+  "0-1 integer programming",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Raman & Grossmann (1991) propositional logical inference MIP for chemical reaction path synthesis; no MIPLIB-NL test family derives from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    chem_rows = read_csv(\"data/chemicals.csv\")\n    rule_rows = read_csv(\"data/reaction_rules.csv\")\n\n    V = [r[\"chemical\"] for r in chem_rows]\n    avail = [r[\"chemical\"] for r in chem_rows if int(r[\"is_available\"]) == 1]\n    unavail = [r[\"chemical\"] for r in chem_rows if int(r[\"is_unavailable\"]) == 1]\n    targets = [r[\"chemical\"] for r in chem_rows if int(r[\"is_target\"]) == 1]\n\n    rxv_list = []\n    reactants = {}\n    for r in rule_rows:\n        key = (r[\"reaction\"], r[\"product\"])\n        if key not in reactants:\n            rxv_list.append(key)\n            reactants[key] = []\n        reactants[key].append(r[\"reactant\"])\n\n    y = {v: f\"y[{v}]\" for v in V}\n    variables = [{\"name\": y[v], \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for v in V]\n    obj_coeff = {y[v]: 1.0 for v in targets}\n\n    constraints = []\n    for rx, v in rxv_list:\n        ants = reactants[rx, v]\n        coeffs = {y[v]: 1.0}\n        for vv in ants:\n            coeffs[y[vv]] = coeffs.get(y[vv], 0.0) - 1.0\n        constraints.append({\n            \"name\": f\"leq[{rx},{v}]\",\n            \"coefficients\": coeffs,\n            \"sense\": \">=\",\n            \"rhs\": float(1 - len(ants)),\n        })\n\n    for v in avail:\n        constraints.append({\"name\": f\"avail[{v}]\", \"coefficients\": {y[v]: 1.0}, \"sense\": \"=\", \"rhs\": 1.0})\n    for v in unavail:\n        constraints.append({\"name\": f\"unavail[{v}]\", \"coefficients\": {y[v]: 1.0}, \"sense\": \"=\", \"rhs\": 0.0})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": obj_coeff, \"constant\": 0.0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "A chemical process synthesis rule base tests via logical inference whether a target chemical can be synthesized from a known inventory of raw materials and catalysts through a network of candidate elementary reaction rules.\n\nEach chemical species in the system is represented by a binary truth indicator equal to 1 if that chemical can be present/synthesized and 0 otherwise. Chemicals designated as available raw materials or catalysts have their truth indicators fixed to 1, while chemicals designated as unavailable have their truth indicators fixed to 0. Every candidate logical reaction rule associates a rule identifier and a consequent product chemical with a required set of antecedent reactant and catalyst chemicals: whenever all antecedent chemicals required by a rule have indicator 1, the consequent product chemical is logically forced to have indicator 1 as well (equivalently, the sum of negated indicators over the rule's antecedents is at least the negated indicator of its product).\n\nAssign binary truth values to all chemical species consistent with the initial availability fixings and all logical reaction implications so as to minimize the truth indicator of the designated target chemical (a minimum value of 1 proves that the target chemical is logically entailed and therefore synthesizable from the available inputs).\n\nAvailable input files (paths relative to working directory):\n- data/chemicals.csv — chemical species, chemical formula, initial availability flags, and target flag. Columns: chemical, formula, is_available, is_unavailable, is_target.\n- data/reaction_rules.csv — logical reaction implication triples linking each reaction rule and consequent product to each required antecedent reactant/catalyst. Columns: reaction, product, reactant.\n",
+ "mathematical_model": "Sets\n- V: chemical species (data/chemicals.csv: chemical)\n- A = {v ∈ V : is_available = 1}: initially available raw materials and catalysts (chemicals.csv)\n- U = {v ∈ V : is_unavailable = 1}: explicitly unavailable species (chemicals.csv)\n- T = {v ∈ V : is_target = 1}: target chemical species to test for synthesizability (chemicals.csv)\n- L: logical reaction triples (rx, v, vv) with rule rx, consequent product v ∈ V, and required antecedent vv ∈ V (data/reaction_rules.csv: reaction, product, reactant)\n- RXV = {(rx, v) : ∃ vv ∈ V with (rx, v, vv) ∈ L}: active rule–product pairs\n- R_{rx,v} = {vv ∈ V : (rx, v, vv) ∈ L}: required antecedent species for rule–product pair (rx, v) ∈ RXV\n\nParameters\n- |R_{rx,v}|: number of antecedent reactants/catalysts in rule–product pair (rx, v) ∈ RXV\n\nVariables\n- y_v ∈ {0, 1}, binary: logical presence/synthesizability indicator for chemical species v, ∀ v ∈ V\n\nObjective\n- min Σ_{v∈T} y_v\n\nConstraints\n- Logical reaction implication: Σ_{vv∈R_{rx,v}} (1 − y_{vv}) ≥ 1 − y_v  (equivalently, y_v − Σ_{vv∈R_{rx,v}} y_{vv} ≥ 1 − |R_{rx,v}|), ∀ (rx, v) ∈ RXV\n- Available inputs fixed present: y_v = 1, ∀ v ∈ A\n- Unavailable inputs fixed absent: y_v = 0, ∀ v ∈ U\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 34,
+    "num_constraints": 37,
+    "num_integer": 34
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 1.0,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 1.0,
+    "original": 1.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 396,
+    "model": 490,
+    "code": 661,
+    "total": 1547
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/chemicals.csv": "ff98c64f76a66cb80df9a4f1354c6a340f49d53b5d026f039ef3afb1a8265f25",
+   "data/reaction_rules.csv": "aac40afc295bf73fcdf1d750a7819ca2f1b6ebbeda184ee25096226a9896b199"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

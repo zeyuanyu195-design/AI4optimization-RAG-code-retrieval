@@ -1,0 +1,93 @@
+{
+ "case_id": "gurobi_examples-resource_assignment",
+ "source_dataset": "gurobi_examples",
+ "source_id": "optimization201/technician_assignment/resource_assignment_complete.ipynb (resource_limit=3)",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/optimization201/technician_assignment",
+ "source_revision": "git afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache-2.0 (Gurobi modeling-examples LICENSE)",
+ "original": {
+  "tool": "gurobipy 14.0.0 (pip restricted license) with MIPGap=0 -> hierarchical multi-objective (priority 2: max covered orders = 7; priority 1: min vans used = 3). DSL encodes the exact lexicographic weighted sum -100 * sum_o u_o + sum_v z_v = -697.0 (exact since vans_used <= 3 < 100) using the notebook's Big-M formulation (big_m = latest_time = 600); see original/run_log.txt and original/run_summary.json",
+  "objective": -697.0,
+  "sense": "min",
+  "model_status": "OPTIMAL",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "R: pre-constructed technician routes\nO: customer service orders\nV: available service vans {0, ..., K - 1}\nP: ordered pairs of distinct routes (r, h) with r != h",
+  "parameters": "r(o): route covering customer order o\nb_r^E, b_r^L: earliest and latest start times of route r in minutes\nf_r^E, f_r^L: earliest and latest end times of route r in minutes\nt_r: total duration of route r in minutes\nT_0, T_max: planning horizon bounds (with big-M M = T_max)\nW: priority weight on order coverage exceeding fleet size K",
+  "variables": "u_o in {0, 1} binary: 1 if customer order o is covered\nx_r in {0, 1} binary: 1 if route r is operated\ny_{r,v} in {0, 1} binary: 1 if route r is assigned to van v\nz_v in {0, 1} binary: 1 if van v is used\ns_r, e_r in [T_0, T_max] continuous: scheduled start and end times of route r\nd_{r,h} in {0, 1} binary: 1 if routes r and h share a van and route r precedes route h",
+  "objective": "lexicographic: first maximize covered orders sum_{o in O} u_o, then minimize vans used sum_{v in V} z_v, via min -W * sum_{o in O} u_o + sum_{v in V} z_v",
+  "constraints": "order coverage: x_{r(o)} = u_o for all o in O\nroute assignment: sum_{v in V} y_{r,v} = x_r for all r in R\nvan activation: y_{r,v} <= z_v for all r, v and sum_{r in R} y_{r,v} >= z_v for all v in V\ntime windows and duration: b_r^E <= s_r <= b_r^L, f_r^E <= e_r <= f_r^L, and s_r + t_r = e_r for all r in R\nnon-overlapping van schedules: s_h >= e_r - M * (1 - d_{r,h}), s_r >= e_h - M * (1 - d_{h,r}), and y_{r,v} + y_{h,v} - 1 <= d_{r,h} + d_{h,r} for all r < h, v in V"
+ },
+ "tags": [
+  "resource assignment",
+  "vehicle scheduling",
+  "interval scheduling with time windows",
+  "disjunctive big-M",
+  "multi-objective",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "csched007",
+   "assign1-5-8",
+   "drayage-25-27"
+  ],
+  "verdict": "clear",
+  "note": "5-route, 7-order, 3-van German telecom technician van-allocation tutorial example; disjunctive interval scheduling mechanism only, unrelated to MIPLIB-NL test instances"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    rt_rows = read_csv(\"data/routes.csv\")\n    or_rows = read_csv(\"data/orders.csv\")\n    p = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    t_lo = p[\"earliest_time\"]\n    t_hi = p[\"latest_time\"]\n    K = int(p[\"resource_limit\"])\n    W = p[\"order_coverage_weight\"]\n\n    R = [int(r[\"Route ID\"]) for r in rt_rows]\n    bE = {int(r[\"Route ID\"]): float(r[\"Earliest Start Time\"]) for r in rt_rows}\n    bL = {int(r[\"Route ID\"]): float(r[\"Latest Start Time\"]) for r in rt_rows}\n    fE = {int(r[\"Route ID\"]): float(r[\"Earliest End Time\"]) for r in rt_rows}\n    fL = {int(r[\"Route ID\"]): float(r[\"Latest End Time\"]) for r in rt_rows}\n    dur = {int(r[\"Route ID\"]): float(r[\"Total Time\"]) for r in rt_rows}\n\n    O = []\n    ord_rt = {}\n    for r in or_rows:\n        o = r[\"Customer Name\"]\n        if o not in ord_rt:\n            O.append(o)\n        ord_rt[o] = int(r[\"Route ID\"])\n\n    V_set = list(range(K))\n    P = [(r, h) for r in R for h in R if r != h]\n\n    V = [{\"name\": f\"u[{o}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for o in O]\n    V += [{\"name\": f\"x[{r}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for r in R]\n    V += [{\"name\": f\"y[{r},{v}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for r in R for v in V_set]\n    V += [{\"name\": f\"z[{v}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for v in V_set]\n    V += [{\"name\": f\"s[{r}]\", \"type\": \"continuous\", \"lb\": t_lo, \"ub\": t_hi} for r in R]\n    V += [{\"name\": f\"e[{r}]\", \"type\": \"continuous\", \"lb\": t_lo, \"ub\": t_hi} for r in R]\n    V += [{\"name\": f\"d[{r},{h}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1} for (r, h) in P]\n\n    obj = {f\"u[{o}]\": -W for o in O}\n    for v in V_set:\n        obj[f\"z[{v}]\"] = 1.0\n\n    C = []\n    for o in O:\n        C.append({\"name\": f\"order_cov[{o}]\", \"coefficients\": {f\"x[{ord_rt[o]}]\": 1, f\"u[{o}]\": -1}, \"sense\": \"=\", \"rhs\": 0})\n    for r in R:\n        co = {f\"y[{r},{v}]\": 1 for v in V_set}\n        co[f\"x[{r}]\"] = -1\n        C.append({\"name\": f\"route_cov[{r}]\", \"coefficients\": co, \"sense\": \"=\", \"rhs\": 0})\n        C.append({\"name\": f\"lb_s[{r}]\", \"coefficients\": {f\"s[{r}]\": 1}, \"sense\": \">=\", \"rhs\": bE[r]})\n        C.append({\"name\": f\"ub_s[{r}]\", \"coefficients\": {f\"s[{r}]\": 1}, \"sense\": \"<=\", \"rhs\": bL[r]})\n        C.append({\"name\": f\"lb_e[{r}]\", \"coefficients\": {f\"e[{r}]\": 1}, \"sense\": \">=\", \"rhs\": fE[r]})\n        C.append({\"name\": f\"ub_e[{r}]\", \"coefficients\": {f\"e[{r}]\": 1}, \"sense\": \"<=\", \"rhs\": fL[r]})\n        C.append({\"name\": f\"rel_se[{r}]\", \"coefficients\": {f\"s[{r}]\": 1, f\"e[{r}]\": -1}, \"sense\": \"=\", \"rhs\": -dur[r]})\n        for v in V_set:\n            C.append({\"name\": f\"lb_yz[{r},{v}]\", \"coefficients\": {f\"y[{r},{v}]\": 1, f\"z[{v}]\": -1}, \"sense\": \"<=\", \"rhs\": 0})\n    for v in V_set:\n        co = {f\"y[{r},{v}]\": 1 for r in R}\n        co[f\"z[{v}]\"] = -1\n        C.append({\"name\": f\"ub_yz[{v}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": 0})\n    for (r, h) in P:\n        if r < h:\n            C.append({\"name\": f\"rbh[{r},{h}]\", \"coefficients\": {f\"s[{h}]\": 1, f\"e[{r}]\": -1, f\"d[{r},{h}]\": -t_hi}, \"sense\": \">=\", \"rhs\": -t_hi})\n            C.append({\"name\": f\"hbr[{r},{h}]\", \"coefficients\": {f\"s[{r}]\": 1, f\"e[{h}]\": -1, f\"d[{h},{r}]\": -t_hi}, \"sense\": \">=\", \"rhs\": -t_hi})\n            for v in V_set:\n                C.append({\"name\": f\"rel_dy[{r},{h},{v}]\", \"coefficients\": {f\"y[{r},{v}]\": 1, f\"y[{h},{v}]\": 1, f\"d[{r},{h}]\": -1, f\"d[{h},{r}]\": -1}, \"sense\": \"<=\", \"rhs\": 1})\n\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": C}\n",
+ "description": "A field-service company schedules pre-constructed technician routes onto a limited fleet of identical service vans over a single-day planning horizon running from earliest_time to latest_time (in minutes). Each candidate route serves one or more customer service orders, requires a fixed total duration (including driving, job processing, and waiting), and has feasible earliest and latest start times as well as earliest and latest end times. Each customer order belongs to a specified route in the orders table.\n\nThe fleet has resource_limit vans available. Every customer order is covered if and only if its assigned route is operated, and every operated route must be assigned to exactly one van. A van can carry assigned routes only if that van is marked used, and every used van must serve at least one route. For each route, its scheduled start time and end time must stay within the horizon bounds [earliest_time, latest_time] as well as within the route's own earliest/latest start and end windows, with end time equal to start time plus the route's total duration. Whenever two distinct routes are assigned to the same van, their execution intervals cannot overlap: either the first route finishes at or before the second starts, or the second finishes at or before the first starts (modeled with binary ordering indicators and big-M constant equal to latest_time).\n\nThe company has two lexicographic goals: first maximize the number of covered customer orders, and second—among maximum-coverage schedules—minimize the number of vans used. Express this as minimizing -order_coverage_weight times total covered orders plus total vans used, where order_coverage_weight exceeds the fleet size.\n\nAvailable input files (paths relative to working directory):\n- data/routes.csv — one row per pre-built technician route. Columns: Route ID, Technician Name, Origin Location, Total Travel Time, Total Processing Time, Total Time, Earliest Start Time, Latest Start Time, Earliest End Time, Latest End Time, Num Jobs.\n- data/orders.csv — one row per customer order stop on a route. Columns: Route ID, Stop Number, Customer Name, Technician Name, Location Name, Job type, Processing Time, Customer Time Window Start, Customer Time Window End, Earliest Start, Latest Start, Earliest End, Latest End.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains earliest_time, latest_time, resource_limit, order_coverage_weight.\n",
+ "mathematical_model": "Sets\n- R: technician routes (data/routes.csv: Route ID)\n- O: customer orders (data/orders.csv: Customer Name)\n- V = {0, …, K − 1}: available service vans, where K = resource_limit (data/parameters.csv)\n- P = {(r, h) ∈ R × R : r ≠ h}: ordered pairs of distinct routes; P_< = {(r, h) ∈ P : r < h}\n\nParameters\n- r(o) ∈ R: route covering customer order o (data/orders.csv: Route ID)\n- b_r^E, b_r^L: earliest and latest start times of route r (data/routes.csv: Earliest Start Time, Latest Start Time)\n- f_r^E, f_r^L: earliest and latest end times of route r (data/routes.csv: Earliest End Time, Latest End Time)\n- t_r: total duration of route r (data/routes.csv: Total Time)\n- T_0, T_max: horizon start and end minutes (data/parameters.csv: earliest_time, latest_time), with big-M M = T_max\n- W: primary priority weight on covered orders (data/parameters.csv: order_coverage_weight)\n\nVariables\n- u_o ∈ {0, 1}, binary: 1 if customer order o is covered, ∀ o ∈ O\n- x_r ∈ {0, 1}, binary: 1 if route r is operated, ∀ r ∈ R\n- y_{r,v} ∈ {0, 1}, binary: 1 if route r is assigned to van v, ∀ r ∈ R, v ∈ V\n- z_v ∈ {0, 1}, binary: 1 if van v is used, ∀ v ∈ V\n- T_0 ≤ s_r ≤ T_max, T_0 ≤ e_r ≤ T_max, continuous: scheduled start and end times of route r, ∀ r ∈ R\n- δ_{r,h} ∈ {0, 1}, binary: 1 if routes r and h share a van and r precedes h, ∀ (r, h) ∈ P\n\nObjective\n- min −W · Σ_{o∈O} u_o + Σ_{v∈V} z_v\n\nConstraints\n- Order coverage: x_{r(o)} − u_o = 0, ∀ o ∈ O\n- Route-to-van assignment: Σ_{v∈V} y_{r,v} − x_r = 0, ∀ r ∈ R\n- Van usage bounds: y_{r,v} − z_v ≤ 0, ∀ r ∈ R, v ∈ V; and Σ_{r∈R} y_{r,v} − z_v ≥ 0, ∀ v ∈ V\n- Start/end windows and duration: b_r^E ≤ s_r ≤ b_r^L, f_r^E ≤ e_r ≤ f_r^L, and s_r − e_r = −t_r, ∀ r ∈ R\n- Non-overlapping van schedules: s_h − e_r − M · δ_{r,h} ≥ −M and s_r − e_h − M · δ_{h,r} ≥ −M, ∀ (r, h) ∈ P_<\n- Same-van ordering activation: y_{r,v} + y_{h,v} − δ_{r,h} − δ_{h,r} ≤ 1, ∀ (r, h) ∈ P_<, v ∈ V\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 60,
+    "num_constraints": 105,
+    "num_integer": 50
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": -697.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": -697.0,
+    "original": -697.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 612,
+    "model": 904,
+    "code": 1876,
+    "total": 3392
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/orders.csv": "bb08e541b48f332e8023b1d4dadf297b18bcef14919eef21bc9b9f952ae2c0aa",
+   "data/parameters.csv": "2af142e53488b4990f2a595c044550bd6606ee1744bab59c89afce301e9073fc",
+   "data/routes.csv": "434c635b77d7e02eb1164f2fd8490d4d4923dfb5035298da73d4cc16121603ec"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

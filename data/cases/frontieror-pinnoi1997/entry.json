@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-pinnoi1997",
+ "source_dataset": "FrontierOR",
+ "source_id": "pinnoi1997",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/pinnoi1997",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 4.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "T: assembly tasks\nS = {1, ..., S*}: serial workstations\nTheta subset T x T: immediate precedence arcs (i, j) with transitive predecessor/successor closures A(i), B(i)\nS(i) = {E_i, ..., L_i}: feasible station window for task i, and T(s) = {i in T : s in S(i)} candidate tasks at station s",
+  "parameters": "c: maximum cycle time per workstation\nS*: fixed optimal number of workstations\np_i: integer processing time of task i\nE_i, L_i: tightened earliest and latest feasible stations for task i from precedence cumulative time bounds ceil((sum_{k in A(i)} p_k + p_i)/c) and S* + 1 - ceil((p_i + sum_{k in B(i)} p_k)/c)\nz_lb = floor((c * S* - sum_{i in T} p_i) / c): aggregate slack lower bound on worst-case idle time",
+  "variables": "x_{s,i} in {0, 1}: binary indicator equal to 1 if task i is assigned to workstation s, for all i in T, s in S(i)\nz_max >= 0: continuous maximum idle time across all workstations",
+  "objective": "minimize worst-case workstation idle time z_max to smooth assembly line workloads",
+  "constraints": "single-station assignment: sum_{s=E_i}^{L_i} x_{s,i} = 1 for all i in T\nprecedence station ordering: sum_{s=E_i}^{L_i} s * x_{s,i} - sum_{s=E_j}^{L_j} s * x_{s,j} <= 0 for all (i, j) in Theta\ncycle-time capacity: sum_{i in T(s)} p_i * x_{s,i} <= c for all s in S\nmaximum idle time definition: sum_{i in T(s)} p_i * x_{s,i} + z_max >= c for all s in S\naggregate slack cut: z_max >= z_lb when z_lb > 0"
+ },
+ "tags": [
+  "assembly line balancing",
+  "workload smoothing",
+  "minimax idle time",
+  "precedence constraints",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Pinnoi & Wilhelm 1997)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    p = {int(t): float(v) for t, v in d[\"task_processing_times\"].items()}\n    tasks = list(p.keys())\n    c = float(d[\"cycle_time\"])\n    S_star = int(d[\"num_stations\"])\n    arcs = [(int(a[0]), int(a[1])) for a in d[\"precedence_arcs\"]]\n\n    M = {t: set() for t in tasks}\n    R = {t: set() for t in tasks}\n    for i, j in arcs:\n        M[j].update([i])\n        R[i].update([j])\n\n    A = {t: set(M[t]) for t in tasks}\n    B = {t: set(R[t]) for t in tasks}\n    for _ in range(len(tasks)):\n        for t in tasks:\n            A[t].update([u for v in list(A[t]) for u in M[v]])\n            B[t].update([u for v in list(B[t]) for u in R[v]])\n\n    Ep = {int(k): int(v) for k, v in d.get(\"earliest_station\", {}).items()}\n    Lp = {int(k): int(v) for k, v in d.get(\"latest_station\", {}).items()}\n    E, L = {}, {}\n    for i in tasks:\n        re = (sum(p[k] for k in A[i]) + p[i]) / c\n        ec = max(1, int(re) + (re > int(re)))\n        rl = (p[i] + sum(p[k] for k in B[i])) / c\n        lc = min(S_star, S_star + 1 - (int(rl) + (rl > int(rl))))\n        ei = max(ec, Ep.get(i, 1))\n        li = min(lc, Lp.get(i, S_star))\n        if ei > li:\n            ei, li = ec, lc\n        E[i], L[i] = ei, li\n\n    T_s = {s: [] for s in range(1, S_star + 1)}\n    x = {}\n    variables = []\n    for i in tasks:\n        for s in range(E[i], L[i] + 1):\n            T_s[s].append(i)\n            x[s, i] = f\"x[{s},{i}]\"\n            variables.append({\"name\": x[s, i], \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n    variables.append({\"name\": \"z_max\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n\n    constraints = []\n    for i in tasks:\n        constraints.append({\n            \"name\": f\"assign[{i}]\",\n            \"coefficients\": {x[s, i]: 1 for s in range(E[i], L[i] + 1)},\n            \"sense\": \"=\",\n            \"rhs\": 1,\n        })\n    for i, j in arcs:\n        co = {x[s, i]: s for s in range(E[i], L[i] + 1)}\n        for s in range(E[j], L[j] + 1):\n            co[x[s, j]] = co.get(x[s, j], 0) - s\n        constraints.append({\"name\": f\"prec[{i},{j}]\", \"coefficients\": co, \"sense\": \"<=\", \"rhs\": 0})\n    for s in range(1, S_star + 1):\n        if T_s[s]:\n            constraints.append({\n                \"name\": f\"capacity[{s}]\",\n                \"coefficients\": {x[s, i]: p[i] for i in T_s[s]},\n                \"sense\": \"<=\",\n                \"rhs\": c,\n            })\n    for s in range(1, S_star + 1):\n        if T_s[s]:\n            co = {x[s, i]: p[i] for i in T_s[s]}\n            co[\"z_max\"] = 1\n            constraints.append({\"name\": f\"idle[{s}]\", \"coefficients\": co, \"sense\": \">=\", \"rhs\": c})\n        else:\n            constraints.append({\"name\": f\"idle_empty[{s}]\", \"coefficients\": {\"z_max\": 1}, \"sense\": \">=\", \"rhs\": c})\n\n    rz = (c * S_star - sum(p[i] for i in tasks)) / c\n    z_lb = int(rz) - (rz < int(rz))\n    if z_lb > 0:\n        constraints.append({\"name\": \"z_lower_bound\", \"coefficients\": {\"z_max\": 1}, \"sense\": \">=\", \"rhs\": z_lb})\n\n    return {\n        \"variables\": variables,\n        \"objective\": {\"sense\": \"min\", \"coefficients\": {\"z_max\": 1}, \"constant\": 0},\n        \"constraints\": constraints,\n    }\n",
+ "description": "An assembly line comprises a set of tasks and a fixed number of workstations arranged in series. Each task has an integer processing time, and immediate precedence relations require every predecessor task to be assigned to a station index no greater than that of its successor task. The line operates under a fixed cycle time representing the maximum total processing time permitted at any single station, with the station count fixed at the minimum feasible number of stations.\n\nEach task has an earliest and latest feasible station window derived from transitive predecessor and successor processing times relative to the cycle time, intersected with any instance-specified station bounds (falling back to the precedence-derived window if inconsistent). Every task must be assigned to exactly one station within its feasible window so that all immediate precedence relations and station cycle-time capacities are respected.\n\nThe idle time at a station equals the cycle time minus the total processing time of tasks assigned to it. Determine a task-to-station assignment and worst-case station idle time that minimize the maximum idle time across all stations, subject to an optional aggregate slack lower bound when the floor of total line slack divided by cycle time is positive.\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `cycle_time`, `num_stations`, `task_processing_times` (mapping task ID string to processing time), `precedence_arcs` (list of `[i, j]` immediate predecessor-successor task pairs), `earliest_station` (mapping task ID string to earliest station), and `latest_station` (mapping task ID string to latest station).\n",
+ "mathematical_model": "Sets\n- `T`: tasks (keys of `instance.json`: `task_processing_times`)\n- `S = {1, ..., S*}`: serial workstations (`num_stations`)\n- `Theta subset T x T`: immediate precedence arcs (`precedence_arcs`); `A(i)`, `B(i)`: all transitive predecessors and successors of task `i`\n- `S(i) = {E_i, ..., L_i}`: feasible stations for task `i`; `T(s) = {i in T : s in S(i)}`: candidate tasks at station `s`\n\nParameters\n- `c`: cycle time (`instance.json`: `cycle_time`)\n- `S*`: fixed number of stations (`instance.json`: `num_stations`)\n- `p_i`: processing time of task `i` (`instance.json`: `task_processing_times`)\n- `E_i^0, L_i^0`: provided station bounds (`instance.json`: `earliest_station`, `latest_station`)\n- `E_i^c = max(1, ceil((sum_{k in A(i)} p_k + p_i) / c))`, `L_i^c = min(S*, S* + 1 - ceil((p_i + sum_{k in B(i)} p_k) / c))`\n- `E_i = max(E_i^c, E_i^0)`, `L_i = min(L_i^c, L_i^0)` (reset to `(E_i^c, L_i^c)` if `E_i > L_i`)\n- `z_lb = floor((c * S* - sum_{i in T} p_i) / c)`: aggregate slack lower bound on maximum idle time\n\nVariables\n- `x_{s,i} in {0, 1}`: 1 if task `i` is assigned to station `s`, for all `i in T`, `s in S(i)`\n- `z_max >= 0`, continuous: maximum idle time across all workstations\n\nObjective\n- `min z_max`\n\nConstraints\n- Task assignment: `sum_{s=E_i}^{L_i} x_{s,i} = 1`, for all `i in T`\n- Precedence ordering: `sum_{s=E_i}^{L_i} s * x_{s,i} - sum_{s=E_j}^{L_j} s * x_{s,j} <= 0`, for all `(i, j) in Theta`\n- Station cycle-time capacity: `sum_{i in T(s)} p_i * x_{s,i} <= c`, for all `s in S` with `T(s) != empty`\n- Worst-case station idle time: `sum_{i in T(s)} p_i * x_{s,i} + z_max >= c`, for all `s in S`\n- Slack lower bound (included when `z_lb > 0`): `z_max >= z_lb`\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 33,
+    "num_constraints": 20,
+    "num_integer": 32
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 4.0,
+    "elapsed_seconds": 0.01,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 4.0,
+    "original": 4.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 413,
+    "model": 825,
+    "code": 1348,
+    "total": 2586
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "a8ece039eabdd2f0ee4cd5c5f97a21f71b50e79d15bf3f36e59ab1a4e7b170a9"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

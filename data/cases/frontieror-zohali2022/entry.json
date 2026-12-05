@@ -1,0 +1,86 @@
+{
+ "case_id": "frontieror-zohali2022",
+ "source_dataset": "FrontierOR",
+ "source_id": "zohali2022",
+ "source_url": "https://huggingface.co/datasets/frontieror/FrontierOR/tree/ef42a2eac13595453f986d9df0b62e86e75ab596/tasks/zohali2022",
+ "source_revision": "ef42a2eac13595453f986d9df0b62e86e75ab596",
+ "license": "not_recorded_in_downloaded_source_snapshot",
+ "original": {
+  "tool": "Gurobi 13.0.3 certified corpus reference",
+  "objective": 61.0,
+  "sense": "min",
+  "model_status": "optimal",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "V = {1, ..., n}: assembly tasks and K = {1, ..., m}: ordered workstations\nE subset V x V: direct precedence relations with transitive successor/predecessor closures F_i*, P_i*\nFS_i = {E_i, ..., L_i} and FT_k = {i in V : k in FS_i}: feasible stations per task and candidate tasks per station\nF_i^F, P_j^F and F_i^B, P_j^B: precedence-compatible forward consecutive pairs and backward cycle-wraparound pairs",
+  "parameters": "t_i: execution time of task i in V\ntau_{i,j}, mu_{i,j}: asymmetric forward consecutive setup time and backward cycle-return setup time from task i to task j\nc_lo = ceil(sum_{i in V} t_i / m), c_hi: lower and upper cycle-time limits used to tighten station windows [E_i, L_i]",
+  "variables": "x_{i,k} in {0, 1}: binary indicator equal to 1 if task i is assigned to station k, for all i in V, k in FS_i\nz_i in [E_i, L_i] integer and r_i in [|P_i*| + 1, n - |F_i*|] integer: station index and global sequence rank of task i\ng_{i,j,k} in {0, 1}: binary forward sequencing arc from task i to task j on station k\nh_{i,j,k} in {0, 1}: binary backward wraparound arc from last task i to first task j on station k\nc in [c_lo, c_hi] continuous: assembly line cycle time",
+  "objective": "minimize assembly line cycle time c",
+  "constraints": "station assignment and index linking: sum_{k in FS_i} x_{i,k} = 1 and sum_{k in FS_i} k * x_{i,k} = z_i for all i in V\nwithin-station Hamiltonian cycle degree conservation: sum_j g_{i,j,k} + sum_j h_{i,j,k} = x_{i,k} and sum_i g_{i,j,k} + sum_i h_{i,j,k} = x_{j,k} for all assignable (task, station) pairs\nrank subtour elimination and precedence: r_i + 1 + (n - |F_i*| - |P_j*|) * (sum_k g_{i,j,k} - 1) <= r_j for forward pairs, plus r_i + 1 <= r_j and z_i <= z_j for all (i, j) in E\nsingle backward wraparound and non-empty station rules: sum_{i,j} h_{i,j,k} = 1, sum_{i in FT_k} x_{i,k} >= 1, and sum_{i != j} x_{i,k} <= (n - m + 1) * (1 - h_{j,j,k}) for all k in K\nstation cycle-time load bound: sum_i t_i * x_{i,k} + sum_{i,j} tau_{i,j} * g_{i,j,k} + sum_{i,j} mu_{i,j} * h_{i,j,k} <= c for all k in K"
+ },
+ "tags": [
+  "assembly line balancing",
+  "sequence-dependent setup times",
+  "SUALBP-2",
+  "cycle time minimization",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "Independent published OR paper (Zohali et al. 2022 / Zhang & Beck SUALBP-2 SSBF-2)"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    d = read_json(\"data/instance.json\")\n    n, m = int(d[\"num_tasks\"]), int(d[\"num_stations\"])\n    V, K = list(range(1, n + 1)), list(range(1, m + 1))\n    t = {i: float(d[\"processing_times\"][i - 1]) for i in V}\n    tau, mu = d[\"forward_setup_times\"], d[\"backward_setup_times\"]\n    E = [(int(a), int(b)) for a, b in d[\"precedence_relations\"]]\n    ds, dp = {i: set() for i in V}, {i: set() for i in V}\n    for i, j in E:\n        ds[i].update([j])\n        dp[j].update([i])\n    Fs, Ps = {i: set(ds[i]) for i in V}, {i: set(dp[i]) for i in V}\n    for _ in range(n):\n        for i in V:\n            Fs[i].update([u for v in list(Fs[i]) for u in ds[v]])\n            Ps[i].update([u for v in list(Ps[i]) for u in dp[v]])\n    tot = sum(t.values())\n    rc = tot / m\n    c_lo = int(rc) + (rc > int(rc))\n    c_hi = tot + (n - 1) * max(float(tau[i][j]) for i in range(n) for j in range(n)) + max(float(mu[i][j]) for i in range(n) for j in range(n))\n    if \"cycle_time\" in d:\n        c_hi = max(c_hi, float(d[\"cycle_time\"]))\n    Ei, Li = {}, {}\n    for i in V:\n        re, rl = (t[i] + sum(t[j] for j in Ps[i])) / c_hi, (t[i] + sum(t[j] for j in Fs[i])) / c_hi\n        Ei[i], Li[i] = max(1, int(re) + (re > int(re))), min(m, m + 1 - (int(rl) + (rl > int(rl))))\n    FS = {i: list(range(Ei[i], Li[i] + 1)) for i in V}\n    FSs = {i: set(FS[i]) for i in V}\n    FT = {k: [i for i in V if k in FSs[i]] for k in K}\n    Vs = set(V)\n    A = {i: {j for j in V if i != j and not (FSs[i] & FSs[j])} for i in V}\n    FF = {i: Vs - (Fs[i] - ds[i]) - Ps[i] - A[i] - {i} for i in V}\n    FB = {i: Vs - Fs[i] - A[i] for i in V}\n    G = {(i, j, k) for k in K for i in FT[k] for j in FT[k] if j in FF[i]}\n    H = {(i, j, k) for k in K for i in FT[k] for j in FT[k] if j in FB[i]}\n    sp = [((\"x\", i, k), \"binary\", 0, 1) for i in V for k in FS[i]]\n    sp += [((\"z\", i), \"integer\", Ei[i], Li[i]) for i in V] + [((\"r\", i), \"integer\", len(Ps[i]) + 1, n - len(Fs[i])) for i in V]\n    sp += [((\"g\", i, j, k), \"binary\", 0, 1) for k in K for i in FT[k] for j in FT[k] if (i, j, k) in G]\n    sp += [((\"h\", i, j, k), \"binary\", 0, 1) for k in K for i in FT[k] for j in FT[k] if (i, j, k) in H] + [(\"c\", \"continuous\", c_lo, c_hi)]\n    N = {k: str(k) for k, *_ in sp}\n    rows = []\n    for i in V:\n        rows.append(({N[\"x\", i, k]: 1 for k in FS[i]}, \"=\", 1))\n        rows.append(({**{N[\"x\", i, k]: k for k in FS[i]}, N[\"z\", i]: -1}, \"=\", 0))\n        for k in FS[i]:\n            rows.append(({N[\"x\", i, k]: -1, **{N[\"g\", i, j, k]: 1 for j in FT[k] if (i, j, k) in G}, **{N[\"h\", i, j, k]: 1 for j in FT[k] if (i, j, k) in H}}, \"=\", 0))\n            rows.append(({N[\"x\", i, k]: -1, **{N[\"g\", u, i, k]: 1 for u in FT[k] if (u, i, k) in G}, **{N[\"h\", u, i, k]: 1 for u in FT[k] if (u, i, k) in H}}, \"=\", 0))\n        for j in FF[i]:\n            cs = FSs[i] & FSs[j]\n            if cs:\n                bm = n - len(Fs[i]) - len(Ps[j])\n                rows.append(({N[\"r\", i]: 1, N[\"r\", j]: -1, **{N[\"g\", i, j, k]: bm for k in cs if (i, j, k) in G}}, \"<=\", bm - 1))\n    for i, j in E:\n        rows.append(({N[\"r\", i]: 1, N[\"r\", j]: -1}, \"<=\", -1))\n        rows.append(({N[\"z\", i]: 1, N[\"z\", j]: -1}, \"<=\", 0))\n    for k in K:\n        rows.append(({N[\"h\", i, j, k]: 1 for i in FT[k] for j in FT[k] if (i, j, k) in H}, \"=\", 1))\n        rows.append(({\"c\": -1, **{N[\"x\", i, k]: t[i] for i in FT[k]}, **{N[\"g\", i, j, k]: float(tau[i - 1][j - 1]) for i in FT[k] for j in FT[k] if (i, j, k) in G}, **{N[\"h\", i, j, k]: float(mu[i - 1][j - 1]) for i in FT[k] for j in FT[k] if (i, j, k) in H}}, \"<=\", 0))\n        for j in FT[k]:\n            if (j, j, k) in H:\n                rows.append(({**{N[\"x\", i, k]: 1 for i in FT[k] if i != j}, N[\"h\", j, j, k]: n - m + 1}, \"<=\", n - m + 1))\n        rows.append(({N[\"x\", i, k]: 1 for i in FT[k]}, \">=\", 1))\n    return {\"variables\": [{\"name\": N[k], \"type\": tp, \"lb\": lo, \"ub\": hi} for k, tp, lo, hi in sp], \"objective\": {\"sense\": \"min\", \"coefficients\": {\"c\": 1}, \"constant\": 0}, \"constraints\": [{\"name\": f\"c{i}\", \"coefficients\": c, \"sense\": s, \"rhs\": b} for i, (c, s, b) in enumerate(rows)]}\n",
+ "description": "A factory operates an assembly line with a fixed number of ordered workstations processing identical products in repeated cycles. Each task has a known execution time and must be assigned to exactly one station, with every station receiving at least one task. Precedence relations require any predecessor task to be assigned to an earlier or the same station as its successor, and to precede its successor within the station sequence whenever both share a station.\n\nWithin each station, assigned tasks execute in a linear sequence every cycle. Switching from one task to the immediately following task within the same cycle incurs an asymmetric forward setup time (satisfying the triangle inequality), whereas returning from the station's last task of a cycle to its first task of the next cycle incurs an asymmetric backward setup time (including a self-setup when a station has a single task). A station's total cycle load equals the sum of its assigned task processing times, consecutive forward setup times, and the closing backward setup time.\n\nDetermine the task-to-station assignments, global task ranks, and within-station task sequences to minimize the line cycle time (the maximum cycle load across all stations).\n\nAvailable input files:\n- `data/instance.json`: JSON object containing `num_tasks`, `num_stations`, optional reference `cycle_time`, `processing_times` (list of length `num_tasks`), `precedence_relations` (list of 1-indexed `[i, j]` pairs), `forward_setup_times` (`num_tasks x num_tasks` matrix), and `backward_setup_times` (`num_tasks x num_tasks` matrix).\n",
+ "mathematical_model": "Sets\n- V = {1..n}: tasks (instance.json: num_tasks); K = {1..m}: ordered stations (num_stations)\n- E ⊂ V×V: precedence arcs (precedence_relations); F_i, P_i and F_i*, P_i*: direct and transitive successors/predecessors of i\n- FS_i = {E_i..L_i}: assignable stations for i; FT_k = {i ∈ V : k ∈ FS_i}: candidate tasks at station k\n- A_i = {j ≠ i : FS_i ∩ FS_j = ∅}: tasks incompatible with i on a station\n- F_i^F = V \\ ((F_i* \\ F_i) ∪ P_i* ∪ A_i ∪ {i}), P_j^F = {i : j ∈ F_i^F}: forward followers/predecessors\n- F_i^B = V \\ (F_i* ∪ A_i), P_j^B = {i : j ∈ F_i^B}: backward wraparound followers/predecessors\n\nParameters\n- t_i: processing time of task i (processing_times[i-1])\n- τ_ij, μ_ij: forward and backward setup times (forward_setup_times[i-1][j-1], backward_setup_times[i-1][j-1])\n- c_lo = ceil(Σ_{i∈V} t_i / m); c_hi = max(cycle_time, Σ_{i∈V} t_i + (n - 1)·max_{i,j} τ_ij + max_{i,j} μ_ij)\n- E_i = max(1, ceil((t_i + Σ_{j∈P_i*} t_j) / c_hi)), L_i = min(m, m + 1 - ceil((t_i + Σ_{j∈F_i*} t_j) / c_hi))\n- M_ij = n - |F_i*| - |P_j*|: rank big-M for j ∈ F_i^F\n\nVariables\n- x_ik ∈ {0,1}: 1 if task i assigned to station k, ∀ i ∈ V, k ∈ FS_i\n- E_i ≤ z_i ≤ L_i, integer: station index of task i, ∀ i ∈ V\n- |P_i*| + 1 ≤ r_i ≤ n - |F_i*|, integer: global sequence rank of task i, ∀ i ∈ V\n- g_ijk ∈ {0,1}: 1 if j immediately follows i on station k, ∀ k ∈ K, i ∈ FT_k, j ∈ FT_k ∩ F_i^F\n- h_ijk ∈ {0,1}: 1 if i is last and j is first on station k, ∀ k ∈ K, i ∈ FT_k, j ∈ FT_k ∩ F_i^B\n- c_lo ≤ c ≤ c_hi, continuous: line cycle time\n\nObjective\n- min c\n\nConstraints\n- Assignment and station index: Σ_{k∈FS_i} x_ik = 1 and Σ_{k∈FS_i} k·x_ik - z_i = 0, ∀ i ∈ V\n- Sequence out-degree: Σ_{j∈FT_k∩F_i^F} g_ijk + Σ_{j∈FT_k∩F_i^B} h_ijk - x_ik = 0, ∀ i ∈ V, k ∈ FS_i\n- Sequence in-degree: Σ_{i∈FT_k∩P_j^F} g_ijk + Σ_{i∈FT_k∩P_j^B} h_ijk - x_jk = 0, ∀ j ∈ V, k ∈ FS_j\n- Forward rank order: r_i - r_j + M_ij·Σ_{k∈FS_i∩FS_j} g_ijk ≤ M_ij - 1, ∀ i ∈ V, j ∈ F_i^F with FS_i ∩ FS_j ≠ ∅\n- Precedence rank and station: r_i - r_j ≤ -1 and z_i - z_j ≤ 0, ∀ (i,j) ∈ E\n- One wraparound arc per station: Σ_{i∈FT_k} Σ_{j∈FT_k∩F_i^B} h_ijk = 1, ∀ k ∈ K\n- Station cycle load: Σ_{i∈FT_k} t_i·x_ik + Σ_{i∈FT_k} Σ_{j∈FT_k∩F_i^F} τ_ij·g_ijk + Σ_{i∈FT_k} Σ_{j∈FT_k∩F_i^B} μ_ij·h_ijk - c ≤ 0, ∀ k ∈ K\n- Single-task self-loop: Σ_{i∈FT_k\\{j}} x_ik + (n - m + 1)·h_jjk ≤ n - m + 1, ∀ k ∈ K, j ∈ FT_k ∩ F_j^B\n- Non-empty stations: Σ_{i∈FT_k} x_ik ≥ 1, ∀ k ∈ K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 584,
+    "num_constraints": 222,
+    "num_integer": 583
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 61.0,
+    "elapsed_seconds": 2.14,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 61.0,
+    "original": 61.0,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 417,
+    "model": 1323,
+    "code": 2064,
+    "total": 3804
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   },
+   "no_answer_in_data": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/instance.json": "3d9e35394effc126b4feea5c26c25cbc47b2e522f5f831551d7dd1b4ef3b3fe6"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

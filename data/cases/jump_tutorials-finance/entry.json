@@ -1,0 +1,85 @@
+{
+ "case_id": "jump_tutorials-finance",
+ "source_dataset": "jump_tutorials",
+ "source_id": "docs/src/tutorials/linear/finance.jl (Short-term financing model)",
+ "source_url": "https://github.com/jump-dev/JuMP.jl/blob/master/docs/src/tutorials/linear/finance.jl",
+ "source_revision": "git cbeb3cd090f4f4d4c3b0d7db0ee6b7a09f346b51",
+ "license": "MPL-2.0 (JuMP.jl LICENSE.md)",
+ "original": {
+  "tool": "independent re-implementation in pyomo + appsi_highs transcribing the tutorial's six balance constraints verbatim (original/run_original.py); the tutorial asserts no objective value and Julia is not installed; value agrees with Cornuejols & Tutuncu's textbook optimum 92.497",
+  "objective": 92.49694915254233,
+  "sense": "max",
+  "model_status": "optimal",
+  "type": "LP",
+  "note": "the tutorial contains two models; the short-term financing LP (Cornuejols 2018) is encoded. The second model (6-bid combinatorial auction, optimum 21) is a trivial set-packing toy and is not encoded. Interest factors 1.01/1.02/1.003 are rebuilt from the rates in parameters.csv; variable availability (credit/invest months 1-5, paper months 1-3) derived from horizon and paper term"
+ },
+ "five_elements": {
+  "sets": "T: six months January-June\nT^U: months 1-5 where credit can be drawn and cash invested\nT^V: months whose 3-month commercial paper matures within the horizon",
+  "parameters": "f_t: monthly net cash flow in thousand dollars\ncredit line limit\nmonthly credit rate\ntotal commercial-paper rate over its term\npaper term length\nmonthly investment rate",
+  "variables": "u_t: credit line draw\nv_t: commercial paper issued\nw_t: surplus cash invested for one month\nm: free end-of-horizon wealth",
+  "objective": "maximize the company's wealth m at the end of June",
+  "constraints": "monthly cash balance linking consecutive months: new credit + new paper - new investment - repaid credit with interest + matured investment with interest - matured paper with interest = -net cash flow\nfinal month balance defines m\ncredit draws bounded by the line limit"
+ },
+ "tags": [
+  "finance",
+  "cash flow management",
+  "multi-period",
+  "short-term financing",
+  "LP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [],
+  "verdict": "clear",
+  "note": "textbook 6-month cash-financing LP; no MIPLIB-NL family originates from it"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    months = read_csv(\"data/months.csv\")\n    params = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    lim = params[\"credit_line_limit_thousand\"]\n    rc = params[\"credit_interest_rate_monthly\"]\n    rp = params[\"paper_interest_rate_total\"]\n    term = int(params[\"paper_term_months\"])\n    ri = params[\"investment_interest_rate_monthly\"]\n    rows = sorted([(int(r[\"month_index\"]), float(r[\"net_cash_flow_thousand\"])) for r in months])\n    T = [t for (t, cf) in rows]\n    cf = {t: c for (t, c) in rows}\n    last = T[-1]\n    U = [t for t in T if t < last]\n    V = [t for t in T if t + term <= last]\n    u = {t: f\"u[{t}]\" for t in U}\n    v = {t: f\"v[{t}]\" for t in V}\n    w = {t: f\"w[{t}]\" for t in U}\n\n    variables = [{\"name\": u[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": lim} for t in U]\n    variables += [{\"name\": v[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in V]\n    variables += [{\"name\": w[t], \"type\": \"continuous\", \"lb\": 0, \"ub\": None} for t in U]\n    variables.append({\"name\": \"m\", \"type\": \"continuous\", \"lb\": None, \"ub\": None})\n    objective = {\"sense\": \"max\", \"coefficients\": {\"m\": 1}, \"constant\": 0}\n    constraints = []\n    for t in T:\n        c = {}\n        if t in u:\n            c[u[t]] = 1\n            c[w[t]] = -1\n        if t in v:\n            c[v[t]] = 1\n        if t - 1 in u:\n            c[u[t - 1]] = -(1 + rc)\n            c[w[t - 1]] = 1 + ri\n        if t - term in v:\n            c[v[t - term]] = -(1 + rp)\n        if t == last:\n            c[\"m\"] = -1\n        constraints.append({\"name\": f\"cash_balance[{t}]\", \"coefficients\": c, \"sense\": \"=\", \"rhs\": -cf[t]})\n    return {\"variables\": variables, \"objective\": objective, \"constraints\": constraints}\n",
+ "description": "A corporation must finance its short-term cash commitments over a six-month horizon. For each month the net cash flow is known (in thousands of dollars; negative values are cash requirements, positive values are surpluses). Three sources of funds can be used:\n\n- A line of credit: in any month except the last, the company may draw any amount up to the credit limit; each draw must be repaid the following month together with one month of interest at the monthly credit rate.\n- Commercial paper: in any month, the company may issue any amount of commercial paper with a fixed term (in months) as long as it matures no later than the final month; it is repaid at maturity together with the total interest for the whole term.\n- Short-term investment: in any month except the last, excess cash may be invested for one month and is returned the following month together with interest at the monthly investment rate.\n\nIn every month cash must balance: the net cash flow plus new credit drawn, plus new paper issued, plus investments maturing from the previous month must equal credit repayments, paper repayments and new investments. In the final month no new borrowing or investing takes place, and the remaining cash after all repayments is the company's wealth at the end of the horizon (it may in principle be negative).\n\nDecide how much to draw on the credit line, how much commercial paper to issue and how much to invest in each month so as to maximize the company's wealth at the end of the final month.\n\nAvailable input files (paths relative to working directory):\n- data/months.csv — one row per month. Columns: month_index (1 = first month), month, net_cash_flow_thousand.\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains credit_line_limit_thousand, credit_interest_rate_monthly, paper_interest_rate_total, paper_term_months, investment_interest_rate_monthly.\n",
+ "mathematical_model": "Sets\n- T = {1, …, n}: months (data/months.csv: month_index); n = last month\n- T^U = {t ∈ T : t < n}: months with credit draws and investments\n- T^V = {t ∈ T : t + L ≤ n}: months in which paper may be issued (matures by n)\n\nParameters\n- f_t: net cash flow of month t, thousand \\$ (months.csv: net_cash_flow_thousand)\n- Ū: credit line limit (parameters.csv: credit_line_limit_thousand)\n- r_c: monthly credit interest (parameters.csv: credit_interest_rate_monthly)\n- r_p: total paper interest over its term (parameters.csv: paper_interest_rate_total)\n- L: paper term in months (parameters.csv: paper_term_months)\n- r_i: monthly investment interest (parameters.csv: investment_interest_rate_monthly)\n\nVariables\n- 0 ≤ u_t ≤ Ū: credit drawn in month t, ∀ t ∈ T^U\n- v_t ≥ 0: commercial paper issued in month t, ∀ t ∈ T^V\n- w_t ≥ 0: excess funds invested in month t, ∀ t ∈ T^U\n- m free: wealth at the end of month n\n\nObjective\n- max m\n\nConstraints (terms whose index lies outside the variable's set are omitted)\n- Cash balance, ∀ t ∈ T, t < n: u_t + v_t − w_t − (1 + r_c) · u_{t−1} + (1 + r_i) · w_{t−1} − (1 + r_p) · v_{t−L} = −f_t\n- Final month: −m − (1 + r_c) · u_{n−1} + (1 + r_i) · w_{n−1} − (1 + r_p) · v_{n−L} = −f_n\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 14,
+    "num_constraints": 6,
+    "num_integer": 0
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 92.49694915254233,
+    "elapsed_seconds": 0.0,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 92.49694915254233,
+    "original": 92.49694915254233,
+    "abs_diff": 0.0
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 462,
+    "model": 506,
+    "code": 725,
+    "total": 1693
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/months.csv": "83836bf524b114c964d6cc040284875cf43a0dd242a119e03c1e019be7511ec0",
+   "data/parameters.csv": "87c27ac596a1ed663061851491ae864751c684a576fddc5f995f82f0a148abdb"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}

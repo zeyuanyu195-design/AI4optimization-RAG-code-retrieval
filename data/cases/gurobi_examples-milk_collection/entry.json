@@ -1,0 +1,88 @@
+{
+ "case_id": "gurobi_examples-milk_collection",
+ "source_dataset": "gurobi_examples",
+ "source_id": "milk_collection/milk_collection.ipynb",
+ "source_url": "https://github.com/Gurobi/modeling-examples/tree/master/milk_collection",
+ "source_revision": "afe69135d8a8540044eecf567312125598c2522c",
+ "license": "Apache License 2.0 (Gurobi/modeling-examples LICENSE.txt); problem from H.P. Williams, Model Building in Mathematical Programming, 5th ed.",
+ "original": {
+  "tool": "gurobipy 14.0.0 (notebook code run unchanged: degree/capacity/assignment model with subtour-elimination constraints added lazily by callback; objective in units of 10 miles, notebook prints 10*round(obj)=1230 miles). The DSL replaces the exponential subtour-elimination family with an equivalent single-commodity connectivity flow (same feasible tours, same optimum). See original/run_summary.json, original/gurobi_log.txt",
+  "objective": 123.05623785349734,
+  "sense": "min",
+  "model_status": "OPTIMAL (Gurobi status 2, gap 0)",
+  "type": "MILP"
+ },
+ "five_elements": {
+  "sets": "N: dairy farms plus depot\ndaily farms (visited on both day types) and alternate farms (visited every other day)\nE: undirected farm-to-farm links\nK: two day types",
+  "parameters": "farm grid coordinates giving Euclidean link distances\nmilk collected per visit\ntanker lorry capacity\none alternate farm anchored to day type 1 for symmetry breaking\nflow bound |N|-1",
+  "variables": "binary x_ijk: link used on day type k\nbinary y_ik: alternate farm visited on day type k\ncontinuous f_ijk: depot-rooted connectivity flow on each directed link",
+  "objective": "minimize total distance travelled by the tanker over both day-type tours",
+  "constraints": "degree two at depot and daily farms each day type\ndegree 2*y_ik at alternate farms\ntanker capacity per day type after daily farms' collection\neach alternate farm on exactly one day type\nflow only on used links\neach visited farm absorbs one unit of depot flow so every tour is connected to the depot (subtour elimination)"
+ },
+ "tags": [
+  "vehicle routing",
+  "periodic TSP",
+  "subtour elimination",
+  "single-commodity flow",
+  "MILP"
+ ],
+ "leakage_check": {
+  "nearest_test_families": [
+   "eil33-2",
+   "eilA101-2",
+   "eilC76-2"
+  ],
+  "verdict": "clear",
+  "note": "21-node two-day periodic TSP with capacity (Williams textbook); routing mechanism similar to the eil VRP families but not their origin"
+ },
+ "status": "admitted",
+ "code": "def build_model():\n    rows = read_csv(\"data/farms.csv\")\n    p = {r[\"parameter\"]: float(r[\"value\"]) for r in read_csv(\"data/parameters.csv\")}\n    N = [r[\"farm\"] for r in rows]\n    xy = {r[\"farm\"]: (float(r[\"x_coord\"]), float(r[\"y_coord\"])) for r in rows}\n    q = {r[\"farm\"]: float(r[\"collection\"]) for r in rows}\n    freq = {r[\"farm\"]: r[\"frequency\"] for r in rows}\n    dep = [i for i in N if freq[i] == \"depot\"][0]\n    A = [i for i in N if freq[i] == \"alternate\"]\n    T = [str(k) for k in range(1, int(p[\"num_day_types\"]) + 1)]\n    daily_load = sum(q[i] for i in N if freq[i] != \"alternate\")\n    E = [(N[a], N[b]) for a in range(len(N)) for b in range(a + 1, len(N))]\n    dist = {(i, j): ((xy[i][0] - xy[j][0]) ** 2 + (xy[i][1] - xy[j][1]) ** 2) ** 0.5 for (i, j) in E}\n    big = len(N) - 1\n    V, obj, R = [], {}, []\n    for k in T:\n        for (i, j) in E:\n            V.append({\"name\": f\"x[{i},{j},{k}]\", \"type\": \"binary\", \"lb\": 0, \"ub\": 1})\n            V.append({\"name\": f\"f[{i},{j},{k}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            V.append({\"name\": f\"f[{j},{i},{k}]\", \"type\": \"continuous\", \"lb\": 0, \"ub\": None})\n            obj[f\"x[{i},{j},{k}]\"] = dist[(i, j)]\n            R.append({\"name\": f\"link[{i},{j},{k}]\", \"coefficients\": {f\"f[{i},{j},{k}]\": 1, f\"f[{j},{i},{k}]\": 1, f\"x[{i},{j},{k}]\": -big}, \"sense\": \"<=\", \"rhs\": 0})\n        for i in A:\n            lb = 1 if (i == str(int(p[\"anchor_farm\"])) and k == str(int(p[\"anchor_day_type\"]))) else 0\n            V.append({\"name\": f\"y[{i},{k}]\", \"type\": \"binary\" if lb == 0 else \"integer\", \"lb\": lb, \"ub\": 1})\n        for i in N:\n            deg = {f\"x[{a},{b},{k}]\": 1 for (a, b) in E if a == i or b == i}\n            bal = {}\n            for (a, b) in E:\n                if b == i:\n                    bal[f\"f[{a},{b},{k}]\"] = 1\n                    bal[f\"f[{b},{a},{k}]\"] = -1\n                if a == i:\n                    bal[f\"f[{b},{a},{k}]\"] = 1\n                    bal[f\"f[{a},{b},{k}]\"] = -1\n            if freq[i] == \"alternate\":\n                deg[f\"y[{i},{k}]\"] = -2\n                bal[f\"y[{i},{k}]\"] = -1\n                R.append({\"name\": f\"degree[{i},{k}]\", \"coefficients\": deg, \"sense\": \"=\", \"rhs\": 0})\n                R.append({\"name\": f\"connect[{i},{k}]\", \"coefficients\": bal, \"sense\": \"=\", \"rhs\": 0})\n            else:\n                R.append({\"name\": f\"degree[{i},{k}]\", \"coefficients\": deg, \"sense\": \"=\", \"rhs\": 2})\n                if i != dep:\n                    R.append({\"name\": f\"connect[{i},{k}]\", \"coefficients\": bal, \"sense\": \"=\", \"rhs\": 1})\n        R.append({\"name\": f\"tanker[{k}]\", \"coefficients\": {f\"y[{i},{k}]\": q[i] for i in A}, \"sense\": \"<=\", \"rhs\": p[\"tanker_capacity\"] - daily_load})\n    for i in A:\n        R.append({\"name\": f\"visited[{i}]\", \"coefficients\": {f\"y[{i},{k}]\": 1 for k in T}, \"sense\": \"=\", \"rhs\": 1})\n    return {\"variables\": V, \"objective\": {\"sense\": \"min\", \"coefficients\": obj, \"constant\": 0}, \"constraints\": R}\n",
+ "description": "A dairy cooperative collects milk from its member farms with a single tanker lorry based at a depot. Farms are located on a grid (coordinates in units of 10 miles) and travel between two farms or between a farm and the depot is the straight-line distance. Collection follows a repeating cycle of day types (every other day, so the number of day types is given as a parameter): farms marked \"daily\" must be visited on every day type, whereas farms marked \"alternate\" need only be visited every other day, i.e. on exactly one of the day types. Each farm has a fixed amount of milk to collect per visit (in thousands of litres), and the tanker's capacity cannot be exceeded on either day type: on each day type, the daily farms' collection plus the collection of the alternate farms assigned to that day type must fit in the tanker.\n\nOn each day type the lorry performs a single closed tour that starts and ends at the depot and passes through every farm scheduled for that day exactly once (no separate sub-tours disconnected from the depot are allowed). Because the day types are interchangeable, one designated alternate farm is fixed to a designated day type to avoid equivalent mirrored solutions.\n\nDecide which day type each alternate farm is visited on and the tour for each day type so that the total distance travelled over all day types is minimized.\n\nAvailable input files (paths relative to working directory):\n- data/farms.csv — one row per farm, including the depot. Columns: farm, x_coord, y_coord (units of 10 miles), collection (thousand litres per visit), frequency (depot, daily or alternate).\n- data/parameters.csv — scalar parameters. Columns: parameter, value. Contains tanker_capacity (thousand litres), num_day_types, anchor_farm and anchor_day_type (the alternate farm fixed to a day type).\n",
+ "mathematical_model": "Sets\n- N: farms incl. depot 0 (data/farms.csv: farm); F_d ⊆ N: depot and daily farms; F_a ⊆ N: alternate farms (farms.csv: frequency)\n- E = {(i, j) ∈ N × N : i < j}: undirected links; K = {1, …, num_day_types}: day types (parameters.csv)\n\nParameters\n- (X_i, Y_i): coordinates (farms.csv: x_coord, y_coord); d_ij = √((X_i − X_j)² + (Y_i − Y_j)²)\n- q_i: collection per visit (farms.csv: collection); Q: tanker capacity (parameters.csv: tanker_capacity)\n- (a, κ): alternate farm fixed to day type κ (parameters.csv: anchor_farm, anchor_day_type)\n- B = |N| − 1: flow bound\n\nVariables\n- x_ijk ∈ {0, 1}: link (i, j) used on day type k, ∀ (i, j) ∈ E, k ∈ K\n- y_ik ∈ {0, 1}: alternate farm i visited on day type k, ∀ i ∈ F_a, k ∈ K; y_aκ = 1\n- f_ijk, f_jik ≥ 0: connectivity flow sent from the depot along link (i, j) in each direction\n\nObjective\n- min Σ_{k∈K} Σ_{(i,j)∈E} d_ij · x_ijk\n\nConstraints\n- Degree, daily: Σ_{e∈E: i∈e} x_ek = 2, ∀ i ∈ F_d, k ∈ K\n- Degree, alternate: Σ_{e∈E: i∈e} x_ek = 2·y_ik, ∀ i ∈ F_a, k ∈ K\n- Tanker: Σ_{i∈F_a} q_i · y_ik ≤ Q − Σ_{i∈F_d} q_i, ∀ k ∈ K\n- Alternate farms once: Σ_{k∈K} y_ik = 1, ∀ i ∈ F_a\n- Link capacity: f_ijk + f_jik ≤ B · x_ijk, ∀ (i, j) ∈ E, k ∈ K\n- Connectivity (sub-tour elimination): Σ_j f_jik − Σ_j f_ijk = 1, ∀ i ∈ F_d ∖ {0}, k ∈ K; = y_ik, ∀ i ∈ F_a, k ∈ K\n",
+ "validation": {
+  "checks": {
+   "build": {
+    "passed": true,
+    "num_variables": 1282,
+    "num_constraints": 515,
+    "num_integer": 442
+   },
+   "solve": {
+    "passed": true,
+    "optimal": true,
+    "vector_valid": true,
+    "objective": 123.05623785349736,
+    "elapsed_seconds": 1.05,
+    "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)"
+   },
+   "objective_match": {
+    "passed": true,
+    "dsl": 123.05623785349736,
+    "original": 123.05623785349734,
+    "abs_diff": 2.842170943040401e-14
+   },
+   "model_form": {
+    "passed": true
+   },
+   "token_budget": {
+    "passed": true,
+    "description": 464,
+    "model": 647,
+    "code": 1436,
+    "total": 2547
+   },
+   "no_solver_names_in_description": {
+    "passed": true
+   }
+  },
+  "passed": true
+ },
+ "instance_data": {
+  "storage": "external_files",
+  "files": {
+   "data/farms.csv": "9d34e4ce04603491ff34ddb6317d52c6f3368f495e192ca0d551a7e005045917",
+   "data/parameters.csv": "b6af744e69b7a4746d20f45951f081ddc7e6c020cd803018813aaadefe3e4a50"
+  }
+ },
+ "five_elements_policy": "self_authored_query_aligned_v3"
+}
