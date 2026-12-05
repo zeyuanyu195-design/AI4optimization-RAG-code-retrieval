@@ -1,17 +1,17 @@
 # AI4optimization: LP/MILP Five-Element RAG Code Reference Library (305 Cases)
 
 <p align="left">
-  <a href="https://raw.githack.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/main/index.html" target="_blank">
+  <a href="https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/" target="_blank">
     <img src="https://img.shields.io/badge/%F0%9F%93%8A_%E5%9C%A8%E7%BA%BF%E4%BA%A4%E4%BA%92%E6%B1%87%E6%8A%A5%E9%A1%B5-%E6%9E%84%E5%BB%BA%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%AF%84%E6%B5%8B%E6%80%BB%E8%A7%88_(%E7%82%B9%E5%87%BB%E7%9B%B4%E8%BE%BE)-2563eb?style=for-the-badge" alt="在线交互汇报页" />
   </a>
-  <a href="https://raw.githack.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/main/catalog.html" target="_blank">
+  <a href="https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/catalog.html" target="_blank">
     <img src="https://img.shields.io/badge/%F0%9F%93%9A_305%E4%BE%8B%E5%85%A8%E9%87%8F%E7%9B%AE%E5%BD%95-%E5%9C%A8%E7%BA%BF%E6%A3%80%E7%B4%A2%E6%A8%A1%E5%9E%8B%E4%B8%8E%E6%B2%99%E7%9B%92%E4%BB%A3%E7%A0%81-059669?style=for-the-badge" alt="305例全量在线目录" />
   </a>
 </p>
 
-> **🌐 在线交互入口（无需下载，浏览器点击即开）**
-> - **交互式构建流程与评测汇报页（推荐先看）**：[**在线打开 `index.html`**](https://raw.githack.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/main/index.html) ｜ [GitHub Pages 镜像](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/) ｜ [HTMLPreview 备用](https://htmlpreview.github.io/?https://github.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/blob/main/index.html)
-> - **305 例全量五要素 · 代数模型 · 沙盒代码交互检索目录**：[**在线打开 `catalog.html`**](https://raw.githack.com/zeyuanyu195-design/AI4optimization-RAG-code-retrieval/main/catalog.html) ｜ [GitHub Pages 目录镜像](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/catalog.html)
+> **🌐 官方 GitHub Pages 在线交互入口（无需下载，浏览器点击即开）**
+> - **交互式构建流程与评测汇报页（推荐先看）**：[**https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/**](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/)
+> - **305 例全量五要素 · 代数模型 · 沙盒代码交互检索目录**：[**https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/catalog.html**](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/catalog.html)
 
 ---
 
