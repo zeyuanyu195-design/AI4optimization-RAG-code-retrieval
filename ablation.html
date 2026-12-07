@@ -194,7 +194,7 @@ code{background:#eef2f7;border-radius:4px;padding:1px 6px;font-family:Consolas,m
         </table>
       </div>
       <div class="note">
-        <b>核心规律总结：</b>① <b>事前防错（易错标签）杠杆最高</b>：单次生成（k=1）直接将准确率从 82 拉升至 87（+5 题），并将构建阶段拦截总数从 40 题断崖式压降至 16 题；② <b>事后纠错必须加严格门控</b>：首轮无门控反例纠错因主观推测改坏 2 道已做对的题（87 → 85），R2 引入“严格直接违规判据 + CEGAR 复核门控”后实现 <b>0 倒退</b> 并升至 88 题；③ <b>双候选分歧对比仲裁威力最大</b>：当两个模型在同一 CSV 上算出不同最优值时必有一错，沙盒脚本同台对账把总成绩推上 <b>92 / 194（+23 题）</b>。
+        <b>核心结论：</b>① <b>前置易错标签提升最显著</b>：单次生成（k=1）将准确率由 82 提升至 87（+5 题），构建阶段拦截总数由 40 题降至 16 题；② <b>事后反例验证需配合严格门控</b>：首轮无门控反例纠错因推测性误判影响了 2 道原正确题（87 → 85），R2 引入“直接违规判据 + CEGAR 复核门控”后实现 <b>0 倒退</b> 并进一步提升至 88 题；③ <b>双候选分歧对比仲裁进一步释放互补增益</b>：当两个模型在同一 CSV 实例上求得不同最优目标值时，至少一方存在建模偏差，通过沙盒脚本同台核验可将总成绩提升至 <b>92 / 194（+23 题）</b>。
       </div>
     </div>
   </section>
@@ -249,8 +249,8 @@ code{background:#eef2f7;border-radius:4px;padding:1px 6px;font-family:Consolas,m
   <!-- TAB 4: ROUND 3 ARBITER -->
   <section id="t-arbiter">
     <div class="banner">
-      <b>第三轮（R3）核心设计——落地论文 <code>arXiv:2612.02965v1</code> §3.2“无真值多候选神经符号选优”：</b><br>
-      单模型自检容易顺着原代码的建模盲区走；但当我们同时拥有<b>候选 A（<code>v3_rag + NS</code>，83 题）</b>与<b>候选 B（<code>R2 易错标签 + CEGAR</code>，88 题，理论并集上限 <code>Pass@2 = 94 题</code>）</b>时，完全不需要任何标准答案，即可通过<b>“求解器证书优先 + 目标一致确认 + 分歧对沙盒 Python 同台对账（<code>def audit_pair():</code>）”</b>精准选优，实测拿下 <b>92 / 194（捕获 97.9% 理论上限）</b>！
+      <b>R3 核心设计——落地论文 <code>arXiv:2612.02965v1</code> §3.2“无真值多候选神经符号选优”：</b><br>
+      单模型自检容易顺着原代码的建模盲区走；但当同时拥有<b>候选 A（<code>v3_rag + NS</code>，83 题）</b>与<b>候选 B（<code>R2</code>，88 题，理论并集上限 <code>Pass@2 = 94 题</code>）</b>时，无需借助标准答案，即可通过<b>“求解器证书优先 + 目标一致确认 + 分歧对沙盒 Python 同台对账（<code>def audit_pair():</code>）”</b>完成无真值选优，实测达到 <b>92 / 194（理论上限的 97.9%）</b>。
     </div>
 
     <div class="grid4">
@@ -267,7 +267,7 @@ code{background:#eef2f7;border-radius:4px;padding:1px 6px;font-family:Consolas,m
       <div class="funnel-card" style="border-color:#ddd6fe;background:#f5f3ff">
         <div class="fk">分流 3：双最优目标值分歧对账</div>
         <div class="fv" style="color:var(--purple)">10 题</div>
-        <div class="fd">双方均达 Optimal 但 <code>z_A ≠ z_B</code>（数学上必有一错！），启动沙盒 <code>audit_pair()</code> 对账裁决。</div>
+        <div class="fd">双方均达 Optimal 但 <code>z_A ≠ z_B</code>（至少一方存在建模偏差），启动沙盒 <code>audit_pair()</code> 对账裁决。</div>
       </div>
       <div class="funnel-card">
         <div class="fk">分流 4：双方均未在限时内证优</div>
@@ -547,8 +547,8 @@ def audit_model():
     steps: [
       {idx:"Step 1", title:"复用完全一致的重排结果", desc:"严格锁定与 v3_rag 相同的选中参考案例 ID", detail:"不改变五要素向量检索与重排选例，确保实验唯一自变量仅为注入的机制级易错提示，保证严格控制变量消融。"},
       {idx:"Step 2", title:"注入案例专属易错护栏", desc:"随参考案例附带 2～3 条建模陷阱警示 (~114 tokens)", detail:"针对检索命中的范例精准提示：不等号方向紧性（<code>&gt;=</code> 勿强写成 <code>=</code>）、逐元素激活上界勿合并求和、多行 CSV 键累加勿覆盖、离散计数整性及初值边界锚定。", cls:"highlight-new"},
-      {idx:"Step 3", title:"防坑引导首轮生成 + L1 修复", desc:"一次生成合规率跃升，构建拦截 40 → 16 题", detail:"模型同时避开数学语义偏差与沙盒禁用语法（如 <code>set.add</code> / <code>.sort()</code> / <code>int('1.0')</code>），<code>invalid_code</code> 从 22 暴降至 4，<code>invalid_model</code> 从 18 降至 12！", cls:"highlight-new"},
-      {idx:"Step 4", title:"HiGHS 3600s 严格求解", desc:"救回 4/5 负翻转并新攻克多道工业硬题", detail:"原 v3_rag 仅有的 5 道负翻转中一举救回 4 道（<code>bppc8-09, enlight4, f2gap40400, swath3</code>），并新攻克 <code>f2gap201600, gen-ip054, comp08-2idx, neos-2624317-amur</code> 等，达 87/194（p = 0.00091）。"}
+      {idx:"Step 3", title:"防坑引导首轮生成 + L1 修复", desc:"一次生成合规率提升，构建拦截 40 → 16 题", detail:"模型同时规避数学语义偏差与沙盒禁用语法（如 <code>set.add</code> / <code>.sort()</code> / <code>int('1.0')</code>），<code>invalid_code</code> 由 22 题降至 4 题，<code>invalid_model</code> 由 18 题降至 12 题。", cls:"highlight-new"},
+      {idx:"Step 4", title:"HiGHS 3600s 严格求解", desc:"恢复 4/5 负翻转并新攻克多道工业硬题", detail:"原 v3_rag 仅有的 5 道负翻转中恢复了 4 道（<code>bppc8-09, enlight4, f2gap40400, swath3</code>），并新攻克 <code>f2gap201600, gen-ip054, comp08-2idx, neos-2624317-amur</code> 等，达 87/194（p = 0.00091）。"}
     ],
     code: `# corpus_v3_pitfalls.jsonl 参考案例注入格式示例
 === REFERENCE CASE: ortools_examples-bin_packing_mip ===
@@ -560,7 +560,7 @@ def audit_model():
   individually per bin/arc/period, never summed into a single aggregate bound.
 - Discrete integrality: all item-to-bin assignments and bin-open indicators are 'binary' (lb=0, ub=1);
   relaxing them to 'continuous' changes the optimal objective.`,
-    pros: ["单次生成（k=1）性价比之王：相对 v3_rag 直接净增 +5 题，相对 no_rag 净增 +18 题（p = 0.00091）", "把构建失败总数从 40 题砍到 16 题，额外释放 24 道完整工业模型进入求解器，且救回 80% 原 RAG 负翻转"],
+    pros: ["单次生成（k=1）增益显著：相对 v3_rag 净增 +5 题，相对 no_rag 净增 +18 题（p = 0.00091）", "构建失败总数由 40 题降至 16 题，多释放 24 道完整模型进入求解器，并恢复了 80% 的原 RAG 负翻转题"],
     cons: ["极少数题（如 shiftreg1-4、sct2、noswot）因模型过度谨慎添加了冗余上界或层约束出现轻微新分歧（为 R3 互补埋下伏笔）"]
   },
   {
@@ -572,9 +572,9 @@ def audit_model():
     summary: "将“前置易错标签”与首轮“事后反例纠错”直接串联。实验揭示了一个极具价值的负向交互现象：无门控的推测性反例纠错改坏了 2 道已被易错标签做对的题（87 → 85），精准指明了 R2 改进方向。",
     steps: [
       {idx:"Step 1", title:"易错标签引导生成求解", desc:"起点已达 87 / 194 高准确率基座", detail:"前置阶段已产出 78 道有限最优正确题 + 9 道不可行正确题（共 87 题）。"},
-      {idx:"Step 2", title:"首轮宽松提示词反例审计", desc:"允许审计器报告“潜在过紧约束”", detail:"首轮审计提示词允许报告“疑似未声明的额外约束”。在 <code>eil33-2</code> 与 <code>neos-3611447-jijia</code> 上，解向量完全可行且重算目标一致，但审计器主观猜测“放宽等号或去掉 P_i >= 0 也许更便宜”！", cls:"highlight-warn"},
+      {idx:"Step 2", title:"首轮宽松提示词反例审计", desc:"允许审计器报告“潜在过紧约束”", detail:"首轮审计提示词允许报告“疑似未声明的额外约束”。在 <code>eil33-2</code> 与 <code>neos-3611447-jijia</code> 上，解向量完全可行且重算目标一致，但审计器推测“放宽等号或移除 P_i >= 0 可能获得更低目标值”。", cls:"highlight-warn"},
       {idx:"Step 3", title:"无复核直接覆盖原解", desc:"修模后只要求解 Optimal 即替换原结果", detail:"首轮修复管线缺少二次反例复核门控（CEGAR Gate），直接用放松约束后的错误新解覆盖了原本精确正确的 <code>934.01</code> 与 <code>106.0</code>，造成 -2 题回退。", cls:"highlight-warn"},
-      {idx:"Step 4", title:"关键诊断输出", desc:"定位“推测性误标 + 缺二次门控”两大病灶", detail:"尽管 85 题仍显著优于原 v3_rag（82），但对比 87 题的 -2 差异让我们精准锁定：事后反例纠错必须严禁主观推测，并引入单调复核门控！"}
+      {idx:"Step 4", title:"关键诊断输出", desc:"定位“推测性误标 + 缺二次门控”两项症结", detail:"尽管 85 题仍显著优于原 v3_rag（82），但对比 87 题的 -2 差异明确表明：事后反例纠错需排除推测性误报，并引入单调复核门控。"}
     ],
     code: `# 首轮组合组暴露的两例“推测性误标（Speculative False Positives）”真实日志：
 1) eil33-2 (原解精确最优 934.0079 -> 被误改坏):
@@ -596,9 +596,9 @@ def audit_model():
     summary: "针对首轮诊断结果实施两项核心改造：① 规定审计器仅准报告 5 类 Python 实测直接数值违规，且新解必须二次通过同一审计脚本（CEGAR 单调门控）才准替换；② 对残留构建拦截题做紧凑稀疏重构。",
     steps: [
       {idx:"Step 1", title:"易错标签高起点生成", desc:"承接 +Pitfalls 生成结果 (87 题基座)", detail:"对已达 Optimal 的 105 道模型进入严格 CEGAR 审计分支；对残留的 17 道构建拦截题（invalid_code / invalid_model / build_timeout）进入紧凑构建恢复分支。"},
-      {idx:"Step 2", title:"五大直接违规严格审计", desc:"严禁“放松约束也许更优”的主观猜测", detail:"强制规定仅当 Python 代码实测证明：① 目标重算不等或激活大额人工松弛罚项；② 约束残差违背；③ 离散计数取小数；④ CSV 多行键覆盖丢数据；⑤ 退化坍缩（≤2 变量）时才允许报 <code>verified=False</code>。正确题误标率从 7.7% 骤降至 <b>1.28% (1/78)</b>！", cls:"highlight-new"},
-      {idx:"Step 3", title:"CEGAR 单调复核门控", desc:"修模后重跑审计，违规数严格减少才放行", detail:"即便唯一 1 道被误标的正确题 <code>f2gap201600</code> 进入重修，门控器对比复核结果后拦截无效替换，实现全场 <b>0 倒退（lost_vs_pitfalls_87 = []）</b>！", cls:"highlight-new"},
-      {idx:"Step 4", title:"紧凑稀疏构建恢复", desc:"invalid_code 压至全场仅 1 题，攻克 eilC76-2", detail:"针对超 20,000 变量或 AST 报错的残留题，引导按有效稀疏弧建变量并使用 <code>int(round(float(v)))</code>、<code>sorted()</code>，成功救回 <code>eilC76-2</code> 收敛达最优，单模型总分推升至 <b>88 / 194</b>！", cls:"highlight-new"}
+      {idx:"Step 2", title:"五大直接违规严格审计", desc:"排除“放松约束也许更优”的推测性判定", detail:"规定仅当 Python 代码实测证实：① 目标重算不等或激活大额人工松弛罚项；② 约束残差违背；③ 离散计数取小数；④ CSV 多行键覆盖丢失数据；⑤ 退化坍缩（≤2 变量）时才判定为 <code>verified=False</code>。正确题误标率由 7.7% 降至 <b>1.28% (1/78)</b>。", cls:"highlight-new"},
+      {idx:"Step 3", title:"CEGAR 单调复核门控", desc:"修模后重跑审计，违规数严格减少才放行", detail:"即使唯一 1 道被误标的正确题 <code>f2gap201600</code> 进入重修，门控器对比复核结果后也会拦截无效替换，实现全场 <b>0 倒退（lost_vs_pitfalls_87 = []）</b>。", cls:"highlight-new"},
+      {idx:"Step 4", title:"紧凑稀疏构建恢复", desc:"invalid_code 降至全场 1 题，攻克 eilC76-2", detail:"针对超 20,000 变量或 AST 报错的残留题，引导按有效稀疏弧建变量并使用 <code>int(round(float(v)))</code>、<code>sorted()</code>，成功恢复 <code>eilC76-2</code> 收敛达最优，单模型总分提升至 <b>88 / 194</b>。", cls:"highlight-new"}
     ],
     code: `# R2 CEGAR 单调接收门控逻辑 (v3_neuro_symbolic/run_round2_cegar.py)
 # 1. 严格审计：78 道正确题仅 1 道误标 (1.28%)，eil33-2 与 neos-3611447-jijia 均判 verified=True
@@ -606,11 +606,11 @@ def audit_model():
 if new_res["solver"]["optimal"] and (
     re_audit["verified"] is True or len(re_audit["issues"]) < len(orig_audit["issues"])
 ):
-    accept_repaired_solution(new_res)   # 违规严格下降才准替换
+    accept_repaired_solution(new_res)   # 违规数严格下降才允许替换
 else:
-    keep_original_solution(orig_res)    # 否则无损保留原解 -> 实现 0 倒退！`,
-    pros: ["单次生成（k=1）创纪录达 88 / 194（相对 no_rag +19 题，24 flip+ / 5 flip-，p = 0.00055）", "彻底根治事后纠错改坏好题的顽疾（0 倒退），同时将 invalid_code 压到 194 题中仅剩 1 题！"],
-    cons: ["单模型视角下对隐蔽建模分歧的召回仍受共同盲区限制——引出第三轮双候选对比反例仲裁"]
+    keep_original_solution(orig_res)    # 否则保留原解 -> 实现 0 倒退`,
+    pros: ["单次生成（k=1）达到 88 / 194（相对 no_rag +19 题，24 flip+ / 5 flip-，p = 0.00055）", "有效消除事后纠错导致的负向回退（0 倒退），并将 invalid_code 进一步降至 1 题"],
+    cons: ["单模型视角下对隐蔽建模分歧的召回仍受共同盲区限制——引出 R3 双候选对比反例仲裁"]
   },
   {
     id: "m6",
@@ -622,15 +622,15 @@ else:
     steps: [
       {idx:"Step 1", title:"双候选独立结果汇入", desc:"候选 A (83) + 候选 B (88)，理论并集 94 题", detail:"两套方法在同一台机器独立跑完：A 未加易错标签（保留更宽松的原生建模），B 加了易错标签与紧凑恢复（代码极稳、覆盖更多硬题），两者并集共做对 94 道题。"},
       {idx:"Step 2", title:"求解器证书优先与一致性", desc:"85 题目标一致直接确认 + 17 题证书互补", detail:"若一方取得 HiGHS 最优/不可行数学证明而另一方超时或构建失败，无需 LLM 介入直接选有证书方（自动救回 <code>bienst2, graph20-20-1rand, bppc8-09, eilC76-2</code> 等 17 题）。", cls:"highlight-new"},
-      {idx:"Step 3", title:"锁定 10 道双优分歧题", desc:"双方均 Optimal 但 z_A ≠ z_B（必有一错！）", detail:"全场仅 10 道题出现两边都求得最优解但目标值不同！这打破了单模型自检盲区——因为同一道题不可能有两个不同的真实最优值，必有一方违背了题意。", cls:"highlight-new"},
-      {idx:"Step 4", title:"沙盒 audit_pair() 对账裁决", desc:"同台核验 SOL_A 与 SOL_B，冲上 92 / 194", detail:"合成 <code>def audit_pair():</code> 同时读取 <code>SOL_A, OBJ_A, SOL_B, OBJ_B</code> 与全量脱敏 CSV 对账，精准挑出 <code>shiftreg1-4, sct2, noswot</code> 等正确模型，无真值选优拿下 <b>92 / 194（97.9% 理论上限）</b>！", cls:"highlight-new"}
+      {idx:"Step 3", title:"锁定 10 道双优分歧题", desc:"双方均 Optimal 但 z_A ≠ z_B（至少一方有误）", detail:"全场共 10 道题出现双方均求得最优解但目标值不一致。由于同一问题不存在两个不同的真实最优目标值，该分歧直接表明至少一方存在建模偏差，从而规避了单模型自检盲区。", cls:"highlight-new"},
+      {idx:"Step 4", title:"沙盒 audit_pair() 对账裁决", desc:"同台核验 SOL_A 与 SOL_B，升至 92 / 194", detail:"合成 <code>def audit_pair():</code> 同时读取 <code>SOL_A, OBJ_A, SOL_B, OBJ_B</code> 与全量脱敏 CSV 对账，准确识别出 <code>shiftreg1-4, sct2, noswot</code> 等正确模型，在不依赖标准答案的条件下达到 <b>92 / 194（理论上限的 97.9%）</b>。", cls:"highlight-new"}
     ],
     code: `# R3 无真值双候选神经符号选优协议 (v3_neuro_symbolic/run_round3_comparative_ns.py)
 if optimal(A) and optimal(B):
     if abs(OBJ_A - OBJ_B) <= max(0.02, 1e-5 * max(abs(OBJ_A), abs(OBJ_B))):
         select(B)                              # 85 题：双优数值一致，直接确认
     else:
-        verdict = exec_sandbox_audit_pair(     # 10 题：z_A != z_B 必有一错，沙盒脚本同台对账
+        verdict = exec_sandbox_audit_pair(     # 10 题：z_A != z_B 存在语义分歧，沙盒脚本同台核验
             CODE_A, SOL_A, OBJ_A, CODE_B, SOL_B, OBJ_B, sanitized_CSVs
         )
         select(A if verdict == "A" else B)
@@ -638,7 +638,7 @@ elif has_solver_certificate(B) and not has_solver_certificate(A):
     select(B)                                  # 14 题：B 具最优/不可行证书而 A 超时/报错
 elif has_solver_certificate(A) and not has_solver_certificate(B):
     select(A)                                  #  3 题：A 具最优证书而 B 超时`,
-    pros: ["一举突破 90 题大关达 92 / 194（47.42%），相对 no_rag 净增 +23 题（25 flip+ / 2 flip-，p = 5.65e-6）", "相对原 v3_rag 净增 +10 题（11 flip+ / 1 flip-，p = 0.0063），全程零金标泄漏捕获 92/94 (97.9%) 理论上限"],
+    pros: ["准确率提升至 92 / 194（47.42%），相对 no_rag 净增 +23 题（25 flip+ / 2 flip-，p = 5.65e-6）", "相对原 v3_rag 净增 +10 题（11 flip+ / 1 flip-，p = 0.0063），全程零金标泄漏达到 92/94 (97.9%) 理论上限"],
     cons: ["需生成与求解两路候选（k=2 计算预算），而对比仲裁开销极低（全场仅需对 10 道分歧题调用 1 次沙盒对比脚本）"]
   }
 ];
@@ -750,39 +750,39 @@ function renderPitfallCases() {
 const CEGAR_CASES = [
   {
     qid: "eil33-2",
-    badge: "R1 推测性误伤 → R2 严格规则完美守住",
+    badge: "R1 推测性误伤 → R2 严格规则保留原解",
     gold: "934.0079",
-    r1_verdict: "verified = False（主观推测误判，导致好题被改坏！）",
-    r1_detail: "首轮审计器检查发现原解完全满足集合划分约束且目标重算等于 934.0079，却主观推测：“selected routes may overlap; each customer only needs one serving route, not exact partition... replace route 1662 with 1881 giving 925.87 < 934.01”，强行将等号 `== 1` 改为覆盖 `>= 1`，破坏了精确最优解。",
+    r1_verdict: "verified = False（推测性误判，覆盖了原正确解）",
+    r1_detail: "首轮审计器检查发现原解满足集合划分约束且目标重算等于 934.0079，但推测：“selected routes may overlap; each customer only needs one serving route, not exact partition... replace route 1662 with 1881 giving 925.87 < 934.01”，将等号 `== 1` 改为覆盖 `>= 1`，破坏了原精确最优解。",
     r2_verdict: "verified = True, issues = []（零误伤保留精确最优 934.0079）",
-    r2_detail: "R2 严格直接违规判据明确禁止在 SOL 可行且目标重算一致时猜测“放宽 `=` 为 `>=` 也许更便宜”，审计脚本直接返回 `verified = True`，无损守住正确解！"
+    r2_detail: "R2 直接违规判据规定在 SOL 可行且目标重算一致时不对标准等式约束做放松推测，审计脚本返回 `verified = True`，完整保留了原正确解。"
   },
   {
     qid: "neos-3611447-jijia",
-    badge: "R1 推测性误伤 → R2 严格规则完美守住",
+    badge: "R1 推测性误伤 → R2 严格规则保留原解",
     gold: "106.0",
-    r1_verdict: "verified = False（质疑常规非负下界，改坏为 42.0！）",
-    r1_detail: "原模型在易错标签引导下已求得精确最优 106.0。首轮审计器却报告：“Only upper pressure limits P_i <= Pmax_i are stated; no lower bound P_i >= 0 is given. All z_c=0 gives objective 42.0”，删除了物理压力变量的非负下界，导致模型利用负压逃避压缩机开启成本。",
+    r1_verdict: "verified = False（移除常规非负下界，导致目标偏移至 42.0）",
+    r1_detail: "原模型在易错标签引导下已求得精确最优 106.0。首轮审计器报告：“Only upper pressure limits P_i <= Pmax_i are stated; no lower bound P_i >= 0 is given. All z_c=0 gives objective 42.0”，删除了物理压力变量的非负下界，导致模型利用负压规避压缩机开启成本。",
     r2_verdict: "verified = True, issues = []（零误伤保留精确最优 106.0）",
-    r2_detail: "R2 严禁质疑标准物理非负下界（`>= 0`），实测确认原解满足全部压差约束且目标重算精确等于 106.0，直接返回 `verified = True`。"
+    r2_detail: "R2 不将常规物理非负下界（`>= 0`）视作违规，实测确认原解满足全部压差约束且目标重算等于 106.0，直接返回 `verified = True`。"
   },
   {
     qid: "gen-ip054",
-    badge: "正向检出真违规：抓出 15 个离散设备小数解并成功修复",
+    badge: "正向检出真违规：识别 15 个离散设备小数解并完成修复",
     gold: "6840.9656",
-    r1_verdict: "verified = False（精准捕获真反例！）",
-    r1_detail: "可执行审计脚本扫描 SOL 发现：`x[C0000000] = 2.662095 is fractional; 15 fractional equipment quantities found`，直接证明原模型把“运输整台模块化设备数量”错误声明为了 `continuous` 变量。",
-    r2_verdict: "修复后全部设备变量改为 integer，HiGHS 求得精确最优 6840.9656",
-    r2_detail: "无论是单模型反例纠错（Ablation A）还是易错标签前置预防，均准确将该离散计数变量锁定为整数域，实现从 `objective_mismatch` 到精确 `correct` 的翻转。"
+    r1_verdict: "verified = False（检出离散变量取小数的真实反例）",
+    r1_detail: "可执行审计脚本扫描 SOL 发现：`x[C0000000] = 2.662095 is fractional; 15 fractional equipment quantities found`，证实原模型将“运输整台模块化设备数量”误设为 `continuous` 变量。",
+    r2_verdict: "修复后全部设备变量设为 integer，HiGHS 求得精确最优 6840.9656",
+    r2_detail: "无论是单模型反例纠错（Ablation A）还是易错标签前置提示，均将该离散计数变量修正为整数域，实现由 `objective_mismatch` 到 `correct` 的正向修复。"
   },
   {
     qid: "f2gap201600 & eilC76-2",
     badge: "CEGAR 复核门控防回退 + 紧凑构建恢复 (+1 题 → 88)",
     gold: "76453.0 / 538.0",
     r1_verdict: "78 道正确题上唯一 1 次误标 (f2gap201600) + 构建超限拦截 (eilC76-2)",
-    r1_detail: "在 R2 审计的 78 道正确题中，仅 `f2gap201600` 1 道被误标（误标率仅 1.28%）；同时 `eilC76-2` 因枚举弧变量写法触发 `invalid_model` 未能求解。",
-    r2_verdict: "CEGAR 门控拦截无效替换（0 倒退）+ 构建恢复成功攻克 eilC76-2！",
-    r2_detail: "CEGAR 二次复核门控确保 `f2gap201600` 不发生回退（`lost_vs_pitfalls_87 = []`）；同时紧凑构建恢复分支修复 `eilC76-2` 的变量生成逻辑并收敛至精确最优，将单模型（k=1）总成绩推上 88 / 194！"
+    r1_detail: "在 R2 审计的 78 道正确题中，仅 `f2gap201600` 1 道被误标（误标率 1.28%）；同时 `eilC76-2` 因枚举弧变量写法触发 `invalid_model` 未能求解。",
+    r2_verdict: "CEGAR 门控拦截无效替换（0 倒退）+ 构建恢复攻克 eilC76-2",
+    r2_detail: "CEGAR 二次复核门控确保 `f2gap201600` 不发生回退（`lost_vs_pitfalls_87 = []`）；同时紧凑构建恢复分支修正 `eilC76-2` 的变量生成逻辑并收敛至精确最优，使单模型（k=1）总成绩提升至 88 / 194。"
   }
 ];
 
