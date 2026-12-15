@@ -1,0 +1,122 @@
+<!DOCTYPE html><html lang='zh-CN'><head><meta charset='UTF-8'><title>MIPLIB-NL (194 题) 评测结果汇总</title><style>
+  :root {
+    --navy: #0f2942; --blue: #2563eb; --blue-lt: #eff6ff; --blue-mid: #60a5fa;
+    --teal: #0f766e; --teal-lt: #ecfdf5; --amber: #b45309; --amber-lt: #fffbeb;
+    --slate: #334155; --muted: #64748b; --bg: #eef2f6; --border: #cbd5e1; --row-border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg); color: #1e293b;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 20px 0 36px 0; gap: 24px;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .slide {
+    width: 1280px; height: 720px; background: #fff; border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 41, 66, 0.08); border: 1px solid var(--border);
+    padding: 28px 48px 26px 48px; display: flex; flex-direction: column;
+    justify-content: space-between; position: relative; overflow: hidden;
+  }
+  .slide::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 7px; background: var(--navy); }
+  .hdr { border-bottom: 1.5px solid var(--row-border); padding-bottom: 12px; display: flex; justify-content: space-between; }
+  .title { font-size: 25px; font-weight: 700; color: var(--navy); margin-bottom: 5px; }
+  .sub { font-size: 13.6px; color: var(--muted); }
+  .pg { font-size: 14px; font-weight: 700; color: var(--muted); padding-top: 4px; }
+  .svg-holder { flex: 1; display: flex; align-items: center; justify-content: center; padding: 6px 0; }
+  .svg-holder svg { width: 1120px; height: auto; max-height: 585px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .kpi { border: 1px solid var(--row-border); border-left: 6px solid var(--teal); border-radius: 8px; padding: 14px 20px; background: var(--teal-lt); }
+  .kpi.blue { border-left-color: var(--blue); background: var(--blue-lt); }
+  .kpi.amber { border-left-color: #d97706; background: var(--amber-lt); }
+  .kpi-l { font-size: 13.5px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+  .kpi-v { font-size: 26px; font-weight: 800; color: var(--teal); margin-bottom: 3px; }
+  .kpi.blue .kpi-v { color: var(--blue); }
+  .kpi.amber .kpi-v { color: var(--amber); }
+  .kpi-n { font-size: 13px; color: var(--slate); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.8px; }
+  th { background: var(--navy); color: #fff; padding: 11px 9px; text-align: center; font-weight: 700; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; padding-left: 14px; }
+  td { padding: 11px 9px; text-align: center; border-bottom: 1px solid var(--row-border); color: var(--slate); white-space: nowrap; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr.hl-blue td { background: var(--blue-lt); font-weight: 700; color: var(--navy); }
+  tr.hl-teal td { background: var(--teal-lt); font-weight: 700; color: var(--navy); }
+  .mip-grid { display: grid; grid-template-columns: 1.28fr 1fr; gap: 22px; align-items: stretch; height: 322px; }
+  .mip-tbl { height: 100%; font-size: 15.2px; border: 1px solid var(--row-border); border-radius: 8px; overflow: hidden; }
+  .mip-tbl th { padding: 15px 14px; font-size: 15px; }
+  .mip-tbl td { padding: 17px 14px; }
+  .mip-tbl td:first-child { font-weight: 600; color: var(--navy); }
+  .mip-tbl tr.hl-teal td { font-size: 15.8px; }
+  .mip-tbl tr.hl-blue td.teal-acc { color: var(--teal); }
+  .bar-card {
+    border: 1px solid var(--row-border); border-radius: 8px; padding: 16px 20px;
+    background: #fff; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .b-grp { display: flex; flex-direction: column; gap: 9px; }
+  .b-title { font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+  .b-row { display: grid; grid-template-columns: 112px 1fr 112px; align-items: center; gap: 10px; }
+  .b-lbl { text-align: right; font-size: 13px; color: var(--slate); }
+  .b-lbl.hi { font-weight: 700; color: var(--navy); }
+  .b-trk { height: 22px; background: #f1f5f9; border-radius: 5px; overflow: hidden; }
+  .b-fill { height: 100%; border-radius: 5px; }
+  .b-val { font-size: 13px; color: var(--slate); white-space: nowrap; }
+  .b-val.hi { font-weight: 700; color: var(--navy); }
+  .b-div { height: 1px; background: var(--row-border); margin: 2px 0; }
+  .bullets {
+    background: #f8fafc; border: 1px solid var(--row-border); border-radius: 8px;
+    padding: 12px 20px; display: flex; flex-direction: column; gap: 5px; font-size: 14.2px; color: var(--slate);
+  }
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    body { background: #fff; padding: 0; gap: 0; }
+    .slide { border: none; box-shadow: none; border-radius: 0; page-break-after: always; break-after: page; }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style></head><body>
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="title">MIPLIB-NL（全集 194 题）评测结果：Low 档 vs 关闭思考链</div>
+      <div class="sub">跨文件多表工业级混合整数规划基准 · HiGHS 单次求解上限 1 小时 · 无 RAG 与基础五要素 RAG 为一次直出口径</div>
+    </div>
+    <div class="pg"></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">关闭思考链 (disabled · 0 思考 Token)</div><div class="kpi-v">+24.74 pp（+48 题）</div><div class="kpi-n">9.28% → 34.02%（18 → 66 题，追平 low 档无 RAG）</div></div>
+    <div class="kpi blue"><div class="kpi-l">低思考强度 (low)</div><div class="kpi-v">+10.82 pp（+21 题）</div><div class="kpi-n">33.51% → 44.33%（65 → 86 题，p = 6.0e-6）</div></div>
+    <div class="kpi amber"><div class="kpi-l">相对基础五要素 RAG 进一步净增 (low / disabled)</div><div class="kpi-v">+16 题 &nbsp;/&nbsp; +35 题</div><div class="kpi-n">拆分 + 局部补缺 + 门控补全 + 盲审显著超越纯检索</div></div>
+  </div>
+  <div class="mip-grid">
+    <table class="mip-tbl">
+      <thead>
+        <tr><th>方法组别（全集 194 题）</th><th>低思考强度 (low)</th><th>关闭思考链 (disabled)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1. 无 RAG</td><td>65 / 194 &nbsp;(33.51%)</td><td>18 / 194 &nbsp;(9.28%)</td></tr>
+        <tr><td>2. 基础五要素 RAG</td><td>70 / 194 &nbsp;(36.08%)</td><td>31 / 194 &nbsp;(15.98%)</td></tr>
+        <tr class="hl-teal"><td>3. 完整新方案</td><td>86 / 194 &nbsp;(44.33%)</td><td>66 / 194 &nbsp;(34.02%)</td></tr>
+        <tr class="hl-blue"><td>完整新方案相对无 RAG 净提升</td><td>+21 题 &nbsp;(+10.82 pp)</td><td class="teal-acc">+48 题 &nbsp;(+24.74 pp)</td></tr>
+      </tbody>
+    </table>
+    <div class="bar-card">
+      <div class="b-grp">
+        <div class="b-title">低思考强度 (low)</div>
+        <div class="b-row"><div class="b-lbl">无 RAG</div><div class="b-trk"><div class="b-fill" style="width:64.4%;background:#94a3b8"></div></div><div class="b-val">65 题 (33.5%)</div></div>
+        <div class="b-row"><div class="b-lbl">基础五要素 RAG</div><div class="b-trk"><div class="b-fill" style="width:69.4%;background:#60a5fa"></div></div><div class="b-val">70 题 (36.1%)</div></div>
+        <div class="b-row"><div class="b-lbl hi">完整新方案</div><div class="b-trk"><div class="b-fill" style="width:85.2%;background:#2563eb"></div></div><div class="b-val hi">86 题 (44.3%)</div></div>
+      </div>
+      <div class="b-div"></div>
+      <div class="b-grp">
+        <div class="b-title">关闭思考链 (disabled · 0 思考 Token)</div>
+        <div class="b-row"><div class="b-lbl">无 RAG</div><div class="b-trk"><div class="b-fill" style="width:17.8%;background:#94a3b8"></div></div><div class="b-val">18 题 (9.3%)</div></div>
+        <div class="b-row"><div class="b-lbl">基础五要素 RAG</div><div class="b-trk"><div class="b-fill" style="width:30.7%;background:#60a5fa"></div></div><div class="b-val">31 题 (16.0%)</div></div>
+        <div class="b-row"><div class="b-lbl hi">完整新方案</div><div class="b-trk"><div class="b-fill" style="width:65.4%;background:#0f766e"></div></div><div class="b-val hi">66 题 (34.0%)</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="bullets">
+    <div>• 低思考强度（low）下基础五要素 RAG 提升有限（+5 题），完整新方案进一步跃升至 86 / 194（较无 RAG 净增 +21 题）</div>
+    <div>• 关闭思考链（disabled）后无 RAG 跌至 18 / 194（9.28%），完整新方案净增 +48 题至 66 / 194（34.02%），零思考追平 low 裸跑</div>
+  </div>
+</section>
+</body></html>

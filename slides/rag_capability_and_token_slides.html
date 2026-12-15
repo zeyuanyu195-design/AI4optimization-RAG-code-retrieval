@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>模型推理强度、RAG 增益与 Token 效率（精简 3 页版）</title>
+<style>
+  :root {
+    --navy: #0f2942; --blue: #2563eb; --blue-lt: #eff6ff;
+    --teal: #0d7a6b; --teal-lt: #ecfdf5; --slate: #334155;
+    --muted: #64748b; --bg: #eef2f6; --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg); color: #1e293b;
+    display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+  }
+  .toolbar {
+    width: 1280px; max-width: 98vw; padding: 14px 4px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .pills { display: flex; gap: 8px; }
+  .btn {
+    padding: 8px 16px; border-radius: 6px; border: 1px solid #cbd5e1;
+    background: #fff; color: var(--slate); font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .slide {
+    width: 1280px; height: 720px; background: #fff; border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15,41,66,0.08); border: 1px solid #cbd5e1;
+    padding: 36px 56px 32px 56px; display: none; flex-direction: column;
+    justify-content: space-between; position: relative; overflow: hidden;
+  }
+  .slide.active { display: flex; }
+  .slide::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 7px; background: var(--navy);
+  }
+  .hdr { border-bottom: 1.5px solid var(--border); padding-bottom: 14px; display: flex; justify-content: space-between; }
+  .title { font-size: 26px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+  .sub { font-size: 14px; color: var(--muted); }
+  .pg { font-size: 14px; font-weight: 700; color: var(--muted); }
+
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .kpi {
+    border: 1px solid var(--border); border-left: 6px solid var(--teal);
+    border-radius: 8px; padding: 16px 20px; background: var(--teal-lt);
+  }
+  .kpi.blue { border-left-color: var(--blue); background: var(--blue-lt); }
+  .kpi.gray { border-left-color: var(--slate); background: #f8fafc; }
+  .kpi-l { font-size: 13.5px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+  .kpi-v { font-size: 28px; font-weight: 800; color: var(--teal); margin-bottom: 4px; }
+  .kpi.blue .kpi-v { color: var(--blue); }
+  .kpi.gray .kpi-v { color: var(--slate); }
+  .kpi-n { font-size: 13px; color: var(--slate); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+  th { background: var(--navy); color: #fff; padding: 12px 14px; text-align: center; font-weight: 700; }
+  th:first-child, td:first-child { text-align: left; padding-left: 16px; }
+  td { padding: 11px 14px; text-align: center; border-bottom: 1px solid var(--border); color: var(--slate); }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr.hl-teal td { background: var(--teal-lt); font-weight: 700; color: var(--navy); }
+  tr.hl-blue td { background: var(--blue-lt); font-weight: 700; color: var(--navy); }
+
+  .bars { display: flex; flex-direction: column; gap: 11px; }
+  .sec-tag {
+    padding: 6px 14px; border-radius: 6px; font-size: 13.5px; font-weight: 700;
+    background: #f8fafc; color: var(--muted); margin-top: 4px;
+  }
+  .sec-tag.hard { background: var(--teal-lt); color: var(--teal); }
+  .brow { display: grid; grid-template-columns: 220px 1fr 175px 105px; align-items: center; gap: 16px; }
+  .blbl { text-align: right; font-size: 15.5px; color: var(--slate); }
+  .blbl.hard { font-weight: 700; color: var(--navy); }
+  .btrk { height: 28px; background: #f1f5f9; border-radius: 6px; position: relative; overflow: hidden; }
+  .bbest { position: absolute; left: 0; top: 0; bottom: 0; background: var(--blue); border-radius: 6px; }
+  .bbest.hard { background: var(--teal); }
+  .bbase { position: absolute; left: 0; top: 0; bottom: 0; background: #b4c0ce; border-radius: 6px; }
+  .bnum { font-size: 15px; color: var(--slate); }
+  .bnum.hard { font-weight: 700; color: var(--navy); }
+  .bpill {
+    text-align: center; padding: 4px 10px; border-radius: 99px; font-size: 14px;
+    font-weight: 700; background: #f1f5f9; color: var(--slate);
+  }
+  .bpill.hard { background: #dcfce7; color: #166534; }
+
+  .bullets {
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 22px; display: flex; flex-direction: column; gap: 6px;
+    font-size: 15px; color: var(--slate);
+  }
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    body { background: #fff; } .toolbar { display: none; }
+    .slide { display: flex; border: none; box-shadow: none; border-radius: 0; page-break-after: always; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="pills">
+    <button class="btn active" onclick="go(0)">Slide 1 · 强模型基准饱和</button>
+    <button class="btn" onclick="go(1)">Slide 2 · 三档推理强度消融</button>
+    <button class="btn" onclick="go(2)">Slide 3 · Token 与费用节省</button>
+  </div>
+  <button class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+</div>
+
+<!-- Slide 1 -->
+<section class="slide active">
+  <div class="hdr">
+    <div>
+      <div class="title">强推理模型在常规基准上已趋饱和，在跨表工业难题上提升显著</div>
+      <div class="sub">DeepSeek V4.1 Flash (high) · HiGHS 单题 1 小时上限 · 浅灰为 no_rag 基线，深色为 RAG+符号验证最优组</div>
+    </div>
+    <div class="pg">1 / 3</div>
+  </div>
+
+  <div class="bars">
+    <div class="sec-tag">常规单文本 / 教材基准（基座已达 66% ~ 82%，接近饱和天花板）</div>
+    <div class="brow"><div class="blbl">IndustryOR (90 题)</div><div class="btrk"><div class="bbest" style="width:83.33%"></div><div class="bbase" style="width:82.22%"></div></div><div class="bnum">82.2% → 83.3%</div><div class="bpill">+1.1 pp</div></div>
+    <div class="brow"><div class="blbl">OptMath (194 题)</div><div class="btrk"><div class="bbest" style="width:78.87%"></div><div class="bbase" style="width:77.32%"></div></div><div class="bnum">77.3% → 78.9%</div><div class="bpill">+1.6 pp</div></div>
+    <div class="brow"><div class="blbl">LogiOR (76 题)</div><div class="btrk"><div class="bbest" style="width:75.00%"></div><div class="bbase" style="width:71.05%"></div></div><div class="bnum">71.1% → 75.0%</div><div class="bpill">+4.0 pp</div></div>
+    <div class="brow"><div class="blbl">OptiBench-Sep (77 题)</div><div class="btrk"><div class="bbest" style="width:68.83%"></div><div class="bbase" style="width:66.23%"></div></div><div class="bnum">66.2% → 68.8%</div><div class="bpill">+2.6 pp</div></div>
+
+    <div class="sec-tag hard">跨文件多表耦合工业基准（基座仅 ~35%，检索与验证增益显著）</div>
+    <div class="brow"><div class="blbl hard">MIPLIB-NL (194 题)</div><div class="btrk"><div class="bbest hard" style="width:47.42%"></div><div class="bbase" style="width:35.57%"></div></div><div class="bnum hard">35.6% → 47.4%</div><div class="bpill hard">+11.9 pp</div></div>
+    <div class="brow"><div class="blbl hard">OR-Bench (41 题)</div><div class="btrk"><div class="bbest hard" style="width:41.46%"></div><div class="bbase" style="width:34.15%"></div></div><div class="bnum hard">34.2% → 41.5%</div><div class="bpill hard">+7.3 pp</div></div>
+  </div>
+
+  <div class="bullets">
+    <div>• 常规集上强模型仅靠内部长思考链即可达 66% ~ 82%（MAMO 剔除标签约定差异后亦达 87.2%），检索增益空间较小</div>
+    <div>• 跨文件多表工业难题集上强模型基线仅 ~35%，引入五要素 RAG 与神经符号验证可提升 +7.3 ~ +11.9 pp</div>
+  </div>
+</section>
+
+<!-- Slide 2 -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="title">下调推理强度或关闭思考链时，RAG 与符号验证增益显著放大</div>
+      <div class="sub">固定模型在 OR-Bench (41 题) + LogiOR (76 题) = 117 题上切换 disabled / low / high 三档思考强度</div>
+    </div>
+    <div class="pg">2 / 3</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">关闭思考链 (disabled · 0 思考 Token)</div><div class="kpi-v">+12.82 pp (p=0.0059)</div><div class="kpi-n">42.7% → 55.6%（净增 +15 题，统计显著）</div></div>
+    <div class="kpi blue"><div class="kpi-l">轻量思考 (low · 思考链减半)</div><div class="kpi-v">+5.98 pp (最高 65.0%)</div><div class="kpi-n">59.0% → 65.0%（反超重度思考最高分）</div></div>
+    <div class="kpi gray"><div class="kpi-l">重度思考 (high · 长思考链)</div><div class="kpi-v">+4.27 pp</div><div class="kpi-n">58.1% → 62.4%（单文本集已接近饱和）</div></div>
+  </div>
+
+  <table>
+    <thead><tr><th>方法组别（117 题合并准确率）</th><th>关闭思考 (disabled)</th><th>轻量思考 (low)</th><th>重度思考 (high)</th></tr></thead>
+    <tbody>
+      <tr><td>0. 无检索基线 (no_rag)</td><td>42.74% (50/117)</td><td>58.97% (69/117)</td><td>58.12% (68/117)</td></tr>
+      <tr><td>1. 五要素 RAG (v3_rag / +Pitfalls)</td><td>47.86% (+5.1 pp)</td><td>59.83% (+0.9 pp)</td><td>60.68% (+2.6 pp)</td></tr>
+      <tr><td>2. 单路反例纠错最优 (k=1)</td><td>50.43% (+7.7 pp)</td><td>62.39% (+3.4 pp)</td><td>61.54% (+3.4 pp)</td></tr>
+      <tr class="hl-teal"><td>3. 双候选对比仲裁 (R3, k=2)</td><td>55.56% (+12.8 pp)</td><td>64.96% (+6.0 pp)</td><td>62.39% (+4.3 pp)</td></tr>
+      <tr class="hl-blue"><td>分集 R3 净提升 (OR-Bench / LogiOR)</td><td>+9.8 pp / +14.5 pp</td><td>+12.2 pp / +2.6 pp</td><td>+4.9 pp / +4.0 pp</td></tr>
+    </tbody>
+  </table>
+
+  <div class="bullets">
+    <div>• 关闭思考链后 LogiOR 基线从 71.1% 回落至 51.3%，RAG + R3 提升 +14.5 pp，0 思考 Token 追回强模型裸跑 83% 的差距</div>
+    <div>• 基座推理能力越弱，外部 RAG 库与符号验证的提升幅度越大（+4.27 pp → +5.98 pp → +12.82 pp）</div>
+  </div>
+</section>
+
+<!-- Slide 3 -->
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="title">Token 与成本对比：最高可节省 40% ~ 69% 实际推理开销</div>
+      <div class="sub">117 题按单方案独立部署实测 · 输出(含思考) Token 单价约为输入 Token 的 7.5 倍</div>
+    </div>
+    <div class="pg">3 / 3</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">OR-Bench 跨表集 (disabled+纠错 vs high+裸跑)</div><div class="kpi-v">费用省 68.8%</div><div class="kpi-n">输出省 81.3% · 准确率反超 (36.6% vs 34.2%)</div></div>
+    <div class="kpi blue"><div class="kpi-l">117 题等准确率替代 (low+单路纠错 vs high+R3)</div><div class="kpi-v">总 Token 省 55.9%</div><div class="kpi-n">费用省 64.3% (13.5 vs 37.8 元) · 同为 62.4%</div></div>
+    <div class="kpi"><div class="kpi-l">117 题更高准确率 (low+R3 vs high+R3)</div><div class="kpi-v">费用省 40.1%</div><div class="kpi-n">总 Token 省 29.2% · 准确率 65.0% vs 62.4%</div></div>
+  </div>
+
+  <table>
+    <thead><tr><th>117 题单方案独立部署</th><th>准确率</th><th>输入 Token</th><th>输出(含思考)</th><th>总 Token</th><th>实测费用</th></tr></thead>
+    <tbody>
+      <tr><td>disabled + v3_rag (五要素检索)</td><td>47.86%</td><td>1.73M</td><td>0.25M (-82%)</td><td>1.99M</td><td>2.30 元 (-67%)</td></tr>
+      <tr><td>disabled + 单路纠错 (k=1)</td><td>50.43%</td><td>2.23M</td><td>0.40M (-71%)</td><td>2.63M</td><td>3.20 元 (-54%)</td></tr>
+      <tr><td>disabled + R3 对比仲裁 (k=2)</td><td>55.56%</td><td>3.50M</td><td>0.75M (-45%)</td><td>4.25M</td><td>5.68 元 (-18%)</td></tr>
+      <tr><td>high + no_rag (强模型裸跑基准)</td><td>58.12%</td><td>0.17M</td><td>1.36M</td><td>1.54M</td><td>6.90 元 (基准)</td></tr>
+      <tr class="hl-blue"><td>low + 单路纠错 (k=1)</td><td>62.39%</td><td>2.19M</td><td>2.45M (-66%*)</td><td>4.64M (-56%*)</td><td>13.50 元 (-64%*)</td></tr>
+      <tr class="hl-teal"><td>low + R3 对比仲裁 (k=2, 全场最高)</td><td>64.96%</td><td>3.31M</td><td>4.14M (-42%*)</td><td>7.45M (-29%*)</td><td>22.65 元 (-40%*)</td></tr>
+      <tr><td>high + R3 对比仲裁 (k=2, 重度思考*)</td><td>62.39%</td><td>3.35M</td><td>7.17M</td><td>10.52M</td><td>37.84 元 (对照*)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="bullets">
+    <div>• RAG 虽增加低价可缓存的输入 Token，但较 high+裸跑 削减了 45% ~ 82% 的高单价输出 Token，省钱 18% ~ 67%</div>
+    <div>• *带星号为相对 high+R3 对照：用 low 替代 high，在持平或更高准确率下节省 29% ~ 56% 总 Token 与 40% ~ 64% 费用</div>
+  </div>
+</section>
+
+<script>
+  let cur = 0;
+  const ss = document.querySelectorAll('.slide');
+  const bs = document.querySelectorAll('.pills .btn');
+  function go(i) { cur = i; ss.forEach((s,k)=>s.classList.toggle('active',k===i)); bs.forEach((b,k)=>b.classList.toggle('active',k===i)); }
+  document.addEventListener('keydown', e => { if(e.key==='ArrowRight') go((cur+1)%3); if(e.key==='ArrowLeft') go((cur+2)%3); });
+</script>
+</body>
+</html>

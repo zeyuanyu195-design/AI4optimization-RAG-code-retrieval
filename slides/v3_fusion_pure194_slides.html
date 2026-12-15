@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>R3-Fusion 机制流程与双基准评测结果（3 页精简版）</title>
+<style>
+  :root {
+    --navy: #0f2942; --blue: #2563eb; --blue-lt: #eff6ff; --blue-mid: #60a5fa;
+    --teal: #0f766e; --teal-lt: #ecfdf5; --amber: #b45309; --amber-lt: #fffbeb;
+    --slate: #334155; --muted: #64748b; --bg: #eef2f6; --border: #cbd5e1; --row-border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg); color: #1e293b;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 20px 0 36px 0; gap: 24px;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .slide {
+    width: 1280px; height: 720px; background: #fff; border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 41, 66, 0.08); border: 1px solid var(--border);
+    padding: 28px 48px 26px 48px; display: flex; flex-direction: column;
+    justify-content: space-between; position: relative; overflow: hidden;
+  }
+  .slide::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 7px; background: var(--navy); }
+  .hdr { border-bottom: 1.5px solid var(--row-border); padding-bottom: 12px; display: flex; justify-content: space-between; }
+  .title { font-size: 25px; font-weight: 700; color: var(--navy); margin-bottom: 5px; }
+  .sub { font-size: 13.6px; color: var(--muted); }
+  .pg { font-size: 14px; font-weight: 700; color: var(--muted); padding-top: 4px; }
+  .svg-holder { flex: 1; display: flex; align-items: center; justify-content: center; padding: 6px 0; }
+  .svg-holder svg { width: 1120px; height: auto; max-height: 585px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .kpi { border: 1px solid var(--row-border); border-left: 6px solid var(--teal); border-radius: 8px; padding: 14px 20px; background: var(--teal-lt); }
+  .kpi.blue { border-left-color: var(--blue); background: var(--blue-lt); }
+  .kpi.amber { border-left-color: #d97706; background: var(--amber-lt); }
+  .kpi-l { font-size: 13.5px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+  .kpi-v { font-size: 26px; font-weight: 800; color: var(--teal); margin-bottom: 3px; }
+  .kpi.blue .kpi-v { color: var(--blue); }
+  .kpi.amber .kpi-v { color: var(--amber); }
+  .kpi-n { font-size: 13px; color: var(--slate); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.8px; }
+  th { background: var(--navy); color: #fff; padding: 11px 9px; text-align: center; font-weight: 700; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; padding-left: 14px; }
+  td { padding: 11px 9px; text-align: center; border-bottom: 1px solid var(--row-border); color: var(--slate); white-space: nowrap; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr.hl-blue td { background: var(--blue-lt); font-weight: 700; color: var(--navy); }
+  tr.hl-teal td { background: var(--teal-lt); font-weight: 700; color: var(--navy); }
+  .mip-grid { display: grid; grid-template-columns: 1.28fr 1fr; gap: 22px; align-items: stretch; height: 322px; }
+  .mip-tbl { height: 100%; font-size: 15.2px; border: 1px solid var(--row-border); border-radius: 8px; overflow: hidden; }
+  .mip-tbl th { padding: 15px 14px; font-size: 15px; }
+  .mip-tbl td { padding: 17px 14px; }
+  .mip-tbl td:first-child { font-weight: 600; color: var(--navy); }
+  .mip-tbl tr.hl-teal td { font-size: 15.8px; }
+  .mip-tbl tr.hl-blue td.teal-acc { color: var(--teal); }
+  .bar-card {
+    border: 1px solid var(--row-border); border-radius: 8px; padding: 16px 20px;
+    background: #fff; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .b-grp { display: flex; flex-direction: column; gap: 9px; }
+  .b-title { font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+  .b-row { display: grid; grid-template-columns: 112px 1fr 112px; align-items: center; gap: 10px; }
+  .b-lbl { text-align: right; font-size: 13px; color: var(--slate); }
+  .b-lbl.hi { font-weight: 700; color: var(--navy); }
+  .b-trk { height: 22px; background: #f1f5f9; border-radius: 5px; overflow: hidden; }
+  .b-fill { height: 100%; border-radius: 5px; }
+  .b-val { font-size: 13px; color: var(--slate); white-space: nowrap; }
+  .b-val.hi { font-weight: 700; color: var(--navy); }
+  .b-div { height: 1px; background: var(--row-border); margin: 2px 0; }
+  .bullets {
+    background: #f8fafc; border: 1px solid var(--row-border); border-radius: 8px;
+    padding: 12px 20px; display: flex; flex-direction: column; gap: 5px; font-size: 14.2px; color: var(--slate);
+  }
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    body { background: #fff; padding: 0; gap: 0; }
+    .slide { border: none; box-shadow: none; border-radius: 0; page-break-after: always; break-after: page; }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="title">现有机制流程：互补双分支神经符号建模与无真值盲审仲裁（R3-Fusion）</div>
+      <div class="sub">基于原版 R3 整案检索，左路引入 3+k 五要素任务拆分、按需局部匹配与门控补全，右路保留纯整案稳健保底</div>
+    </div>
+    <div class="pg">1 / 3</div>
+  </div>
+  <div class="svg-holder"><svg xmlns="http://www.w3.org/2000/svg" width="183.0mm" height="96.0mm" viewBox="0 0 518.74 272.13" font-family="Arial, Helvetica, 'Microsoft YaHei', sans-serif">
+  <rect x="0" y="0" width="100%" height="100%" fill="#FFFFFF"/>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 6" refX="7.2" refY="3" markerWidth="6" markerHeight="4.8" orient="auto">
+      <path d="M 0 0.4 L 7.4 3 L 0 5.6 Z" fill="#111827"/>
+    </marker>
+    <marker id="arrow-sm" viewBox="0 0 7 5" refX="6.2" refY="2.5" markerWidth="5" markerHeight="3.8" orient="auto">
+      <path d="M 0 0.4 L 6.4 2.5 L 0 4.6 Z" fill="#111827"/>
+    </marker>
+  </defs>
+  <g id="n:corpus">
+    <rect x="8" y="48" width="92" height="34" rx="3.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="0.8"/>
+    <text x="54.0" y="62.28" text-anchor="middle" font-size="5.8pt" fill="#111827">五要素案例库 (305 例)</text>
+    <text x="54.0" y="73.84" text-anchor="middle" font-size="5.0pt" fill="#111827">题面 · 模型 · 代码 · 易错点</text>
+  </g>
+  <g id="n:whole-retrieval">
+    <rect x="8" y="110" width="92" height="44" rx="3.5" fill="#F3F4F6" stroke="#64748B" stroke-width="1.0"/>
+    <text x="54.0" y="128.48" text-anchor="middle" font-size="5.8pt" fill="#111827">① 整案混合检索重排</text>
+    <text x="54.0" y="143.44" text-anchor="middle" font-size="5.0pt" fill="#111827">BGE-M3+BM25 → LLM 重排</text>
+  </g>
+  <g id="n:public-input">
+    <rect x="8" y="182" width="92" height="34" rx="3.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="0.8"/>
+    <text x="54.0" y="196.28" text-anchor="middle" font-size="5.8pt" fill="#111827">公开题面与数据声明</text>
+    <text x="54.0" y="207.84" text-anchor="middle" font-size="5.0pt" fill="#111827">零接触测试集参考真值</text>
+  </g>
+  <g id="e:corpus-to-ret"><line x1="54" y1="82" x2="54" y2="108.5" stroke="#111827" stroke-width="0.9" marker-end="url(#arrow)"/></g>
+  <g id="e:input-to-ret"><line x1="54" y1="182" x2="54" y2="155.5" stroke="#111827" stroke-width="1.05" marker-end="url(#arrow)"/></g>
+  <g id="c:ns-branch">
+    <rect x="118" y="20" width="276" height="104" rx="5" fill="#F7FCFB" stroke="#0F766E" stroke-width="1.1"/>
+    <text x="126" y="32.5" font-size="6.3pt" font-weight="bold" fill="#111827">互补增强分支 NS（新机制）</text>
+    <text x="278" y="32.5" font-size="5.2pt" fill="#111827">拆分 + 局部补缺 + 门控补全</text>
+  </g>
+  <g id="e:corpus-local">
+    <path d="M 54 48 L 54 11 L 256 11 L 256 42.5" fill="none" stroke="#111827" stroke-width="0.75" marker-end="url(#arrow-sm)"/>
+    <text x="155" y="8.5" text-anchor="middle" font-size="5.1pt" fill="#111827">字段级五要素局部索引（数值脱敏）</text>
+  </g>
+  <g id="n:anchor-split">
+    <rect x="125" y="44" width="82" height="34" rx="3.5" fill="#E6F4F1" stroke="#0F766E" stroke-width="0.95"/>
+    <text x="166.0" y="58.28" text-anchor="middle" font-size="5.8pt" fill="#111827">②a 3+k 分步拆分</text>
+    <text x="166.0" y="69.84" text-anchor="middle" font-size="5.0pt" fill="#111827">清单→变量→目标→约束</text>
+  </g>
+  <g id="n:targeted-rag">
+    <rect x="215" y="44" width="82" height="34" rx="3.5" fill="#E6F4F1" stroke="#0F766E" stroke-width="0.95"/>
+    <text x="256.0" y="58.28" text-anchor="middle" font-size="5.8pt" fill="#111827">②b 门控局部检索</text>
+    <text x="256.0" y="69.84" text-anchor="middle" font-size="5.0pt" fill="#111827">仅缺失机制补 ≤3 条</text>
+  </g>
+  <g id="n:gated-completion">
+    <rect x="305" y="44" width="82" height="34" rx="3.5" fill="#E6F4F1" stroke="#0F766E" stroke-width="0.95"/>
+    <text x="346.0" y="58.28" text-anchor="middle" font-size="5.8pt" fill="#111827">②c 门控五要素补全</text>
+    <text x="346.0" y="69.84" text-anchor="middle" font-size="5.0pt" fill="#111827">补齐辅助变量与 Big-M</text>
+  </g>
+  <g id="e:completion-loop">
+    <path d="M 355.0 44 C 355.0 36.2, 337.0 36.2, 337.0 44" fill="none" stroke="#111827" stroke-width="0.75" stroke-dasharray="2.2,1.6" marker-end="url(#arrow-sm)"/>
+  </g>
+  <g id="n:ns-solve">
+    <rect x="125" y="86" width="262" height="30" rx="3.5" fill="#E6F4F1" stroke="#0F766E" stroke-width="1.0"/>
+    <text x="256.0" y="98.6" text-anchor="middle" font-size="5.8pt" fill="#111827">②d 融合代码生成与反例语义纠错（SciPy / HiGHS 沙箱）</text>
+    <text x="256.0" y="108.8" text-anchor="middle" font-size="5.0pt" fill="#111827">原整案 + 局部补缺 + TARGET PLAN 联合建模，求解后审计反例并修复</text>
+  </g>
+  <g id="e:ns-audit-loop">
+    <path d="M 368.5 86 C 368.5 78.2, 351.5 78.2, 351.5 86" fill="none" stroke="#111827" stroke-width="0.75" stroke-dasharray="2.2,1.6" marker-end="url(#arrow-sm)"/>
+  </g>
+  <g id="e:ns-1-2"><line x1="207" y1="61" x2="213.5" y2="61" stroke="#111827" stroke-width="0.9" marker-end="url(#arrow-sm)"/></g>
+  <g id="e:ns-2-3"><line x1="297" y1="61" x2="303.5" y2="61" stroke="#111827" stroke-width="0.9" marker-end="url(#arrow-sm)"/></g>
+  <g id="e:ns-3-4"><line x1="346" y1="78" x2="346" y2="84.5" stroke="#111827" stroke-width="0.9" marker-end="url(#arrow-sm)"/></g>
+  <g id="c:r2-branch">
+    <rect x="118" y="138" width="276" height="88" rx="5" fill="#FAFAFB" stroke="#64748B" stroke-width="0.95"/>
+    <text x="126" y="151" font-size="6.3pt" font-weight="bold" fill="#111827">稳健锚点分支 R2（原版整案保底：隔离前置规划噪声）</text>
+  </g>
+  <g id="n:r2-prompt">
+    <rect x="125" y="165" width="124" height="48" rx="3.5" fill="#F3F4F6" stroke="#64748B" stroke-width="0.9"/>
+    <text x="187.0" y="185.16" text-anchor="middle" font-size="5.8pt" fill="#111827">③a 纯原版整案 + 易错标签</text>
+    <text x="187.0" y="201.48" text-anchor="middle" font-size="5.0pt" fill="#111827">不注入拆分计划，保留原版范式</text>
+  </g>
+  <g id="n:r2-cegar">
+    <rect x="261" y="165" width="126" height="48" rx="3.5" fill="#F3F4F6" stroke="#64748B" stroke-width="0.9"/>
+    <text x="324.0" y="185.16" text-anchor="middle" font-size="5.8pt" fill="#111827">③b 求解 + 构建恢复 + CEGAR</text>
+    <text x="324.0" y="201.48" text-anchor="middle" font-size="5.0pt" fill="#111827">仅反例严格减少时采纳修订</text>
+  </g>
+  <g id="e:r2-cegar-loop">
+    <path d="M 333.0 165 C 333.0 157.2, 315.0 157.2, 315.0 165" fill="none" stroke="#111827" stroke-width="0.75" stroke-dasharray="2.2,1.6" marker-end="url(#arrow-sm)"/>
+  </g>
+  <g id="e:r2-1-2"><line x1="249" y1="189" x2="259.5" y2="189" stroke="#111827" stroke-width="0.95" marker-end="url(#arrow-sm)"/></g>
+  <g id="e:split-hub">
+    <line x1="100" y1="132" x2="109" y2="132" stroke="#111827" stroke-width="1.15"/>
+    <circle cx="109" cy="132" r="2.1" fill="#111827"/>
+    <path d="M 109 132 L 109 61 L 123.5 61" fill="none" stroke="#111827" stroke-width="1.1" marker-end="url(#arrow)"/>
+    <path d="M 109 132 L 109 189 L 123.5 189" fill="none" stroke="#111827" stroke-width="1.1" marker-end="url(#arrow)"/>
+  </g>
+  <g id="n:fusion-arbiter">
+    <rect x="418" y="70" width="92" height="56" rx="3.5" fill="#E6F4F1" stroke="#0F766E" stroke-width="1.1"/>
+    <text x="464.0" y="93.52" text-anchor="middle" font-size="5.8pt" fill="#111827">④ 无真值盲审仲裁</text>
+    <text x="464.0" y="112.56" text-anchor="middle" font-size="5.0pt" fill="#111827">易错点+变量域沙箱核验</text>
+  </g>
+  <g id="e:arbiter-loop">
+    <path d="M 473.0 70 C 473.0 62.2, 455.0 62.2, 455.0 70" fill="none" stroke="#111827" stroke-width="0.75" stroke-dasharray="2.2,1.6" marker-end="url(#arrow-sm)"/>
+  </g>
+  <g id="n:freeze-score">
+    <rect x="418" y="162" width="92" height="52" rx="3.5" fill="#F3F4F6" stroke="#64748B" stroke-width="0.95"/>
+    <text x="464.0" y="183.84" text-anchor="middle" font-size="5.8pt" fill="#111827">⑤ 盲态冻结与判分</text>
+    <text x="464.0" y="201.52" text-anchor="middle" font-size="5.0pt" fill="#111827">SHA-256 锁定后读金标</text>
+  </g>
+  <g id="e:ns-to-arbiter">
+    <path d="M 387 101 L 406 101 L 406 88 L 416.5 88" fill="none" stroke="#111827" stroke-width="1.1" marker-end="url(#arrow)"/>
+    <text x="406" y="82" text-anchor="middle" font-size="5.1pt" fill="#111827">候选 A</text>
+  </g>
+  <g id="e:r2-to-arbiter">
+    <path d="M 387 189 L 406 189 L 406 110 L 416.5 110" fill="none" stroke="#111827" stroke-width="1.1" marker-end="url(#arrow)"/>
+    <text x="406" y="198" text-anchor="middle" font-size="5.1pt" fill="#111827">候选 B</text>
+  </g>
+  <g id="e:arbiter-to-freeze">
+    <line x1="464" y1="126" x2="464" y2="160.5" stroke="#111827" stroke-width="1.15" marker-end="url(#arrow)"/>
+    <text x="486" y="145.5" text-anchor="middle" font-size="5.2pt" fill="#111827">最终选解</text>
+  </g>
+  <g id="c:legend">
+    <rect x="8" y="241" width="502" height="22" rx="3" fill="#FFFFFF" stroke="#94A3B8" stroke-width="0.6"/>
+    <rect x="20" y="247" width="12" height="10" rx="2" fill="#E6F4F1" stroke="#0F766E" stroke-width="0.9"/>
+    <text x="36" y="254.2" font-size="5.3pt" fill="#111827">本文新增/升级机制</text>
+    <rect x="135" y="247" width="12" height="10" rx="2" fill="#F3F4F6" stroke="#64748B" stroke-width="0.9"/>
+    <text x="151" y="254.2" font-size="5.3pt" fill="#111827">原版 R3 基础模块</text>
+    <rect x="250" y="247" width="12" height="10" rx="2" fill="#FFFFFF" stroke="#94A3B8" stroke-width="0.8"/>
+    <text x="266" y="254.2" font-size="5.3pt" fill="#111827">公开输入与外部案例库</text>
+    <line x1="378" y1="252" x2="398" y2="252" stroke="#111827" stroke-width="0.8" stroke-dasharray="2.2,1.6" marker-end="url(#arrow-sm)"/>
+    <text x="403" y="254.2" font-size="5.3pt" fill="#111827">门控迭代校验循环</text>
+  </g>
+</svg>
+</div>
+</section>
+
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="title">新建纯净基准（样本外 194 题）评测结果：Low 档 vs 关闭思考链</div>
+      <div class="sub">IndustryOR (81 题) + MAMO ComplexLP (113 题) · 与 305 例 RAG 库 0% 重叠 · HiGHS 单次求解上限 1 小时</div>
+    </div>
+    <div class="pg">2 / 3</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">关闭思考链 (disabled · 0 思考 Token)</div><div class="kpi-v">+17.52 pp（+34 题）</div><div class="kpi-n">58.25% → 75.77%（救回 45 / 退化 11，p = 5.4e-6）</div></div>
+    <div class="kpi blue"><div class="kpi-l">低思考强度 (low)</div><div class="kpi-v">+6.19 pp（+12 题）</div><div class="kpi-n">81.44% → 87.63%（救回 13 / 退化 1，p = 0.0018）</div></div>
+    <div class="kpi amber"><div class="kpi-l">无思考链下超越纯整案 R2</div><div class="kpi-v">+9.28 pp（+18 题）</div><div class="kpi-n">66.49% → 75.77%（分步增强单路 NS 亦反超 R2 +9 题）</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>数据集（题数）</th><th>思考档位</th><th>无 RAG (no_rag)</th><th>纯整案单路 (R2)</th><th>分步增强单路 (NS)</th><th>完整新方案 (v3_fusion)</th><th>相对无 RAG 净提升</th><th>相对单路 R2 净提升</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>IndustryOR 纯净集 (81)</td><td>low</td><td>66 / 81 (81.48%)</td><td>72 / 81 (88.89%)</td><td>69 / 81 (85.19%)</td><td><strong>74 / 81 (91.36%)</strong></td><td>+8 题 (+9.88%)</td><td>+2 题 (+3 / -1)</td></tr>
+      <tr><td>IndustryOR 纯净集 (81)</td><td>disabled</td><td>50 / 81 (61.73%)</td><td>58 / 81 (71.60%)</td><td>61 / 81 (75.31%)</td><td><strong>61 / 81 (75.31%)</strong></td><td><strong>+11 题 (+13.58%)</strong></td><td>+3 题 (+4 / -1)</td></tr>
+      <tr><td>MAMO ComplexLP 纯净集 (113)</td><td>low</td><td>92 / 113 (81.42%)</td><td>94 / 113 (83.19%)</td><td>94 / 113 (83.19%)</td><td><strong>96 / 113 (84.96%)</strong></td><td>+4 题 (+3.54%)</td><td>+2 题 (+4 / -2)</td></tr>
+      <tr><td>MAMO ComplexLP 纯净集 (113)</td><td>disabled</td><td>63 / 113 (55.75%)</td><td>71 / 113 (62.83%)</td><td>77 / 113 (68.14%)</td><td><strong>86 / 113 (76.11%)</strong></td><td><strong>+23 题 (+20.36%)</strong></td><td><strong>+15 题 (+18 / -3)</strong></td></tr>
+      <tr class="hl-blue"><td>合计（样本外 194 题）</td><td>low</td><td>158 / 194 (81.44%)</td><td>166 / 194 (85.57%)</td><td>163 / 194 (84.02%)</td><td>170 / 194 (87.63%)</td><td>+12 题 (+6.19%)</td><td>+4 题 (+7 / -3)</td></tr>
+      <tr class="hl-teal"><td>合计（样本外 194 题）</td><td>disabled</td><td>113 / 194 (58.25%)</td><td>129 / 194 (66.49%)</td><td>138 / 194 (71.13%)</td><td>147 / 194 (75.77%)</td><td>+34 题 (+17.52%)</td><td>+18 题 (+22 / -4)</td></tr>
+    </tbody>
+  </table>
+  <div class="bullets">
+    <div>• 模型能力较强（low）时无 RAG 基线已达 81.44%，完整新方案稳步提升至 87.63%（净增 +12 题，仅 1 题退化）</div>
+    <div>• 关闭思考链（disabled）后无 RAG 跌至 58.25%，新方案净增 +34 题（+17.52 pp），且分步拆分+局部补缺（NS）显著超越纯整案（R2）</div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="title">MIPLIB-NL（全集 194 题）评测结果：Low 档 vs 关闭思考链</div>
+      <div class="sub">跨文件多表工业级混合整数规划基准 · HiGHS 单次求解上限 1 小时 · 无 RAG 与基础五要素 RAG 为一次直出口径</div>
+    </div>
+    <div class="pg">3 / 3</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">关闭思考链 (disabled · 0 思考 Token)</div><div class="kpi-v">+24.74 pp（+48 题）</div><div class="kpi-n">9.28% → 34.02%（18 → 66 题，追平 low 档无 RAG）</div></div>
+    <div class="kpi blue"><div class="kpi-l">低思考强度 (low)</div><div class="kpi-v">+10.82 pp（+21 题）</div><div class="kpi-n">33.51% → 44.33%（65 → 86 题，p = 6.0e-6）</div></div>
+    <div class="kpi amber"><div class="kpi-l">相对基础五要素 RAG 进一步净增 (low / disabled)</div><div class="kpi-v">+16 题 &nbsp;/&nbsp; +35 题</div><div class="kpi-n">拆分 + 局部补缺 + 门控补全 + 盲审显著超越纯检索</div></div>
+  </div>
+  <div class="mip-grid">
+    <table class="mip-tbl">
+      <thead>
+        <tr><th>方法组别（全集 194 题）</th><th>低思考强度 (low)</th><th>关闭思考链 (disabled)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1. 无 RAG</td><td>65 / 194 &nbsp;(33.51%)</td><td>18 / 194 &nbsp;(9.28%)</td></tr>
+        <tr><td>2. 基础五要素 RAG</td><td>70 / 194 &nbsp;(36.08%)</td><td>31 / 194 &nbsp;(15.98%)</td></tr>
+        <tr class="hl-teal"><td>3. 完整新方案</td><td>86 / 194 &nbsp;(44.33%)</td><td>66 / 194 &nbsp;(34.02%)</td></tr>
+        <tr class="hl-blue"><td>完整新方案相对无 RAG 净提升</td><td>+21 题 &nbsp;(+10.82 pp)</td><td class="teal-acc">+48 题 &nbsp;(+24.74 pp)</td></tr>
+      </tbody>
+    </table>
+    <div class="bar-card">
+      <div class="b-grp">
+        <div class="b-title">低思考强度 (low)</div>
+        <div class="b-row"><div class="b-lbl">无 RAG</div><div class="b-trk"><div class="b-fill" style="width:64.4%;background:#94a3b8"></div></div><div class="b-val">65 题 (33.5%)</div></div>
+        <div class="b-row"><div class="b-lbl">基础五要素 RAG</div><div class="b-trk"><div class="b-fill" style="width:69.4%;background:#60a5fa"></div></div><div class="b-val">70 题 (36.1%)</div></div>
+        <div class="b-row"><div class="b-lbl hi">完整新方案</div><div class="b-trk"><div class="b-fill" style="width:85.2%;background:#2563eb"></div></div><div class="b-val hi">86 题 (44.3%)</div></div>
+      </div>
+      <div class="b-div"></div>
+      <div class="b-grp">
+        <div class="b-title">关闭思考链 (disabled · 0 思考 Token)</div>
+        <div class="b-row"><div class="b-lbl">无 RAG</div><div class="b-trk"><div class="b-fill" style="width:17.8%;background:#94a3b8"></div></div><div class="b-val">18 题 (9.3%)</div></div>
+        <div class="b-row"><div class="b-lbl">基础五要素 RAG</div><div class="b-trk"><div class="b-fill" style="width:30.7%;background:#60a5fa"></div></div><div class="b-val">31 题 (16.0%)</div></div>
+        <div class="b-row"><div class="b-lbl hi">完整新方案</div><div class="b-trk"><div class="b-fill" style="width:65.4%;background:#0f766e"></div></div><div class="b-val hi">66 题 (34.0%)</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="bullets">
+    <div>• 低思考强度（low）下基础五要素 RAG 提升有限（+5 题），完整新方案进一步跃升至 86 / 194（较无 RAG 净增 +21 题）</div>
+    <div>• 关闭思考链（disabled）后无 RAG 跌至 18 / 194（9.28%），完整新方案净增 +48 题至 66 / 194（34.02%），零思考追平 low 裸跑</div>
+  </div>
+</section>
+
+</body>
+</html>

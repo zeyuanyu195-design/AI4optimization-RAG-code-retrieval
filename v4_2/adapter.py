@@ -1,0 +1,283 @@
+"""API transport (DeepSeek official or Huawei MaaS) and isolated V3 sandbox evaluator for V4.2."""
+from __future__ import annotations
+
+import hashlib
+import http.client
+import json
+import math
+import os
+from pathlib import Path
+import random
+import re
+import sys
+import threading
+import time
+from urllib import error, request
+import uuid
+
+
+def _v3_modules():
+    from v3_miplib_high import runtime
+
+    previous = sys.modules.get("runtime")
+    sys.modules["runtime"] = runtime
+    try:
+        from v3_miplib_high import api_transport, code_eval
+    finally:
+        if previous is None:
+            sys.modules.pop("runtime", None)
+        else:
+            sys.modules["runtime"] = previous
+    if code_eval.rt is not runtime or api_transport.rt is not runtime:
+        raise ImportError("V3 modules were loaded with a different runtime")
+    return runtime, api_transport, code_eval
+
+
+_rt, _transport, _evaluator = _v3_modules()
+_locks = [threading.Lock() for _ in range(4096)]
+_log_lock = threading.Lock()
+
+
+def _json(data) -> str:
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":"))
+
+
+def _digest(data) -> str:
+    return hashlib.sha256(_json(data).encode("utf-8")).hexdigest()
+
+
+class NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class HTTPProvider:
+    """Thread-safe streaming chat completion provider with pacing and exponential backoff."""
+
+    def __init__(self, url: str, key: str, pace_seconds: float = 0.05, max_attempts: int = 11):
+        if not key or not key.strip():
+            raise ValueError("Missing API key")
+        self.url = url
+        self.key = key.strip()
+        self.pace_seconds = pace_seconds
+        self.max_attempts = max_attempts
+        self.stopped = threading.Event()
+        self._gate = threading.Lock()
+        self._next = 0.0
+
+    def _pace(self) -> None:
+        if self.pace_seconds <= 0:
+            return
+        with self._gate:
+            delay = self._next - time.monotonic()
+            if delay > 0:
+                self.stopped.wait(delay)
+            if self.stopped.is_set():
+                raise RuntimeError("Provider stopped")
+            self._next = time.monotonic() + self.pace_seconds
+
+    def call_api(self, wire: dict, key: str) -> dict:
+        opener = request.build_opener(NoRedirect)
+        req = request.Request(
+            self.url,
+            data=json.dumps(wire, ensure_ascii=False).encode("utf-8"),
+            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+        )
+        for n in range(self.max_attempts):
+            self._pace()
+            retry_after = 0
+            try:
+                with opener.open(req, timeout=90) as stream:
+                    response = _transport.read_stream(stream)
+                usage = response.get("usage") or {}
+                if wire.get("thinking", {}).get("type") == "disabled" and (
+                    (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+                    or response["choices"][0]["message"].get("reasoning_content")
+                ):
+                    self.stopped.set()
+                    raise RuntimeError("Unexpected reasoning while disabled")
+                if wire.get("response_format", {}).get("type") == "json_object":
+                    choice = (response.get("choices") or [{}])[0]
+                    if choice.get("finish_reason") != "stop":
+                        raise _rt.TransientAPI("IncompleteOutput")
+                    parsed = _rt.parse_response(choice.get("message", {}).get("content", ""))
+                    if not isinstance(parsed, dict):
+                        raise _rt.TransientAPI("NonDictJSON")
+                return response
+            except error.HTTPError as exc:
+                detail = f"HTTP_{exc.code}"
+                if exc.code in (401, 402):
+                    self.stopped.set()
+                retry = exc.code in (403, 408, 429) or exc.code >= 500
+                seconds = exc.headers.get("Retry-After", "")
+                if seconds.isdigit():
+                    retry_after = min(int(seconds), 300)
+                exc.close()
+            except (
+                error.URLError,
+                TimeoutError,
+                ConnectionError,
+                http.client.HTTPException,
+                _rt.TransientAPI,
+                UnicodeError,
+                json.JSONDecodeError,
+            ) as exc:
+                detail = type(exc).__name__
+                retry = True
+            print(time.strftime("%FT%T"), "api_retry", detail, n + 1, flush=True)
+            if not retry or n == self.max_attempts - 1:
+                raise RuntimeError(detail)
+            self.stopped.wait(max(retry_after, min(60, 2 ** (n + 1))) + random.random() * 3)
+        raise RuntimeError("API retries exhausted")
+
+
+def make_provider(kind: str, key: str) -> HTTPProvider:
+    if kind == "deepseek":
+        return HTTPProvider("https://api.deepseek.com/chat/completions", key, pace_seconds=0.05)
+    if kind == "maas":
+        pace = float(os.environ.get("MAAS_PACE_SECONDS", "0.27"))
+        return HTTPProvider("https://api.modelarts-maas.com/v2/chat/completions", key, pace_seconds=pace)
+    raise ValueError(f"Unknown provider: {kind}")
+
+
+class ModelClient:
+    """Cached JSON chat client with per-stage token accounting."""
+
+    def __init__(self, work: Path, effort: str, model: str = "deepseek-flash", api_workers: int = 40, *, provider: HTTPProvider):
+        if effort not in ("disabled", "low", "high"):
+            raise ValueError("effort must be disabled, low or high")
+        if not model or api_workers < 1:
+            raise ValueError("A model and positive api_workers are required")
+        self.work = Path(work)
+        self.effort = effort
+        self.model = model
+        self.provider = provider
+        self.stage = "generation"
+        self.case_id = ""
+        self.events: list[dict] = []
+        self._slots = threading.BoundedSemaphore(api_workers)
+
+    def __call__(self, system: str, user: str) -> dict:
+        return self.request(
+            {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        )
+
+    def _payload(self, req: dict) -> dict:
+        messages = req.get("messages")
+        if not isinstance(messages, list) or not messages:
+            raise ValueError("Expected nonempty messages")
+        wire = {
+            "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
+            "model": self.model,
+            "thinking": {"type": "disabled" if self.effort == "disabled" else "enabled"},
+            "max_tokens": min(int(req.get("max_tokens", 131072)), 131072),
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "response_format": {"type": "json_object"},
+        }
+        if self.effort != "disabled":
+            wire["reasoning_effort"] = self.effort
+        for option in ("temperature", "top_p", "frequency_penalty", "presence_penalty", "stop"):
+            if option in req:
+                wire[option] = req[option]
+        return wire
+
+    def _record(self, digest: str, hit: bool, usage: dict, status: str) -> None:
+        event = dict(
+            digest=digest,
+            case_id=self.case_id,
+            stage=self.stage,
+            model=self.model,
+            effort=self.effort,
+            cache_hit=hit,
+            status=status,
+            usage=usage,
+        )
+        with _log_lock:
+            self.work.mkdir(parents=True, exist_ok=True)
+            with (self.work / "api_usage.jsonl").open("a", encoding="utf-8") as fp:
+                fp.write(_json(event) + "\n")
+            self.events.append(event)
+
+    def request(self, req: dict) -> dict:
+        wire = self._payload(req)
+        digest = _digest([self.provider.url, wire])
+        cache = self.work / "api_cache" / f"{digest}.json"
+        with _locks[int(digest[:4], 16) % len(_locks)]:
+            if cache.exists():
+                saved = json.loads(cache.read_bytes())
+                if (
+                    saved.get("digest") != digest
+                    or not isinstance(saved.get("output"), dict)
+                    or saved.get("output_sha256") != _digest(saved["output"])
+                ):
+                    raise ValueError("Cached model output failed validation: " + digest)
+                self._record(digest, True, saved["usage"], "ok")
+                return saved["output"]
+            key = self.provider.key
+            usage = {}
+            try:
+                with self._slots:
+                    response = self.provider.call_api(wire, key)
+                usage = response.get("usage") or {}
+                if not isinstance(usage, dict) or key in _json(usage):
+                    usage = {}
+                choice = response["choices"][0]
+                if choice.get("finish_reason") != "stop":
+                    raise ValueError("Incomplete model output")
+                output = _rt.parse_response(choice["message"]["content"])
+                if not isinstance(output, dict) or key in _json(output):
+                    raise ValueError("Invalid model output")
+            except Exception as exc:
+                self._record(digest, False, usage, "failed")
+                raise RuntimeError(f"Model request failed: {type(exc).__name__} ({digest})") from None
+            artifact = dict(digest=digest, output=output, output_sha256=_digest(output), usage=usage)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            temp = cache.with_suffix("." + uuid.uuid4().hex + ".tmp")
+            temp.write_text(_json(artifact), encoding="utf-8")
+            temp.replace(cache)
+            self._record(digest, False, usage, "ok")
+            return output
+
+
+def evaluate(
+    work: Path,
+    qid: str,
+    code: str,
+    destination: Path,
+    *,
+    solver_limit: int = 3600,
+    build_limit: int = 60,
+) -> dict:
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", qid):
+        raise ValueError("Invalid question ID")
+    if solver_limit <= 0 or build_limit <= 0:
+        raise ValueError("Timeouts must be positive")
+    inputs = Path(work) / "inputs"
+    records = [item for item in _rt.read(inputs / "test_set.json") if item["id"] == qid]
+    if len(records) != 1:
+        raise ValueError(f"Expected one evaluation record for {qid}, found {len(records)}")
+    item = records[0]
+    kind = item.get("reference_kind") or "finite_objective"
+    if kind not in ("infeasible", "finite_objective"):
+        raise ValueError("Unknown reference kind")
+    gold = None if kind == "infeasible" else float(item["gold"])
+    if gold is not None and not math.isfinite(gold):
+        raise ValueError("Invalid numeric reference")
+    manifest = inputs / "public_input_manifests" / f"{qid}.json"
+    if (item.get("input_files") or item.get("has_external_files")) and not manifest.is_file():
+        raise FileNotFoundError("Missing declared public input manifest for " + qid)
+    dest = Path(destination).resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    candidate = dest / "candidate.py"
+    candidate.write_text(code, encoding="utf-8")
+    result = _evaluator.evaluate_code(
+        candidate,
+        dest / "job",
+        gold,
+        solver_limit,
+        build_limit,
+        input_manifest=str(manifest.resolve()) if manifest.is_file() else None,
+        reference_kind=kind,
+    )
+    return {"case_id": qid, **result}

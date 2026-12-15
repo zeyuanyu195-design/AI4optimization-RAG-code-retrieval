@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>7 大优化基准评测汇总（Low 档 + 关闭思考链）</title>
+<style>
+  :root {
+    --navy: #0f2942; --blue: #2563eb; --blue-lt: #eff6ff;
+    --teal: #0f766e; --teal-lt: #ecfdf5; --amber: #b45309; --amber-lt: #fffbeb;
+    --slate: #334155; --muted: #64748b; --bg: #eef2f6; --border: #cbd5e1; --row-border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg); color: #1e293b;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 20px 0 36px 0; gap: 24px;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .slide {
+    width: 1280px; height: 720px; background: #fff; border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 41, 66, 0.08); border: 1px solid var(--border);
+    padding: 24px 46px 22px 46px; display: flex; flex-direction: column;
+    justify-content: space-between; position: relative; overflow: hidden;
+  }
+  .slide::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 7px; background: var(--navy); }
+  .hdr { border-bottom: 1.5px solid var(--row-border); padding-bottom: 10px; display: flex; justify-content: space-between; }
+  .title { font-size: 23.5px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+  .sub { font-size: 13px; color: var(--muted); }
+  .pg { font-size: 13.5px; font-weight: 700; color: var(--muted); padding-top: 4px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .kpi { border: 1px solid var(--row-border); border-left: 6px solid var(--teal); border-radius: 8px; padding: 12px 18px; background: var(--teal-lt); }
+  .kpi.blue { border-left-color: var(--blue); background: var(--blue-lt); }
+  .kpi.amber { border-left-color: #d97706; background: var(--amber-lt); }
+  .kpi-l { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .kpi-v { font-size: 24px; font-weight: 800; color: var(--teal); margin-bottom: 2px; }
+  .kpi.blue .kpi-v { color: var(--blue); }
+  .kpi.amber .kpi-v { color: var(--amber); }
+  .kpi-n { font-size: 12.5px; color: var(--slate); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.3px; }
+  th { background: var(--navy); color: #fff; padding: 9.5px 8px; text-align: center; font-weight: 700; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; padding-left: 14px; font-weight: 600; }
+  td { padding: 8.8px 8px; text-align: center; border-bottom: 1px solid var(--row-border); color: var(--slate); white-space: nowrap; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr.hl-teal td { background: var(--teal-lt); font-weight: 700; color: var(--navy); font-size: 13.8px; }
+  tr.hl-blue-soft td { background: #f5f9ff; }
+  .bullets {
+    background: #f8fafc; border: 1px solid var(--row-border); border-radius: 8px;
+    padding: 10px 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13.6px; color: var(--slate);
+  }
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    body { background: #fff; padding: 0; gap: 0; }
+    .slide { border: none; box-shadow: none; border-radius: 0; page-break-after: always; break-after: page; }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="title">7 大优化建模基准（共 776 题）Low 档评测汇总：无 RAG vs 基础五要素 RAG vs 完整新方案</div>
+      <div class="sub">DeepSeek V4.1 Flash (low) · HiGHS 单次求解上限 1 小时 · 305 例五要素检索库（0% 样本重叠）· 无 RAG 与基础 RAG 为一次直出口径</div>
+    </div>
+    <div class="pg">1 / 2</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi blue"><div class="kpi-l">7 大基准全量合并（776 题 · low）</div><div class="kpi-v">+7.99 pp（+62 题）</div><div class="kpi-n">60.05% → 68.04%（较基础 RAG 481 题再净增 +47 题）</div></div>
+    <div class="kpi"><div class="kpi-l">跨文件多表工业难题集（312 题合并）</div><div class="kpi-v">+14.75 pp（+46 题）</div><div class="kpi-n">34.29% → 49.04%（MIPLIB +21 · OptiBench +19 · ORB +6）</div></div>
+    <div class="kpi amber"><div class="kpi-l">常规单文本基准（464 题合并）</div><div class="kpi-v">+3.45 pp（+16 题）</div><div class="kpi-n">77.37% → 80.82%（IndustryOR 91.4% · MAMO 85.0%）</div></div>
+  </div>
+  <table>
+    <thead><tr><th>评测基准</th><th>题数</th><th>类型</th><th>1. 无 RAG</th><th>2. 基础五要素 RAG</th><th>3. 完整新方案</th><th>较无 RAG 净提升</th><th>较基础 RAG 净提升</th></tr></thead>
+    <tbody><tr><td>MIPLIB-NL</td><td>194</td><td>多表工业 MIP</td><td>65 / 194 (33.51%)</td><td>70 / 194 (36.08%)</td><td><strong>86 / 194 (44.33%)</strong></td><td><strong>+21 题 (+10.82 pp)</strong></td><td>+16 题 (+8.25 pp)</td></tr>
+<tr><td>OptiBench-Sep</td><td>77</td><td>多表 LP/MILP</td><td>32 / 77 (41.56%)</td><td>34 / 77 (44.16%)</td><td><strong>51 / 77 (66.23%)</strong></td><td><strong>+19 题 (+24.68 pp)</strong></td><td>+17 题 (+22.08 pp)</td></tr>
+<tr><td>OR-Bench</td><td>41</td><td>多文件工业表</td><td>10 / 41 (24.39%)</td><td>15 / 41 (36.59%)</td><td><strong>16 / 41 (39.02%)</strong></td><td><strong>+6 题 (+14.63 pp)</strong></td><td>+1 题 (+2.44 pp)</td></tr>
+<tr><td>IndustryOR (纯净集)</td><td>81</td><td>工业应用文本</td><td>66 / 81 (81.48%)</td><td>71 / 81 (87.65%)</td><td><strong>74 / 81 (91.36%)</strong></td><td><strong>+8 题 (+9.88 pp)</strong></td><td>+3 题 (+3.70 pp)</td></tr>
+<tr><td>MAMO ComplexLP (纯净集)</td><td>113</td><td>复杂线性规划</td><td>92 / 113 (81.42%)</td><td>89 / 113 (78.76%)</td><td><strong>96 / 113 (84.96%)</strong></td><td><strong>+4 题 (+3.54 pp)</strong></td><td>+7 题 (+6.19 pp)</td></tr>
+<tr><td>OptMath</td><td>194</td><td>数学优化建模</td><td>149 / 194 (76.80%)</td><td>149 / 194 (76.80%)</td><td><strong>153 / 194 (78.87%)</strong></td><td><strong>+4 题 (+2.06 pp)</strong></td><td>+4 题 (+2.06 pp)</td></tr>
+<tr><td>LogiOR</td><td>76</td><td>逻辑组合约束</td><td>52 / 76 (68.42%)</td><td>53 / 76 (69.74%)</td><td><strong>52 / 76 (68.42%)</strong></td><td><strong>0 题 (0.00 pp)</strong></td><td>-1 题 (-1.32 pp)</td></tr>
+<tr class='hl-teal'><td>全量合计（7 大基准）</td><td>776</td><td>全类型汇总</td><td>466 / 776 (60.05%)</td><td>481 / 776 (61.98%)</td><td><strong>528 / 776 (68.04%)</strong></td><td><strong>+62 题 (+7.99 pp)</strong></td><td>+47 题 (+6.06 pp)</td></tr></tbody>
+  </table>
+  <div class="bullets">
+    <div>• 在跨表多文件工业难题（MIPLIB-NL、OptiBench-Sep、OR-Bench）上无 RAG 仅 24%~42%，完整新方案大幅提升 +10.8 ~ +24.7 pp</div>
+    <div>• 在单文本常规基准（76%~81%）上基础五要素 RAG 接近饱和（甚至在 MAMO 上微跌），完整新方案仍稳定净增并把总成绩推至 68.04%</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="hdr">
+    <div>
+      <div class="title">关闭思考链（Disabled · 0 思考 Token）多基准评测：模型越弱，新方案增益越显著</div>
+      <div class="sub">已完成 4 个全量基准（429 题）+ 其余 3 个基准已完成前 3 分片（75% 题量，s4 分片后台收尾中）</div>
+    </div>
+    <div class="pg">2 / 2</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">4 个全量完成基准合计（429 题 · disabled）</div><div class="kpi-v">+20.98 pp（+90 题）</div><div class="kpi-n">32.17% → 53.15%（较基础 RAG 158 题再净增 +70 题）</div></div>
+    <div class="kpi blue"><div class="kpi-l">LogiOR 与 OptiBench-Sep（前 3 分片已出）</div><div class="kpi-v">+26.3 pp &nbsp;/&nbsp; +20.7 pp</div><div class="kpi-n">LogiOR 无思考跌至 42.1%，新方案拉回 68.4%（追平 low）</div></div>
+    <div class="kpi amber"><div class="kpi-l">超越基础五要素 RAG（MAMO / MIPLIB）</div><div class="kpi-v">+25 题 &nbsp;/&nbsp; +35 题</div><div class="kpi-n">无内部思考链时纯整案难以跨题迁移，拆分+补全+盲审生效</div></div>
+  </div>
+  <table>
+    <thead><tr><th>评测基准（Disabled 档）</th><th>完成状态</th><th>1. 无 RAG</th><th>2. 基础五要素 RAG</th><th>3. 完整新方案</th><th>较无 RAG 净提升</th><th>较基础 RAG 净提升</th></tr></thead>
+    <tbody><tr><td>MIPLIB-NL</td><td>全量 194 题</td><td>18 / 194 (9.28%)</td><td>31 / 194 (15.98%)</td><td><strong>66 / 194 (34.02%)</strong></td><td><strong>+48 题 (+24.74 pp)</strong></td><td>+35 题 (+18.04 pp)</td></tr>
+<tr><td>OR-Bench</td><td>全量 41 题</td><td>8 / 41 (19.51%)</td><td>8 / 41 (19.51%)</td><td><strong>15 / 41 (36.59%)</strong></td><td><strong>+7 题 (+17.07 pp)</strong></td><td>+7 题 (+17.07 pp)</td></tr>
+<tr><td>IndustryOR (纯净集)</td><td>全量 81 题</td><td>49 / 81 (60.49%)</td><td>58 / 81 (71.60%)</td><td><strong>61 / 81 (75.31%)</strong></td><td><strong>+12 题 (+14.81 pp)</strong></td><td>+3 题 (+3.70 pp)</td></tr>
+<tr><td>MAMO ComplexLP (纯净集)</td><td>全量 113 题</td><td>63 / 113 (55.75%)</td><td>61 / 113 (53.98%)</td><td><strong>86 / 113 (76.11%)</strong></td><td><strong>+23 题 (+20.35 pp)</strong></td><td>+25 题 (+22.12 pp)</td></tr>
+<tr class='hl-teal'><td>已完结 4 基准合计</td><td>全量 429 题</td><td>138 / 429 (32.17%)</td><td>158 / 429 (36.83%)</td><td><strong>228 / 429 (53.15%)</strong></td><td><strong>+90 题 (+20.98 pp)</strong></td><td>+70 题 (+16.32 pp)</td></tr>
+<tr class='hl-blue-soft'><td>LogiOR（收尾中预览）</td><td>已完成 57/76 题</td><td>24 / 57 (42.11%)</td><td>28 / 57 (49.12%)</td><td><strong>39 / 57 (68.42%)</strong></td><td><strong>+15 题 (+26.32 pp)</strong></td><td>+11 题 (+19.30 pp)</td></tr>
+<tr class='hl-blue-soft'><td>OptiBench-Sep（收尾中预览）</td><td>已完成 58/77 题</td><td>29 / 58 (50.00%)</td><td>25 / 58 (43.10%)</td><td><strong>41 / 58 (70.69%)</strong></td><td><strong>+12 题 (+20.69 pp)</strong></td><td>+16 题 (+27.59 pp)</td></tr>
+<tr class='hl-blue-soft'><td>OptMath（收尾中预览）</td><td>已完成 146/194 题</td><td>113 / 146 (77.40%)</td><td>113 / 146 (77.40%)</td><td><strong>117 / 146 (80.14%)</strong></td><td><strong>+4 题 (+2.74 pp)</strong></td><td>+4 题 (+2.74 pp)</td></tr></tbody>
+  </table>
+  <div class="bullets">
+    <div>• 原本在 low 档已接近饱和的 LogiOR（68.4%），在关闭思考链后无 RAG 跌至 42.1%，完整新方案直接拉回 68.4%（+26.3 pp）</div>
+    <div>• 在全部 7 个基准上均验证同一规律：基座思考能力越弱，任务拆分 + 局部补缺 + 门控补全 + 盲审融合相对纯检索的优势越突出</div>
+  </div>
+</section>
+</body>
+</html>
