@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "I = {1,...,6804}: candidate actions identified by action_id.\nP_cov = {1,2}: coverage packages.\nP_conf = {1,...,20}: configuration packages.\nC = {1,...,80}: route continuity checkpoints.\nK = {1,...,20}: reusable time blocks.\nR = {(a,b): a,b∈K, a≠b}: time-window policies, 380 ordered pairs.\nD ⊂ I: disabled actions, including the tail {6723,...,6803} and the 4-action blocks removed from checkpoint leaving windows.",
+    "parameters": "w_i: mission cost weight for action i from data/objective_terms.csv; w_i=0 if absent; weights are nonnegative.\nO^cov_p: admissible action IDs for coverage package p from data/coverage_package_options.csv.\nO^conf_q: admissible action IDs for configuration package q from data/configuration_package_options.csv.\nAction domains: quantity actions i=1..80; share actions i=81..4399; commitment actions i=4400..6804.\nDisabled set: D = {6723,...,6803} ∪ ⋃_{c∈C} {164+82(c-1)+4⌊(c-1)/4⌋+s: s=0..3}.\nFor checkpoint c∈C, let t=c-1, l=⌊t/4⌋, r=t mod 4.\nLeaving side: L_c = {164+82t+j: j=0..80} ∖ {164+82t+4l+s: s=0..3}.\nEntering side: AP_c = {492+t+82h: h=0..76}; E_c = {82+t} ∪ (AP_c ∖ S_c) ∪ Q_c, where S_c is the 4-term AP slice associated with lane l as specified by the checkpoint indexing rule (S_c=∅ for l=0), and Q_c={168+4(l-1)+r+82h: h=0..3} for l≥1 (Q_c=∅ for l=0).\nTime blocks: B_k = {1+4(k-1),...,1+4(k-1)+3} for k∈K.\nCoarse companion sets: C_{a,b} = ⋃_{h=0}^{3}{164+4(b-1)+328(a-1)+82h+s: s=0..3} for (a,b)∈R.\nTime-window constants: coarse weight 20, unit weight 1, right-hand side 19.",
+    "variables": "x_i: activity level of action i∈I.\nDomains: x_i≥0 continuous for i=1..80; 0≤x_i≤1 continuous for i=81..4399; x_i∈{0,1} for i=4400..6804; and x_i=0 for i∈D.",
+    "objective": "Minimize the overall mission cost ∑_{i∈I} w_i x_i.",
+    "constraints": "x_i = 0 for all i∈D.\nCoverage packages: ∑_{i∈O^cov_p} x_i = 1 for each p∈P_cov.\nConfiguration packages: ∑_{i∈O^conf_q} x_i = 1 for each q∈P_conf.\nRoute continuity: ∑_{i∈L_c} x_i = ∑_{i∈E_c} x_i for each c∈C.\nTime-window budgets: 20∑_{i∈C_{a,b}}x_i + ∑_{i∈B_a}x_i + ∑_{i∈B_b}x_i ≤ 19 for each (a,b)∈R."
+  },
+  "families": {
+    "sets": [
+      "I = {1,...,6804}: candidate actions identified by action_id.",
+      "P_cov = {1,2}: coverage packages.",
+      "P_conf = {1,...,20}: configuration packages.",
+      "C = {1,...,80}: route continuity checkpoints.",
+      "K = {1,...,20}: reusable time blocks.",
+      "R = {(a,b): a,b∈K, a≠b}: time-window policies, 380 ordered pairs.",
+      "D ⊂ I: disabled actions, including the tail {6723,...,6803} and the 4-action blocks removed from checkpoint leaving windows."
+    ],
+    "parameters": [
+      "w_i: mission cost weight for action i from data/objective_terms.csv; w_i=0 if absent; weights are nonnegative.",
+      "O^cov_p: admissible action IDs for coverage package p from data/coverage_package_options.csv.",
+      "O^conf_q: admissible action IDs for configuration package q from data/configuration_package_options.csv.",
+      "Action domains: quantity actions i=1..80; share actions i=81..4399; commitment actions i=4400..6804.",
+      "Disabled set: D = {6723,...,6803} ∪ ⋃_{c∈C} {164+82(c-1)+4⌊(c-1)/4⌋+s: s=0..3}.",
+      "For checkpoint c∈C, let t=c-1, ℓ=⌊t/4⌋, r=t mod 4.",
+      "Leaving side: L_c = {164+82t+j: j=0..80} ∖ {164+82t+4ℓ+s: s=0..3}.",
+      "Entering side: AP_c = {492+t+82h: h=0..76}; E_c = {82+t} ∪ (AP_c ∖ S_c) ∪ Q_c, where S_c is the 4-term AP slice associated with lane ℓ as specified by the checkpoint indexing rule (S_c=∅ for ℓ=0), and Q_c={168+4(ℓ-1)+r+82h: h=0..3} for ℓ≥1 (Q_c=∅ for ℓ=0).",
+      "Time blocks: B_k = {1+4(k-1),...,1+4(k-1)+3} for k∈K.",
+      "Coarse companion sets: C_{a,b} = ⋃_{h=0}^{3}{164+4(b-1)+328(a-1)+82h+s: s=0..3} for (a,b)∈R.",
+      "Time-window constants: coarse weight 20, unit weight 1, right-hand side 19."
+    ],
+    "variables": [
+      "x_i: activity level of action i∈I.",
+      "Domains: x_i≥0 continuous for i=1..80; 0≤x_i≤1 continuous for i=81..4399; x_i∈{0,1} for i=4400..6804; and x_i=0 for i∈D."
+    ],
+    "objective": [
+      "Minimize the overall mission cost ∑_{i∈I} w_i x_i."
+    ],
+    "constraints": [
+      "x_i = 0 for all i∈D.",
+      "Coverage packages: ∑_{i∈O^cov_p} x_i = 1 for each p∈P_cov.",
+      "Configuration packages: ∑_{i∈O^conf_q} x_i = 1 for each q∈P_conf.",
+      "Route continuity: ∑_{i∈L_c} x_i = ∑_{i∈E_c} x_i for each c∈C.",
+      "Time-window budgets: 20∑_{i∈C_{a,b}}x_i + ∑_{i∈B_a}x_i + ∑_{i∈B_b}x_i ≤ 19 for each (a,b)∈R."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

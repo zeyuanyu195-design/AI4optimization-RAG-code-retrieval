@@ -1,0 +1,68 @@
+{
+  "elements": {
+    "sets": "Set C of academic courses to schedule; index c.\nSet D of operational days in the academic week; index d.\nSet P of instructional periods within a day; index p.\nSet T of day-period time slots labeled DdPp; index t.\nSet R of available classrooms; index r.\nSet K of capacity thresholds drawn from distinct room capacities and penalty data; index k.\nSet Q of academic programs/curricula for fragmentation evaluation; index q.\nSet CP of mutually exclusive course pairs that cannot meet concurrently.\nRelation B of course-slot blackout pairs that are unavailable.\nRelation M mapping each curriculum to its member courses.",
+    "parameters": "L_c: required weekly meetings for course c, in meetings/week.\nM_c: minimum desired distinct teaching days for course c, in days.\nw_days_below = 5: penalty per missing distinct day below the desired minimum.\nw_isolated = 2: penalty per isolated curriculum occurrence.\ncap_r: seating capacity of classroom r, in seats.\nN_ge_k: number of classrooms with capacity at least threshold k, in rooms.\nw_{c,k}: nonnegative penalty per lecture when course c is not accommodated at capacity threshold k; missing entries are zero.\nMaximum simultaneous scheduled classes per period equals 20, in classes/period.",
+    "variables": "x_{c,t}: binary decision that course c has a meeting in time slot t.\ny_{c,t,r}: binary decision assigning a scheduled course c meeting in slot t to classroom r.\ns_{c,t,k}: binary indicator that scheduled course c meeting in slot t is not accommodated at capacity threshold k.\nz_{c,d}: binary indicator that course c has at least one meeting on day d.\nm_c: nonnegative integer count of missing distinct days below course c's desired minimum.\na_{q,t}: binary indicator that curriculum q has any teaching in time slot t.\ni_{q,d,p}: binary indicator that curriculum q has an isolated teaching occurrence at day d period p.",
+    "objective": "Minimize total weighted penalty: sum_{c,t,k} w_{c,k} s_{c,t,k} + w_days_below sum_c m_c + w_isolated sum_{q,d,p} i_{q,d,p}.",
+    "constraints": "For each course c, sum_{t in T} x_{c,t} = L_c: schedule exactly the required weekly meetings.\nFor each course-slot blackout pair (c,t) in B, x_{c,t} = 0.\nFor each conflict pair (c,c') in CP and each slot t, x_{c,t} + x_{c',t} <= 1: conflicting courses cannot meet concurrently.\nFor each course c and slot t, sum_{r in R} y_{c,t,r} = x_{c,t}: every scheduled meeting consumes exactly one classroom and unscheduled meetings consume none.\nFor each slot t and classroom r, sum_c y_{c,t,r} <= 1: a room hosts at most one class in a slot.\nFor each slot t and threshold k, sum_c sum_{r: cap_r >= k} y_{c,t,r} <= N_ge_k: meetings using rooms at least as large as threshold k do not exceed the inventory count at that threshold.\nFor each slot t, sum_c x_{c,t} <= 20: simultaneous classes per period respect the global safety limit.\nFor each c,t,k, s_{c,t,k} >= x_{c,t} - sum_{r: cap_r >= k} y_{c,t,r}; s_{c,t,k} >= 0: a scheduled meeting not assigned a room meeting threshold k triggers the shortfall penalty indicator.\nLink z_{c,d} to x_{c,t} for slots t on day d; compute m_c >= M_c - sum_d z_{c,d}, m_c >= 0: fewer than desired distinct days yields missing-day penalty slack without a hard lower bound.\nFor each curriculum q and slot t, a_{q,t} >= x_{c,t} for member courses c in M_q, and a_{q,t} <= sum_{c in M_q} x_{c,t}: curriculum activity exists exactly when at least one member course meets.\nFor each q,d,p, i_{q,d,p} >= a_{q,d,p} - sum_{p' adjacent to p in same day} a_{q,d,p'}: isolated teaching occurs when a curriculum is active in a period but in no adjacent period; first/last periods use their single adjacent period."
+  },
+  "families": {
+    "sets": [
+      "Set C of academic courses to schedule; index c.",
+      "Set D of operational days in the academic week; index d.",
+      "Set P of instructional periods within a day; index p.",
+      "Set T of day-period time slots labeled DdPp; index t.",
+      "Set R of available classrooms; index r.",
+      "Set K of capacity thresholds drawn from distinct room capacities and penalty data; index k.",
+      "Set Q of academic programs/curricula for fragmentation evaluation; index q.",
+      "Set CP of mutually exclusive course pairs that cannot meet concurrently.",
+      "Relation B of course-slot blackout pairs that are unavailable.",
+      "Relation M mapping each curriculum to its member courses."
+    ],
+    "parameters": [
+      "L_c: required weekly meetings for course c, in meetings/week.",
+      "M_c: minimum desired distinct teaching days for course c, in days.",
+      "w_days_below = 5: penalty per missing distinct day below the desired minimum.",
+      "w_isolated = 2: penalty per isolated curriculum occurrence.",
+      "cap_r: seating capacity of classroom r, in seats.",
+      "N_ge_k: number of classrooms with capacity at least threshold k, in rooms.",
+      "w_{c,k}: nonnegative penalty per lecture when course c is not accommodated at capacity threshold k; missing entries are zero.",
+      "Maximum simultaneous scheduled classes per period equals 20, in classes/period."
+    ],
+    "variables": [
+      "x_{c,t}: binary decision that course c has a meeting in time slot t.",
+      "y_{c,t,r}: binary decision assigning a scheduled course c meeting in slot t to classroom r.",
+      "s_{c,t,k}: binary indicator that scheduled course c meeting in slot t is not accommodated at capacity threshold k.",
+      "z_{c,d}: binary indicator that course c has at least one meeting on day d.",
+      "m_c: nonnegative integer count of missing distinct days below course c's desired minimum.",
+      "a_{q,t}: binary indicator that curriculum q has any teaching in time slot t.",
+      "i_{q,d,p}: binary indicator that curriculum q has an isolated teaching occurrence at day d period p."
+    ],
+    "objective": [
+      "Minimize total weighted penalty: sum_{c,t,k} w_{c,k} s_{c,t,k} + w_days_below sum_c m_c + w_isolated sum_{q,d,p} i_{q,d,p}."
+    ],
+    "constraints": [
+      "For each course c, sum_{t in T} x_{c,t} = L_c: schedule exactly the required weekly meetings.",
+      "For each course-slot blackout pair (c,t) in B, x_{c,t} = 0.",
+      "For each conflict pair (c,c') in CP and each slot t, x_{c,t} + x_{c',t} <= 1: conflicting courses cannot meet concurrently.",
+      "For each course c and slot t, sum_{r in R} y_{c,t,r} = x_{c,t}: every scheduled meeting consumes exactly one classroom and unscheduled meetings consume none.",
+      "For each slot t and classroom r, sum_c y_{c,t,r} <= 1: a room hosts at most one class in a slot.",
+      "For each slot t and threshold k, sum_c sum_{r: cap_r >= k} y_{c,t,r} <= N_ge_k: meetings using rooms at least as large as threshold k do not exceed the inventory count at that threshold.",
+      "For each slot t, sum_c x_{c,t} <= 20: simultaneous classes per period respect the global safety limit.",
+      "For each c,t,k, s_{c,t,k} >= x_{c,t} - sum_{r: cap_r >= k} y_{c,t,r}; s_{c,t,k} >= 0: a scheduled meeting not assigned a room meeting threshold k triggers the shortfall penalty indicator.",
+      "Link z_{c,d} to x_{c,t} for slots t on day d; compute m_c >= M_c - sum_d z_{c,d}, m_c >= 0: fewer than desired distinct days yields missing-day penalty slack without a hard lower bound.",
+      "For each curriculum q and slot t, a_{q,t} >= x_{c,t} for member courses c in M_q, and a_{q,t} <= sum_{c in M_q} x_{c,t}: curriculum activity exists exactly when at least one member course meets.",
+      "For each q,d,p, i_{q,d,p} >= a_{q,d,p} - sum_{p' adjacent to p in same day} a_{q,d,p'}: isolated teaching occurs when a curriculum is active in a period but in no adjacent period; first/last periods use their single adjacent period."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

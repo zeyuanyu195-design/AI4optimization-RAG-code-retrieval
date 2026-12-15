@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "Artifact set A (index a): temporal artifacts to be assigned to chambers or left in the Entropy Buffer.\nTimeline set T (index t): timelines whose secured artifacts must obey coherence.\nStasis chamber set J (index j): available containment chambers.\nArtifact-timeline incidence relation R ⊆ A×T from project_teams: artifact a has a lineage/signature in timeline t; an artifact may link to multiple timelines.",
+    "parameters": "n = number of temporal artifacts (128).\nm = number of distinct timelines (89).\nk = number of Stasis Chambers available (16).\nc = maximum artifacts per Stasis Chamber (9 artifacts).\ne = energy consumption per active chamber per cycle (450 Gigajoules).\nδ = extra initialization time for Alpha-emitting artifacts (15 minutes longer than standard).\nRadiation type by artifact-ID parity: odd-numbered artifacts are Alpha emitters and even-numbered artifacts are Beta emitters; both types are chamber-compatible without capacity reduction.",
+    "variables": "x_{a,j} ∈ {0,1}: artifact a is secured in Stasis Chamber j.\nu_a ∈ {0,1}: artifact a is secured in some Stasis Chamber (1) or remains in the Entropy Buffer (0).\nw_{t,j} ∈ {0,1}: timeline t has secured artifacts placed in chamber j, used to enforce coherence.",
+    "objective": "Maximize the total number of artifacts secured within Stasis Chambers: max ∑_{a∈A} u_a.",
+    "constraints": "Each artifact has at most one chamber assignment, and its secured indicator equals the assignment sum; unassigned artifacts remain buffered: u_a = ∑_{j∈J} x_{a,j}, ∑_{j∈J} x_{a,j} ≤ 1 for each artifact a.\nChamber capacity: for each chamber j, ∑_{a∈A} x_{a,j} ≤ c, where c is the 9-artifact limit.\nIsotopic Coherence: for each timeline t, all secured artifacts from t must share one chamber; with w_{t,j}, require x_{a,j} ≤ w_{t,j} for each incident artifact a∈R_t and ∑_{j∈J} w_{t,j} ≤ 1, while buffered artifacts are inert.\nEnergy-budget mechanism: each active chamber consumes 450 GJ per cycle, but the total permissible energy budget is not specified, so no binding energy inequality can be stated from the question."
+  },
+  "families": {
+    "sets": [
+      "Artifact set A (index a): temporal artifacts to be assigned to chambers or left in the Entropy Buffer.",
+      "Timeline set T (index t): timelines whose secured artifacts must obey coherence.",
+      "Stasis chamber set J (index j): available containment chambers.",
+      "Artifact-timeline incidence relation R ⊆ A×T from `project_teams`: artifact a has a lineage/signature in timeline t; an artifact may link to multiple timelines."
+    ],
+    "parameters": [
+      "n = number of temporal artifacts (128).",
+      "m = number of distinct timelines (89).",
+      "k = number of Stasis Chambers available (16).",
+      "c = maximum artifacts per Stasis Chamber (9 artifacts).",
+      "e = energy consumption per active chamber per cycle (450 Gigajoules).",
+      "δ = extra initialization time for Alpha-emitting artifacts (15 minutes longer than standard).",
+      "Radiation type by artifact-ID parity: odd-numbered artifacts are Alpha emitters and even-numbered artifacts are Beta emitters; both types are chamber-compatible without capacity reduction."
+    ],
+    "variables": [
+      "x_{a,j} ∈ {0,1}: artifact a is secured in Stasis Chamber j.",
+      "u_a ∈ {0,1}: artifact a is secured in some Stasis Chamber (1) or remains in the Entropy Buffer (0).",
+      "w_{t,j} ∈ {0,1}: timeline t has secured artifacts placed in chamber j, used to enforce coherence."
+    ],
+    "objective": [
+      "Maximize the total number of artifacts secured within Stasis Chambers: max ∑_{a∈A} u_a."
+    ],
+    "constraints": [
+      "Each artifact has at most one chamber assignment, and its secured indicator equals the assignment sum; unassigned artifacts remain buffered: u_a = ∑_{j∈J} x_{a,j}, ∑_{j∈J} x_{a,j} ≤ 1 for each artifact a.",
+      "Chamber capacity: for each chamber j, ∑_{a∈A} x_{a,j} ≤ c, where c is the 9-artifact limit.",
+      "Isotopic Coherence: for each timeline t, all secured artifacts from t must share one chamber; with w_{t,j}, require x_{a,j} ≤ w_{t,j} for each incident artifact a∈R_t and ∑_{j∈J} w_{t,j} ≤ 1, while buffered artifacts are inert.",
+      "Energy-budget mechanism: each active chamber consumes 450 GJ per cycle, but the total permissible energy budget is not specified, so no binding energy inequality can be stated from the question."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

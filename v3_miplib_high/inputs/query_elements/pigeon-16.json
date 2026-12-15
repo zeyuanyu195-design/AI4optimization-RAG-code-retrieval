@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "Items I={1,...,N}, N=16, candidate shipment boxes.\nAllowed orientations O_i for each item i, from orientations.csv.\nAxis pairs P={(i,j): i<j in I} for non-overlap; axes D={x,y,z} with A=3.",
+    "parameters": "Container inner dimensions L,W,H from container.csv.\nProfit p_i ≥ 0 for item i from items.csv.\nOriented dimensions l_{io}, w_{io}, h_{io} for item i and allowed orientation o ∈ O_i from orientations.csv.\nM: sufficiently large positive constant for conditional/big-M constraints.",
+    "variables": "x_i ∈ {0,1}: 1 if box i is loaded, else 0.\nz_{io} ∈ {0,1}: 1 if loaded box i uses allowed orientation o ∈ O_i, else 0.\na_i, b_i, c_i ≥ 0: lower-coordinate position of box i along length, width, height axes.\ne^x_{ij}, e^y_{ij}, e^z_{ij} ∈ {0,1} for i<j: separator indicating i precedes j along axis x, y, z.\nf^x_{ij}, f^y_{ij}, f^z_{ij} ∈ {0,1} for i<j: separator indicating j precedes i along axis x, y, z.",
+    "objective": "Maximize Σ_{i∈I} p_i x_i, the total business value of loaded boxes.",
+    "constraints": "Σ_{o∈O_i} z_{io} = x_i for all i∈I (exactly one allowed orientation iff item is loaded).\na_i + Σ_{o∈O_i} l_{io} z_{io} ≤ L + M(1-x_i), b_i + Σ_{o∈O_i} w_{io} z_{io} ≤ W + M(1-x_i), c_i + Σ_{o∈O_i} h_{io} z_{io} ≤ H + M(1-x_i) for all i∈I; also a_i ≤ L x_i, b_i ≤ W x_i, c_i ≤ H x_i (loaded boxes fully inside container; unloaded positions fixed at zero).\nFor each i<j: e^x_{ij}+f^x_{ij}+e^y_{ij}+f^y_{ij}+e^z_{ij}+f^z_{ij} ≥ x_i+x_j-1 (if both loaded, at least one axis separates them).\nFor each i<j: a_i + Σ_{o∈O_i} l_{io}z_{io} ≤ a_j + M(1-e^x_{ij}), a_j + Σ_{o∈O_j} l_{jo}z_{jo} ≤ a_i + M(1-f^x_{ij}); analogous width constraints with b_i,b_j,w and e^y,f^y; analogous height constraints with c_i,c_j,h and e^z,f^z (enforce chosen axis separation).\nFor each i<j: e^x_{ij}+f^x_{ij} ≤ 1, e^y_{ij}+f^y_{ij} ≤ 1, e^z_{ij}+f^z_{ij} ≤ 1 (at most one direction per axis)."
+  },
+  "families": {
+    "sets": [
+      "Items I={1,...,N}, N=16, candidate shipment boxes.",
+      "Allowed orientations O_i for each item i, from orientations.csv.",
+      "Axis pairs P={(i,j): i<j in I} for non-overlap; axes D={x,y,z} with A=3."
+    ],
+    "parameters": [
+      "Container inner dimensions L,W,H from container.csv.",
+      "Profit p_i ≥ 0 for item i from items.csv.",
+      "Oriented dimensions l_{io}, w_{io}, h_{io} for item i and allowed orientation o ∈ O_i from orientations.csv.",
+      "M: sufficiently large positive constant for conditional/big-M constraints."
+    ],
+    "variables": [
+      "x_i ∈ {0,1}: 1 if box i is loaded, else 0.",
+      "z_{io} ∈ {0,1}: 1 if loaded box i uses allowed orientation o ∈ O_i, else 0.",
+      "a_i, b_i, c_i ≥ 0: lower-coordinate position of box i along length, width, height axes.",
+      "e^x_{ij}, e^y_{ij}, e^z_{ij} ∈ {0,1} for i<j: separator indicating i precedes j along axis x, y, z.",
+      "f^x_{ij}, f^y_{ij}, f^z_{ij} ∈ {0,1} for i<j: separator indicating j precedes i along axis x, y, z."
+    ],
+    "objective": [
+      "Maximize Σ_{i∈I} p_i x_i, the total business value of loaded boxes."
+    ],
+    "constraints": [
+      "Σ_{o∈O_i} z_{io} = x_i for all i∈I (exactly one allowed orientation iff item is loaded).",
+      "a_i + Σ_{o∈O_i} l_{io} z_{io} ≤ L + M(1-x_i), b_i + Σ_{o∈O_i} w_{io} z_{io} ≤ W + M(1-x_i), c_i + Σ_{o∈O_i} h_{io} z_{io} ≤ H + M(1-x_i) for all i∈I; also a_i ≤ L x_i, b_i ≤ W x_i, c_i ≤ H x_i (loaded boxes fully inside container; unloaded positions fixed at zero).",
+      "For each i<j: e^x_{ij}+f^x_{ij}+e^y_{ij}+f^y_{ij}+e^z_{ij}+f^z_{ij} ≥ x_i+x_j-1 (if both loaded, at least one axis separates them).",
+      "For each i<j: a_i + Σ_{o∈O_i} l_{io}z_{io} ≤ a_j + M(1-e^x_{ij}), a_j + Σ_{o∈O_j} l_{jo}z_{jo} ≤ a_i + M(1-f^x_{ij}); analogous width constraints with b_i,b_j,w and e^y,f^y; analogous height constraints with c_i,c_j,h and e^z,f^z (enforce chosen axis separation).",
+      "For each i<j: e^x_{ij}+f^x_{ij} ≤ 1, e^y_{ij}+f^y_{ij} ≤ 1, e^z_{ij}+f^z_{ij} ≤ 1 (at most one direction per axis)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

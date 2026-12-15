@@ -1,0 +1,43 @@
+{
+  "elements": {
+    "sets": "All processing neurons N={1,...,n}, the chip entities whose activation states define the system state.\nClock Synchronization Nodes C={i in N: i mod 3 = 0}, the neurons designated by index divisibility.\nArithmetic Logic Unit neurons A=N\\C, the remaining non-clock-designated neurons.\nUpstream input relation T={(i,j,k,l)}: each neuron i receives its three upstream signal sources j,k,l.",
+    "parameters": "n: number of processing neurons in the chip; value 500.\nb_{i,m}: LUT response bit for neuron i and input code m=0,...,7, where m encodes (x_j,x_k,x_l) from 000 to 111; value 1 means the corresponding input combination makes the next state active.\nStatic leakage current per Active node: 12 nA for every neuron with state 1.\nVoltage coefficient used in the thermal design power estimate: 1.2 V.",
+    "variables": "x_i: binary equilibrium activation state of neuron i, indexed by i in N; 1=Active, 0=Idle.",
+    "objective": "Minimize the activation state of the first neuron, x1, over valid homeostatic equilibrium configurations; compact form: min x1.",
+    "constraints": "For each neuron i, its LUT next-state value is b_{i,m} where m=4x_j+2x_k+x_l is the unique upstream input code; the next state is 1 exactly when the present combination is activating.\nFor every neuron i, x_i equals its LUT-determined next state from (x_j,x_k,x_l), so all neuron activation states remain unchanged between consecutive clock cycles."
+  },
+  "families": {
+    "sets": [
+      "All processing neurons N={1,...,n}, the chip entities whose activation states define the system state.",
+      "Clock Synchronization Nodes C={i in N: i mod 3 = 0}, the neurons designated by index divisibility.",
+      "Arithmetic Logic Unit neurons A=N\\C, the remaining non-clock-designated neurons.",
+      "Upstream input relation T={(i,j,k,l)}: each neuron i receives its three upstream signal sources j,k,l."
+    ],
+    "parameters": [
+      "n: number of processing neurons in the chip; value 500.",
+      "b_{i,m}: LUT response bit for neuron i and input code m=0,...,7, where m encodes (x_j,x_k,x_l) from 000 to 111; value 1 means the corresponding input combination makes the next state active.",
+      "Static leakage current per Active node: 12 nA for every neuron with state 1.",
+      "Voltage coefficient used in the thermal design power estimate: 1.2 V."
+    ],
+    "variables": [
+      "x_i: binary equilibrium activation state of neuron i, indexed by i in N; 1=Active, 0=Idle."
+    ],
+    "objective": [
+      "Minimize the activation state of the first neuron, x1, over valid homeostatic equilibrium configurations; compact form: min x1."
+    ],
+    "constraints": [
+      "For each neuron i, its LUT next-state value is b_{i,m} where m=4x_j+2x_k+x_l is the unique upstream input code; the next state is 1 exactly when the present combination is activating.",
+      "For every neuron i, x_i equals its LUT-determined next state from (x_j,x_k,x_l), so all neuron activation states remain unchanged between consecutive clock cycles."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

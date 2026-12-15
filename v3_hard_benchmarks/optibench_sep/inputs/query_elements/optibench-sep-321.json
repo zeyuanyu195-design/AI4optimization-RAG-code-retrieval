@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "W: set of candidate warehouses/cities indexed by i, read from warehouses.csv.\nR: set of demand regions indexed by j, read from regions.csv.\nA ⊆ W×R: feasible warehouse-region shipping pairs (i,j) with unit costs in shipping_costs.csv.\nD: dependency pairs (A,B), meaning if warehouse A is open then B must be open; supplied D={(1,2)}.\nE: either-or pairs (a,b), meaning at least one of the two warehouses must be open; supplied E={(2,4)}.",
+    "parameters": "cap_i: weekly shipping capacity of warehouse i (units/week), from warehouses.csv.\nf_i: weekly fixed cost if warehouse i is open (cost/week), from warehouses.csv.\nd_j: weekly demand of region j (units/week), from regions.csv; supplied d_1=80, d_2=70, d_3=40.\nc_ij: unit production/shipping cost from warehouse i to region j (cost/unit) for (i,j)∈A, from shipping_costs.csv.\nK: maximum number of warehouses that can be open simultaneously; supplied K=2.\nD={(1,2)} and E={(2,4)} as read from constraints.csv.",
+    "variables": "y_i ∈ {0,1}: 1 if warehouse i is opened, 0 otherwise.\nx_ij ≥ 0: weekly units shipped from warehouse i to region j for (i,j)∈A (continuous units/week).",
+    "objective": "Minimize ∑_{i∈W} f_i y_i + ∑_{(i,j)∈A} c_ij x_ij, i.e., total weekly fixed opening cost plus variable production/shipping cost.",
+    "constraints": "Demand satisfaction: ∑_{i:(i,j)∈A} x_ij = d_j for all j∈R.\nWarehouse capacity and opening link: ∑_{j:(i,j)∈A} x_ij ≤ cap_i y_i for all i∈W.\nLogical dependency: y_A ≤ y_B for all (A,B)∈D; supplied constraint is y_1 ≤ y_2.\nMaximum number of open warehouses: ∑_{i∈W} y_i ≤ K; supplied constraint is ∑_{i∈W} y_i ≤ 2.\nEither-or selection: y_a + y_b ≥ 1 for all (a,b)∈E; supplied constraint is y_2 + y_4 ≥ 1.\nDomain restrictions: x_ij ≥ 0 for all (i,j)∈A; y_i∈{0,1} for all i∈W."
+  },
+  "families": {
+    "sets": [
+      "W: set of candidate warehouses/cities indexed by i, read from warehouses.csv.",
+      "R: set of demand regions indexed by j, read from regions.csv.",
+      "A ⊆ W×R: feasible warehouse-region shipping pairs (i,j) with unit costs in shipping_costs.csv.",
+      "D: dependency pairs (A,B), meaning if warehouse A is open then B must be open; supplied D={(1,2)}.",
+      "E: either-or pairs (a,b), meaning at least one of the two warehouses must be open; supplied E={(2,4)}."
+    ],
+    "parameters": [
+      "cap_i: weekly shipping capacity of warehouse i (units/week), from warehouses.csv.",
+      "f_i: weekly fixed cost if warehouse i is open (cost/week), from warehouses.csv.",
+      "d_j: weekly demand of region j (units/week), from regions.csv; supplied d_1=80, d_2=70, d_3=40.",
+      "c_ij: unit production/shipping cost from warehouse i to region j (cost/unit) for (i,j)∈A, from shipping_costs.csv.",
+      "K: maximum number of warehouses that can be open simultaneously; supplied K=2.",
+      "D={(1,2)} and E={(2,4)} as read from constraints.csv."
+    ],
+    "variables": [
+      "y_i ∈ {0,1}: 1 if warehouse i is opened, 0 otherwise.",
+      "x_ij ≥ 0: weekly units shipped from warehouse i to region j for (i,j)∈A (continuous units/week)."
+    ],
+    "objective": [
+      "Minimize ∑_{i∈W} f_i y_i + ∑_{(i,j)∈A} c_ij x_ij, i.e., total weekly fixed opening cost plus variable production/shipping cost."
+    ],
+    "constraints": [
+      "Demand satisfaction: ∑_{i:(i,j)∈A} x_ij = d_j for all j∈R.",
+      "Warehouse capacity and opening link: ∑_{j:(i,j)∈A} x_ij ≤ cap_i y_i for all i∈W.",
+      "Logical dependency: y_A ≤ y_B for all (A,B)∈D; supplied constraint is y_1 ≤ y_2.",
+      "Maximum number of open warehouses: ∑_{i∈W} y_i ≤ K; supplied constraint is ∑_{i∈W} y_i ≤ 2.",
+      "Either-or selection: y_a + y_b ≥ 1 for all (a,b)∈E; supplied constraint is y_2 + y_4 ≥ 1.",
+      "Domain restrictions: x_ij ≥ 0 for all (i,j)∈A; y_i∈{0,1} for all i∈W."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "W: set of candidate warehouses/cities indexed by i, read from warehouses.csv. R: set of demand regions indexed by j, read from regions.csv. A ⊆ W×R: feasible warehouse-region shipping pairs (i,j) with unit costs in shipping_costs.csv. D: dependency pairs (A,B), meaning if warehouse A is open then B must be open; supplied D={(NUM,NUM)}. E: either-or pairs (a,b), meaning at least one of the two warehouses must be open; supplied E={(NUM,NUM)}.",
+    "parameters": "cap_i: weekly shipping capacity of warehouse i (units/week), from warehouses.csv. f_i: weekly fixed cost if warehouse i is open (cost/week), from warehouses.csv. d_j: weekly demand of region j (units/week), from regions.csv; supplied d_1=NUM, d_2=NUM, d_3=NUM. c_ij: unit production/shipping cost from warehouse i to region j (cost/unit) for (i,j) in A, from shipping_costs.csv. K: maximum number of warehouses that can be open simultaneously; supplied K=NUM. D={(NUM,NUM)} and E={(NUM,NUM)} as read from constraints.csv.",
+    "variables": "y_i in BINARY_DOMAIN : 1 if warehouse i is opened, 0 otherwise. x_ij >= 0: weekly units shipped from warehouse i to region j for (i,j) in A (continuous units/week).",
+    "objective": "Minimize ∑_{i in W} f_i y_i + ∑_{(i,j) in A} c_ij x_ij, i.e., total weekly fixed opening cost plus variable production/shipping cost.",
+    "constraints": "Demand satisfaction: ∑_{i:(i,j) in A} x_ij = d_j for all j in R. Warehouse capacity and opening link: ∑_{j:(i,j) in A} x_ij <= cap_i y_i for all i in W. Logical dependency: y_A <= y_B for all (A,B) in D; supplied constraint is y_1 <= y_2. Maximum number of open warehouses: ∑_{i in W} y_i <= K; supplied constraint is ∑_{i in W} y_i <= NUM. Either-or selection: y_a + y_b >= 1 for all (a,b) in E; supplied constraint is y_2 + y_4 >= 1. Domain restrictions: x_ij >= 0 for all (i,j) in A; y_i in BINARY_DOMAIN for all i in W."
+  }
+}

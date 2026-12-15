@@ -1,0 +1,48 @@
+{
+  "elements": {
+    "sets": "Orders/tasks I = {1,...,N}; independent work orders that each require a start tick and processing on the shared facility.\nTime ticks T = {0,...,200}; discrete calendar used for start choices and capacity checks.",
+    "parameters": "N = number of independent work orders; scalar count of orders to schedule.\nC = shared facility capacity; maximum total capacity units available at any time tick.\nT_min = earliest calendar tick; lower bound of the discrete time horizon in ticks.\nT_max = latest calendar tick; upper bound of the discrete time horizon in ticks.\nH = calendar length; number of time ticks in the scheduling horizon.\nduration_i = fixed processing duration of order i, measured in consecutive ticks.\nresource_demand_i = fixed shared-facility capacity consumed by order i while processing, in capacity units.\nrelease_time_i = earliest allowed start tick for order i, in ticks.\nlatest_start_i = latest allowed start tick for order i, in ticks.",
+    "variables": "s_i = start tick for each order i, an integer tick in [release_time_i, latest_start_i], choosing when the order begins.",
+    "objective": "Minimize the completion tick of the last finished order, i.e. makespan C_max = max_i(s_i + duration_i).",
+    "constraints": "For each order i, choose exactly one start tick s_i satisfying release_time_i ≤ s_i ≤ latest_start_i.\nIf order i starts at s_i, it occupies the facility for duration_i consecutive ticks, s_i,...,s_i+duration_i-1, without pausing or preemption.\nAt every tick t∈T, active orders satisfy s_i ≤ t < s_i+duration_i and consume resource_demand_i; total capacity use Σ_i resource_demand_i·1[s_i≤t<s_i+duration_i] ≤ resource_capacity.\nDefine last completion C_max ≥ s_i + duration_i for all orders; minimizing C_max aligns with earliest finish of the last order."
+  },
+  "families": {
+    "sets": [
+      "Orders/tasks I = {1,...,N}; independent work orders that each require a start tick and processing on the shared facility.",
+      "Time ticks T = {0,...,200}; discrete calendar used for start choices and capacity checks."
+    ],
+    "parameters": [
+      "N = number of independent work orders; scalar count of orders to schedule.",
+      "C = shared facility capacity; maximum total capacity units available at any time tick.",
+      "T_min = earliest calendar tick; lower bound of the discrete time horizon in ticks.",
+      "T_max = latest calendar tick; upper bound of the discrete time horizon in ticks.",
+      "H = calendar length; number of time ticks in the scheduling horizon.",
+      "duration_i = fixed processing duration of order i, measured in consecutive ticks.",
+      "resource_demand_i = fixed shared-facility capacity consumed by order i while processing, in capacity units.",
+      "release_time_i = earliest allowed start tick for order i, in ticks.",
+      "latest_start_i = latest allowed start tick for order i, in ticks."
+    ],
+    "variables": [
+      "s_i = start tick for each order i, an integer tick in [release_time_i, latest_start_i], choosing when the order begins."
+    ],
+    "objective": [
+      "Minimize the completion tick of the last finished order, i.e. makespan C_max = max_i(s_i + duration_i)."
+    ],
+    "constraints": [
+      "For each order i, choose exactly one start tick s_i satisfying release_time_i ≤ s_i ≤ latest_start_i.",
+      "If order i starts at s_i, it occupies the facility for duration_i consecutive ticks, s_i,...,s_i+duration_i-1, without pausing or preemption.",
+      "At every tick t∈T, active orders satisfy s_i ≤ t < s_i+duration_i and consume resource_demand_i; total capacity use Σ_i resource_demand_i·1[s_i≤t<s_i+duration_i] ≤ resource_capacity.",
+      "Define last completion C_max ≥ s_i + duration_i for all orders; minimizing C_max aligns with earliest finish of the last order."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

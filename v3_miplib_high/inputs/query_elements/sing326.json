@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "T: time slots, |T|=168\nG: adjustable coverage segments\nA: discrete actions\nN: all binary policy nodes; N_seg, N_act, N_aux partition by node kind\nE: signed balance policy equations",
+    "parameters": "D_t: exact coverage requirement for slot t (from slots.csv)\nP^F=2000.0: fallback unit price\nFor each g in G: t(g) is its slot, L_g lower threshold, U_g upper threshold, c_g unit price\nFor each a in A: F_a fixed charge\nq_{a,t}: coverage contribution of action a to slot t (0 if absent; from action_contributions.csv)\nb_e: right-hand side constant of equation e\nsigma_{e,n}: signed coefficient (+1/-1/0) of node n in equation e\nnS(g): segment_switch node referencing segment g; nA(a): action_switch node referencing action a (where present)",
+    "variables": "x_n in {0,1}: binary state of policy node n (segment switch, action switch, or auxiliary)\ny_g >= 0: continuous coverage delivered by adjustable segment g\nf_t >= 0: continuous fallback coverage used in slot t",
+    "objective": "minimize sum_{g in G} c_g y_g + sum_{a in A} F_a x_{nA(a)} + sum_{t in T} P^F f_t; total segment usage cost plus action fixed charges plus fallback cost",
+    "constraints": "coverage exactness: for all t in T, sum_{g: t(g)=t} y_g + sum_{a in A} q_{a,t} x_{nA(a)} + f_t = D_t\nsegment activation bounds: for all g in G, L_g x_{nS(g)} <= y_g <= U_g x_{nS(g)} (zero if inactive, threshold range if active)\npolicy identities: for all e in E, sum_{n in N} sigma_{e,n} x_n = b_e\ndomains/integrality: x_n in {0,1} for all n in N; y_g >= 0 for all g in G; f_t >= 0 for all t in T"
+  },
+  "families": {
+    "sets": [
+      "T: time slots, |T|=168",
+      "G: adjustable coverage segments",
+      "A: discrete actions",
+      "N: all binary policy nodes; N_seg, N_act, N_aux partition by node kind",
+      "E: signed balance policy equations"
+    ],
+    "parameters": [
+      "D_t: exact coverage requirement for slot t (from slots.csv)",
+      "P^F=2000.0: fallback unit price",
+      "For each g in G: t(g) is its slot, L_g lower threshold, U_g upper threshold, c_g unit price",
+      "For each a in A: F_a fixed charge",
+      "q_{a,t}: coverage contribution of action a to slot t (0 if absent; from action_contributions.csv)",
+      "b_e: right-hand side constant of equation e",
+      "sigma_{e,n}: signed coefficient (+1/-1/0) of node n in equation e",
+      "nS(g): segment_switch node referencing segment g; nA(a): action_switch node referencing action a (where present)"
+    ],
+    "variables": [
+      "x_n in {0,1}: binary state of policy node n (segment switch, action switch, or auxiliary)",
+      "y_g >= 0: continuous coverage delivered by adjustable segment g",
+      "f_t >= 0: continuous fallback coverage used in slot t"
+    ],
+    "objective": [
+      "minimize sum_{g in G} c_g y_g + sum_{a in A} F_a x_{nA(a)} + sum_{t in T} P^F f_t; total segment usage cost plus action fixed charges plus fallback cost"
+    ],
+    "constraints": [
+      "coverage exactness: for all t in T, sum_{g: t(g)=t} y_g + sum_{a in A} q_{a,t} x_{nA(a)} + f_t = D_t",
+      "segment activation bounds: for all g in G, L_g x_{nS(g)} <= y_g <= U_g x_{nS(g)} (zero if inactive, threshold range if active)",
+      "policy identities: for all e in E, sum_{n in N} sigma_{e,n} x_n = b_e",
+      "domains/integrality: x_n in {0,1} for all n in N; y_g >= 0 for all g in G; f_t >= 0 for all t in T"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

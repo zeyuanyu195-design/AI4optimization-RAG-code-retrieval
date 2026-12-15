@@ -1,0 +1,56 @@
+{
+  "elements": {
+    "sets": "Regional data centers/nodes N = {1,...,80}.\nPrimary uplink hub/source node set {1}.\nPotential undirected fiber connections/pipelines E from the edges table.\nDirected arc set A containing both orientations of each potential connection, used for uplink/flow direction.\nLegacy-Alpha air-cooled node subset: odd-numbered IDs.\nQuantum-Beta liquid-cooled node subset: even-numbered IDs.",
+    "parameters": "Number of regional data centers n = 80.\nSource hub node index s = 1.\nSource hub outbound bandwidth capacity C_s = 384.0 bandwidth units.\nTotal available supply S_total = 384.0 bandwidth units (instance parameter).\nNode net supply/demand b_i for i in N: positive supply capacity, negative bandwidth deficit, zero transit; units bandwidth.\nBase trenching fixed cost f_e for each potential connection e in E, currency units.\nPhotonic amplification variable cost c_e per unit data flux on connection e in E.\nAnnual maintenance rate m = 8.5% of established-link fixed trenching fee, charged to OPEX in later fiscal years.",
+    "variables": "Binary link establishment y_e for e in E; 1 if the physical connection/trench is chosen and fixed cost incurred.\nBinary directed uplink activation z_{ij} for arc (i,j) in A; 1 if that directed incoming connection is selected for topology.\nNonnegative bandwidth flow x_{ij} on directed arc (i,j) in A, amount of data flux allocated.",
+    "objective": "Minimize Total CAPEX = sum_{e in E} f_e y_e + sum_{(i,j) in A} c_{ij} x_{ij}; initial fixed trenching plus flow-dependent amplification cost.",
+    "constraints": "For every node i in N, net outflow minus inflow equals its net supply b_i: sum_j x_{ij} - sum_j x_{ji} = b_i; positive supply, negative demand, zero transit.\nTotal flow leaving source hub node 1 is at most its outbound bandwidth capacity: sum_{j:(1,j) in A} x_{1j} <= 384.0.\nEvery node has at most one selected incoming directed uplink: sum_{i:(i,j) in A} z_{ij} <= 1 for each j in N.\nSelected directed uplinks must form a loop-free/acyclic topology; no directed cycle in z.\nA selected directed uplink requires its physical connection to be established: z_{ij} <= y_e for each arc (i,j) of undirected edge e in E.\nFlow can be positive only on a selected directed uplink: x_{ij} <= S_total z_{ij} (or x_{ij} <= 384.0 z_{ij}) for each arc.\nBoth orientations of one undirected connection share the same link-establishment binary and fixed trenching fee; y_e is paid once if either direction is activated."
+  },
+  "families": {
+    "sets": [
+      "Regional data centers/nodes N = {1,...,80}.",
+      "Primary uplink hub/source node set {1}.",
+      "Potential undirected fiber connections/pipelines E from the edges table.",
+      "Directed arc set A containing both orientations of each potential connection, used for uplink/flow direction.",
+      "Legacy-Alpha air-cooled node subset: odd-numbered IDs.",
+      "Quantum-Beta liquid-cooled node subset: even-numbered IDs."
+    ],
+    "parameters": [
+      "Number of regional data centers n = 80.",
+      "Source hub node index s = 1.",
+      "Source hub outbound bandwidth capacity C_s = 384.0 bandwidth units.",
+      "Total available supply S_total = 384.0 bandwidth units (instance parameter).",
+      "Node net supply/demand b_i for i in N: positive supply capacity, negative bandwidth deficit, zero transit; units bandwidth.",
+      "Base trenching fixed cost f_e for each potential connection e in E, currency units.",
+      "Photonic amplification variable cost c_e per unit data flux on connection e in E.",
+      "Annual maintenance rate m = 8.5% of established-link fixed trenching fee, charged to OPEX in later fiscal years."
+    ],
+    "variables": [
+      "Binary link establishment y_e for e in E; 1 if the physical connection/trench is chosen and fixed cost incurred.",
+      "Binary directed uplink activation z_{ij} for arc (i,j) in A; 1 if that directed incoming connection is selected for topology.",
+      "Nonnegative bandwidth flow x_{ij} on directed arc (i,j) in A, amount of data flux allocated."
+    ],
+    "objective": [
+      "Minimize Total CAPEX = sum_{e in E} f_e y_e + sum_{(i,j) in A} c_{ij} x_{ij}; initial fixed trenching plus flow-dependent amplification cost."
+    ],
+    "constraints": [
+      "For every node i in N, net outflow minus inflow equals its net supply b_i: sum_j x_{ij} - sum_j x_{ji} = b_i; positive supply, negative demand, zero transit.",
+      "Total flow leaving source hub node 1 is at most its outbound bandwidth capacity: sum_{j:(1,j) in A} x_{1j} <= 384.0.",
+      "Every node has at most one selected incoming directed uplink: sum_{i:(i,j) in A} z_{ij} <= 1 for each j in N.",
+      "Selected directed uplinks must form a loop-free/acyclic topology; no directed cycle in z.",
+      "A selected directed uplink requires its physical connection to be established: z_{ij} <= y_e for each arc (i,j) of undirected edge e in E.",
+      "Flow can be positive only on a selected directed uplink: x_{ij} <= S_total z_{ij} (or x_{ij} <= 384.0 z_{ij}) for each arc.",
+      "Both orientations of one undirected connection share the same link-establishment binary and fixed trenching fee; y_e is paid once if either direction is activated."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

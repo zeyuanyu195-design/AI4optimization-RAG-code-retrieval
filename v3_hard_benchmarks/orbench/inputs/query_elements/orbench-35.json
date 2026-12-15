@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "ShipOptions: set of shipping options s.\nPlanningHorizon: set of planning days v and t (size 10).\nPriorDays: set of prior day offsets r for packages already in locker before day zero (size 7).",
+    "parameters": "Demand[s,v]: maximum number of packages of option s that can be accepted on day v, in packages; given by the Demand array in 355.json.\nLockerCapacity: total locker capacity in slots on every day of the horizon; given as 100.\nDwellTimeProb[s,v,t]: probability (fraction) that a package of option s accepted on day v is still occupying a locker on day t; given by DwellTimeProb in 355.json.\nPackagesInLockerDayZero[s,r]: number of packages of option s already in the locker at the start of the horizon from prior day offset r; given by PackagesInLockerDayZero in 355.json.\nDwellTimeProbPrior[s,r,t]: probability (fraction) that one prior package of option s from offset r is still occupying a locker on day t; given by DwellTimeProbPrior in 355.json.",
+    "variables": "x[s,v]: number of packages of option s accepted/reserved on planning day v; integer, nonnegative, and at most Demand[s,v].",
+    "objective": "Maximize sum_{s in ShipOptions} sum_{v in PlanningHorizon} x[s,v], the total number of newly accepted packages over the planning horizon (locker throughput).",
+    "constraints": "For each day t in PlanningHorizon: sum_{s in ShipOptions} sum_{v in PlanningHorizon} x[s,v]*DwellTimeProb[s,v,t] + sum_{s in ShipOptions} sum_{r in PriorDays} PackagesInLockerDayZero[s,r]*DwellTimeProbPrior[s,r,t] <= LockerCapacity; expected occupied slots from new and prior packages cannot exceed capacity.\nFor each s in ShipOptions and v in PlanningHorizon: 0 <= x[s,v] <= Demand[s,v]; acceptance cannot exceed available demand.\nFor each s in ShipOptions and v in PlanningHorizon: x[s,v] integer; package counts are discrete."
+  },
+  "families": {
+    "sets": [
+      "ShipOptions: set of shipping options s.",
+      "PlanningHorizon: set of planning days v and t (size 10).",
+      "PriorDays: set of prior day offsets r for packages already in locker before day zero (size 7)."
+    ],
+    "parameters": [
+      "Demand[s,v]: maximum number of packages of option s that can be accepted on day v, in packages; given by the Demand array in 355.json.",
+      "LockerCapacity: total locker capacity in slots on every day of the horizon; given as 100.",
+      "DwellTimeProb[s,v,t]: probability (fraction) that a package of option s accepted on day v is still occupying a locker on day t; given by DwellTimeProb in 355.json.",
+      "PackagesInLockerDayZero[s,r]: number of packages of option s already in the locker at the start of the horizon from prior day offset r; given by PackagesInLockerDayZero in 355.json.",
+      "DwellTimeProbPrior[s,r,t]: probability (fraction) that one prior package of option s from offset r is still occupying a locker on day t; given by DwellTimeProbPrior in 355.json."
+    ],
+    "variables": [
+      "x[s,v]: number of packages of option s accepted/reserved on planning day v; integer, nonnegative, and at most Demand[s,v]."
+    ],
+    "objective": [
+      "Maximize sum_{s in ShipOptions} sum_{v in PlanningHorizon} x[s,v], the total number of newly accepted packages over the planning horizon (locker throughput)."
+    ],
+    "constraints": [
+      "For each day t in PlanningHorizon: sum_{s in ShipOptions} sum_{v in PlanningHorizon} x[s,v]*DwellTimeProb[s,v,t] + sum_{s in ShipOptions} sum_{r in PriorDays} PackagesInLockerDayZero[s,r]*DwellTimeProbPrior[s,r,t] <= LockerCapacity; expected occupied slots from new and prior packages cannot exceed capacity.",
+      "For each s in ShipOptions and v in PlanningHorizon: 0 <= x[s,v] <= Demand[s,v]; acceptance cannot exceed available demand.",
+      "For each s in ShipOptions and v in PlanningHorizon: x[s,v] integer; package counts are discrete."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "ShipOptions: set of shipping options s. PlanningHorizon: set of planning days v and t (size NUM). PriorDays: set of prior day offsets r for packages already in locker before day zero (size NUM).",
+    "parameters": "Demand[s,v]: maximum number of packages of option s that can be accepted on day v, in packages; given by the Demand array in NUM.json. LockerCapacity: total locker capacity in slots on every day of the horizon; given as NUM. DwellTimeProb[s,v,t]: probability (fraction) that a package of option s accepted on day v is still occupying a locker on day t; given by DwellTimeProb in NUM.json. PackagesInLockerDayZero[s,r]: number of packages of option s already in the locker at the start of the horizon from prior day offset r; given by PackagesInLockerDayZero in NUM.json. DwellTimeProbPrior[s,r,t]: probability (fraction) that one prior package of option s from offset r is still occupying a locker on day t; given by DwellTimeProbPrior in NUM.json.",
+    "variables": "x[s,v]: number of packages of option s accepted/reserved on planning day v; integer, nonnegative, and at most Demand[s,v].",
+    "objective": "Maximize sum_{s in ShipOptions} sum_{v in PlanningHorizon} x[s,v], the total number of newly accepted packages over the planning horizon (locker throughput).",
+    "constraints": "For each day t in PlanningHorizon: sum_{s in ShipOptions} sum_{v in PlanningHorizon} x[s,v]*DwellTimeProb[s,v,t] + sum_{s in ShipOptions} sum_{r in PriorDays} PackagesInLockerDayZero[s,r]*DwellTimeProbPrior[s,r,t] <= LockerCapacity; expected occupied slots from new and prior packages cannot exceed capacity. For each s in ShipOptions and v in PlanningHorizon: 0 <= x[s,v] <= Demand[s,v]; acceptance cannot exceed available demand. For each s in ShipOptions and v in PlanningHorizon: x[s,v] integer; package counts are discrete."
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "elements": {
+    "sets": "Regional depots / nodes, each with a net inventory or demand status.\nPotential directed logistical corridors / edges connecting source and target depots.\nRetrograde Vector corridors: subset of potential corridors whose source ID is greater than its target ID, used for protocol classification.",
+    "parameters": "d_i: net demand/inventory status at depot i (Demand - Supply); positive means procurement need, negative means surplus stock, zero means pure cross-docking. Units not stated.\nf_e: one-time fixed activation fee for corridor e, in cost units.\nc_e: variable conveyance cost per unit of flow on corridor e.\nU: maximum throughput capacity per corridor, 1500.0 units.",
+    "variables": "y_e: binary activation decision for corridor e; 1 if the corridor is activated, 0 otherwise.\nx_e: nonnegative amount of flow volume assigned to corridor e; no integrality is stated.",
+    "objective": "Minimize total immediate execution cost: sum_e f_e y_e + sum_e c_e x_e, i.e. all activation fees plus volume-dependent transport costs.",
+    "constraints": "For each depot i, net inflow minus net outflow equals its net demand d_i: sum_{e=(j,i)} x_e - sum_{e=(i,j)} x_e = d_i, so every depot is perfectly balanced.\nFlow is allowed only on activated corridors and is capacity-limited: x_e <= U y_e for each corridor e, with U = 1500.0."
+  },
+  "families": {
+    "sets": [
+      "Regional depots / nodes, each with a net inventory or demand status.",
+      "Potential directed logistical corridors / edges connecting source and target depots.",
+      "Retrograde Vector corridors: subset of potential corridors whose source ID is greater than its target ID, used for protocol classification."
+    ],
+    "parameters": [
+      "d_i: net demand/inventory status at depot i (Demand - Supply); positive means procurement need, negative means surplus stock, zero means pure cross-docking. Units not stated.",
+      "f_e: one-time fixed activation fee for corridor e, in cost units.",
+      "c_e: variable conveyance cost per unit of flow on corridor e.",
+      "U: maximum throughput capacity per corridor, 1500.0 units."
+    ],
+    "variables": [
+      "y_e: binary activation decision for corridor e; 1 if the corridor is activated, 0 otherwise.",
+      "x_e: nonnegative amount of flow volume assigned to corridor e; no integrality is stated."
+    ],
+    "objective": [
+      "Minimize total immediate execution cost: sum_e f_e y_e + sum_e c_e x_e, i.e. all activation fees plus volume-dependent transport costs."
+    ],
+    "constraints": [
+      "For each depot i, net inflow minus net outflow equals its net demand d_i: sum_{e=(j,i)} x_e - sum_{e=(i,j)} x_e = d_i, so every depot is perfectly balanced.",
+      "Flow is allowed only on activated corridors and is capacity-limited: x_e <= U y_e for each corridor e, with U = 1500.0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

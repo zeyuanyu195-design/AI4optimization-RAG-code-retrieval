@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Trains I={1,...,4}\nStations S={1,...,4}\nSegments G={1,2,3}, with segment g=(s,s+1) for s=1,2,3\nWeighted events Ew subset of I×S×{arrival,departure}, listed in objective_weights.csv\nDeadline events Ed subset of I×S×{arrival,departure}, listed in deadlines.csv",
+    "parameters": "h=2.0 minutes, minimum safety headway\nH=1140 minutes, maximum time horizon\nr_{s,s+1} nominal running time in minutes on segment from station s to s+1, from distances.csv\nw_{i,s,type} objective weight for event (i,s,type), from objective_weights.csv\nb_{i,s,type} hard deadline in minutes for event (i,s,type), from deadlines.csv\nA0_{i,s}, D0_{i,s} scheduled arrival and departure times in minutes, from scheduled_timetable.csv; no non-early constraint is stated\ndelay_time_step=15, max_delayed_trains=2, max_delay_steps_per_train=5, train_capacity=500 are given but not used by the stated time-scheduling constraints",
+    "variables": "A_{i,s} continuous arrival time of train i at station s in minutes, with 0 <= A_{i,s} <= H\nD_{i,s} continuous departure time of train i from station s in minutes, with 0 <= D_{i,s} <= H\nT_{i,s} station event time used in headway, equal to A_{i,s} or D_{i,s}; the input does not specify which event type is intended",
+    "objective": "Minimize sum over (i,s,type) in Ew of w_{i,s,type} times the corresponding event time, using A_{i,s} for arrival events and D_{i,s} for departure events",
+    "constraints": "Time bounds and dwell: 0 <= A_{i,s} <= D_{i,s} <= H for all i in I, s in S\nRunning: D_{i,s} + r_{s,s+1} <= A_{i,s+1} for all i in I and s=1,2,3\nDeadlines: A_{i,s} <= b_{i,s,arrival} for each arrival deadline event and D_{i,s} <= b_{i,s,departure} for each departure deadline event\nHeadway: for each station s and each pair of trains i<j, either T_{j,s} - T_{i,s} >= h or T_{i,s} - T_{j,s} >= h\nHeadway event type: T_{i,s} is not specified in the statement as arrival or departure; the model must be fixed or both arrival and departure events must be separated if both require headway"
+  },
+  "families": {
+    "sets": [
+      "Trains I={1,...,4}",
+      "Stations S={1,...,4}",
+      "Segments G={1,2,3}, with segment g=(s,s+1) for s=1,2,3",
+      "Weighted events Ew subset of I×S×{arrival,departure}, listed in objective_weights.csv",
+      "Deadline events Ed subset of I×S×{arrival,departure}, listed in deadlines.csv"
+    ],
+    "parameters": [
+      "h=2.0 minutes, minimum safety headway",
+      "H=1140 minutes, maximum time horizon",
+      "r_{s,s+1} nominal running time in minutes on segment from station s to s+1, from distances.csv",
+      "w_{i,s,type} objective weight for event (i,s,type), from objective_weights.csv",
+      "b_{i,s,type} hard deadline in minutes for event (i,s,type), from deadlines.csv",
+      "A0_{i,s}, D0_{i,s} scheduled arrival and departure times in minutes, from scheduled_timetable.csv; no non-early constraint is stated",
+      "delay_time_step=15, max_delayed_trains=2, max_delay_steps_per_train=5, train_capacity=500 are given but not used by the stated time-scheduling constraints"
+    ],
+    "variables": [
+      "A_{i,s} continuous arrival time of train i at station s in minutes, with 0 <= A_{i,s} <= H",
+      "D_{i,s} continuous departure time of train i from station s in minutes, with 0 <= D_{i,s} <= H",
+      "T_{i,s} station event time used in headway, equal to A_{i,s} or D_{i,s}; the input does not specify which event type is intended"
+    ],
+    "objective": [
+      "Minimize sum over (i,s,type) in Ew of w_{i,s,type} times the corresponding event time, using A_{i,s} for arrival events and D_{i,s} for departure events"
+    ],
+    "constraints": [
+      "Time bounds and dwell: 0 <= A_{i,s} <= D_{i,s} <= H for all i in I, s in S",
+      "Running: D_{i,s} + r_{s,s+1} <= A_{i,s+1} for all i in I and s=1,2,3",
+      "Deadlines: A_{i,s} <= b_{i,s,arrival} for each arrival deadline event and D_{i,s} <= b_{i,s,departure} for each departure deadline event",
+      "Headway: for each station s and each pair of trains i<j, either T_{j,s} - T_{i,s} >= h or T_{i,s} - T_{j,s} >= h",
+      "Headway event type: T_{i,s} is not specified in the statement as arrival or departure; the model must be fixed or both arrival and departure events must be separated if both require headway"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

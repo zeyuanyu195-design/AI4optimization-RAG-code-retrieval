@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "Station set I: control stations (nodes) that are endpoints of corridors and locations of water demand/supply.\nCorridor set E: potential undirected pipeline corridors connecting station pairs.\nDirected alternative set A: each corridor paired with a forward or backward flow direction.\nSupply/demand station subsets S and D: surplus (aquifer extraction) and deficit (municipal consumption) stations by net hydrological status.\nGrade A and Grade B corridor subsets: corridors classified by whether endpoint station-ID sum is even; inspection-frequency classification.",
+    "parameters": "Station net requirement d_i; positive values are demand and negative values are supply.\nFixed commissioning fee F_{e,dir} for activating a directed corridor alternative; monetary units.\nVariable pumping cost c_{e,dir} per kiloliter transported on a directed corridor alternative; currency per kiloliter.\nThroughput limit U = 187.0 kiloliters for a pipeline corridor/used direction.\nMaintenance budget rate alpha = 12% applied to total commissioning fees incurred; auxiliary projection, not the optimization objective.",
+    "variables": "Flow amount x_{e,dir} >= 0 on each directed corridor alternative, in kiloliters; nonnegative transported volume, no integrality claimed.\nBinary activation y_{e,dir} in {0,1}: 1 if the directed corridor alternative is commissioned/used, 0 otherwise.",
+    "objective": "Minimize immediate aggregate expenditure: sum over directed alternatives of fixed commissioning fees for activated directions plus variable pumping costs times transported kiloliters.",
+    "constraints": "At each station, net inflow minus outflow equals net requirement d_i, with positive d_i as demand and negative d_i as supply.\nSystem-wide balance: total demand equals total supply, i.e., sum_i d_i = 0.\nFlow on a directed alternative requires activation and respects the stated throughput cap: x_{e,dir} <= U y_{e,dir}, U = 187.0 kl.\nWhether at most one direction per corridor may be active (y_{e,fwd}+y_{e,bwd} <= 1) is not explicitly resolved; supported core is directional activation with one-time fees.\nWhether the 187.0 kl cap applies per used direction or to total corridor throughput (e.g., x_fwd+x_bwd <= 187.0 when both directions active) is ambiguous; supported core is an upper throughput limit of 187.0 kl.\nMaintenance budget projection: B = alpha * sum over directed alternatives of F_{e,dir} y_{e,dir}, alpha = 12%; auxiliary accounting relation."
+  },
+  "families": {
+    "sets": [
+      "Station set I: control stations (nodes) that are endpoints of corridors and locations of water demand/supply.",
+      "Corridor set E: potential undirected pipeline corridors connecting station pairs.",
+      "Directed alternative set A: each corridor paired with a forward or backward flow direction.",
+      "Supply/demand station subsets S and D: surplus (aquifer extraction) and deficit (municipal consumption) stations by net hydrological status.",
+      "Grade A and Grade B corridor subsets: corridors classified by whether endpoint station-ID sum is even; inspection-frequency classification."
+    ],
+    "parameters": [
+      "Station net requirement d_i; positive values are demand and negative values are supply.",
+      "Fixed commissioning fee F_{e,dir} for activating a directed corridor alternative; monetary units.",
+      "Variable pumping cost c_{e,dir} per kiloliter transported on a directed corridor alternative; currency per kiloliter.",
+      "Throughput limit U = 187.0 kiloliters for a pipeline corridor/used direction.",
+      "Maintenance budget rate alpha = 12% applied to total commissioning fees incurred; auxiliary projection, not the optimization objective."
+    ],
+    "variables": [
+      "Flow amount x_{e,dir} >= 0 on each directed corridor alternative, in kiloliters; nonnegative transported volume, no integrality claimed.",
+      "Binary activation y_{e,dir} in {0,1}: 1 if the directed corridor alternative is commissioned/used, 0 otherwise."
+    ],
+    "objective": [
+      "Minimize immediate aggregate expenditure: sum over directed alternatives of fixed commissioning fees for activated directions plus variable pumping costs times transported kiloliters."
+    ],
+    "constraints": [
+      "At each station, net inflow minus outflow equals net requirement d_i, with positive d_i as demand and negative d_i as supply.",
+      "System-wide balance: total demand equals total supply, i.e., sum_i d_i = 0.",
+      "Flow on a directed alternative requires activation and respects the stated throughput cap: x_{e,dir} <= U y_{e,dir}, U = 187.0 kl.",
+      "Whether at most one direction per corridor may be active (y_{e,fwd}+y_{e,bwd} <= 1) is not explicitly resolved; supported core is directional activation with one-time fees.",
+      "Whether the 187.0 kl cap applies per used direction or to total corridor throughput (e.g., x_fwd+x_bwd <= 187.0 when both directions active) is ambiguous; supported core is an upper throughput limit of 187.0 kl.",
+      "Maintenance budget projection: B = alpha * sum over directed alternatives of F_{e,dir} y_{e,dir}, alpha = 12%; auxiliary accounting relation."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

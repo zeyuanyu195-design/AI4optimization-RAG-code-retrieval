@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "Q = {1,2,3,4}: quarters; also rotation groups indexed by the quarter g in which the group takes annual leave.\nP = {A,B}: product types.",
+    "parameters": "Demand d_{p,q} in units: d_{A,1..4} = (800,600,700,900), d_{B,1..4} = (500,400,600,300).\nCapacity per on-duty worker-quarter: c_A = 60 units of A if assigned to A, c_B = 40 units of B if assigned to B; a worker cannot split capacity between products in the same quarter.\nWage w = 600 per worker per working quarter; each worker works 3 quarters per year, so annual wage = 1800 per worker.\nInventory holding cost h = 70 per unit of either product remaining at the end of a quarter.\nInitial inventory I_{p,0} = 0 for p in P; required final inventory I_{p,4} = 0 for p in P.",
+    "variables": "n_g in Z_+ (integer >=0): number of workers in rotation group g, where group g takes leave in quarter g; constant all year.\nx_{q,p} in Z_+ (integer >=0): number of on-duty workers in quarter q assigned to product p in P.\ny_{p,q} >= 0: units of product p produced in quarter q.\nI_{p,q} >= 0: ending inventory of product p after quarter q, for q in Q.",
+    "objective": "Minimize total annual cost F = 1800*sum_{g in Q} n_g + 70*sum_{p in P} sum_{q in Q} I_{p,q}, i.e. total wages of all groups plus total inventory holding cost.",
+    "constraints": "x_{q,A} + x_{q,B} = sum_{g in Q, g != q} n_g for all q in Q; all on-duty workers in quarter q are assigned to exactly one product.\ny_{A,q} <= 60*x_{q,A} and y_{B,q} <= 40*x_{q,B} for all q in Q; production is limited by assigned worker capacity.\nI_{p,q} = I_{p,q-1} + y_{p,q} - d_{p,q} for all p in P and q in Q, with I_{p,0}=0; inventory balances demand and production without backlogging because I_{p,q} >= 0.\nI_{p,4} = 0 for all p in P; no product inventory remains at year end.\nn_g and x_{q,p} are nonnegative integers; y_{p,q} and I_{p,q} are nonnegative."
+  },
+  "families": {
+    "sets": [
+      "Q = {1,2,3,4}: quarters; also rotation groups indexed by the quarter g in which the group takes annual leave.",
+      "P = {A,B}: product types."
+    ],
+    "parameters": [
+      "Demand d_{p,q} in units: d_{A,1..4} = (800,600,700,900), d_{B,1..4} = (500,400,600,300).",
+      "Capacity per on-duty worker-quarter: c_A = 60 units of A if assigned to A, c_B = 40 units of B if assigned to B; a worker cannot split capacity between products in the same quarter.",
+      "Wage w = 600 per worker per working quarter; each worker works 3 quarters per year, so annual wage = 1800 per worker.",
+      "Inventory holding cost h = 70 per unit of either product remaining at the end of a quarter.",
+      "Initial inventory I_{p,0} = 0 for p in P; required final inventory I_{p,4} = 0 for p in P."
+    ],
+    "variables": [
+      "n_g in Z_+ (integer >=0): number of workers in rotation group g, where group g takes leave in quarter g; constant all year.",
+      "x_{q,p} in Z_+ (integer >=0): number of on-duty workers in quarter q assigned to product p in P.",
+      "y_{p,q} >= 0: units of product p produced in quarter q.",
+      "I_{p,q} >= 0: ending inventory of product p after quarter q, for q in Q."
+    ],
+    "objective": [
+      "Minimize total annual cost F = 1800*sum_{g in Q} n_g + 70*sum_{p in P} sum_{q in Q} I_{p,q}, i.e. total wages of all groups plus total inventory holding cost."
+    ],
+    "constraints": [
+      "x_{q,A} + x_{q,B} = sum_{g in Q, g != q} n_g for all q in Q; all on-duty workers in quarter q are assigned to exactly one product.",
+      "y_{A,q} <= 60*x_{q,A} and y_{B,q} <= 40*x_{q,B} for all q in Q; production is limited by assigned worker capacity.",
+      "I_{p,q} = I_{p,q-1} + y_{p,q} - d_{p,q} for all p in P and q in Q, with I_{p,0}=0; inventory balances demand and production without backlogging because I_{p,q} >= 0.",
+      "I_{p,4} = 0 for all p in P; no product inventory remains at year end.",
+      "n_g and x_{q,p} are nonnegative integers; y_{p,q} and I_{p,q} are nonnegative."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Q = {NUM,NUM,NUM,NUM}: quarters; also rotation groups indexed by the quarter g in which the group takes annual leave. P = {A,B}: product types.",
+    "parameters": "Demand d_{p,q} in units: d_{A,NUM..NUM} = (NUM), d_{B,NUM..NUM} = (NUM). Capacity per on-duty worker-quarter: c_A = NUM units of A if assigned to A, c_B = NUM units of B if assigned to B; a worker cannot split capacity between products in the same quarter. Wage w = NUM per worker per working quarter; each worker works NUM quarters per year, so annual wage = NUM per worker. Inventory holding cost h = NUM per unit of either product remaining at the end of a quarter. Initial inventory I_{p,NUM} = NUM for p in P; required final inventory I_{p,NUM} = NUM for p in P.",
+    "variables": "n_g in Z_+ (integer >=0): number of workers in rotation group g, where group g takes leave in quarter g; constant all year. x_{q,p} in Z_+ (integer >=0): number of on-duty workers in quarter q assigned to product p in P. y_{p,q} >= 0: units of product p produced in quarter q. I_{p,q} >= 0: ending inventory of product p after quarter q, for q in Q.",
+    "objective": "Minimize total annual cost F = NUM*sum_{g in Q} n_g + NUM*sum_{p in P} sum_{q in Q} I_{p,q}, i.e. total wages of all groups plus total inventory holding cost.",
+    "constraints": "x_{q,A} + x_{q,B} = sum_{g in Q, g != q} n_g for all q in Q; all on-duty workers in quarter q are assigned to exactly one product. y_{A,q} <= NUM*x_{q,A} and y_{B,q} <= NUM*x_{q,B} for all q in Q; production is limited by assigned worker capacity. I_{p,q} = I_{p,q-1} + y_{p,q} - d_{p,q} for all p in P and q in Q, with I_{p,0}=0; inventory balances demand and production without backlogging because I_{p,q} >= 0. I_{p,NUM} = 0 for all p in P; no product inventory remains at year end. n_g and x_{q,p} are nonnegative integers; y_{p,q} and I_{p,q} are nonnegative."
+  }
+}

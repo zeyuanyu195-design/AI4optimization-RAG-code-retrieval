@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "U: thermal conversion assets listed in units.csv\nT: consecutive day-ahead time steps\nM_u: available configuration profiles/modes for asset u\nR: operational policy rules; R_f subsets by rule_family (SYSTEM_EQUILIBRIUM_CONSTRAINT, DYNAMIC_SECURITY_MARGIN_REQ, TEMPORAL_STABILITY_REQ_TYPE_1/2, STARTUP_COST_RULE, STATE_TRANSITION, STOP_WITHIN_ONLINE_LIMIT, START_IMPLIES_ONLINE)\nQ_r: terms of policy rule r, with term types GEN, MODE_ON, ONLINE, START, STOP, START_STAGE, STOP_STAGE, STARTUP_COST, UNSERVED\nS^start_u and S^stop_u: startup/shutdown trajectory stages when START_STAGE or STOP_STAGE terms occur\nW^unav_{u,m} and W^cost_{u,e}: profile-unavailability and event-cost time windows",
+    "parameters": "T, U, M_u, R and all rule terms are read from the supplied CSV data tables; use all rows\nD_t: system demand at time t in kW; convert to MW by factor 10^-3 in balance constraints\nR_t: spinning reserve requirement at time t in MW\nPmin_um, Pmax_um: admissible output range of mode m of asset u in MW\nc^marg_um and c^fix_um: marginal cost per MW and fixed cost when mode m is active\nπ^un=2.0: penalty per unit of unserved demand; exact time-step duration is not specified\nC^on_u=max_m Pmax_um: online capacity from online_capacity_source=MAX_MODE_OUTPUT in MW\na_{rq}: signed coefficient of term q in policy rule r; b_r and sense s_r are given in policy_rules.csv\nc^start_ut and c^stop_ut: event surcharges from start_stop_event_cost_windows.csv, zero outside assigned windows\nAvailability indicator A_umt=0 for (u,m,t) inside mode_unavailability_windows.csv, otherwise A_umt=1\nx_{u,0}: initial online status for the t=1 transition; not supplied in the listed tables, so this initial value is unspecified",
+    "variables": "g_umt >= 0: MW output of asset u in mode m at time t; zero when mode inactive or unavailable\nz_umt in {0,1}: mode m of asset u is active at time t\nx_ut in {0,1}: asset u is online at time t\ny_ut, w_ut in {0,1}: startup and shutdown event indicators for asset u at time t\nalpha_ust, beta_ust in {0,1}: startup/shutdown trajectory stage indicators when stage terms are present\nc^su_ut >= 0: accumulated startup-cost variable linked to START and STARTUP_COST policy terms\nU_t >= 0: unserved demand/load curtailment at time t in MW",
+    "objective": "Minimize sum_{u,m,t}(c^marg_um*g_umt + c^fix_um*z_umt) + sum_{u,t} c^su_ut + sum_{u,t} c^stop_ut*w_ut + π^un*sum_t U_t, meaning total marginal/fixed operating cost plus startup/stop surcharges plus penalized unserved demand",
+    "constraints": "Mode output bounds: Pmin_um*z_umt <= g_umt <= Pmax_um*z_umt for all u,m,t; also z_umt=0 and g_umt=0 when (u,m,t) lies in an unavailability window\nMode/online consistency: sum_{m in M_u} z_umt = x_ut for all u,t, so an online asset uses one profile and an offline asset uses none\nState transition: x_ut - x_{u,t-1} = y_ut - w_ut and y_ut + w_ut <= 1 for all u,t, with x_{u,0} initial status if required; its value is unspecified in the listed data\nDemand balance with curtailment: sum_{u,m} g_umt + U_t = D_t*10^-3 for all t, unless SYSTEM_EQUILIBRIUM_CONSTRAINT rules encode the same balance; no explicit curtailment cap is given beyond U_t>=0 and its penalty\nReserve margin: sum_u C^on_u*x_ut - sum_{u,m} g_umt >= R_t for all t, or equivalently as encoded by DYNAMIC_SECURITY_MARGIN_REQ policy rules\nPolicy-rule constraints: for each r in R, sum_{q in Q_r} a_{rq}*v_q sense_r b_r, where v maps GEN->g, MODE_ON->z, ONLINE->x, START->y, STOP->w, START_STAGE->alpha, STOP_STAGE->beta, STARTUP_COST->c^su, UNSERVED->U; this enforces temporal stability, transition/trajectory, startup-cost, equilibrium and reserve policy rules\nStartup-cost linkage: c^su_ut must satisfy all STARTUP_COST_RULE constraints and c^su_ut>=0; event surcharges c^start_ut and c^stop_ut apply only within their assigned windows\nIntegrality and signs: g_umt,U_t,c^su_ut>=0; z_umt,x_ut,y_ut,w_ut,alpha_ust,beta_ust binary; START and STOP cannot both be 1 at the same asset-time"
+  },
+  "families": {
+    "sets": [
+      "U: thermal conversion assets listed in units.csv",
+      "T: consecutive day-ahead time steps",
+      "M_u: available configuration profiles/modes for asset u",
+      "R: operational policy rules; R_f subsets by rule_family (SYSTEM_EQUILIBRIUM_CONSTRAINT, DYNAMIC_SECURITY_MARGIN_REQ, TEMPORAL_STABILITY_REQ_TYPE_1/2, STARTUP_COST_RULE, STATE_TRANSITION, STOP_WITHIN_ONLINE_LIMIT, START_IMPLIES_ONLINE)",
+      "Q_r: terms of policy rule r, with term types GEN, MODE_ON, ONLINE, START, STOP, START_STAGE, STOP_STAGE, STARTUP_COST, UNSERVED",
+      "S^start_u and S^stop_u: startup/shutdown trajectory stages when START_STAGE or STOP_STAGE terms occur",
+      "W^unav_{u,m} and W^cost_{u,e}: profile-unavailability and event-cost time windows"
+    ],
+    "parameters": [
+      "T, U, M_u, R and all rule terms are read from the supplied CSV data tables; use all rows",
+      "D_t: system demand at time t in kW; convert to MW by factor 10^-3 in balance constraints",
+      "R_t: spinning reserve requirement at time t in MW",
+      "Pmin_um, Pmax_um: admissible output range of mode m of asset u in MW",
+      "c^marg_um and c^fix_um: marginal cost per MW and fixed cost when mode m is active",
+      "π^un=2.0: penalty per unit of unserved demand; exact time-step duration is not specified",
+      "C^on_u=max_m Pmax_um: online capacity from online_capacity_source=MAX_MODE_OUTPUT in MW",
+      "a_{rq}: signed coefficient of term q in policy rule r; b_r and sense s_r are given in policy_rules.csv",
+      "c^start_ut and c^stop_ut: event surcharges from start_stop_event_cost_windows.csv, zero outside assigned windows",
+      "Availability indicator A_umt=0 for (u,m,t) inside mode_unavailability_windows.csv, otherwise A_umt=1",
+      "x_{u,0}: initial online status for the t=1 transition; not supplied in the listed tables, so this initial value is unspecified"
+    ],
+    "variables": [
+      "g_umt >= 0: MW output of asset u in mode m at time t; zero when mode inactive or unavailable",
+      "z_umt in {0,1}: mode m of asset u is active at time t",
+      "x_ut in {0,1}: asset u is online at time t",
+      "y_ut, w_ut in {0,1}: startup and shutdown event indicators for asset u at time t",
+      "alpha_ust, beta_ust in {0,1}: startup/shutdown trajectory stage indicators when stage terms are present",
+      "c^su_ut >= 0: accumulated startup-cost variable linked to START and STARTUP_COST policy terms",
+      "U_t >= 0: unserved demand/load curtailment at time t in MW"
+    ],
+    "objective": [
+      "Minimize sum_{u,m,t}(c^marg_um*g_umt + c^fix_um*z_umt) + sum_{u,t} c^su_ut + sum_{u,t} c^stop_ut*w_ut + π^un*sum_t U_t, meaning total marginal/fixed operating cost plus startup/stop surcharges plus penalized unserved demand"
+    ],
+    "constraints": [
+      "Mode output bounds: Pmin_um*z_umt <= g_umt <= Pmax_um*z_umt for all u,m,t; also z_umt=0 and g_umt=0 when (u,m,t) lies in an unavailability window",
+      "Mode/online consistency: sum_{m in M_u} z_umt = x_ut for all u,t, so an online asset uses one profile and an offline asset uses none",
+      "State transition: x_ut - x_{u,t-1} = y_ut - w_ut and y_ut + w_ut <= 1 for all u,t, with x_{u,0} initial status if required; its value is unspecified in the listed data",
+      "Demand balance with curtailment: sum_{u,m} g_umt + U_t = D_t*10^-3 for all t, unless SYSTEM_EQUILIBRIUM_CONSTRAINT rules encode the same balance; no explicit curtailment cap is given beyond U_t>=0 and its penalty",
+      "Reserve margin: sum_u C^on_u*x_ut - sum_{u,m} g_umt >= R_t for all t, or equivalently as encoded by DYNAMIC_SECURITY_MARGIN_REQ policy rules",
+      "Policy-rule constraints: for each r in R, sum_{q in Q_r} a_{rq}*v_q sense_r b_r, where v maps GEN->g, MODE_ON->z, ONLINE->x, START->y, STOP->w, START_STAGE->alpha, STOP_STAGE->beta, STARTUP_COST->c^su, UNSERVED->U; this enforces temporal stability, transition/trajectory, startup-cost, equilibrium and reserve policy rules",
+      "Startup-cost linkage: c^su_ut must satisfy all STARTUP_COST_RULE constraints and c^su_ut>=0; event surcharges c^start_ut and c^stop_ut apply only within their assigned windows",
+      "Integrality and signs: g_umt,U_t,c^su_ut>=0; z_umt,x_ut,y_ut,w_ut,alpha_ust,beta_ust binary; START and STOP cannot both be 1 at the same asset-time"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,63 @@
+{
+  "elements": {
+    "sets": "G = supply groups (N1=6), indexed g.\nI = raw material/item types (N_Items=17), indexed j.\nV = all material-flow variable IDs from conversion and cost tables; V^I input/sourcing variables (6*17 flows) and V^O output/processed variables.\nL = production line/special batch decisions (N2=18), indexed l.\nK = strategic contracts (N3=6), indexed k.\nZ = distribution zones from the distribution-capacity table, indexed z.",
+    "parameters": "S_g: maximum total raw material available from supply group g.\nD_z: maximum processed volume receivable by distribution zone z.\nM_l: Big-M capacity limit of line l; f_l: fixed cost/bonus if line l is activated.\nC_k: capacity requirement/limit of strategic contract k; b_k: fixed bonus if contract k is accepted.\nr_{v,w}: yield ratio from input variable v to output variable w.\nc_v: unit cost (positive) or revenue (negative) for material-flow variable v.\nj(l): item type processed by line l, if given or implied by the production-line data; this mapping is not explicit in the supplied header.\nContract selection limit = 4.",
+    "variables": "x_{g,j} >= 0: raw material quantity sourced from supply group g of item j; equivalently q_v for input variable v=(g,j).\nq_v >= 0: material-flow quantity for every variable ID v in V, including input and output flows.\np_l >= 0: processing quantity through line l, used if line flows are represented separately from q_v.\ny_l ∈ {0,1}: 1 if line/batch l is activated.\ns_k ∈ {0,1}: 1 if strategic contract k is accepted.\na_k >= 0: production/output volume allocated to accepted strategic contract k.\nd_{z,v} >= 0: amount of processed output variable v shipped to distribution zone z.",
+    "objective": "Minimize Σ_{v∈V} c_v q_v + Σ_{l∈L} f_l y_l + Σ_{k∈K} b_k s_k; this is the negative of total net profit under the cost/revenue sign convention in the variable-cost data and fixed cost/bonus signs in the line and contract data.",
+    "constraints": "Supply capacity: Σ_{j∈I} x_{g,j} <= S_g for each g∈G, or equivalently Σ_j q_{v(g,j)} <= S_g.\nConversion/yield balance: q_w = Σ_{v∈V^I:(v,w) in conversion data} r_{v,w} q_v for each output w∈V^O; if conversion rows are alternative recipes rather than simultaneous yields, an allocation variable z_{v,w} must replace this balance, since the prompt does not specify which interpretation applies.\nLine Big-M activation: q_{v(l)} <= M_l y_l for each l∈L, where v(l) is the material/item flow associated with line l; equivalently p_l <= M_l y_l if p_l is the line processing quantity.\nLine-item balance, if line-item mapping j(l) is known: Σ_{l:j(l)=j} p_l = Σ_{g∈G} x_{g,j} for each item j processed by lines.\nContract selection: Σ_{k∈K} s_k <= 4.\nContract capacity: a_k <= C_k s_k if C_k is a capacity limit; if C_k is a minimum requirement, use a_k >= C_k s_k — this interpretation is not specified in the prompt.\nContract volume link: Σ_{k∈K} a_k <= Σ_{v∈V^O} q_v, or a_k is a sub-allocation of distribution flows if contracts and zones coincide; the exact link is not specified.\nDistribution capacity: Σ_{v∈V^O} d_{z,v} <= D_z for each z∈Z.\nDistribution balance: Σ_{z∈Z} d_{z,v} = q_v for each processed output v∈V^O.\nDomains: x,q,p,a,d >= 0; y_l and s_k are binary."
+  },
+  "families": {
+    "sets": [
+      "G = supply groups (N1=6), indexed g.",
+      "I = raw material/item types (N_Items=17), indexed j.",
+      "V = all material-flow variable IDs from conversion and cost tables; V^I input/sourcing variables (6*17 flows) and V^O output/processed variables.",
+      "L = production line/special batch decisions (N2=18), indexed l.",
+      "K = strategic contracts (N3=6), indexed k.",
+      "Z = distribution zones from the distribution-capacity table, indexed z."
+    ],
+    "parameters": [
+      "S_g: maximum total raw material available from supply group g.",
+      "D_z: maximum processed volume receivable by distribution zone z.",
+      "M_l: Big-M capacity limit of line l; f_l: fixed cost/bonus if line l is activated.",
+      "C_k: capacity requirement/limit of strategic contract k; b_k: fixed bonus if contract k is accepted.",
+      "r_{v,w}: yield ratio from input variable v to output variable w.",
+      "c_v: unit cost (positive) or revenue (negative) for material-flow variable v.",
+      "j(l): item type processed by line l, if given or implied by the production-line data; this mapping is not explicit in the supplied header.",
+      "Contract selection limit = 4."
+    ],
+    "variables": [
+      "x_{g,j} >= 0: raw material quantity sourced from supply group g of item j; equivalently q_v for input variable v=(g,j).",
+      "q_v >= 0: material-flow quantity for every variable ID v in V, including input and output flows.",
+      "p_l >= 0: processing quantity through line l, used if line flows are represented separately from q_v.",
+      "y_l ∈ {0,1}: 1 if line/batch l is activated.",
+      "s_k ∈ {0,1}: 1 if strategic contract k is accepted.",
+      "a_k >= 0: production/output volume allocated to accepted strategic contract k.",
+      "d_{z,v} >= 0: amount of processed output variable v shipped to distribution zone z."
+    ],
+    "objective": [
+      "Minimize Σ_{v∈V} c_v q_v + Σ_{l∈L} f_l y_l + Σ_{k∈K} b_k s_k; this is the negative of total net profit under the cost/revenue sign convention in the variable-cost data and fixed cost/bonus signs in the line and contract data."
+    ],
+    "constraints": [
+      "Supply capacity: Σ_{j∈I} x_{g,j} <= S_g for each g∈G, or equivalently Σ_j q_{v(g,j)} <= S_g.",
+      "Conversion/yield balance: q_w = Σ_{v∈V^I:(v,w) in conversion data} r_{v,w} q_v for each output w∈V^O; if conversion rows are alternative recipes rather than simultaneous yields, an allocation variable z_{v,w} must replace this balance, since the prompt does not specify which interpretation applies.",
+      "Line Big-M activation: q_{v(l)} <= M_l y_l for each l∈L, where v(l) is the material/item flow associated with line l; equivalently p_l <= M_l y_l if p_l is the line processing quantity.",
+      "Line-item balance, if line-item mapping j(l) is known: Σ_{l:j(l)=j} p_l = Σ_{g∈G} x_{g,j} for each item j processed by lines.",
+      "Contract selection: Σ_{k∈K} s_k <= 4.",
+      "Contract capacity: a_k <= C_k s_k if C_k is a capacity limit; if C_k is a minimum requirement, use a_k >= C_k s_k — this interpretation is not specified in the prompt.",
+      "Contract volume link: Σ_{k∈K} a_k <= Σ_{v∈V^O} q_v, or a_k is a sub-allocation of distribution flows if contracts and zones coincide; the exact link is not specified.",
+      "Distribution capacity: Σ_{v∈V^O} d_{z,v} <= D_z for each z∈Z.",
+      "Distribution balance: Σ_{z∈Z} d_{z,v} = q_v for each processed output v∈V^O.",
+      "Domains: x,q,p,a,d >= 0; y_l and s_k are binary."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

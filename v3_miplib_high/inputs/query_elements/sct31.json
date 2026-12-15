@@ -1,0 +1,68 @@
+{
+  "elements": {
+    "sets": "O = {1..552} production operations.\nS = {1..10} workstation options.\nV = {1..5} representative board variants.\nC = {1..23} internal checkpoints.\nR ⊆ O×S allowed routing pairs from routing.csv.\nD ⊆ R all-or-nothing/discrete routes with assignment_type_id=0.\nL ⊆ R splittable routes with assignment_type_id=1.\nE ⊆ D priority_eligible discrete routes.\nK = {1..31} additional policy checks.",
+    "parameters": "w_{o,s}: workload_units of allowed route (o,s) from routing.csv; used for station capacity.\nbase_s, capinc_s: fixed base capacity and crew capacity per crew unit for station s from stations.csv.\na_{v,c,o,s}: family-1 rate contribution coefficient from rate_contributions.csv for allowed route (o,s).\nden_{v,c}, rhs1_{v,c}, s1_{v,c}: family-1 denominator, right-hand side, and inequality sense from rate_denominators.csv; sense 0 means ≤ and 1 means ≥.\nb_{v,c,o,s}: family-2 budget contribution coefficient from budget_contributions.csv for allowed route (o,s); its burden is removed when p_{o,s}=1.\nbeta_{v,c}, rhs2_{v,c}, s2_{v,c}: family-2 budget coefficient, right-hand side, and inequality sense from budget_meta.csv.\nW_c: checkpoint weight from checkpoint_weights.csv.\nscore_{o,s}: workcontent_score for discrete route (o,s); empty for splittable routes.\ng_{k,o,s}, rhsP_k, sP_k: policy coefficient, right-hand side, and sense from policy files; policy contributions apply to discrete routes.\npriority_budget = 10; checkpoint_upper_bound = 0.15.\nObjective weights: staffing 14.8515, minimum-checkpoint 20.0, aggregate-1 1000.0, aggregate-2 500.0, discrete-routing score 0.026441.",
+    "variables": "x_{o,s}: allocated workload share of operation o on allowed station s; x∈[0,1] if (o,s)∈L, x∈{0,1} if (o,s)∈D, and x=0 if (o,s)∉R.\np_{o,s}: binary priority-token use on eligible discrete route (o,s)∈E; p=0 for noneligible routes.\nC: nonnegative scalar crew units/staffing proxy used in flexible station capacities.\nq1_{v,c}: family-1 checkpoint indicator; q1≤0.15, otherwise free and not required nonnegative.\nq2_{v,c}: family-2 checkpoint indicator; q2≤0.15, otherwise free and not required nonnegative.\nM: minimum weighted checkpoint summary variable; objective drives it upward through a negative cost.",
+    "objective": "Minimize 14.8515·C − 20.0·M − 1000.0·Σ_{v,c} W_c·q1_{v,c} − 500.0·Σ_{v,c} W_c·q2_{v,c} − 0.026441·Σ_{(o,s)∈D} score_{o,s}·x_{o,s}; staffing is penalized while favorable checkpoint summaries and higher discrete-routing scores reduce cost.",
+    "constraints": "For each o∈O: Σ_{s:(o,s)∈R} x_{o,s}=1 (full workload share allocated across allowed stations).\nx-domain and availability: x_{o,s}=0 if (o,s)∉R; 0≤x_{o,s}≤1 on L; x_{o,s}∈{0,1} on D.\nFor each station s∈S: Σ_{o:(o,s)∈R} w_{o,s}·x_{o,s} ≤ base_s + capinc_s·C (fixed or flexible station capacity).\nC≥0.\nPriority tokens: p_{o,s}∈{0,1} only for (o,s)∈E; p_{o,s}≤x_{o,s}; Σ_{(o,s)∈E} p_{o,s}≤10.\nCheckpoint bounds: q1_{v,c}≤0.15 and q2_{v,c}≤0.15 for all v∈V,c∈C; no nonnegativity restriction is imposed.\nFamily 1: for each v,c, L1_{v,c}=Σ_{(o,s)∈R} a_{v,c,o,s}·x_{o,s} − den_{v,c}·q1_{v,c}; enforce L1_{v,c}≤rhs1_{v,c} if s1_{v,c}=0, or L1_{v,c}≥rhs1_{v,c} if s1_{v,c}=1.\nFamily 2: for each v,c, L2_{v,c}=beta_{v,c}·q2_{v,c}+Σ_{(o,s)∈R} b_{v,c,o,s}·(x_{o,s}−p_{o,s}); enforce L2_{v,c}≤rhs2_{v,c} if s2_{v,c}=0, or L2_{v,c}≥rhs2_{v,c} if s2_{v,c}=1.\nPolicy checks: for each k∈K, P_k=Σ_{(o,s)∈D} g_{k,o,s}·x_{o,s}; enforce P_k≤rhsP_k if sP_k=0, or P_k≥rhsP_k if sP_k=1.\nMinimum checkpoint summary: M≤Σ_{c∈C} W_c·q1_{v,c} and M≤Σ_{c∈C} W_c·q2_{v,c} for all v∈V; with the negative objective coefficient, M represents the worst weighted checkpoint summary being improved."
+  },
+  "families": {
+    "sets": [
+      "O = {1..552} production operations.",
+      "S = {1..10} workstation options.",
+      "V = {1..5} representative board variants.",
+      "C = {1..23} internal checkpoints.",
+      "R ⊆ O×S allowed routing pairs from routing.csv.",
+      "D ⊆ R all-or-nothing/discrete routes with assignment_type_id=0.",
+      "L ⊆ R splittable routes with assignment_type_id=1.",
+      "E ⊆ D priority_eligible discrete routes.",
+      "K = {1..31} additional policy checks."
+    ],
+    "parameters": [
+      "w_{o,s}: workload_units of allowed route (o,s) from routing.csv; used for station capacity.",
+      "base_s, capinc_s: fixed base capacity and crew capacity per crew unit for station s from stations.csv.",
+      "a_{v,c,o,s}: family-1 rate contribution coefficient from rate_contributions.csv for allowed route (o,s).",
+      "den_{v,c}, rhs1_{v,c}, s1_{v,c}: family-1 denominator, right-hand side, and inequality sense from rate_denominators.csv; sense 0 means ≤ and 1 means ≥.",
+      "b_{v,c,o,s}: family-2 budget contribution coefficient from budget_contributions.csv for allowed route (o,s); its burden is removed when p_{o,s}=1.",
+      "beta_{v,c}, rhs2_{v,c}, s2_{v,c}: family-2 budget coefficient, right-hand side, and inequality sense from budget_meta.csv.",
+      "W_c: checkpoint weight from checkpoint_weights.csv.",
+      "score_{o,s}: workcontent_score for discrete route (o,s); empty for splittable routes.",
+      "g_{k,o,s}, rhsP_k, sP_k: policy coefficient, right-hand side, and sense from policy files; policy contributions apply to discrete routes.",
+      "priority_budget = 10; checkpoint_upper_bound = 0.15.",
+      "Objective weights: staffing 14.8515, minimum-checkpoint 20.0, aggregate-1 1000.0, aggregate-2 500.0, discrete-routing score 0.026441."
+    ],
+    "variables": [
+      "x_{o,s}: allocated workload share of operation o on allowed station s; x∈[0,1] if (o,s)∈L, x∈{0,1} if (o,s)∈D, and x=0 if (o,s)∉R.",
+      "p_{o,s}: binary priority-token use on eligible discrete route (o,s)∈E; p=0 for noneligible routes.",
+      "C: nonnegative scalar crew units/staffing proxy used in flexible station capacities.",
+      "q1_{v,c}: family-1 checkpoint indicator; q1≤0.15, otherwise free and not required nonnegative.",
+      "q2_{v,c}: family-2 checkpoint indicator; q2≤0.15, otherwise free and not required nonnegative.",
+      "M: minimum weighted checkpoint summary variable; objective drives it upward through a negative cost."
+    ],
+    "objective": [
+      "Minimize 14.8515·C − 20.0·M − 1000.0·Σ_{v,c} W_c·q1_{v,c} − 500.0·Σ_{v,c} W_c·q2_{v,c} − 0.026441·Σ_{(o,s)∈D} score_{o,s}·x_{o,s}; staffing is penalized while favorable checkpoint summaries and higher discrete-routing scores reduce cost."
+    ],
+    "constraints": [
+      "For each o∈O: Σ_{s:(o,s)∈R} x_{o,s}=1 (full workload share allocated across allowed stations).",
+      "x-domain and availability: x_{o,s}=0 if (o,s)∉R; 0≤x_{o,s}≤1 on L; x_{o,s}∈{0,1} on D.",
+      "For each station s∈S: Σ_{o:(o,s)∈R} w_{o,s}·x_{o,s} ≤ base_s + capinc_s·C (fixed or flexible station capacity).",
+      "C≥0.",
+      "Priority tokens: p_{o,s}∈{0,1} only for (o,s)∈E; p_{o,s}≤x_{o,s}; Σ_{(o,s)∈E} p_{o,s}≤10.",
+      "Checkpoint bounds: q1_{v,c}≤0.15 and q2_{v,c}≤0.15 for all v∈V,c∈C; no nonnegativity restriction is imposed.",
+      "Family 1: for each v,c, L1_{v,c}=Σ_{(o,s)∈R} a_{v,c,o,s}·x_{o,s} − den_{v,c}·q1_{v,c}; enforce L1_{v,c}≤rhs1_{v,c} if s1_{v,c}=0, or L1_{v,c}≥rhs1_{v,c} if s1_{v,c}=1.",
+      "Family 2: for each v,c, L2_{v,c}=beta_{v,c}·q2_{v,c}+Σ_{(o,s)∈R} b_{v,c,o,s}·(x_{o,s}−p_{o,s}); enforce L2_{v,c}≤rhs2_{v,c} if s2_{v,c}=0, or L2_{v,c}≥rhs2_{v,c} if s2_{v,c}=1.",
+      "Policy checks: for each k∈K, P_k=Σ_{(o,s)∈D} g_{k,o,s}·x_{o,s}; enforce P_k≤rhsP_k if sP_k=0, or P_k≥rhsP_k if sP_k=1.",
+      "Minimum checkpoint summary: M≤Σ_{c∈C} W_c·q1_{v,c} and M≤Σ_{c∈C} W_c·q2_{v,c} for all v∈V; with the negative objective coefficient, M represents the worst weighted checkpoint summary being improved."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

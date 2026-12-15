@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "U: interacting units (sites), |U|=11.\nP: interacting unit pairs (bundles), |P|=55, with oriented endpoints L_b and R_b.\nS_u: candidate microstate signatures (tag_a,tag_b) available for unit u; s=(a,b) in S_u.\nR_b: candidate interaction records for bundle b.\nT: term keys referenced by site and pair options (DECOY terms ignored), with values E_t.",
+    "parameters": "num_sites=11 and num_pairs=55 are given; actual U, P, S_u, R_b are read from sites.csv, pairs.csv, site_options.csv, pair_options.csv.\nE_t: numeric value of term key t in energy_terms.csv.\nFor local option s=(a,b) in S_u, beta^S_{u,s}, alpha^S_{u,s} are its base_term and adj_term keys; local cost c^S_{u,s}=E_{beta^S_{u,s}}+E_{alpha^S_{u,s}}.\nFor interaction record r in R_b, beta^P_{b,r}, alpha^P_{b,r} are its base_term and adj_term keys; pair cost c^P_{b,r}=E_{beta^P_{b,r}}+E_{alpha^P_{b,r}}.\nFor r in R_b, endpoint tags (lA_{b,r},lB_{b,r},rA_{b,r},rB_{b,r}) match left unit L_b and right unit R_b respectively.\nstatus_code and reported_score in option files are informational only and are not used in feasibility or objective.",
+    "variables": "x_{u,s} binary: 1 if unit u selects local signature s=(a,b) in S_u, 0 otherwise.\ny_{b,r} binary: 1 if bundle b selects interaction record r in R_b, 0 otherwise.",
+    "objective": "Minimize total stability score: sum_{u in U} sum_{s in S_u} c^S_{u,s} x_{u,s} + sum_{b in P} sum_{r in R_b} c^P_{b,r} y_{b,r}.",
+    "constraints": "For each u in U: sum_{s in S_u} x_{u,s}=1 (exactly one local microstate signature per unit).\nFor each b in P: sum_{r in R_b} y_{b,r}=1 (exactly one interaction record per pair).\nFor each b in P and r in R_b: y_{b,r} <= x_{L_b,(lA_{b,r},lB_{b,r})} (left endpoint signature must be selected). If no such local signature exists, y_{b,r}=0.\nFor each b in P and r in R_b: y_{b,r} <= x_{R_b,(rA_{b,r},rB_{b,r})} (right endpoint signature must be selected). If no such local signature exists, y_{b,r}=0.\nBinary domains: x_{u,s}, y_{b,r} in {0,1}."
+  },
+  "families": {
+    "sets": [
+      "U: interacting units (sites), |U|=11.",
+      "P: interacting unit pairs (bundles), |P|=55, with oriented endpoints L_b and R_b.",
+      "S_u: candidate microstate signatures (tag_a,tag_b) available for unit u; s=(a,b) in S_u.",
+      "R_b: candidate interaction records for bundle b.",
+      "T: term keys referenced by site and pair options (DECOY terms ignored), with values E_t."
+    ],
+    "parameters": [
+      "num_sites=11 and num_pairs=55 are given; actual U, P, S_u, R_b are read from sites.csv, pairs.csv, site_options.csv, pair_options.csv.",
+      "E_t: numeric value of term key t in energy_terms.csv.",
+      "For local option s=(a,b) in S_u, beta^S_{u,s}, alpha^S_{u,s} are its base_term and adj_term keys; local cost c^S_{u,s}=E_{beta^S_{u,s}}+E_{alpha^S_{u,s}}.",
+      "For interaction record r in R_b, beta^P_{b,r}, alpha^P_{b,r} are its base_term and adj_term keys; pair cost c^P_{b,r}=E_{beta^P_{b,r}}+E_{alpha^P_{b,r}}.",
+      "For r in R_b, endpoint tags (lA_{b,r},lB_{b,r},rA_{b,r},rB_{b,r}) match left unit L_b and right unit R_b respectively.",
+      "status_code and reported_score in option files are informational only and are not used in feasibility or objective."
+    ],
+    "variables": [
+      "x_{u,s} binary: 1 if unit u selects local signature s=(a,b) in S_u, 0 otherwise.",
+      "y_{b,r} binary: 1 if bundle b selects interaction record r in R_b, 0 otherwise."
+    ],
+    "objective": [
+      "Minimize total stability score: sum_{u in U} sum_{s in S_u} c^S_{u,s} x_{u,s} + sum_{b in P} sum_{r in R_b} c^P_{b,r} y_{b,r}."
+    ],
+    "constraints": [
+      "For each u in U: sum_{s in S_u} x_{u,s}=1 (exactly one local microstate signature per unit).",
+      "For each b in P: sum_{r in R_b} y_{b,r}=1 (exactly one interaction record per pair).",
+      "For each b in P and r in R_b: y_{b,r} <= x_{L_b,(lA_{b,r},lB_{b,r})} (left endpoint signature must be selected). If no such local signature exists, y_{b,r}=0.",
+      "For each b in P and r in R_b: y_{b,r} <= x_{R_b,(rA_{b,r},rB_{b,r})} (right endpoint signature must be selected). If no such local signature exists, y_{b,r}=0.",
+      "Binary domains: x_{u,s}, y_{b,r} in {0,1}."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "P={M,W}: product types (M microwave oven, W water heater).\nR={A,B}: workshops.\nK={1,2,3A,3B,4,5}: sequential priority/goal indices.",
+    "parameters": "a_{A,M}=2, a_{A,W}=1, a_{B,M}=1, a_{B,W}=3: processing/assembly hours per unit (h/unit).\nc_M=30, c_W=50: inspection and sales cost per unit (yuan/unit).\nH^reg_A=250, H^reg_B=150: regular available workshop hours per month (h/month).\nw_A=80, w_B=20: workshop hourly costs (yuan/h).\nD_M=80, D_W=50: monthly sales targets/lower bounds (units/month).\nC_IS=5500: inspection/sales cost cap (yuan/month); O_A=20: A overtime cap (h/month).",
+    "variables": "x_M,x_W≥0: monthly production/sales quantities of microwave ovens and water heaters (units; integer if indivisibility is imposed).\nH_A=2x_M+x_W, H_B=x_M+3x_W: workshop hours used per month (h/month).\nd_k^-,d_k^+≥0 for k∈{1,2,3A,3B,4,5}: under- and over-achievement deviations for the corresponding priority goals, in the goal's units.",
+    "objective": "Lexicographic minimization: minimize (d_1^+, d_2^-, d_{3A}^-+d_{3B}^-, d_4^+, d_5^-, TC) in that priority order, where TC=80H_A+20H_B+30x_M+50x_W yuan/month is total monthly workshop plus inspection/sales cost; earlier priority deviations dominate later ones.",
+    "constraints": "Goal 1: 30x_M+50x_W+d_1^- - d_1^+=5500; penalize d_1^+ (inspection/sales cost exceeding cap).\nGoal 2: x_M+d_2^- - d_2^+=80; penalize d_2^- (microwave sales shortfall).\nGoal 3A: H_A+d_{3A}^- - d_{3A}^+=250 with H_A=2x_M+x_W; penalize d_{3A}^- (A idle time); d_{3A}^+ represents A overtime hours.\nGoal 3B: H_B+d_{3B}^- - d_{3B}^+=150 with H_B=x_M+3x_W; penalize d_{3B}^- (B idle time).\nGoal 4: d_{3A}^+ + d_4^- - d_4^+=20; penalize d_4^+ (A overtime exceeding 20 h/month).\nGoal 5: x_W+d_5^- - d_5^+=50; penalize d_5^- (water-heater sales shortfall).\nPhysical/capacity: x_M+3x_W≤150 (B monthly capacity); x_M,x_W≥0; d_k^-,d_k^+≥0."
+  },
+  "families": {
+    "sets": [
+      "P={M,W}: product types (M microwave oven, W water heater).",
+      "R={A,B}: workshops.",
+      "K={1,2,3A,3B,4,5}: sequential priority/goal indices."
+    ],
+    "parameters": [
+      "a_{A,M}=2, a_{A,W}=1, a_{B,M}=1, a_{B,W}=3: processing/assembly hours per unit (h/unit).",
+      "c_M=30, c_W=50: inspection and sales cost per unit (yuan/unit).",
+      "H^reg_A=250, H^reg_B=150: regular available workshop hours per month (h/month).",
+      "w_A=80, w_B=20: workshop hourly costs (yuan/h).",
+      "D_M=80, D_W=50: monthly sales targets/lower bounds (units/month).",
+      "C_IS=5500: inspection/sales cost cap (yuan/month); O_A=20: A overtime cap (h/month)."
+    ],
+    "variables": [
+      "x_M,x_W≥0: monthly production/sales quantities of microwave ovens and water heaters (units; integer if indivisibility is imposed).",
+      "H_A=2x_M+x_W, H_B=x_M+3x_W: workshop hours used per month (h/month).",
+      "d_k^-,d_k^+≥0 for k∈{1,2,3A,3B,4,5}: under- and over-achievement deviations for the corresponding priority goals, in the goal's units."
+    ],
+    "objective": [
+      "Lexicographic minimization: minimize (d_1^+, d_2^-, d_{3A}^-+d_{3B}^-, d_4^+, d_5^-, TC) in that priority order, where TC=80H_A+20H_B+30x_M+50x_W yuan/month is total monthly workshop plus inspection/sales cost; earlier priority deviations dominate later ones."
+    ],
+    "constraints": [
+      "Goal 1: 30x_M+50x_W+d_1^- - d_1^+=5500; penalize d_1^+ (inspection/sales cost exceeding cap).",
+      "Goal 2: x_M+d_2^- - d_2^+=80; penalize d_2^- (microwave sales shortfall).",
+      "Goal 3A: H_A+d_{3A}^- - d_{3A}^+=250 with H_A=2x_M+x_W; penalize d_{3A}^- (A idle time); d_{3A}^+ represents A overtime hours.",
+      "Goal 3B: H_B+d_{3B}^- - d_{3B}^+=150 with H_B=x_M+3x_W; penalize d_{3B}^- (B idle time).",
+      "Goal 4: d_{3A}^+ + d_4^- - d_4^+=20; penalize d_4^+ (A overtime exceeding 20 h/month).",
+      "Goal 5: x_W+d_5^- - d_5^+=50; penalize d_5^- (water-heater sales shortfall).",
+      "Physical/capacity: x_M+3x_W≤150 (B monthly capacity); x_M,x_W≥0; d_k^-,d_k^+≥0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P={M,W}: product types (M microwave oven, W water heater). R={A,B}: workshops. K={NUM,NUM,3A,3B,NUM,NUM}: sequential priority/goal indices.",
+    "parameters": "a_{A,M}=NUM, a_{A,W}=NUM, a_{B,M}=NUM, a_{B,W}=NUM: processing/assembly hours per unit (h/unit). c_M=NUM, c_W=NUM: inspection and sales cost per unit (yuan/unit). H^reg_A=NUM, H^reg_B=NUM: regular available workshop hours per month (h/month). w_A=NUM, w_B=NUM: workshop hourly costs (yuan/h). D_M=NUM, D_W=NUM: monthly sales targets/lower bounds (units/month). C_IS=NUM: inspection/sales cost cap (yuan/month); O_A=NUM: A overtime cap (h/month).",
+    "variables": "x_M,x_W>=0: monthly production/sales quantities of microwave ovens and water heaters (units; integer if indivisibility is imposed). H_A=2x_M+x_W, H_B=x_M+3x_W: workshop hours used per month (h/month). d_k^-,d_k^+>=0 for k in {1,NUM,3A,3B,NUM,NUM}: under- and over-achievement deviations for the corresponding priority goals, in the goal's units.",
+    "objective": "Lexicographic minimization: minimize (d_1^+, d_2^-, d_{3A}^-+d_{3B}^-, d_4^+, d_5^-, TC) in that priority order, where TC=80H_A+20H_B+30x_M+50x_W yuan/month is total monthly workshop plus inspection/sales cost; earlier priority deviations dominate later ones.",
+    "constraints": "Goal 1: 30x_M+50x_W+d_1^- - d_1^+=NUM; penalize d_1^+ (inspection/sales cost exceeding cap). Goal NUM: x_M+d_2^- - d_2^+=NUM; penalize d_2^- (microwave sales shortfall). Goal 3A: H_A+d_{3A}^- - d_{3A}^+=NUM with H_A=2x_M+x_W; penalize d_{3A}^- (A idle time); d_{3A}^+ represents A overtime hours. Goal 3B: H_B+d_{3B}^- - d_{3B}^+=NUM with H_B=x_M+3x_W; penalize d_{3B}^- (B idle time). Goal NUM: d_{3A}^+ + d_4^- - d_4^+=NUM; penalize d_4^+ (A overtime exceeding NUM h/month). Goal NUM: x_W+d_5^- - d_5^+=NUM; penalize d_5^- (water-heater sales shortfall). Physical/capacity: x_M+3x_W<=NUM (B monthly capacity); x_M,x_W>=0; d_k^-,d_k^+>=0."
+  }
+}

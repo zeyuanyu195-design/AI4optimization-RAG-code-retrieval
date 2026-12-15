@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "I: raw materials {Alpha, Beta, Gamma, Delta, Epsilon}.\nS: solvent products {Standard, Premium}.\nK: blend properties {VI, Flash Point, Boiling Point, Density}.",
+    "parameters": "A_i: daily availability in liters; A_Alpha=12000, A_Beta=10500, A_Gamma=8000, A_Delta=5000, A_Epsilon=unlimited.\nc_i: raw-material cost in ¢/L; c_Alpha=15.0, c_Beta=12.0, c_Gamma=10.0, c_Delta=18.0, c_Epsilon=16.0.\np_s: solvent selling price in ¢/L; p_Standard=25.50, p_Premium=28.75.\nd_s: required minimum demand in liters/day; d_Standard=8500, d_Premium=25000.\na_{i,k}: property k of raw material i; use Table 1 values for VI, Flash Point, Boiling Point, and Density.\nr_{s,k}: required property level; Standard has VI min 85, Flash Point exact 50, Boiling Point min 140, Density exact 0.88; Premium has VI min 92, Flash Point exact 50, Boiling Point min 140, Density exact 0.88.\nβ=0.35: maximum Beta volume fraction in each solvent.",
+    "variables": "x_{i,s}: liters/day of raw material i blended into solvent s; continuous, x_{i,s} ≥ 0.\nq_s: liters/day of solvent s produced; continuous, q_s ≥ 0.",
+    "objective": "maximize Profit = ∑_{s∈S} p_s q_s − ∑_{i∈I} c_i ∑_{s∈S} x_{i,s}; total sales revenue minus raw-material purchase cost (¢/day).",
+    "constraints": "q_s = ∑_{i∈I} x_{i,s}, ∀s∈S (production balance).\nq_s ≥ d_s, ∀s∈S (meet at least demand; excess production allowed).\n∑_{s∈S} x_{i,s} ≤ A_i, ∀i∈I with finite A_i; Epsilon has no finite availability bound.\nx_{Beta,s} ≤ β q_s, ∀s∈S (Beta volume fraction limit).\n∑_{i∈I} a_{i,VI} x_{i,s} ≥ r_{s,VI} q_s, ∀s∈S (VI minimum).\n∑_{i∈I} a_{i,Flash} x_{i,s} = r_{s,Flash} q_s, ∀s∈S (Flash Point exact).\n∑_{i∈I} a_{i,Boiling} x_{i,s} ≥ r_{s,Boiling} q_s, ∀s∈S (Boiling Point minimum).\n∑_{i∈I} a_{i,Density} x_{i,s} = r_{s,Density} q_s, ∀s∈S (Density exact).\nx_{i,s} ≥ 0, q_s ≥ 0 for all i∈I and s∈S."
+  },
+  "families": {
+    "sets": [
+      "I: raw materials {Alpha, Beta, Gamma, Delta, Epsilon}.",
+      "S: solvent products {Standard, Premium}.",
+      "K: blend properties {VI, Flash Point, Boiling Point, Density}."
+    ],
+    "parameters": [
+      "A_i: daily availability in liters; A_Alpha=12000, A_Beta=10500, A_Gamma=8000, A_Delta=5000, A_Epsilon=unlimited.",
+      "c_i: raw-material cost in ¢/L; c_Alpha=15.0, c_Beta=12.0, c_Gamma=10.0, c_Delta=18.0, c_Epsilon=16.0.",
+      "p_s: solvent selling price in ¢/L; p_Standard=25.50, p_Premium=28.75.",
+      "d_s: required minimum demand in liters/day; d_Standard=8500, d_Premium=25000.",
+      "a_{i,k}: property k of raw material i; use Table 1 values for VI, Flash Point, Boiling Point, and Density.",
+      "r_{s,k}: required property level; Standard has VI min 85, Flash Point exact 50, Boiling Point min 140, Density exact 0.88; Premium has VI min 92, Flash Point exact 50, Boiling Point min 140, Density exact 0.88.",
+      "β=0.35: maximum Beta volume fraction in each solvent."
+    ],
+    "variables": [
+      "x_{i,s}: liters/day of raw material i blended into solvent s; continuous, x_{i,s} ≥ 0.",
+      "q_s: liters/day of solvent s produced; continuous, q_s ≥ 0."
+    ],
+    "objective": [
+      "maximize Profit = ∑_{s∈S} p_s q_s − ∑_{i∈I} c_i ∑_{s∈S} x_{i,s}; total sales revenue minus raw-material purchase cost (¢/day)."
+    ],
+    "constraints": [
+      "q_s = ∑_{i∈I} x_{i,s}, ∀s∈S (production balance).",
+      "q_s ≥ d_s, ∀s∈S (meet at least demand; excess production allowed).",
+      "∑_{s∈S} x_{i,s} ≤ A_i, ∀i∈I with finite A_i; Epsilon has no finite availability bound.",
+      "x_{Beta,s} ≤ β q_s, ∀s∈S (Beta volume fraction limit).",
+      "∑_{i∈I} a_{i,VI} x_{i,s} ≥ r_{s,VI} q_s, ∀s∈S (VI minimum).",
+      "∑_{i∈I} a_{i,Flash} x_{i,s} = r_{s,Flash} q_s, ∀s∈S (Flash Point exact).",
+      "∑_{i∈I} a_{i,Boiling} x_{i,s} ≥ r_{s,Boiling} q_s, ∀s∈S (Boiling Point minimum).",
+      "∑_{i∈I} a_{i,Density} x_{i,s} = r_{s,Density} q_s, ∀s∈S (Density exact).",
+      "x_{i,s} ≥ 0, q_s ≥ 0 for all i∈I and s∈S."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I: raw materials {Alpha, Beta, Gamma, Delta, Epsilon}. S: solvent products {Standard, Premium}. K: blend properties {VI, Flash Point, Boiling Point, Density}.",
+    "parameters": "A_i: daily availability in liters; A_Alpha=NUM, A_Beta=NUM, A_Gamma=NUM, A_Delta=NUM, A_Epsilon=unlimited. c_i: raw-material cost in ¢/L; c_Alpha=NUM, c_Beta=NUM, c_Gamma=NUM, c_Delta=NUM, c_Epsilon=NUM. p_s: solvent selling price in ¢/L; p_Standard=NUM, p_Premium=NUM. d_s: required minimum demand in liters/day; d_Standard=NUM, d_Premium=NUM. a_{i,k}: property k of raw material i; use Table NUM values for VI, Flash Point, Boiling Point, and Density. r_{s,k}: required property level; Standard has VI min NUM, Flash Point exact NUM, Boiling Point min NUM, Density exact NUM; Premium has VI min NUM, Flash Point exact NUM, Boiling Point min NUM, Density exact NUM. β=NUM: maximum Beta volume fraction in each solvent.",
+    "variables": "x_{i,s}: liters/day of raw material i blended into solvent s; continuous, x_{i,s} >= 0. q_s: liters/day of solvent s produced; continuous, q_s >= 0.",
+    "objective": "maximize Profit = ∑_{s in S} p_s q_s - ∑_{i in I} c_i ∑_{s in S} x_{i,s}; total sales revenue minus raw-material purchase cost (¢/day).",
+    "constraints": "q_s = ∑_{i in I} x_{i,s}, ∀s in S (production balance). q_s >= d_s, ∀s in S (meet at least demand; excess production allowed). ∑_{s in S} x_{i,s} <= A_i, ∀i in I with finite A_i; Epsilon has no finite availability bound. x_{Beta,s} <= β q_s, ∀s in S (Beta volume fraction limit). ∑_{i in I} a_{i,VI} x_{i,s} >= r_{s,VI} q_s, ∀s in S (VI minimum). ∑_{i in I} a_{i,Flash} x_{i,s} = r_{s,Flash} q_s, ∀s in S (Flash Point exact). ∑_{i in I} a_{i,Boiling} x_{i,s} >= r_{s,Boiling} q_s, ∀s in S (Boiling Point minimum). ∑_{i in I} a_{i,Density} x_{i,s} = r_{s,Density} q_s, ∀s in S (Density exact). x_{i,s} >= 0, q_s >= 0 for all i in I and s in S."
+  }
+}

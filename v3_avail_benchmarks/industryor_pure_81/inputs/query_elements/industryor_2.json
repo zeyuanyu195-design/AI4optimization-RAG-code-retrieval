@@ -1,0 +1,74 @@
+{
+  "elements": {
+    "sets": "T = {1,2,3,4,5,6}: months January to June, indexed by t.\nT0 = {0} union T: initial period plus planning months, used for initial workforce, inventory, and backorder values.",
+    "parameters": "D_t: forecast demand in month t (units), given by the January-June demand table.\ns = 300: sales price per unit sold (Yuan/unit).\nc_P = 90: raw material cost per in-house unit (Yuan/unit).\nc_O = 200: all-in outsourcing cost per finished unit (Yuan/unit).\nc_I = 15: inventory holding cost per unit held at month end (Yuan/unit-month).\nc_B = 35: backorder cost per unit backlogged at month end (Yuan/unit-month).\nh_reg = 160: regular hours provided per worker per month (hours/worker-month).\nw_reg = 30: regular wage rate for the 160 regular hours (Yuan/hour); regular monthly cost per worker is 30*160.\nw_OT = 40: overtime wage rate (Yuan/hour).\nOT_max = 20: maximum overtime hours per worker per month (hours/worker-month).\na = 5: labor hours required per in-house unit (hours/unit).\nc_H = 5000: hiring cost per worker (Yuan/worker).\nc_F = 8000: firing cost per worker (Yuan/worker).\nW_0 = 1000: initial workforce at start of January (workers).\nI_0 = 15000: initial inventory at start of January (units).\nB_0 = 0: initial backorders at start of January (units).\nI_min = 10000: minimum required ending inventory at end of June (units).",
+    "variables": "P_t >= 0: in-house production in month t (units).\nO_t >= 0: outsourced finished units acquired in month t (units).\nI_t >= 0: inventory held at end of month t (units).\nB_t >= 0: backorders outstanding at end of month t (units).\nS_t >= 0: units sold/shipped in month t, including fulfillment of current demand and backorders (units).\nW_t >= 0 integer: workforce employed in month t (workers).\nH_t >= 0 integer: workers hired at the start of month t (workers).\nF_t >= 0 integer: workers fired at the start of month t (workers).\nOT_t >= 0: overtime hours used in month t (hours).",
+    "objective": "Maximize sum_{t in T} [300 S_t - 90 P_t - 200 O_t - 15 I_t - 35 B_t - (30*160) W_t - 40 OT_t - 5000 H_t - 8000 F_t], i.e. sales revenue minus raw material, outsourcing, inventory, backorder, regular labor, overtime, hiring, and firing costs.",
+    "constraints": "Workforce balance: W_t = W_{t-1} + H_t - F_t for all t in T, with W_0 = 1000.\nRegular-time labor capacity: 5 P_t <= 160 W_t + OT_t for all t in T; regular hours are paid whether fully used or not.\nOvertime limit: 0 <= OT_t <= 20 W_t for all t in T.\nSales/backorder link: S_t = D_t + B_{t-1} - B_t for all t in T, with B_0 = 0.\nInventory flow: I_t = I_{t-1} + P_t + O_t - S_t for all t in T, with I_0 = 15000.\nTerminal conditions: I_6 >= 10000 and B_6 = 0.\nNonnegativity and integrality: P_t, O_t, I_t, B_t, S_t, OT_t >= 0; W_t, H_t, F_t are nonnegative integers for all t in T."
+  },
+  "families": {
+    "sets": [
+      "T = {1,2,3,4,5,6}: months January to June, indexed by t.",
+      "T0 = {0} union T: initial period plus planning months, used for initial workforce, inventory, and backorder values."
+    ],
+    "parameters": [
+      "D_t: forecast demand in month t (units), given by the January-June demand table.",
+      "s = 300: sales price per unit sold (Yuan/unit).",
+      "c_P = 90: raw material cost per in-house unit (Yuan/unit).",
+      "c_O = 200: all-in outsourcing cost per finished unit (Yuan/unit).",
+      "c_I = 15: inventory holding cost per unit held at month end (Yuan/unit-month).",
+      "c_B = 35: backorder cost per unit backlogged at month end (Yuan/unit-month).",
+      "h_reg = 160: regular hours provided per worker per month (hours/worker-month).",
+      "w_reg = 30: regular wage rate for the 160 regular hours (Yuan/hour); regular monthly cost per worker is 30*160.",
+      "w_OT = 40: overtime wage rate (Yuan/hour).",
+      "OT_max = 20: maximum overtime hours per worker per month (hours/worker-month).",
+      "a = 5: labor hours required per in-house unit (hours/unit).",
+      "c_H = 5000: hiring cost per worker (Yuan/worker).",
+      "c_F = 8000: firing cost per worker (Yuan/worker).",
+      "W_0 = 1000: initial workforce at start of January (workers).",
+      "I_0 = 15000: initial inventory at start of January (units).",
+      "B_0 = 0: initial backorders at start of January (units).",
+      "I_min = 10000: minimum required ending inventory at end of June (units)."
+    ],
+    "variables": [
+      "P_t >= 0: in-house production in month t (units).",
+      "O_t >= 0: outsourced finished units acquired in month t (units).",
+      "I_t >= 0: inventory held at end of month t (units).",
+      "B_t >= 0: backorders outstanding at end of month t (units).",
+      "S_t >= 0: units sold/shipped in month t, including fulfillment of current demand and backorders (units).",
+      "W_t >= 0 integer: workforce employed in month t (workers).",
+      "H_t >= 0 integer: workers hired at the start of month t (workers).",
+      "F_t >= 0 integer: workers fired at the start of month t (workers).",
+      "OT_t >= 0: overtime hours used in month t (hours)."
+    ],
+    "objective": [
+      "Maximize sum_{t in T} [300 S_t - 90 P_t - 200 O_t - 15 I_t - 35 B_t - (30*160) W_t - 40 OT_t - 5000 H_t - 8000 F_t], i.e. sales revenue minus raw material, outsourcing, inventory, backorder, regular labor, overtime, hiring, and firing costs."
+    ],
+    "constraints": [
+      "Workforce balance: W_t = W_{t-1} + H_t - F_t for all t in T, with W_0 = 1000.",
+      "Regular-time labor capacity: 5 P_t <= 160 W_t + OT_t for all t in T; regular hours are paid whether fully used or not.",
+      "Overtime limit: 0 <= OT_t <= 20 W_t for all t in T.",
+      "Sales/backorder link: S_t = D_t + B_{t-1} - B_t for all t in T, with B_0 = 0.",
+      "Inventory flow: I_t = I_{t-1} + P_t + O_t - S_t for all t in T, with I_0 = 15000.",
+      "Terminal conditions: I_6 >= 10000 and B_6 = 0.",
+      "Nonnegativity and integrality: P_t, O_t, I_t, B_t, S_t, OT_t >= 0; W_t, H_t, F_t are nonnegative integers for all t in T."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,NUM,NUM,NUM,NUM,NUM}: months January to June, indexed by t. T0 = {NUM} union T: initial period plus planning months, used for initial workforce, inventory, and backorder values.",
+    "parameters": "D_t: forecast demand in month t (units), given by the January-June demand table. s = NUM: sales price per unit sold (Yuan/unit). c_P = NUM: raw material cost per in-house unit (Yuan/unit). c_O = NUM: all-in outsourcing cost per finished unit (Yuan/unit). c_I = NUM: inventory holding cost per unit held at month end (Yuan/unit-month). c_B = NUM: backorder cost per unit backlogged at month end (Yuan/unit-month). h_reg = NUM: regular hours provided per worker per month (hours/worker-month). w_reg = NUM: regular wage rate for the NUM regular hours (Yuan/hour); regular monthly cost per worker is NUM*NUM. w_OT = NUM: overtime wage rate (Yuan/hour). OT_max = NUM: maximum overtime hours per worker per month (hours/worker-month). a = NUM: labor hours required per in-house unit (hours/unit). c_H = NUM: hiring cost per worker (Yuan/worker). c_F = NUM: firing cost per worker (Yuan/worker). W_0 = NUM: initial workforce at start of January (workers). I_0 = NUM: initial inventory at start of January (units). B_0 = NUM: initial backorders at start of January (units). I_min = NUM: minimum required ending inventory at end of June (units).",
+    "variables": "P_t >= 0: in-house production in month t (units). O_t >= 0: outsourced finished units acquired in month t (units). I_t >= 0: inventory held at end of month t (units). B_t >= 0: backorders outstanding at end of month t (units). S_t >= 0: units sold/shipped in month t, including fulfillment of current demand and backorders (units). W_t >= 0 integer: workforce employed in month t (workers). H_t >= 0 integer: workers hired at the start of month t (workers). F_t >= 0 integer: workers fired at the start of month t (workers). OT_t >= 0: overtime hours used in month t (hours).",
+    "objective": "Maximize sum_{t in T} [NUM S_t - NUM P_t - NUM O_t - NUM I_t - NUM B_t - (NUM*NUM) W_t - NUM OT_t - NUM H_t - NUM F_t], i.e. sales revenue minus raw material, outsourcing, inventory, backorder, regular labor, overtime, hiring, and firing costs.",
+    "constraints": "Workforce balance: W_t = W_{t-1} + H_t - F_t for all t in T, with W_0 = NUM. Regular-time labor capacity: NUM P_t <= NUM W_t + OT_t for all t in T; regular hours are paid whether fully used or not. Overtime limit: 0 <= OT_t <= NUM W_t for all t in T. Sales/backorder link: S_t = D_t + B_{t-1} - B_t for all t in T, with B_0 = 0. Inventory flow: I_t = I_{t-1} + P_t + O_t - S_t for all t in T, with I_0 = NUM. Terminal conditions: I_6 >= NUM and B_6 = 0. Nonnegativity and integrality: P_t, O_t, I_t, B_t, S_t, OT_t >= 0; W_t, H_t, F_t are nonnegative integers for all t in T."
+  }
+}

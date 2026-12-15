@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "L = {0,1,2,3,4,5,6,7}: candidate transit lines.\nK = {3-2, 3-0, 1-2, 2-1, 0-2, 4-1}: origin-destination passenger demand pairs.\nS = {0,1,2,3,4}: stations.\nT_s: lines whose selection makes station s a transfer point; T_0={6}, T_1={5}, T_2={4,6,7}, T_3={2,4}, T_4={2,5,7}.",
+    "parameters": "c_i: fixed cost for selecting line i in dollars; c=(1208,1031,1889,1223,1747,1656,1269,1585) for i=0,...,7.\no_i: operational cost per trip for line i in dollars per trip; o=(118,111,156,126,147,128,143,150) for i=0,...,7.\nh_i: vehicle-hour requirement per trip for line i; h=(54,63,81,57,51,32,51,71) for i=0,...,7.\np_k: penalty cost per unmet passenger for OD pair k in dollars; p_{3-2}=580, p_{3-0}=691, p_{1-2}=697, p_{2-1}=545, p_{0-2}=659, p_{4-1}=672.\nD_k: minimum required passengers for OD pair k; D_{3-2}=20, D_{3-0}=13, D_{1-2}=11, D_{2-1}=14, D_{0-2}=18, D_{4-1}=18.\nf_min=2, f_max=10 trips per hour; V=40 available vehicles.\na_{ik}: per-trip passenger coverage or capacity contribution of line i to OD pair k; these coefficients are not specified in the supplied data.",
+    "variables": "x_i ∈ {0,1}: 1 if transit line i is operated, 0 otherwise, for i∈L.\nf_i ∈ Z_+: frequency of line i in trips per hour; f_i=0 if x_i=0, and 2≤f_i≤10 if x_i=1.\nu_k ≥ 0: unmet passenger demand for OD pair k in passengers, with 0≤u_k≤D_k, for k∈K.\ny_s ∈ {0,1}: 1 if station s is a transfer station, 0 otherwise, for s∈S.",
+    "objective": "Minimize total cost = ∑_{i∈L} c_i x_i + ∑_{i∈L} o_i f_i + ∑_{k∈K} p_k u_k, i.e., fixed line-operation costs plus frequency-based operating costs plus penalties for unmet OD demand.",
+    "constraints": "2 x_i ≤ f_i ≤ 10 x_i, for all i∈L, so an unselected line has zero frequency and a selected line has frequency between 2 and 10 trips per hour.\n∑_{i∈L} h_i f_i ≤ 40, using the supplied vehicle-hour-per-trip coefficients as the total fleet resource limit.\nu_k ≥ D_k − ∑_{i∈L} a_{ik} f_i, for all k∈K; the line-to-OD coverage/capacity coefficients a_{ik} are not supplied, so this demand-satisfaction linkage cannot be instantiated numerically from the given data.\nFor each station s∈S: y_s ≥ x_i for all i∈T_s, and y_s ≤ ∑_{i∈T_s} x_i, so y_s is the indicator that at least one listed line making station s a transfer point is selected."
+  },
+  "families": {
+    "sets": [
+      "L = {0,1,2,3,4,5,6,7}: candidate transit lines.",
+      "K = {3-2, 3-0, 1-2, 2-1, 0-2, 4-1}: origin-destination passenger demand pairs.",
+      "S = {0,1,2,3,4}: stations.",
+      "T_s: lines whose selection makes station s a transfer point; T_0={6}, T_1={5}, T_2={4,6,7}, T_3={2,4}, T_4={2,5,7}."
+    ],
+    "parameters": [
+      "c_i: fixed cost for selecting line i in dollars; c=(1208,1031,1889,1223,1747,1656,1269,1585) for i=0,...,7.",
+      "o_i: operational cost per trip for line i in dollars per trip; o=(118,111,156,126,147,128,143,150) for i=0,...,7.",
+      "h_i: vehicle-hour requirement per trip for line i; h=(54,63,81,57,51,32,51,71) for i=0,...,7.",
+      "p_k: penalty cost per unmet passenger for OD pair k in dollars; p_{3-2}=580, p_{3-0}=691, p_{1-2}=697, p_{2-1}=545, p_{0-2}=659, p_{4-1}=672.",
+      "D_k: minimum required passengers for OD pair k; D_{3-2}=20, D_{3-0}=13, D_{1-2}=11, D_{2-1}=14, D_{0-2}=18, D_{4-1}=18.",
+      "f_min=2, f_max=10 trips per hour; V=40 available vehicles.",
+      "a_{ik}: per-trip passenger coverage or capacity contribution of line i to OD pair k; these coefficients are not specified in the supplied data."
+    ],
+    "variables": [
+      "x_i ∈ {0,1}: 1 if transit line i is operated, 0 otherwise, for i∈L.",
+      "f_i ∈ Z_+: frequency of line i in trips per hour; f_i=0 if x_i=0, and 2≤f_i≤10 if x_i=1.",
+      "u_k ≥ 0: unmet passenger demand for OD pair k in passengers, with 0≤u_k≤D_k, for k∈K.",
+      "y_s ∈ {0,1}: 1 if station s is a transfer station, 0 otherwise, for s∈S."
+    ],
+    "objective": [
+      "Minimize total cost = ∑_{i∈L} c_i x_i + ∑_{i∈L} o_i f_i + ∑_{k∈K} p_k u_k, i.e., fixed line-operation costs plus frequency-based operating costs plus penalties for unmet OD demand."
+    ],
+    "constraints": [
+      "2 x_i ≤ f_i ≤ 10 x_i, for all i∈L, so an unselected line has zero frequency and a selected line has frequency between 2 and 10 trips per hour.",
+      "∑_{i∈L} h_i f_i ≤ 40, using the supplied vehicle-hour-per-trip coefficients as the total fleet resource limit.",
+      "u_k ≥ D_k − ∑_{i∈L} a_{ik} f_i, for all k∈K; the line-to-OD coverage/capacity coefficients a_{ik} are not supplied, so this demand-satisfaction linkage cannot be instantiated numerically from the given data.",
+      "For each station s∈S: y_s ≥ x_i for all i∈T_s, and y_s ≤ ∑_{i∈T_s} x_i, so y_s is the indicator that at least one listed line making station s a transfer point is selected."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "L = {NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM}: candidate transit lines. K = {NUM-NUM, NUM-NUM, NUM-NUM, NUM-NUM, NUM-NUM, NUM-NUM}: origin-destination passenger demand pairs. S = {NUM,NUM,NUM,NUM,NUM}: stations. T_s: lines whose selection makes station s a transfer point; T_0={NUM}, T_1={NUM}, T_2={NUM,NUM,NUM}, T_3={NUM,NUM}, T_4={NUM,NUM,NUM}.",
+    "parameters": "c_i: fixed cost for selecting line i in dollars; c=(NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM) for i=NUM,...,NUM. o_i: operational cost per trip for line i in dollars per trip; o=(NUM) for i=NUM,...,NUM. h_i: vehicle-hour requirement per trip for line i; h=(NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM) for i=NUM,...,NUM. p_k: penalty cost per unmet passenger for OD pair k in dollars; p_{NUM-NUM}=NUM, p_{NUM-NUM}=NUM, p_{NUM-NUM}=NUM, p_{NUM-NUM}=NUM, p_{NUM-NUM}=NUM, p_{NUM-NUM}=NUM. D_k: minimum required passengers for OD pair k; D_{NUM-NUM}=NUM, D_{NUM-NUM}=NUM, D_{NUM-NUM}=NUM, D_{NUM-NUM}=NUM, D_{NUM-NUM}=NUM, D_{NUM-NUM}=NUM. f_min=NUM, f_max=NUM trips per hour; V=NUM available vehicles. a_{ik}: per-trip passenger coverage or capacity contribution of line i to OD pair k; these coefficients are not specified in the supplied data.",
+    "variables": "x_i in BINARY_DOMAIN : 1 if transit line i is operated, 0 otherwise, for i in L. f_i in Z_+: frequency of line i in trips per hour; f_i=0 if x_i=0, and NUM<=f_i<=NUM if x_i=1. u_k >= 0: unmet passenger demand for OD pair k in passengers, with 0<=u_k<=D_k, for k in K. y_s in BINARY_DOMAIN : 1 if station s is a transfer station, 0 otherwise, for s in S.",
+    "objective": "Minimize total cost = ∑_{i in L} c_i x_i + ∑_{i in L} o_i f_i + ∑_{k in K} p_k u_k, i.e., fixed line-operation costs plus frequency-based operating costs plus penalties for unmet OD demand.",
+    "constraints": "NUM x_i <= f_i <= NUM x_i, for all i in L, so an unselected line has zero frequency and a selected line has frequency between NUM and NUM trips per hour. ∑_{i in L} h_i f_i <= NUM, using the supplied vehicle-hour-per-trip coefficients as the total fleet resource limit. u_k >= D_k - ∑_{i in L} a_{ik} f_i, for all k in K; the line-to-OD coverage/capacity coefficients a_{ik} are not supplied, so this demand-satisfaction linkage cannot be instantiated numerically from the given data. For each station s in S: y_s >= x_i for all i in T_s, and y_s <= ∑_{i in T_s} x_i, so y_s is the indicator that at least one listed line making station s a transfer point is selected."
+  }
+}

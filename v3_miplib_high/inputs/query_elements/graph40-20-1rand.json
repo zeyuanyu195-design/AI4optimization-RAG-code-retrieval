@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "V: processing nodes in the infrastructure network.\nE: physical transmission conduits (undirected links) between processing nodes.\nP: candidate CPSL topological partitions of V into Domain Alpha and Domain Beta.\nD = {Alpha, Beta}: the two operational domains of a CPSL.",
+    "parameters": "n = number of processing nodes; count.\nm = number of physical transmission conduits; count.\nUndirected conduit-endpoint topology for E supplied by network_topology.csv.\nδ_{e,p} = 1 if conduit e bridges the Alpha and Beta domains of partition p, else 0; cut-incidence indicator.\nτ = 0.4 ms signal latency penalty per deployed probe.\nc = 1,500 capital-expenditure units per deployed probe.\nTier_v ∈ {Primary, Secondary}: node throughput tier classification.\nα ≈ 35%: approximate share of total energy consumption attributed to Primary-tier nodes.",
+    "variables": "x_p ∈ {0,1}: whether candidate CPSL partition p is active.\ny_{e,p} ∈ {0,1}: whether an inspection probe is deployed on conduit e for candidate CPSL p.",
+    "objective": "Maximize the number of simultaneously active independent CPSLs: max ∑_{p∈P} x_p.",
+    "constraints": "Conduit capacity/resource conflict: each physical conduit hosts at most one probe across all active CPSLs, ∑_{p:e∈δ(p)} x_p ≤ 1 (equivalently ∑_p y_{e,p} ≤ 1) for every e∈E.\nActive-CPSL probe coverage: if p is active, every conduit crossing its Alpha/Beta partition receives a probe; if p is inactive, no probe is assigned; y_{e,p}=x_p for e∈δ(p) and y_{e,p}=0 otherwise.\nCPSL partition structure: an active CPSL separates all nodes into exactly two domains, and its probe set is the set of conduits with endpoints in different domains."
+  },
+  "families": {
+    "sets": [
+      "V: processing nodes in the infrastructure network.",
+      "E: physical transmission conduits (undirected links) between processing nodes.",
+      "P: candidate CPSL topological partitions of V into Domain Alpha and Domain Beta.",
+      "D = {Alpha, Beta}: the two operational domains of a CPSL."
+    ],
+    "parameters": [
+      "n = number of processing nodes; count.",
+      "m = number of physical transmission conduits; count.",
+      "Undirected conduit-endpoint topology for E supplied by network_topology.csv.",
+      "δ_{e,p} = 1 if conduit e bridges the Alpha and Beta domains of partition p, else 0; cut-incidence indicator.",
+      "τ = 0.4 ms signal latency penalty per deployed probe.",
+      "c = 1,500 capital-expenditure units per deployed probe.",
+      "Tier_v ∈ {Primary, Secondary}: node throughput tier classification.",
+      "α ≈ 35%: approximate share of total energy consumption attributed to Primary-tier nodes."
+    ],
+    "variables": [
+      "x_p ∈ {0,1}: whether candidate CPSL partition p is active.",
+      "y_{e,p} ∈ {0,1}: whether an inspection probe is deployed on conduit e for candidate CPSL p."
+    ],
+    "objective": [
+      "Maximize the number of simultaneously active independent CPSLs: max ∑_{p∈P} x_p."
+    ],
+    "constraints": [
+      "Conduit capacity/resource conflict: each physical conduit hosts at most one probe across all active CPSLs, ∑_{p:e∈δ(p)} x_p ≤ 1 (equivalently ∑_p y_{e,p} ≤ 1) for every e∈E.",
+      "Active-CPSL probe coverage: if p is active, every conduit crossing its Alpha/Beta partition receives a probe; if p is inactive, no probe is assigned; y_{e,p}=x_p for e∈δ(p) and y_{e,p}=0 otherwise.",
+      "CPSL partition structure: an active CPSL separates all nodes into exactly two domains, and its probe set is the set of conduits with endpoints in different domains."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

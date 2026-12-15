@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "Route segment nodes along the N_steps-segment route; each node carries a battery-capacity limit and may be a stage boundary.\nPotential charging stations / charging options indexed by N_chargers; each option has a service cost and may be selected.\nDirected sequential-node energy transition constraints from Table C2, optionally linked to a charging binary option.\nStages into which the route is divided, with boundary continuity rules.\nStage-boundary link relation pairing a previous-stage ending node with a next-stage starting node for continuity constraints.",
+    "parameters": "N_steps: number of route segments/nodes to traverse; unit is segments.\nN_chargers: number of potential charging stations/options.\nC_fixed: fixed system operating cost included in total cost, in cost units.\nCap_i: maximum allowed battery capacity at segment node i, read from Table C1.\nalpha_k: charging gain coefficient multiplying the associated charging decision in a C2 transition inequality.\nb_ij: baseline flux limit / right-hand-side value for a sequential-node energy transition from C2.\nc_k: service cost coefficient for using charging option/station k, read from Table C3.\nMapping from each C2 energy-transition row to its optional charging binary variable ID, with 0 meaning no associated charging binary.",
+    "variables": "E_i: battery energy level at segment node i; continuous nonnegative physical amount, bounded separately by node capacity constraints.\nx_k in {0,1}: whether charging option/station k is used, with binary yes/no encoding.",
+    "objective": "Minimize total cost = C_fixed + sum_k c_k * x_k, including the fixed system operating cost and service costs for selected charging options.",
+    "constraints": "For each sequential transition in C2: E_next - E_prev <= alpha_k * x_k + b_ij, where the charging gain is active only through the associated optional charging decision.\nBattery energy level at every route node stays nonnegative: E_i >= 0.\nAt each segment node, battery energy level does not exceed the node capacity from Table C1: E_i <= Cap_i.\nFor each stage link in C4: -E_prev_end + E_next_start <= 0, meaning next-stage start energy is at least previous-stage end energy."
+  },
+  "families": {
+    "sets": [
+      "Route segment nodes along the N_steps-segment route; each node carries a battery-capacity limit and may be a stage boundary.",
+      "Potential charging stations / charging options indexed by N_chargers; each option has a service cost and may be selected.",
+      "Directed sequential-node energy transition constraints from Table C2, optionally linked to a charging binary option.",
+      "Stages into which the route is divided, with boundary continuity rules.",
+      "Stage-boundary link relation pairing a previous-stage ending node with a next-stage starting node for continuity constraints."
+    ],
+    "parameters": [
+      "N_steps: number of route segments/nodes to traverse; unit is segments.",
+      "N_chargers: number of potential charging stations/options.",
+      "C_fixed: fixed system operating cost included in total cost, in cost units.",
+      "Cap_i: maximum allowed battery capacity at segment node i, read from Table C1.",
+      "alpha_k: charging gain coefficient multiplying the associated charging decision in a C2 transition inequality.",
+      "b_ij: baseline flux limit / right-hand-side value for a sequential-node energy transition from C2.",
+      "c_k: service cost coefficient for using charging option/station k, read from Table C3.",
+      "Mapping from each C2 energy-transition row to its optional charging binary variable ID, with 0 meaning no associated charging binary."
+    ],
+    "variables": [
+      "E_i: battery energy level at segment node i; continuous nonnegative physical amount, bounded separately by node capacity constraints.",
+      "x_k in {0,1}: whether charging option/station k is used, with binary yes/no encoding."
+    ],
+    "objective": [
+      "Minimize total cost = C_fixed + sum_k c_k * x_k, including the fixed system operating cost and service costs for selected charging options."
+    ],
+    "constraints": [
+      "For each sequential transition in C2: E_next - E_prev <= alpha_k * x_k + b_ij, where the charging gain is active only through the associated optional charging decision.",
+      "Battery energy level at every route node stays nonnegative: E_i >= 0.",
+      "At each segment node, battery energy level does not exceed the node capacity from Table C1: E_i <= Cap_i.",
+      "For each stage link in C4: -E_prev_end + E_next_start <= 0, meaning next-stage start energy is at least previous-stage end energy."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

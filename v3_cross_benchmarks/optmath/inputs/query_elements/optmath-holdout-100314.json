@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "Products i in P = {0,1,2,3}.\nPeriods t in T = {0,1,2,3,4}.\nMachine types m in M = {grinder, drill, borer}.",
+    "parameters": "p_i: unit sales profit, p_0=229, p_1=277, p_2=287, p_3=224 USD/unit.\nh=15 USD/unit-period holding cost.\nD_{i,t}: maximum sales for product i in period t from the supplied sales-cap table (units).\na_{i,m}: machine-hours per unit; a_{i,grinder}=1 for all i; a_{i,drill}=(1,1,1,2) for i=0,1,2,3; a_{i,borer}=(2,1,2,2) for i=0,1,2,3.\nC_{m,t}: per-machine available hours; C_{grinder,t}=480 for t != 2 and 320 for t=2; C_{drill,t}=320; C_{borer,t}=160.\nK_m: number of machines of type m; fixed but values are not specified in the prompt.\nIbar=80: maximum ending inventory per product-period; F_i=20: required final inventory for all i.\nInitial inventory before period 0 is 0 by the period-0 balance.",
+    "variables": "x_{i,t}: production quantity of product i in period t, in units, continuous non-negative (integer only if whole-unit production is explicitly required).\ns_{i,t}: sales quantity of product i in period t, in units, continuous non-negative (integer only if whole-unit sales is explicitly required).\nI_{i,t}: ending inventory of product i after period t, in units, continuous non-negative (integer only if whole-unit inventory is explicitly required).",
+    "objective": "Maximize total profit = sum_{i in P} sum_{t in T} p_i s_{i,t} - h sum_{i in P} sum_{t in T} I_{i,t}, in USD; this is sales revenue minus inventory holding cost.",
+    "constraints": "Inventory balance in period 0: x_{i,0} = s_{i,0} + I_{i,0} for all i in P, using initial inventory 0.\nInventory balance in later periods: I_{i,t-1} + x_{i,t} = s_{i,t} + I_{i,t} for all i in P, t in {1,2,3,4}.\nFinal inventory requirement: I_{i,4} = 20 for all i in P.\nInventory capacity: 0 <= I_{i,t} <= 80 for all i in P, t in T.\nSales limits: 0 <= s_{i,t} <= D_{i,t} for all i in P, t in T.\nMachine-hour capacity: sum_{i in P} a_{i,m} x_{i,t} <= K_m C_{m,t} for all m in M, t in T.\nNon-negativity: x_{i,t} >= 0, s_{i,t} >= 0, I_{i,t} >= 0 for all i in P, t in T."
+  },
+  "families": {
+    "sets": [
+      "Products i in P = {0,1,2,3}.",
+      "Periods t in T = {0,1,2,3,4}.",
+      "Machine types m in M = {grinder, drill, borer}."
+    ],
+    "parameters": [
+      "p_i: unit sales profit, p_0=229, p_1=277, p_2=287, p_3=224 USD/unit.",
+      "h=15 USD/unit-period holding cost.",
+      "D_{i,t}: maximum sales for product i in period t from the supplied sales-cap table (units).",
+      "a_{i,m}: machine-hours per unit; a_{i,grinder}=1 for all i; a_{i,drill}=(1,1,1,2) for i=0,1,2,3; a_{i,borer}=(2,1,2,2) for i=0,1,2,3.",
+      "C_{m,t}: per-machine available hours; C_{grinder,t}=480 for t != 2 and 320 for t=2; C_{drill,t}=320; C_{borer,t}=160.",
+      "K_m: number of machines of type m; fixed but values are not specified in the prompt.",
+      "Ibar=80: maximum ending inventory per product-period; F_i=20: required final inventory for all i.",
+      "Initial inventory before period 0 is 0 by the period-0 balance."
+    ],
+    "variables": [
+      "x_{i,t}: production quantity of product i in period t, in units, continuous non-negative (integer only if whole-unit production is explicitly required).",
+      "s_{i,t}: sales quantity of product i in period t, in units, continuous non-negative (integer only if whole-unit sales is explicitly required).",
+      "I_{i,t}: ending inventory of product i after period t, in units, continuous non-negative (integer only if whole-unit inventory is explicitly required)."
+    ],
+    "objective": [
+      "Maximize total profit = sum_{i in P} sum_{t in T} p_i s_{i,t} - h sum_{i in P} sum_{t in T} I_{i,t}, in USD; this is sales revenue minus inventory holding cost."
+    ],
+    "constraints": [
+      "Inventory balance in period 0: x_{i,0} = s_{i,0} + I_{i,0} for all i in P, using initial inventory 0.",
+      "Inventory balance in later periods: I_{i,t-1} + x_{i,t} = s_{i,t} + I_{i,t} for all i in P, t in {1,2,3,4}.",
+      "Final inventory requirement: I_{i,4} = 20 for all i in P.",
+      "Inventory capacity: 0 <= I_{i,t} <= 80 for all i in P, t in T.",
+      "Sales limits: 0 <= s_{i,t} <= D_{i,t} for all i in P, t in T.",
+      "Machine-hour capacity: sum_{i in P} a_{i,m} x_{i,t} <= K_m C_{m,t} for all m in M, t in T.",
+      "Non-negativity: x_{i,t} >= 0, s_{i,t} >= 0, I_{i,t} >= 0 for all i in P, t in T."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Products i in P = {NUM,NUM,NUM,NUM}. Periods t in T = {NUM,NUM,NUM,NUM,NUM}. Machine types m in M = {grinder, drill, borer}.",
+    "parameters": "p_i: unit sales profit, p_0=NUM, p_1=NUM, p_2=NUM, p_3=NUM USD/unit. h=NUM USD/unit-period holding cost. D_{i,t}: maximum sales for product i in period t from the supplied sales-cap table (units). a_{i,m}: machine-hours per unit; a_{i,grinder}=NUM for all i; a_{i,drill}=(NUM,NUM,NUM,NUM) for i=NUM,NUM,NUM,NUM; a_{i,borer}=(NUM,NUM,NUM,NUM) for i=NUM,NUM,NUM,NUM. C_{m,t}: per-machine available hours; C_{grinder,t}=NUM for t != NUM and NUM for t=NUM; C_{drill,t}=NUM; C_{borer,t}=NUM. K_m: number of machines of type m; fixed but values are not specified in the prompt. Ibar=NUM: maximum ending inventory per product-period; F_i=NUM: required final inventory for all i. Initial inventory before period NUM is NUM by the period-NUM balance.",
+    "variables": "x_{i,t}: production quantity of product i in period t, in units, continuous non-negative (integer only if whole-unit production is explicitly required). s_{i,t}: sales quantity of product i in period t, in units, continuous non-negative (integer only if whole-unit sales is explicitly required). I_{i,t}: ending inventory of product i after period t, in units, continuous non-negative (integer only if whole-unit inventory is explicitly required).",
+    "objective": "Maximize total profit = sum_{i in P} sum_{t in T} p_i s_{i,t} - h sum_{i in P} sum_{t in T} I_{i,t}, in USD; this is sales revenue minus inventory holding cost.",
+    "constraints": "Inventory balance in period 0: x_{i,0} = s_{i,0} + I_{i,0} for all i in P, using initial inventory 0. Inventory balance in later periods: I_{i,t-1} + x_{i,t} = s_{i,t} + I_{i,t} for all i in P, t in {1,NUM,NUM,NUM}. Final inventory requirement: I_{i,NUM} = NUM for all i in P. Inventory capacity: 0 <= I_{i,t} <= NUM for all i in P, t in T. Sales limits: 0 <= s_{i,t} <= D_{i,t} for all i in P, t in T. Machine-hour capacity: sum_{i in P} a_{i,m} x_{i,t} <= K_m C_{m,t} for all m in M, t in T. Non-negativity: x_{i,t} >= 0, s_{i,t} >= 0, I_{i,t} >= 0 for all i in P, t in T."
+  }
+}

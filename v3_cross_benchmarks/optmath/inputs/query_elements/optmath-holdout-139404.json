@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "Products i ∈ {0,1} (Product 0 and Product 1).\nPeriods t ∈ {0,1,2,3}.\nMachine types m ∈ {G,D,B} (grinders, drills, borers).",
+    "parameters": "p_i: profit per unit sold, p_0=120, p_1=150 ($/unit).\nh=10: inventory holding cost per unit per period ($/unit/period).\na=2: processing hours required per unit on each machine type (hours/unit).\nC_{m,t}: available machine hours by machine type and period: C_{G,t}=(240,240,120,240), C_{D,t}=(120,120,120,0), C_{B,t}=(120,120,120,120) for t=0,1,2,3 (machine-hours).\nL_{i,t}: sales limits: L_{0,t}=(25,22,35,46), L_{1,t}=(23,50,32,32) for t=0,1,2,3 (units).\nI^max=50: maximum end-of-period inventory per product per period (units).\nI^end=10: required ending inventory of each product at t=3 (units).\nInitial inventory is zero, implied by the Period 0 balance.",
+    "variables": "P_{i,t}: units of product i produced in period t; nonnegative (integer if whole units are required; integrality not explicitly stated).\nI_{i,t}: end-of-period inventory of product i in period t; nonnegative and bounded by 50 (integer if whole units are required).\nS_{i,t}: units of product i sold in period t; nonnegative and bounded by L_{i,t} (integer if whole units are required).",
+    "objective": "Maximize Z = Σ_{i∈{0,1}} Σ_{t=0}^3 (p_i S_{i,t} - h I_{i,t}), i.e., total sales profit minus total inventory holding cost.",
+    "constraints": "Period 0 inventory balance: P_{i,0} = S_{i,0} + I_{i,0} for i=0,1.\nPeriods 1-3 inventory balance: I_{i,t-1} + P_{i,t} = S_{i,t} + I_{i,t} for i=0,1 and t=1,2,3.\nMachine capacity: a(P_{0,t}+P_{1,t}) <= C_{m,t} for all m∈{G,D,B}, t=0,1,2,3, with a=2; equivalently 2(P_{0,t}+P_{1,t}) <= C_{m,t}.\nInventory limit: I_{i,t} <= 50 for i=0,1 and t=0,1,2,3.\nSales limit: S_{i,t} <= L_{i,t} for i=0,1 and t=0,1,2,3.\nFinal inventory: I_{i,3} = 10 for i=0,1.\nNonnegativity: P_{i,t}, I_{i,t}, S_{i,t} >= 0 for all i,t; impose integrality on all three if whole units are required."
+  },
+  "families": {
+    "sets": [
+      "Products i ∈ {0,1} (Product 0 and Product 1).",
+      "Periods t ∈ {0,1,2,3}.",
+      "Machine types m ∈ {G,D,B} (grinders, drills, borers)."
+    ],
+    "parameters": [
+      "p_i: profit per unit sold, p_0=120, p_1=150 ($/unit).",
+      "h=10: inventory holding cost per unit per period ($/unit/period).",
+      "a=2: processing hours required per unit on each machine type (hours/unit).",
+      "C_{m,t}: available machine hours by machine type and period: C_{G,t}=(240,240,120,240), C_{D,t}=(120,120,120,0), C_{B,t}=(120,120,120,120) for t=0,1,2,3 (machine-hours).",
+      "L_{i,t}: sales limits: L_{0,t}=(25,22,35,46), L_{1,t}=(23,50,32,32) for t=0,1,2,3 (units).",
+      "I^max=50: maximum end-of-period inventory per product per period (units).",
+      "I^end=10: required ending inventory of each product at t=3 (units).",
+      "Initial inventory is zero, implied by the Period 0 balance."
+    ],
+    "variables": [
+      "P_{i,t}: units of product i produced in period t; nonnegative (integer if whole units are required; integrality not explicitly stated).",
+      "I_{i,t}: end-of-period inventory of product i in period t; nonnegative and bounded by 50 (integer if whole units are required).",
+      "S_{i,t}: units of product i sold in period t; nonnegative and bounded by L_{i,t} (integer if whole units are required)."
+    ],
+    "objective": [
+      "Maximize Z = Σ_{i∈{0,1}} Σ_{t=0}^3 (p_i S_{i,t} - h I_{i,t}), i.e., total sales profit minus total inventory holding cost."
+    ],
+    "constraints": [
+      "Period 0 inventory balance: P_{i,0} = S_{i,0} + I_{i,0} for i=0,1.",
+      "Periods 1-3 inventory balance: I_{i,t-1} + P_{i,t} = S_{i,t} + I_{i,t} for i=0,1 and t=1,2,3.",
+      "Machine capacity: a(P_{0,t}+P_{1,t}) <= C_{m,t} for all m∈{G,D,B}, t=0,1,2,3, with a=2; equivalently 2(P_{0,t}+P_{1,t}) <= C_{m,t}.",
+      "Inventory limit: I_{i,t} <= 50 for i=0,1 and t=0,1,2,3.",
+      "Sales limit: S_{i,t} <= L_{i,t} for i=0,1 and t=0,1,2,3.",
+      "Final inventory: I_{i,3} = 10 for i=0,1.",
+      "Nonnegativity: P_{i,t}, I_{i,t}, S_{i,t} >= 0 for all i,t; impose integrality on all three if whole units are required."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Products i in BINARY_DOMAIN (Product NUM and Product NUM). Periods t in {NUM,NUM,NUM,NUM}. Machine types m in {G,D,B} (grinders, drills, borers).",
+    "parameters": "p_i: profit per unit sold, p_0=NUM, p_1=NUM ($/unit). h=NUM: inventory holding cost per unit per period ($/unit/period). a=NUM: processing hours required per unit on each machine type (hours/unit). C_{m,t}: available machine hours by machine type and period: C_{G,t}=(NUM), C_{D,t}=(NUM,NUM), C_{B,t}=(NUM) for t=NUM,NUM,NUM,NUM (machine-hours). L_{i,t}: sales limits: L_{NUM,t}=(NUM,NUM,NUM,NUM), L_{NUM,t}=(NUM,NUM,NUM,NUM) for t=NUM,NUM,NUM,NUM (units). I^max=NUM: maximum end-of-period inventory per product per period (units). I^end=NUM: required ending inventory of each product at t=NUM (units). Initial inventory is zero, implied by the Period NUM balance.",
+    "variables": "P_{i,t}: units of product i produced in period t; nonnegative (integer if whole units are required; integrality not explicitly stated). I_{i,t}: end-of-period inventory of product i in period t; nonnegative and bounded by NUM (integer if whole units are required). S_{i,t}: units of product i sold in period t; nonnegative and bounded by L_{i,t} (integer if whole units are required).",
+    "objective": "Maximize Z = Σ_{i in BINARY_DOMAIN } Σ_{t=NUM}^NUM (p_i S_{i,t} - h I_{i,t}), i.e., total sales profit minus total inventory holding cost.",
+    "constraints": "Period 0 inventory balance: P_{i,0} = S_{i,0} + I_{i,0} for i=0,1. Periods 1-NUM inventory balance: I_{i,t-1} + P_{i,t} = S_{i,t} + I_{i,t} for i=0,1 and t=1,NUM,NUM. Machine capacity: a(P_{0,t}+P_{1,t}) <= C_{m,t} for all m in {G,D,B}, t=0,1,NUM,NUM, with a=NUM; equivalently NUM(P_{0,t}+P_{1,t}) <= C_{m,t}. Inventory limit: I_{i,t} <= NUM for i=0,1 and t=0,1,NUM,NUM. Sales limit: S_{i,t} <= L_{i,t} for i=0,1 and t=0,1,NUM,NUM. Final inventory: I_{i,NUM} = NUM for i=0,1. Nonnegativity: P_{i,t}, I_{i,t}, S_{i,t} >= 0 for all i,t; impose integrality on all three if whole units are required."
+  }
+}

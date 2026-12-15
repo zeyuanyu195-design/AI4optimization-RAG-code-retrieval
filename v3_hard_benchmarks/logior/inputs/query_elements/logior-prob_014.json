@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "N = {1,...,12}: customer points to be served.\nV = {1,...,5}: available trucks, all with capacity Q.\nV0 = {0} ∪ N: depot node 0 plus all customers.",
+    "parameters": "Depot location: (x_0, y_0) = (0,0).\nCustomer coordinates (x_i, y_i), i in N: the twelve coordinate pairs supplied in the problem, distance units.\nq_i: package demand at customer i, units; q = (6,7,1,10,8,7,3,6,5,2,4,4).\nQ = 15: truck capacity, package units.\nK = 5: maximum number of trucks available.\nd_ij = sqrt((x_i-x_j)^2 + (y_i-y_j)^2): Euclidean distance from node i to node j, distance units.\nM: sufficiently large constant for MTZ linking, e.g. M ≥ 2Q.",
+    "variables": "x_vij ∈ {0,1}, v ∈ V, i,j ∈ V0, i≠j: 1 if truck v travels directly from i to j, else 0.\ny_vi ∈ {0,1}, v ∈ V, i ∈ N: 1 if truck v serves customer i, else 0.\nz_v ∈ {0,1}, v ∈ V: 1 if truck v is used, else 0.\nu_vi ≥ 0, v ∈ V, i ∈ N: cumulative load/order variable used for subtour elimination; bounded by truck capacity when customer i is served.",
+    "objective": "Minimize total driving distance: min ∑_{v∈V} ∑_{i∈V0} ∑_{j∈V0, j≠i} d_ij x_vij.",
+    "constraints": "Customer service: ∑_{v∈V} y_vi = 1 for each i∈N; every customer is served exactly once.\nRoute linkage at customers: ∑_{j∈V0, j≠i} x_vij = ∑_{j∈V0, j≠i} x_vji = y_vi for each v∈V, i∈N.\nDepot start and return: ∑_{j∈N} x_v0j = ∑_{j∈N} x_vj0 = z_v for each v∈V.\nTruck use limit: ∑_{v∈V} z_v ≤ K = 5.\nUnused-truck linkage: y_vi ≤ z_v for all v∈V, i∈N; a customer can be assigned only to a used truck.\nCapacity: ∑_{i∈N} q_i y_vi ≤ Q z_v for each v∈V; loaded packages on each used truck do not exceed 15.\nSubtour elimination/load bounds: q_i y_vi ≤ u_vi ≤ Q y_vi for all v∈V, i∈N; and u_vj ≥ u_vi + q_j - M(1 - x_vij) for all v∈V, i,j∈N, i≠j."
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,12}: customer points to be served.",
+      "V = {1,...,5}: available trucks, all with capacity Q.",
+      "V0 = {0} ∪ N: depot node 0 plus all customers."
+    ],
+    "parameters": [
+      "Depot location: (x_0, y_0) = (0,0).",
+      "Customer coordinates (x_i, y_i), i in N: the twelve coordinate pairs supplied in the problem, distance units.",
+      "q_i: package demand at customer i, units; q = (6,7,1,10,8,7,3,6,5,2,4,4).",
+      "Q = 15: truck capacity, package units.",
+      "K = 5: maximum number of trucks available.",
+      "d_ij = sqrt((x_i-x_j)^2 + (y_i-y_j)^2): Euclidean distance from node i to node j, distance units.",
+      "M: sufficiently large constant for MTZ linking, e.g. M ≥ 2Q."
+    ],
+    "variables": [
+      "x_vij ∈ {0,1}, v ∈ V, i,j ∈ V0, i≠j: 1 if truck v travels directly from i to j, else 0.",
+      "y_vi ∈ {0,1}, v ∈ V, i ∈ N: 1 if truck v serves customer i, else 0.",
+      "z_v ∈ {0,1}, v ∈ V: 1 if truck v is used, else 0.",
+      "u_vi ≥ 0, v ∈ V, i ∈ N: cumulative load/order variable used for subtour elimination; bounded by truck capacity when customer i is served."
+    ],
+    "objective": [
+      "Minimize total driving distance: min ∑_{v∈V} ∑_{i∈V0} ∑_{j∈V0, j≠i} d_ij x_vij."
+    ],
+    "constraints": [
+      "Customer service: ∑_{v∈V} y_vi = 1 for each i∈N; every customer is served exactly once.",
+      "Route linkage at customers: ∑_{j∈V0, j≠i} x_vij = ∑_{j∈V0, j≠i} x_vji = y_vi for each v∈V, i∈N.",
+      "Depot start and return: ∑_{j∈N} x_v0j = ∑_{j∈N} x_vj0 = z_v for each v∈V.",
+      "Truck use limit: ∑_{v∈V} z_v ≤ K = 5.",
+      "Unused-truck linkage: y_vi ≤ z_v for all v∈V, i∈N; a customer can be assigned only to a used truck.",
+      "Capacity: ∑_{i∈N} q_i y_vi ≤ Q z_v for each v∈V; loaded packages on each used truck do not exceed 15.",
+      "Subtour elimination/load bounds: q_i y_vi ≤ u_vi ≤ Q y_vi for all v∈V, i∈N; and u_vj ≥ u_vi + q_j - M(1 - x_vij) for all v∈V, i,j∈N, i≠j."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,...,NUM}: customer points to be served. V = {NUM,...,NUM}: available trucks, all with capacity Q. V0 = {NUM} ∪ N: depot node NUM plus all customers.",
+    "parameters": "Depot location: (x_0, y_0) = (NUM,NUM). Customer coordinates (x_i, y_i), i in N: the twelve coordinate pairs supplied in the problem, distance units. q_i: package demand at customer i, units; q = (NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM). Q = NUM: truck capacity, package units. K = NUM: maximum number of trucks available. d_ij = sqrt((x_i-x_j)^NUM + (y_i-y_j)^NUM): Euclidean distance from node i to node j, distance units. M: sufficiently large constant for MTZ linking, e.g. M >= 2Q.",
+    "variables": "x_vij in BINARY_DOMAIN , v in V, i,j in V0, i≠j: 1 if truck v travels directly from i to j, else 0. y_vi in BINARY_DOMAIN , v in V, i in N: 1 if truck v serves customer i, else 0. z_v in BINARY_DOMAIN , v in V: 1 if truck v is used, else 0. u_vi >= 0, v in V, i in N: cumulative load/order variable used for subtour elimination; bounded by truck capacity when customer i is served.",
+    "objective": "Minimize total driving distance: min ∑_{v in V} ∑_{i in V0} ∑_{j in V0, j≠i} d_ij x_vij.",
+    "constraints": "Customer service: ∑_{v in V} y_vi = 1 for each i in N; every customer is served exactly once. Route linkage at customers: ∑_{j in V0, j≠i} x_vij = ∑_{j in V0, j≠i} x_vji = y_vi for each v in V, i in N. Depot start and return: ∑_{j in N} x_v0j = ∑_{j in N} x_vj0 = z_v for each v in V. Truck use limit: ∑_{v in V} z_v <= K = NUM. Unused-truck linkage: y_vi <= z_v for all v in V, i in N; a customer can be assigned only to a used truck. Capacity: ∑_{i in N} q_i y_vi <= Q z_v for each v in V; loaded packages on each used truck do not exceed NUM. Subtour elimination/load bounds: q_i y_vi <= u_vi <= Q y_vi for all v in V, i in N; and u_vj >= u_vi + q_j - M(1 - x_vij) for all v in V, i,j in N, i≠j."
+  }
+}

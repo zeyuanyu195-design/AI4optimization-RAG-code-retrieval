@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Patient/sample index set I; observations to be classified and assigned normal or outlier status.\nGene/feature index set J; expression features used by the linear classifier.\nPositive-diagnosis sample subset I_pos.\nNegative-diagnosis sample subset I_neg.",
+    "parameters": "Total number of patient samples, n_samples.\nNumber of gene expression features, n_features.\nNumber of positive samples, n_pos.\nNumber of negative samples, n_neg.\nGlobal hinge-loss weight scale C_global.\nOutlier penalty multiplier cost_ratio_outlier = 2.0 relative to the sample hinge-loss weight.\nPatient diagnosis labels y_i in {+1,-1}.\nGene expression matrix x_ij for patient i and gene j.\nSample hinge-loss weights W_i: C_global/n_pos for positive samples and C_global/n_neg for negative samples.\nFixed outlier penalty P_i = cost_ratio_outlier * W_i for sample i.",
+    "variables": "Feature-weight vector u_j for the linear classifier; real-valued coefficients indexed by genes.\nScalar intercept b of the linear classifier; real-valued.\nBinary outlier indicator o_i: 1 if sample i is treated as outlier, 0 if normal.\nNonnegative hinge-violation slack xi_i for normal samples; active when o_i=0 and ignored for outliers.",
+    "objective": "Minimize ||u||_1 + sum_i (1-o_i) W_i xi_i + sum_i o_i P_i: L1 feature selection plus weighted hinge loss for normal samples plus fixed penalties for outliers.",
+    "constraints": "For each normal sample (o_i=0), enforce margin y_i(u·x_i+b) >= 1 - xi_i with xi_i >= 0; margin violations pay W_i hinge loss.\nFor each outlier sample (o_i=1), deactivate the classification margin/hinge constraint and charge the fixed penalty P_i instead."
+  },
+  "families": {
+    "sets": [
+      "Patient/sample index set I; observations to be classified and assigned normal or outlier status.",
+      "Gene/feature index set J; expression features used by the linear classifier.",
+      "Positive-diagnosis sample subset I_pos.",
+      "Negative-diagnosis sample subset I_neg."
+    ],
+    "parameters": [
+      "Total number of patient samples, n_samples.",
+      "Number of gene expression features, n_features.",
+      "Number of positive samples, n_pos.",
+      "Number of negative samples, n_neg.",
+      "Global hinge-loss weight scale C_global.",
+      "Outlier penalty multiplier cost_ratio_outlier = 2.0 relative to the sample hinge-loss weight.",
+      "Patient diagnosis labels y_i in {+1,-1}.",
+      "Gene expression matrix x_ij for patient i and gene j.",
+      "Sample hinge-loss weights W_i: C_global/n_pos for positive samples and C_global/n_neg for negative samples.",
+      "Fixed outlier penalty P_i = cost_ratio_outlier * W_i for sample i."
+    ],
+    "variables": [
+      "Feature-weight vector u_j for the linear classifier; real-valued coefficients indexed by genes.",
+      "Scalar intercept b of the linear classifier; real-valued.",
+      "Binary outlier indicator o_i: 1 if sample i is treated as outlier, 0 if normal.",
+      "Nonnegative hinge-violation slack xi_i for normal samples; active when o_i=0 and ignored for outliers."
+    ],
+    "objective": [
+      "Minimize ||u||_1 + sum_i (1-o_i) W_i xi_i + sum_i o_i P_i: L1 feature selection plus weighted hinge loss for normal samples plus fixed penalties for outliers."
+    ],
+    "constraints": [
+      "For each normal sample (o_i=0), enforce margin y_i(u·x_i+b) >= 1 - xi_i with xi_i >= 0; margin violations pay W_i hinge loss.",
+      "For each outlier sample (o_i=1), deactivate the classification margin/hinge constraint and charge the fixed penalty P_i instead."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

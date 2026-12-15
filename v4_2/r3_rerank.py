@@ -7,7 +7,7 @@ import shutil
 import sys
 
 from .adapter import ModelClient
-from .data import CORPUS, ROOT, base_request, dump, read
+from .data import CORPUS, ROOT, base_request, dump, ensure_shared_v3_inputs, read
 
 SELECTIVE = 0.6
 MIN_POOL = 5
@@ -19,9 +19,8 @@ def _load_v3_rerank(work: Path):
         sys.path.insert(0, v3_dir)
     import rerank as v3_rerank
 
+    ensure_shared_v3_inputs(work)
     inp = work / "inputs"
-    if not (inp / "corpus.jsonl").is_file():
-        shutil.copy2(CORPUS, inp / "corpus.jsonl")
     v3_rerank.initialize(inp)
     docs = {d["case_id"]: d for d in read(inp / "documents.json")}
     return v3_rerank, docs

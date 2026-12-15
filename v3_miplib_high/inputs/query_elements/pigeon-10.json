@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "I = candidate shipment boxes, |I|=N=10\nO_i = allowed axis-aligned orientation options for box i\nD = {x,y,z} = three orthogonal container axes, |D|=A=3\nK = single rectangular container",
+    "parameters": "p_i = business value/profit gained if box i is loaded, from items.csv\nContainer inner dimensions (L,W,H) from container.csv\na^d_{io} = oriented extent of item i in orientation o along axis d, from orientations.csv; a^x=length, a^y=width, a^z=height\nN=10 candidate items; A=3 axes\nM_d = sufficiently large relaxation constant for axis d, e.g. container extent plus maximum item extent along d",
+    "variables": "x_i ∈ {0,1}: 1 if box i is loaded, 0 otherwise\ny_{io} ∈ {0,1}: 1 if loaded box i uses orientation o\nX_i,Y_i,Z_i ≥ 0 continuous: start/lower coordinates of box i along the container axes\nb^{d,+}_{ij}, b^{d,-}_{ij} ∈ {0,1} for i<j, d∈D: directed separation indicators between boxes i and j along axis d",
+    "objective": "Maximize ∑_{i∈I} p_i x_i, the total business value of loaded boxes.",
+    "constraints": "For each i∈I: ∑_{o∈O_i} y_{io} = x_i; a loaded box uses exactly one allowed orientation and an unloaded box uses none.\nFor each i∈I: X_i + ∑_{o∈O_i} a^x_{io} y_{io} ≤ L, Y_i + ∑_{o∈O_i} a^y_{io} y_{io} ≤ W, Z_i + ∑_{o∈O_i} a^z_{io} y_{io} ≤ H; and 0≤X_i≤L x_i, 0≤Y_i≤W x_i, 0≤Z_i≤H x_i, ensuring loaded boxes lie inside the container.\nFor each i<j: ∑_{d∈D} (b^{d,+}_{ij}+b^{d,-}_{ij}) ≥ x_i + x_j - 1, so any two loaded boxes are separated along at least one axis in one direction.\nFor each i<j and axis x: X_i + ∑_{o∈O_i} a^x_{io} y_{io} ≤ X_j + M_x(1-b^{x,+}_{ij}) + M_x(2-x_i-x_j) and X_j + ∑_{o∈O_j} a^x_{jo} y_{jo} ≤ X_i + M_x(1-b^{x,-}_{ij}) + M_x(2-x_i-x_j); analogous constraints hold for axes y and z, preventing overlap of loaded boxes."
+  },
+  "families": {
+    "sets": [
+      "I = candidate shipment boxes, |I|=N=10",
+      "O_i = allowed axis-aligned orientation options for box i",
+      "D = {x,y,z} = three orthogonal container axes, |D|=A=3",
+      "K = single rectangular container"
+    ],
+    "parameters": [
+      "p_i = business value/profit gained if box i is loaded, from items.csv",
+      "Container inner dimensions (L,W,H) from container.csv",
+      "a^d_{io} = oriented extent of item i in orientation o along axis d, from orientations.csv; a^x=length, a^y=width, a^z=height",
+      "N=10 candidate items; A=3 axes",
+      "M_d = sufficiently large relaxation constant for axis d, e.g. container extent plus maximum item extent along d"
+    ],
+    "variables": [
+      "x_i ∈ {0,1}: 1 if box i is loaded, 0 otherwise",
+      "y_{io} ∈ {0,1}: 1 if loaded box i uses orientation o",
+      "X_i,Y_i,Z_i ≥ 0 continuous: start/lower coordinates of box i along the container axes",
+      "b^{d,+}_{ij}, b^{d,-}_{ij} ∈ {0,1} for i<j, d∈D: directed separation indicators between boxes i and j along axis d"
+    ],
+    "objective": [
+      "Maximize ∑_{i∈I} p_i x_i, the total business value of loaded boxes."
+    ],
+    "constraints": [
+      "For each i∈I: ∑_{o∈O_i} y_{io} = x_i; a loaded box uses exactly one allowed orientation and an unloaded box uses none.",
+      "For each i∈I: X_i + ∑_{o∈O_i} a^x_{io} y_{io} ≤ L, Y_i + ∑_{o∈O_i} a^y_{io} y_{io} ≤ W, Z_i + ∑_{o∈O_i} a^z_{io} y_{io} ≤ H; and 0≤X_i≤L x_i, 0≤Y_i≤W x_i, 0≤Z_i≤H x_i, ensuring loaded boxes lie inside the container.",
+      "For each i<j: ∑_{d∈D} (b^{d,+}_{ij}+b^{d,-}_{ij}) ≥ x_i + x_j - 1, so any two loaded boxes are separated along at least one axis in one direction.",
+      "For each i<j and axis x: X_i + ∑_{o∈O_i} a^x_{io} y_{io} ≤ X_j + M_x(1-b^{x,+}_{ij}) + M_x(2-x_i-x_j) and X_j + ∑_{o∈O_j} a^x_{jo} y_{jo} ≤ X_i + M_x(1-b^{x,-}_{ij}) + M_x(2-x_i-x_j); analogous constraints hold for axes y and z, preventing overlap of loaded boxes."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

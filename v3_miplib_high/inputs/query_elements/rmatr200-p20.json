@@ -1,0 +1,46 @@
+{
+  "elements": {
+    "sets": "N = {0,...,199}: sensor nodes and candidate cluster heads\nFor each source i∈N, C_i: ordered candidate cluster-head chain from chains.csv, ordered by increasing a_{ij}\nFor each i∈N and j∈C_i, B_{ij} = {k∈C_i : a_{ik} < a_{ij}}: candidate cluster heads preceding j in source i's chain",
+    "parameters": "n = 200: number of nodes\np = 20: number of cluster heads to activate\na_{ij} for i∈N, j∈C_i: hop-count/order cost coefficient from chains.csv; connecting source i to the first active j incurs a_{ij}",
+    "variables": "x_j ∈ {0,1}: 1 if node j is activated as a cluster head, 0 otherwise\ny_{ij} ∈ {0,1} for i∈N, j∈C_i: 1 if source i connects to cluster head j under the earliest-active rule",
+    "objective": "Minimize Σ_{i∈N} Σ_{j∈C_i} a_{ij} y_{ij}: total Energy Efficiency Score, the sum of hop orders of active connections for all source nodes",
+    "constraints": "Σ_{j∈N} x_j = p = 20: activate exactly 20 cluster heads\nFor each i∈N: Σ_{j∈C_i} y_{ij} = 1: each source node has exactly one active connection\nFor each i∈N and j∈C_i: y_{ij} ≤ x_j: a source cannot connect to an inactive cluster head\nFor each i∈N, j∈C_i, and k∈B_{ij}: y_{ij} ≤ 1 - x_k: if an earlier candidate is active, source i cannot connect to j\nFor each i∈N and j∈C_i: y_{ij} ≥ x_j - Σ_{k∈B_{ij}} x_k: if j is active and no earlier candidate is active, source i must connect to j\nx_j ∈ {0,1} for all j∈N; y_{ij} ∈ {0,1} for all i∈N, j∈C_i"
+  },
+  "families": {
+    "sets": [
+      "N = {0,...,199}: sensor nodes and candidate cluster heads",
+      "For each source i∈N, C_i: ordered candidate cluster-head chain from chains.csv, ordered by increasing a_{ij}",
+      "For each i∈N and j∈C_i, B_{ij} = {k∈C_i : a_{ik} < a_{ij}}: candidate cluster heads preceding j in source i's chain"
+    ],
+    "parameters": [
+      "n = 200: number of nodes",
+      "p = 20: number of cluster heads to activate",
+      "a_{ij} for i∈N, j∈C_i: hop-count/order cost coefficient from chains.csv; connecting source i to the first active j incurs a_{ij}"
+    ],
+    "variables": [
+      "x_j ∈ {0,1}: 1 if node j is activated as a cluster head, 0 otherwise",
+      "y_{ij} ∈ {0,1} for i∈N, j∈C_i: 1 if source i connects to cluster head j under the earliest-active rule"
+    ],
+    "objective": [
+      "Minimize Σ_{i∈N} Σ_{j∈C_i} a_{ij} y_{ij}: total Energy Efficiency Score, the sum of hop orders of active connections for all source nodes"
+    ],
+    "constraints": [
+      "Σ_{j∈N} x_j = p = 20: activate exactly 20 cluster heads",
+      "For each i∈N: Σ_{j∈C_i} y_{ij} = 1: each source node has exactly one active connection",
+      "For each i∈N and j∈C_i: y_{ij} ≤ x_j: a source cannot connect to an inactive cluster head",
+      "For each i∈N, j∈C_i, and k∈B_{ij}: y_{ij} ≤ 1 - x_k: if an earlier candidate is active, source i cannot connect to j",
+      "For each i∈N and j∈C_i: y_{ij} ≥ x_j - Σ_{k∈B_{ij}} x_k: if j is active and no earlier candidate is active, source i must connect to j",
+      "x_j ∈ {0,1} for all j∈N; y_{ij} ∈ {0,1} for all i∈N, j∈C_i"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

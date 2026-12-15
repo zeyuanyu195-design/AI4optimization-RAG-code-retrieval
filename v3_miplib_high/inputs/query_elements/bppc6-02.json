@@ -1,0 +1,45 @@
+{
+  "elements": {
+    "sets": "Flights I, indexed by i; each arriving flight must receive an apron assignment.\nAprons N, indexed by j; candidate parking positions for flights.\nTerminal areas M, indexed by m; each area receives directed passenger flow and defines a congestion bottleneck.\nFeasible flight-apron pairs F = {(i,j): B1_ij=1}, representing assignments permitted by aircraft type compatibility.",
+    "parameters": "w_i: passenger count carried by flight i, in passengers, from weight.csv.\nB1_ij: binary aircraft-type compatibility indicator, 1 if flight i can park at apron j and 0 otherwise.\nB2_mij: binary incidence indicator, 1 if assigning flight i to apron j directs flight i's passengers to area m, and 0 otherwise.",
+    "variables": "x_ij ∈ {0,1}: 1 if flight i is assigned to apron j, 0 otherwise; i∈I, j∈N.\nz ≥ 0: maximum passenger flow among all areas (bottleneck load), in passengers; auxiliary continuous variable.",
+    "objective": "Minimize z, the maximum passenger flow over all areas: min z.",
+    "constraints": "Each flight is assigned exactly one apron: Σ_{j∈N} x_ij = 1 for all i∈I.\nAssignments must respect aircraft-type restrictions: x_ij ≤ B1_ij for all i∈I, j∈N, forcing x_ij=0 when B1_ij=0.\nArea passenger flow is the sum of passenger counts of selected flight-apron assignments that feed the area: L_m = Σ_{i∈I} Σ_{j∈N} w_i B2_mij x_ij for each area m∈M.\nThe maximum area load bounds every area load: L_m ≤ z for all m∈M."
+  },
+  "families": {
+    "sets": [
+      "Flights I, indexed by i; each arriving flight must receive an apron assignment.",
+      "Aprons N, indexed by j; candidate parking positions for flights.",
+      "Terminal areas M, indexed by m; each area receives directed passenger flow and defines a congestion bottleneck.",
+      "Feasible flight-apron pairs F = {(i,j): B1_ij=1}, representing assignments permitted by aircraft type compatibility."
+    ],
+    "parameters": [
+      "w_i: passenger count carried by flight i, in passengers, from weight.csv.",
+      "B1_ij: binary aircraft-type compatibility indicator, 1 if flight i can park at apron j and 0 otherwise.",
+      "B2_mij: binary incidence indicator, 1 if assigning flight i to apron j directs flight i's passengers to area m, and 0 otherwise."
+    ],
+    "variables": [
+      "x_ij ∈ {0,1}: 1 if flight i is assigned to apron j, 0 otherwise; i∈I, j∈N.",
+      "z ≥ 0: maximum passenger flow among all areas (bottleneck load), in passengers; auxiliary continuous variable."
+    ],
+    "objective": [
+      "Minimize z, the maximum passenger flow over all areas: min z."
+    ],
+    "constraints": [
+      "Each flight is assigned exactly one apron: Σ_{j∈N} x_ij = 1 for all i∈I.",
+      "Assignments must respect aircraft-type restrictions: x_ij ≤ B1_ij for all i∈I, j∈N, forcing x_ij=0 when B1_ij=0.",
+      "Area passenger flow is the sum of passenger counts of selected flight-apron assignments that feed the area: L_m = Σ_{i∈I} Σ_{j∈N} w_i B2_mij x_ij for each area m∈M.",
+      "The maximum area load bounds every area load: L_m ≤ z for all m∈M."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

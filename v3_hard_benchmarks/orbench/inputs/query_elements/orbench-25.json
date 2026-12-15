@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "I = {A,B,C}: product types.\nK_i = ordered sales-volume/profit tiers for product i; K_A={1,2,3,4}, K_B={1,2,3}, K_C={1,2}.",
+    "parameters": "t_i: technical preparation hours per unit; t_A=1, t_B=2, t_C=1.\nh_i: direct labor hours per unit; h_A=10, h_B=4, h_C=5.\nm_i: material kg per unit; m_A=3, m_B=2, m_C=1.\nC_T=100 h technical preparation capacity; C_H=700 h labor capacity; C_M=400 kg material capacity.\nr_{i,k}, L_{i,k}, U_{i,k}: unit profit (yuan/unit), lower and upper sales-volume bounds (pieces) for tier k. A: (L,r,U)=(0,10,40),(40,9,100),(100,8,150),(150,7,M_A); B: (0,6,50),(50,4,100),(100,3,M_B); C: (0,5,100),(100,4,M_C).\nM_i: safe individual production upper bound; M_A=min(C_T/t_A,C_H/h_A,C_M/m_A)=70, M_B=50, M_C=100; use M_i for open-ended U_{i,k}.",
+    "variables": "x_i >= 0: total production/sales quantity of product i (pieces); integer if whole pieces are required.\nz_{i,k} >= 0: total quantity of product i assigned to selected tier k (equals x_i if y_{i,k}=1, else 0); pieces.\ny_{i,k} in {0,1}: 1 if product i uses sales-volume tier k, 0 otherwise.",
+    "objective": "Maximize total profit: max sum_{i in I} sum_{k in K_i} r_{i,k} z_{i,k} (yuan).",
+    "constraints": "Tier choice: sum_{k in K_i} y_{i,k} = 1, for all i in I.\nQuantity-tier link: x_i = sum_{k in K_i} z_{i,k}, for all i in I.\nTier volume bounds: L_{i,k} y_{i,k} <= z_{i,k} <= U_{i,k} y_{i,k}, for all i in I, k in K_i.\nTechnical preparation capacity: sum_{i in I} t_i x_i <= C_T.\nLabor capacity: sum_{i in I} h_i x_i <= C_H.\nMaterial capacity: sum_{i in I} m_i x_i <= C_M.\nDomains: x_i >= 0, z_{i,k} >= 0 (integer if whole pieces are required); y_{i,k} in {0,1}."
+  },
+  "families": {
+    "sets": [
+      "I = {A,B,C}: product types.",
+      "K_i = ordered sales-volume/profit tiers for product i; K_A={1,2,3,4}, K_B={1,2,3}, K_C={1,2}."
+    ],
+    "parameters": [
+      "t_i: technical preparation hours per unit; t_A=1, t_B=2, t_C=1.",
+      "h_i: direct labor hours per unit; h_A=10, h_B=4, h_C=5.",
+      "m_i: material kg per unit; m_A=3, m_B=2, m_C=1.",
+      "C_T=100 h technical preparation capacity; C_H=700 h labor capacity; C_M=400 kg material capacity.",
+      "r_{i,k}, L_{i,k}, U_{i,k}: unit profit (yuan/unit), lower and upper sales-volume bounds (pieces) for tier k. A: (L,r,U)=(0,10,40),(40,9,100),(100,8,150),(150,7,M_A); B: (0,6,50),(50,4,100),(100,3,M_B); C: (0,5,100),(100,4,M_C).",
+      "M_i: safe individual production upper bound; M_A=min(C_T/t_A,C_H/h_A,C_M/m_A)=70, M_B=50, M_C=100; use M_i for open-ended U_{i,k}."
+    ],
+    "variables": [
+      "x_i >= 0: total production/sales quantity of product i (pieces); integer if whole pieces are required.",
+      "z_{i,k} >= 0: total quantity of product i assigned to selected tier k (equals x_i if y_{i,k}=1, else 0); pieces.",
+      "y_{i,k} in {0,1}: 1 if product i uses sales-volume tier k, 0 otherwise."
+    ],
+    "objective": [
+      "Maximize total profit: max sum_{i in I} sum_{k in K_i} r_{i,k} z_{i,k} (yuan)."
+    ],
+    "constraints": [
+      "Tier choice: sum_{k in K_i} y_{i,k} = 1, for all i in I.",
+      "Quantity-tier link: x_i = sum_{k in K_i} z_{i,k}, for all i in I.",
+      "Tier volume bounds: L_{i,k} y_{i,k} <= z_{i,k} <= U_{i,k} y_{i,k}, for all i in I, k in K_i.",
+      "Technical preparation capacity: sum_{i in I} t_i x_i <= C_T.",
+      "Labor capacity: sum_{i in I} h_i x_i <= C_H.",
+      "Material capacity: sum_{i in I} m_i x_i <= C_M.",
+      "Domains: x_i >= 0, z_{i,k} >= 0 (integer if whole pieces are required); y_{i,k} in {0,1}."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {A,B,C}: product types. K_i = ordered sales-volume/profit tiers for product i; K_A={NUM,NUM,NUM,NUM}, K_B={NUM,NUM,NUM}, K_C={NUM,NUM}.",
+    "parameters": "t_i: technical preparation hours per unit; t_A=NUM, t_B=NUM, t_C=NUM. h_i: direct labor hours per unit; h_A=NUM, h_B=NUM, h_C=NUM. m_i: material kg per unit; m_A=NUM, m_B=NUM, m_C=NUM. C_T=NUM h technical preparation capacity; C_H=NUM h labor capacity; C_M=NUM kg material capacity. r_{i,k}, L_{i,k}, U_{i,k}: unit profit (yuan/unit), lower and upper sales-volume bounds (pieces) for tier k. A: (L,r,U)=(NUM,NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM,M_A); B: (NUM,NUM,NUM),(NUM,NUM),(NUM,NUM,M_B); C: (NUM,NUM),(NUM,NUM,M_C). M_i: safe individual production upper bound; M_A=min(C_T/t_A,C_H/h_A,C_M/m_A)=NUM, M_B=NUM, M_C=NUM; use M_i for open-ended U_{i,k}.",
+    "variables": "x_i >= 0: total production/sales quantity of product i (pieces); integer if whole pieces are required. z_{i,k} >= 0: total quantity of product i assigned to selected tier k (equals x_i if y_{i,k}=1, else 0); pieces. y_{i,k} in BINARY_DOMAIN : 1 if product i uses sales-volume tier k, 0 otherwise.",
+    "objective": "Maximize total profit: max sum_{i in I} sum_{k in K_i} r_{i,k} z_{i,k} (yuan).",
+    "constraints": "Tier choice: sum_{k in K_i} y_{i,k} = 1, for all i in I. Quantity-tier link: x_i = sum_{k in K_i} z_{i,k}, for all i in I. Tier volume bounds: L_{i,k} y_{i,k} <= z_{i,k} <= U_{i,k} y_{i,k}, for all i in I, k in K_i. Technical preparation capacity: sum_{i in I} t_i x_i <= C_T. Labor capacity: sum_{i in I} h_i x_i <= C_H. Material capacity: sum_{i in I} m_i x_i <= C_M. Domains: x_i >= 0, z_{i,k} >= 0 (integer if whole pieces are required); y_{i,k} in BINARY_DOMAIN ."
+  }
+}

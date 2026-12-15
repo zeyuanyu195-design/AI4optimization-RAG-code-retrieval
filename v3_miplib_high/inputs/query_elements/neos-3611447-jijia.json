@@ -1,0 +1,47 @@
+{
+  "elements": {
+    "sets": "N: set of all gas network nodes (node IDs from Table C1).\nS: set of all pipeline segments (rows of Table C2).\nK: set of compressor binary variables/compressors (IDs in Table C3, referenced by Table C2).\nQ: set of pipeline continuity pairs (rows of Table C4).",
+    "parameters": "N_nodes = 385; N_segments = 364; C_fixed = 42.0.\nFor each node i in N, Pmax_i: maximum allowable pressure from Table C1.\nFor each segment s in S, prev_s, next_s, comp_s, boost_s, baseline_s from Table C2; comp_s = 0 means no compressor activation term for that segment.\nFor each compressor c in K, cost_c: activation cost from Table C3.\nFor each continuity pair (i,j) in Q, i is the end node of Section A and j is the start node of Section B, from Table C4.",
+    "variables": "P_i: continuous pressure at node i in N; upper-bounded by Pmax_i, with no lower pressure bound specified by the given data.\ny_c: binary activation decision for compressor c in K; y_c in {0,1}.",
+    "objective": "Minimize C_fixed + sum_{c in K} cost_c * y_c, i.e., fixed base operational cost plus total compressor activation cost.",
+    "constraints": "P_i <= Pmax_i for all i in N (node pressure upper limits from Table C1; lower bounds are not supplied).\nFor each segment s in S: P_{next_s} - P_{prev_s} - boost_s * y_{comp_s} <= baseline_s, with the compressor term omitted or treated as zero when comp_s = 0 (segment pressure-drop/compressor boost dynamics from Table C2).\nFor each continuity pair (i,j) in Q: P_j <= P_i, meaning the start-node pressure of Section B is no greater than the end-node pressure of Section A (Table C4).\ny_c in {0,1} for all c in K (compressor binary activation domain)."
+  },
+  "families": {
+    "sets": [
+      "N: set of all gas network nodes (node IDs from Table C1).",
+      "S: set of all pipeline segments (rows of Table C2).",
+      "K: set of compressor binary variables/compressors (IDs in Table C3, referenced by Table C2).",
+      "Q: set of pipeline continuity pairs (rows of Table C4)."
+    ],
+    "parameters": [
+      "N_nodes = 385; N_segments = 364; C_fixed = 42.0.",
+      "For each node i in N, Pmax_i: maximum allowable pressure from Table C1.",
+      "For each segment s in S, prev_s, next_s, comp_s, boost_s, baseline_s from Table C2; comp_s = 0 means no compressor activation term for that segment.",
+      "For each compressor c in K, cost_c: activation cost from Table C3.",
+      "For each continuity pair (i,j) in Q, i is the end node of Section A and j is the start node of Section B, from Table C4."
+    ],
+    "variables": [
+      "P_i: continuous pressure at node i in N; upper-bounded by Pmax_i, with no lower pressure bound specified by the given data.",
+      "y_c: binary activation decision for compressor c in K; y_c in {0,1}."
+    ],
+    "objective": [
+      "Minimize C_fixed + sum_{c in K} cost_c * y_c, i.e., fixed base operational cost plus total compressor activation cost."
+    ],
+    "constraints": [
+      "P_i <= Pmax_i for all i in N (node pressure upper limits from Table C1; lower bounds are not supplied).",
+      "For each segment s in S: P_{next_s} - P_{prev_s} - boost_s * y_{comp_s} <= baseline_s, with the compressor term omitted or treated as zero when comp_s = 0 (segment pressure-drop/compressor boost dynamics from Table C2).",
+      "For each continuity pair (i,j) in Q: P_j <= P_i, meaning the start-node pressure of Section B is no greater than the end-node pressure of Section A (Table C4).",
+      "y_c in {0,1} for all c in K (compressor binary activation domain)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,47 @@
+{
+  "elements": {
+    "sets": "I = set of projects, indexed by i\nJ = set of regional grids/facilities, indexed by j",
+    "parameters": "c_i = fixed/activation cost of project i (project.csv fixed_cost)\nd_i = project demand/available output for project i (project.csv demand)\nU_i = upper bound for auxiliary project-level variable f_i (project.csv f_upper_bound)\nC_j = capacity of facility/grid j (facility.csv capacity)\np_ij = profit per unit assigned from project i to facility j (assignment_profit.csv profit)\na_ij = capacity/demand usage coefficient for assigning project i to facility j (facility_demand.csv demand_coefficient)",
+    "variables": "y_i ∈ {0,1}: 1 if project i is activated/greenlit, 0 otherwise\nx_ij ≥ 0: continuous amount/fractional allocation of project i to facility j\nf_i ≥ 0: auxiliary total realized level for project i, with 0 ≤ f_i ≤ U_i",
+    "objective": "Maximize net operational yield: ∑_{i∈I}∑_{j∈J} p_ij x_ij − ∑_{i∈I} c_i y_i.",
+    "constraints": "Capacity for each grid j: ∑_{i∈I} a_ij x_ij ≤ C_j.\nProject demand/activation for each project i: ∑_{j∈J} x_ij ≤ d_i y_i (if full demand is mandatory, use equality; the problem statement does not specify).\nAuxiliary project-level total for each i: f_i = ∑_{j∈J} x_ij, with 0 ≤ f_i ≤ U_i.\nDomain: y_i ∈ {0,1}; x_ij ≥ 0; f_i ≥ 0."
+  },
+  "families": {
+    "sets": [
+      "I = set of projects, indexed by i",
+      "J = set of regional grids/facilities, indexed by j"
+    ],
+    "parameters": [
+      "c_i = fixed/activation cost of project i (project.csv fixed_cost)",
+      "d_i = project demand/available output for project i (project.csv demand)",
+      "U_i = upper bound for auxiliary project-level variable f_i (project.csv f_upper_bound)",
+      "C_j = capacity of facility/grid j (facility.csv capacity)",
+      "p_ij = profit per unit assigned from project i to facility j (assignment_profit.csv profit)",
+      "a_ij = capacity/demand usage coefficient for assigning project i to facility j (facility_demand.csv demand_coefficient)"
+    ],
+    "variables": [
+      "y_i ∈ {0,1}: 1 if project i is activated/greenlit, 0 otherwise",
+      "x_ij ≥ 0: continuous amount/fractional allocation of project i to facility j",
+      "f_i ≥ 0: auxiliary total realized level for project i, with 0 ≤ f_i ≤ U_i"
+    ],
+    "objective": [
+      "Maximize net operational yield: ∑_{i∈I}∑_{j∈J} p_ij x_ij − ∑_{i∈I} c_i y_i."
+    ],
+    "constraints": [
+      "Capacity for each grid j: ∑_{i∈I} a_ij x_ij ≤ C_j.",
+      "Project demand/activation for each project i: ∑_{j∈J} x_ij ≤ d_i y_i (if full demand is mandatory, use equality; the problem statement does not specify).",
+      "Auxiliary project-level total for each i: f_i = ∑_{j∈J} x_ij, with 0 ≤ f_i ≤ U_i.",
+      "Domain: y_i ∈ {0,1}; x_ij ≥ 0; f_i ≥ 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

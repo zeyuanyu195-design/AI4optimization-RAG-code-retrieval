@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "I = {0,...,m-1}, storage facilities/warehouses with m=12\nJ = {0,...,n-1}, downstream consumption nodes/stores with n=21\nA ⊆ I×J, potential corridors/routes listed in routes.csv",
+    "parameters": "s_i: supply available at warehouse i (units), from warehouses.csv\nd_j: demand required at store j (units), from stores.csv\nc_ij: variable handling cost per unit shipped on corridor (i,j) ∈ A\nf_ij: one-time provisioning fee for activating corridor (i,j) ∈ A\nu_ij: maximum throughput capacity of corridor (i,j) ∈ A\nΣ_i s_i = Σ_j d_j: aggregate supply equals aggregate demand\nAnnual maintenance burden 6.25% of f_ij is billed separately and is not part of the minimized immediate outlay\nPrime-numbered warehouse corridors are flagged for a separate 5-year audit study; this does not affect decisions",
+    "variables": "x_ij: continuous nonnegative volume shipped from warehouse i to store j on corridor (i,j) ∈ A, in units\ny_ij: binary activation indicator for corridor (i,j) ∈ A; y_ij=1 if the corridor is initialized, else 0",
+    "objective": "Minimize Σ_{(i,j)∈A} c_ij x_ij + Σ_{(i,j)∈A} f_ij y_ij, the total immediate financial outlay comprising volumetric handling charges plus one-time corridor provisioning fees.",
+    "constraints": "Σ_{i:(i,j)∈A} x_ij = d_j for all j ∈ J: each consumption node's demand is fully met.\nΣ_{j:(i,j)∈A} x_ij ≤ s_i for all i ∈ I: each warehouse's supply limit is respected.\nx_ij ≤ u_ij y_ij for all (i,j) ∈ A: flow is allowed only on initialized corridors and cannot exceed corridor capacity.\nx_ij ≥ 0 for all (i,j) ∈ A; y_ij ∈ {0,1} for all (i,j) ∈ A."
+  },
+  "families": {
+    "sets": [
+      "I = {0,...,m-1}, storage facilities/warehouses with m=12",
+      "J = {0,...,n-1}, downstream consumption nodes/stores with n=21",
+      "A ⊆ I×J, potential corridors/routes listed in routes.csv"
+    ],
+    "parameters": [
+      "s_i: supply available at warehouse i (units), from warehouses.csv",
+      "d_j: demand required at store j (units), from stores.csv",
+      "c_ij: variable handling cost per unit shipped on corridor (i,j) ∈ A",
+      "f_ij: one-time provisioning fee for activating corridor (i,j) ∈ A",
+      "u_ij: maximum throughput capacity of corridor (i,j) ∈ A",
+      "Σ_i s_i = Σ_j d_j: aggregate supply equals aggregate demand",
+      "Annual maintenance burden 6.25% of f_ij is billed separately and is not part of the minimized immediate outlay",
+      "Prime-numbered warehouse corridors are flagged for a separate 5-year audit study; this does not affect decisions"
+    ],
+    "variables": [
+      "x_ij: continuous nonnegative volume shipped from warehouse i to store j on corridor (i,j) ∈ A, in units",
+      "y_ij: binary activation indicator for corridor (i,j) ∈ A; y_ij=1 if the corridor is initialized, else 0"
+    ],
+    "objective": [
+      "Minimize Σ_{(i,j)∈A} c_ij x_ij + Σ_{(i,j)∈A} f_ij y_ij, the total immediate financial outlay comprising volumetric handling charges plus one-time corridor provisioning fees."
+    ],
+    "constraints": [
+      "Σ_{i:(i,j)∈A} x_ij = d_j for all j ∈ J: each consumption node's demand is fully met.",
+      "Σ_{j:(i,j)∈A} x_ij ≤ s_i for all i ∈ I: each warehouse's supply limit is respected.",
+      "x_ij ≤ u_ij y_ij for all (i,j) ∈ A: flow is allowed only on initialized corridors and cannot exceed corridor capacity.",
+      "x_ij ≥ 0 for all (i,j) ∈ A; y_ij ∈ {0,1} for all (i,j) ∈ A."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

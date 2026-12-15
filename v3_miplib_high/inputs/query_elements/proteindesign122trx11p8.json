@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "U: set of interacting units (unit_id), |U|=11.\nP: set of interacting unit pairs/bundles b, |P|=55; each b has ordered endpoints (l_b,r_b)∈U×U from pairs.csv.\nS_u: set of candidate local microstate signatures/options s for unit u, each with tag pair (a_{u,s},b_{u,s}) and term keys (β^S_{u,s},α^S_{u,s}) from site_options.csv.\nR_b: set of candidate interaction records r for bundle b, each with endpoint tag pairs (L_a_{b,r},L_b_{b,r}) for l_b and (R_a_{b,r},R_b_{b,r}) for r_b, and term keys (β^P_{b,r},α^P_{b,r}) from pair_options.csv.\nK: set of energy term keys k in energy_terms.csv referenced by site/pair options.",
+    "parameters": "v_k: numeric value of energy term k∈K from energy_terms.csv; contribution of an option row is value(base_term)+value(adj_term).\nc^S_{u,s}=v_{β^S_{u,s}}+v_{α^S_{u,s}}: stability contribution of local option s for unit u.\nc^P_{b,r}=v_{β^P_{b,r}}+v_{α^P_{b,r}}: stability contribution of interaction record r for bundle b.\na_{u,s}, b_{u,s}: local signature tags of option s for unit u; unique tag pair within each u.\nL_a_{b,r}, L_b_{b,r}, R_a_{b,r}, R_b_{b,r}: endpoint signature tags required by interaction record r for bundle b.\nl_b, r_b: left and right endpoint units of bundle b from pairs.csv.\nstatus_code and reported_score in option tables are informational; they do not affect feasibility or objective.",
+    "variables": "x_{u,s}∈{0,1}: 1 if unit u selects local microstate option s∈S_u, else 0.\ny_{b,r}∈{0,1}: 1 if bundle b selects interaction record r∈R_b, else 0.",
+    "objective": "Minimize Σ_{u∈U}Σ_{s∈S_u} c^S_{u,s} x_{u,s} + Σ_{b∈P}Σ_{r∈R_b} c^P_{b,r} y_{b,r}, the total stability score from selected local and interaction records.",
+    "constraints": "Σ_{s∈S_u} x_{u,s}=1 for all u∈U (each unit selects exactly one local microstate signature).\nΣ_{r∈R_b} y_{b,r}=1 for all b∈P (each interacting pair selects exactly one interaction record).\nFor all b∈P and r∈R_b: y_{b,r} ≤ Σ_{s∈S_{l_b}: (a_{l_b,s},b_{l_b,s})=(L_a_{b,r},L_b_{b,r})} x_{l_b,s} (selected record's left endpoint tags must match selected left-unit signature).\nFor all b∈P and r∈R_b: y_{b,r} ≤ Σ_{s∈S_{r_b}: (a_{r_b,s},b_{r_b,s})=(R_a_{b,r},R_b_{b,r})} x_{r_b,s} (selected record's right endpoint tags must match selected right-unit signature)."
+  },
+  "families": {
+    "sets": [
+      "U: set of interacting units (unit_id), |U|=11.",
+      "P: set of interacting unit pairs/bundles b, |P|=55; each b has ordered endpoints (l_b,r_b)∈U×U from pairs.csv.",
+      "S_u: set of candidate local microstate signatures/options s for unit u, each with tag pair (a_{u,s},b_{u,s}) and term keys (β^S_{u,s},α^S_{u,s}) from site_options.csv.",
+      "R_b: set of candidate interaction records r for bundle b, each with endpoint tag pairs (L_a_{b,r},L_b_{b,r}) for l_b and (R_a_{b,r},R_b_{b,r}) for r_b, and term keys (β^P_{b,r},α^P_{b,r}) from pair_options.csv.",
+      "K: set of energy term keys k in energy_terms.csv referenced by site/pair options."
+    ],
+    "parameters": [
+      "v_k: numeric value of energy term k∈K from energy_terms.csv; contribution of an option row is value(base_term)+value(adj_term).",
+      "c^S_{u,s}=v_{β^S_{u,s}}+v_{α^S_{u,s}}: stability contribution of local option s for unit u.",
+      "c^P_{b,r}=v_{β^P_{b,r}}+v_{α^P_{b,r}}: stability contribution of interaction record r for bundle b.",
+      "a_{u,s}, b_{u,s}: local signature tags of option s for unit u; unique tag pair within each u.",
+      "L_a_{b,r}, L_b_{b,r}, R_a_{b,r}, R_b_{b,r}: endpoint signature tags required by interaction record r for bundle b.",
+      "l_b, r_b: left and right endpoint units of bundle b from pairs.csv.",
+      "status_code and reported_score in option tables are informational; they do not affect feasibility or objective."
+    ],
+    "variables": [
+      "x_{u,s}∈{0,1}: 1 if unit u selects local microstate option s∈S_u, else 0.",
+      "y_{b,r}∈{0,1}: 1 if bundle b selects interaction record r∈R_b, else 0."
+    ],
+    "objective": [
+      "Minimize Σ_{u∈U}Σ_{s∈S_u} c^S_{u,s} x_{u,s} + Σ_{b∈P}Σ_{r∈R_b} c^P_{b,r} y_{b,r}, the total stability score from selected local and interaction records."
+    ],
+    "constraints": [
+      "Σ_{s∈S_u} x_{u,s}=1 for all u∈U (each unit selects exactly one local microstate signature).",
+      "Σ_{r∈R_b} y_{b,r}=1 for all b∈P (each interacting pair selects exactly one interaction record).",
+      "For all b∈P and r∈R_b: y_{b,r} ≤ Σ_{s∈S_{l_b}: (a_{l_b,s},b_{l_b,s})=(L_a_{b,r},L_b_{b,r})} x_{l_b,s} (selected record's left endpoint tags must match selected left-unit signature).",
+      "For all b∈P and r∈R_b: y_{b,r} ≤ Σ_{s∈S_{r_b}: (a_{r_b,s},b_{r_b,s})=(R_a_{b,r},R_b_{b,r})} x_{r_b,s} (selected record's right endpoint tags must match selected right-unit signature)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

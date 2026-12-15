@@ -1,0 +1,44 @@
+{
+  "elements": {
+    "sets": "Time periods t=1..T over which the generation schedule is set.\nConsecutive period transitions t=2..T at which output changes or non-changes occur.",
+    "parameters": "T: number of time periods in the scheduling horizon (periods).\nK: maximum number of output changes allowed over the schedule (count).\nM: maximum generator power capacity (power units).\nd_t: minimum electricity demand required in period t from Table D1 (electricity units per period).",
+    "variables": "p_t: generation/power output level in period t=1..T; physical nonnegative amount, no integrality stated.\ny_t: binary indicator that output changes between period t-1 and t, for t=2..T (1=adjustment/change, 0=no adjustment).",
+    "objective": "Minimize total power generation over all periods: minimize sum_{t=1}^T p_t.",
+    "constraints": "Meet minimum demand in every period: p_t >= d_t for all t=1..T.\nRespect generator maximum power capacity: p_t <= M for all t=1..T.\nAllow at most K output adjustments over the schedule: sum_{t=2}^T y_t <= K.\nNo adjustment between consecutive periods forces constant output: for t=2..T, p_t - p_{t-1} <= M y_t and p_{t-1} - p_t <= M y_t; y_t=0 implies p_t=p_{t-1}."
+  },
+  "families": {
+    "sets": [
+      "Time periods t=1..T over which the generation schedule is set.",
+      "Consecutive period transitions t=2..T at which output changes or non-changes occur."
+    ],
+    "parameters": [
+      "T: number of time periods in the scheduling horizon (periods).",
+      "K: maximum number of output changes allowed over the schedule (count).",
+      "M: maximum generator power capacity (power units).",
+      "d_t: minimum electricity demand required in period t from Table D1 (electricity units per period)."
+    ],
+    "variables": [
+      "p_t: generation/power output level in period t=1..T; physical nonnegative amount, no integrality stated.",
+      "y_t: binary indicator that output changes between period t-1 and t, for t=2..T (1=adjustment/change, 0=no adjustment)."
+    ],
+    "objective": [
+      "Minimize total power generation over all periods: minimize sum_{t=1}^T p_t."
+    ],
+    "constraints": [
+      "Meet minimum demand in every period: p_t >= d_t for all t=1..T.",
+      "Respect generator maximum power capacity: p_t <= M for all t=1..T.",
+      "Allow at most K output adjustments over the schedule: sum_{t=2}^T y_t <= K.",
+      "No adjustment between consecutive periods forces constant output: for t=2..T, p_t - p_{t-1} <= M y_t and p_{t-1} - p_t <= M y_t; y_t=0 implies p_t=p_{t-1}."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

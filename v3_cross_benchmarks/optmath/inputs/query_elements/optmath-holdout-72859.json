@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "P = {0,1,2}: product index set.\nT = {0,1,...,7}: weekly planning periods.",
+    "parameters": "D_{i,t}: cumulative demand for product i by end of week t (units). Product 0: 76,160,253,339,418,518,597,683; product 1: 89,163,238,325,422,517,604,691; product 2: 77,154,248,326,418,488,562,657 for t=0..7.\nd_{i,t}=D_{i,t}-D_{i,t-1}: weekly demand for product i in week t, with D_{i,-1}=0 (units).\nC_t: weekly production capacity (capacity units) for t=0..7: 1011,1071,1003,1021,1008,1027,1066,1061.\na_i: capacity consumption per unit of product i: a_0=1.823, a_1=1.922, a_2=1.856.\nU_{i,t}: maximum production of product i in week t if setup activated (units). Product 0: 683,607,523,430,344,265,165,86; product 1: 691,602,528,453,366,269,174,87; product 2: 657,580,503,409,331,239,169,95 for t=0..7.\nc_{i,t}: production cost per unit for product i in week t, with 45 <= c_{i,t} <= 50 (exact values not specified).\ns_{i,t}: setup cost for product i in week t, with 1249 <= s_{i,t} <= 1593 (exact values not specified).\nh_i: inventory holding cost per unit of product i per week; h_i=5.\nI_{i,-1}: initial inventory of product i before week 0; not specified in the data and not forced to zero.",
+    "variables": "x_{i,t} >= 0: production quantity of product i in week t (units, continuous).\nI_{i,t} >= 0: inventory of product i at end of week t (units, continuous).\ny_{i,t} in {0,1}: setup indicator, 1 if product i is set up in week t, 0 otherwise (binary).",
+    "objective": "Minimize sum_{i in P} sum_{t in T} ( c_{i,t} x_{i,t} + s_{i,t} y_{i,t} + h_i I_{i,t} ): total production, setup, and end-of-week inventory holding cost.",
+    "constraints": "Inventory balance: I_{i,t} = I_{i,t-1} + x_{i,t} - d_{i,t}, for all i in P, t in T, with d_{i,t}=D_{i,t}-D_{i,t-1} and unspecified initial inventory I_{i,-1}.\nCumulative demand coverage: sum_{tau=0}^{t} x_{i,tau} + I_{i,-1} >= D_{i,t}, for all i in P, t in T; equivalently I_{i,t} >= 0 under the inventory balance.\nWeekly capacity: sum_{i in P} a_i x_{i,t} <= C_t, for all t in T.\nSetup-production linkage: x_{i,t} <= U_{i,t} y_{i,t}, for all i in P, t in T.\nDomains: x_{i,t} >= 0, I_{i,t} >= 0, y_{i,t} in {0,1}; no terminal inventory restriction is imposed, so I_{i,7} >= 0 is allowed."
+  },
+  "families": {
+    "sets": [
+      "P = {0,1,2}: product index set.",
+      "T = {0,1,...,7}: weekly planning periods."
+    ],
+    "parameters": [
+      "D_{i,t}: cumulative demand for product i by end of week t (units). Product 0: 76,160,253,339,418,518,597,683; product 1: 89,163,238,325,422,517,604,691; product 2: 77,154,248,326,418,488,562,657 for t=0..7.",
+      "d_{i,t}=D_{i,t}-D_{i,t-1}: weekly demand for product i in week t, with D_{i,-1}=0 (units).",
+      "C_t: weekly production capacity (capacity units) for t=0..7: 1011,1071,1003,1021,1008,1027,1066,1061.",
+      "a_i: capacity consumption per unit of product i: a_0=1.823, a_1=1.922, a_2=1.856.",
+      "U_{i,t}: maximum production of product i in week t if setup activated (units). Product 0: 683,607,523,430,344,265,165,86; product 1: 691,602,528,453,366,269,174,87; product 2: 657,580,503,409,331,239,169,95 for t=0..7.",
+      "c_{i,t}: production cost per unit for product i in week t, with 45 <= c_{i,t} <= 50 (exact values not specified).",
+      "s_{i,t}: setup cost for product i in week t, with 1249 <= s_{i,t} <= 1593 (exact values not specified).",
+      "h_i: inventory holding cost per unit of product i per week; h_i=5.",
+      "I_{i,-1}: initial inventory of product i before week 0; not specified in the data and not forced to zero."
+    ],
+    "variables": [
+      "x_{i,t} >= 0: production quantity of product i in week t (units, continuous).",
+      "I_{i,t} >= 0: inventory of product i at end of week t (units, continuous).",
+      "y_{i,t} in {0,1}: setup indicator, 1 if product i is set up in week t, 0 otherwise (binary)."
+    ],
+    "objective": [
+      "Minimize sum_{i in P} sum_{t in T} ( c_{i,t} x_{i,t} + s_{i,t} y_{i,t} + h_i I_{i,t} ): total production, setup, and end-of-week inventory holding cost."
+    ],
+    "constraints": [
+      "Inventory balance: I_{i,t} = I_{i,t-1} + x_{i,t} - d_{i,t}, for all i in P, t in T, with d_{i,t}=D_{i,t}-D_{i,t-1} and unspecified initial inventory I_{i,-1}.",
+      "Cumulative demand coverage: sum_{tau=0}^{t} x_{i,tau} + I_{i,-1} >= D_{i,t}, for all i in P, t in T; equivalently I_{i,t} >= 0 under the inventory balance.",
+      "Weekly capacity: sum_{i in P} a_i x_{i,t} <= C_t, for all t in T.",
+      "Setup-production linkage: x_{i,t} <= U_{i,t} y_{i,t}, for all i in P, t in T.",
+      "Domains: x_{i,t} >= 0, I_{i,t} >= 0, y_{i,t} in {0,1}; no terminal inventory restriction is imposed, so I_{i,7} >= 0 is allowed."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {NUM,NUM,NUM}: product index set. T = {NUM,NUM,...,NUM}: weekly planning periods.",
+    "parameters": "D_{i,t}: cumulative demand for product i by end of week t (units). Product NUM: NUM; product NUM: NUM; product NUM: NUM for t=NUM..NUM. d_{i,t}=D_{i,t}-D_{i,t-NUM}: weekly demand for product i in week t, with D_{i,-NUM}=NUM (units). C_t: weekly production capacity (capacity units) for t=NUM..NUM: NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM. a_i: capacity consumption per unit of product i: a_0=NUM, a_1=NUM, a_2=NUM. U_{i,t}: maximum production of product i in week t if setup activated (units). Product NUM: NUM,NUM; product NUM: NUM,NUM; product NUM: NUM,NUM for t=NUM..NUM. c_{i,t}: production cost per unit for product i in week t, with NUM <= c_{i,t} <= NUM (exact values not specified). s_{i,t}: setup cost for product i in week t, with NUM <= s_{i,t} <= NUM (exact values not specified). h_i: inventory holding cost per unit of product i per week; h_i=NUM. I_{i,-NUM}: initial inventory of product i before week NUM; not specified in the data and not forced to zero.",
+    "variables": "x_{i,t} >= 0: production quantity of product i in week t (units, continuous). I_{i,t} >= 0: inventory of product i at end of week t (units, continuous). y_{i,t} in BINARY_DOMAIN : setup indicator, 1 if product i is set up in week t, 0 otherwise (binary).",
+    "objective": "Minimize sum_{i in P} sum_{t in T} ( c_{i,t} x_{i,t} + s_{i,t} y_{i,t} + h_i I_{i,t} ): total production, setup, and end-of-week inventory holding cost.",
+    "constraints": "Inventory balance: I_{i,t} = I_{i,t-1} + x_{i,t} - d_{i,t}, for all i in P, t in T, with d_{i,t}=D_{i,t}-D_{i,t-1} and unspecified initial inventory I_{i,-1}. Cumulative demand coverage: sum_{tau=0}^{t} x_{i,tau} + I_{i,-1} >= D_{i,t}, for all i in P, t in T; equivalently I_{i,t} >= 0 under the inventory balance. Weekly capacity: sum_{i in P} a_i x_{i,t} <= C_t, for all t in T. Setup-production linkage: x_{i,t} <= U_{i,t} y_{i,t}, for all i in P, t in T. Domains: x_{i,t} >= 0, I_{i,t} >= 0, y_{i,t} in BINARY_DOMAIN ; no terminal inventory restriction is imposed, so I_{i,NUM} >= 0 is allowed."
+  }
+}

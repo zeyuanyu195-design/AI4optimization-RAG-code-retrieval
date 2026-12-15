@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "I: set of all ingredients listed in ingredients.csv.\nC: set of composition constraints listed in constraints.csv.\nC_min ⊆ C: min_percentage constraints.\nC_ratio ⊆ C: max_ratio constraints.\nC_comp ⊆ C: max_comparison constraints.",
+    "parameters": "a_i: maximum available amount of ingredient i in pounds, from ingredients.csv.\nc_i: cost per pound of ingredient i, from ingredients.csv.\nW_min: minimum required total mix weight in pounds; its numeric value is not provided in the supplied CSV data, so the total-weight lower bound is unspecified if no external value is given.\np_k: threshold_value for k ∈ C_min, a decimal minimum fraction of total mix weight, from constraints.csv.\nr_k: threshold_value for k ∈ C_ratio, a maximum ratio, from constraints.csv.\nq_k: threshold_value for k ∈ C_comp, present in constraints.csv but ignored by max_comparison logic.\ntarget(k), reference(k): ingredient mappings from constraints.csv; reference(k) is null for min_percentage constraints.\nAll target and reference ingredients named by C must belong to I; the provided excerpt references Vitamin Supplement, so its cost and availability must be supplied in ingredients.csv.",
+    "variables": "x_i ≥ 0: pounds of ingredient i included in the mix, continuous because fractional pounds are allowed unless otherwise specified.",
+    "objective": "Minimize Σ_{i∈I} c_i x_i, the total cost of ingredients used in the mix.",
+    "constraints": "0 ≤ x_i ≤ a_i for all i ∈ I: nonnegativity and availability limits.\nΣ_{i∈I} x_i ≥ W_min: the total mix weight must meet the minimum threshold.\nx_{target(k)} ≥ p_k Σ_{i∈I} x_i for all k ∈ C_min: minimum percentage composition requirements.\nx_{target(k)} ≤ r_k x_{reference(k)} for all k ∈ C_ratio: maximum ratio requirements, linearized from x_target / x_reference ≤ r_k.\nx_{target(k)} ≤ x_{reference(k)} for all k ∈ C_comp: the target ingredient cannot exceed the reference ingredient."
+  },
+  "families": {
+    "sets": [
+      "I: set of all ingredients listed in ingredients.csv.",
+      "C: set of composition constraints listed in constraints.csv.",
+      "C_min ⊆ C: min_percentage constraints.",
+      "C_ratio ⊆ C: max_ratio constraints.",
+      "C_comp ⊆ C: max_comparison constraints."
+    ],
+    "parameters": [
+      "a_i: maximum available amount of ingredient i in pounds, from ingredients.csv.",
+      "c_i: cost per pound of ingredient i, from ingredients.csv.",
+      "W_min: minimum required total mix weight in pounds; its numeric value is not provided in the supplied CSV data, so the total-weight lower bound is unspecified if no external value is given.",
+      "p_k: threshold_value for k ∈ C_min, a decimal minimum fraction of total mix weight, from constraints.csv.",
+      "r_k: threshold_value for k ∈ C_ratio, a maximum ratio, from constraints.csv.",
+      "q_k: threshold_value for k ∈ C_comp, present in constraints.csv but ignored by max_comparison logic.",
+      "target(k), reference(k): ingredient mappings from constraints.csv; reference(k) is null for min_percentage constraints.",
+      "All target and reference ingredients named by C must belong to I; the provided excerpt references Vitamin Supplement, so its cost and availability must be supplied in ingredients.csv."
+    ],
+    "variables": [
+      "x_i ≥ 0: pounds of ingredient i included in the mix, continuous because fractional pounds are allowed unless otherwise specified."
+    ],
+    "objective": [
+      "Minimize Σ_{i∈I} c_i x_i, the total cost of ingredients used in the mix."
+    ],
+    "constraints": [
+      "0 ≤ x_i ≤ a_i for all i ∈ I: nonnegativity and availability limits.",
+      "Σ_{i∈I} x_i ≥ W_min: the total mix weight must meet the minimum threshold.",
+      "x_{target(k)} ≥ p_k Σ_{i∈I} x_i for all k ∈ C_min: minimum percentage composition requirements.",
+      "x_{target(k)} ≤ r_k x_{reference(k)} for all k ∈ C_ratio: maximum ratio requirements, linearized from x_target / x_reference ≤ r_k.",
+      "x_{target(k)} ≤ x_{reference(k)} for all k ∈ C_comp: the target ingredient cannot exceed the reference ingredient."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I: set of all ingredients listed in ingredients.csv. C: set of composition constraints listed in constraints.csv. C_min ⊆ C: min_percentage constraints. C_ratio ⊆ C: max_ratio constraints. C_comp ⊆ C: max_comparison constraints.",
+    "parameters": "a_i: maximum available amount of ingredient i in pounds, from ingredients.csv. c_i: cost per pound of ingredient i, from ingredients.csv. W_min: minimum required total mix weight in pounds; its numeric value is not provided in the supplied CSV data, so the total-weight lower bound is unspecified if no external value is given. p_k: threshold_value for k in C_min, a decimal minimum fraction of total mix weight, from constraints.csv. r_k: threshold_value for k in C_ratio, a maximum ratio, from constraints.csv. q_k: threshold_value for k in C_comp, present in constraints.csv but ignored by max_comparison logic. target(k), reference(k): ingredient mappings from constraints.csv; reference(k) is null for min_percentage constraints. All target and reference ingredients named by C must belong to I; the provided excerpt references Vitamin Supplement, so its cost and availability must be supplied in ingredients.csv.",
+    "variables": "x_i >= 0: pounds of ingredient i included in the mix, continuous because fractional pounds are allowed unless otherwise specified.",
+    "objective": "Minimize Σ_{i in I} c_i x_i, the total cost of ingredients used in the mix.",
+    "constraints": "0 <= x_i <= a_i for all i in I: nonnegativity and availability limits. Σ_{i in I} x_i >= W_min: the total mix weight must meet the minimum threshold. x_{target(k)} >= p_k Σ_{i in I} x_i for all k in C_min: minimum percentage composition requirements. x_{target(k)} <= r_k x_{reference(k)} for all k in C_ratio: maximum ratio requirements, linearized from x_target / x_reference <= r_k. x_{target(k)} <= x_{reference(k)} for all k in C_comp: the target ingredient cannot exceed the reference ingredient."
+  }
+}

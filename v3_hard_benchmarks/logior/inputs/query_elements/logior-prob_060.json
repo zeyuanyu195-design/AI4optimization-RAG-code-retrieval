@@ -1,0 +1,77 @@
+{
+  "elements": {
+    "sets": "D = {0}: central depot.\nW = {1,2,3}: intermediate warehouses W1-W3.\nC = {1,...,15}: customers C1-C15.\nK = {1,2,3}: first-level trucks based at the depot.\nV_w = {1,2} for each w in W: second-level vans allocated to warehouse w; V = union over w of V_w.\nN1 = D union W: first-level nodes.\nN_v = C union {w(v)} for v in V_w: nodes in van v's tour, where w(v) is its home warehouse.",
+    "parameters": "d1_ij: distance in km between first-level nodes i,j in N1, i != j; values are the supplied depot-warehouse and warehouse-warehouse distances.\nd2_ij: distance in km between second-level nodes i,j; customer-customer distances from the supplied matrix and warehouse-customer distances from the supplied table, using w(v) for van v.\nq_c: demand of customer c in units; values C1-C15 are given in the demand table.\nQ1 = 50: capacity of each first-level truck in units.\nQ2 = 20: capacity of each second-level van in units.\nEach warehouse w has exactly two second-level vans, |V_w| = 2.\nAll distances are nonnegative and the supplied distance matrices are used as given; no additional cost data are specified.",
+    "variables": "o_w in {0,1}: 1 if warehouse w is opened/used, 0 otherwise.\na_kij in {0,1}: 1 if first-level truck k traverses arc (i,j) in N1 x N1, i != j.\nb_kw in {0,1}: 1 if first-level truck k visits warehouse w.\nr_k in {0,1}: 1 if first-level truck k is used.\np_cw in {0,1}: 1 if customer c is assigned to warehouse w.\nx_vij in {0,1}: 1 if second-level van v traverses arc (i,j) in N_v x N_v, i != j.\nz_v in {0,1}: 1 if second-level van v is used.\nS_w >= 0: total customer demand in units flowing through warehouse w.\nu_vc >= 0: continuous MTZ load/order variable for customer c on van v, bounded by q_c and Q2 when relevant.",
+    "objective": "Minimize total distance: sum_{k in K} sum_{i,j in N1, i != j} d1_ij a_kij + sum_{w in W} sum_{v in V_w} sum_{i,j in N_v, i != j} d2_ij x_vij.\nThe first term is first-level truck distance from depot through warehouses; the second term is second-level van distance from warehouses to customers.",
+    "constraints": "For each c in C: sum_{w in W} p_cw = 1; and for each c in C, w in W: p_cw = sum_{v in V_w} sum_{i in N_v, i != c} x_vic. Thus each customer is served exactly once by exactly one van at its assigned warehouse.\nFor each v in V_w: sum_{j in C} x_v,w(v),j = sum_{i in C} x_v,i,w(v) = z_v <= 1; each used van starts and ends once at its home warehouse.\nFor each v in V and c in C: sum_{i in N_v, i != c} x_vic = sum_{j in N_v, j != c} x_vcj; customer flow is conserved on each van route.\nFor each v in V_w: sum_{c in C} q_c sum_{i in N_v, i != c} x_vic <= Q2 z_v; van route load does not exceed Q2.\nFor each v in V and c in C: q_c <= u_vc <= Q2; for each i,j in C, i != j: u_vj >= u_vi + q_j - Q2(1 - x_vij); these MTZ inequalities eliminate customer-only subtours on van routes.\nFor each v in V_w and all i,j in N_v, i != j: x_vij <= o_w; and z_v <= o_w. Closed warehouses cannot use vans.\nFor each w in W: S_w = sum_{c in C} q_c p_cw; warehouse flow equals assigned customer demand.\nFor each c in C, w in W: p_cw <= o_w; customers can be assigned only to opened warehouses.\nFor each k in K: r_k = sum_{j in W} a_k,D,j = sum_{i in W} a_k,i,D <= 1; a first-level truck is used at most once and any used truck starts and ends at the depot.\nFor each k in K and w in W: sum_{i in N1, i != w} a_k,i,w = sum_{j in N1, j != w} a_k,w,j = b_kw.\nFor each w in W: sum_{k in K} b_kw = o_w; each opened warehouse is visited by exactly one first-level truck, and closed warehouses are not visited.\nFor each k in K: sum_{w in W} S_w b_kw <= Q1; the total demand delivered on a first-level truck route does not exceed Q1.\nFor each w in W: S_w <= Q1 o_w; demand through an opened warehouse cannot exceed one truck capacity.\nFor each k in K and every S subset of W with |S| >= 2: sum_{i,j in S, i != j} a_kij <= |S| - 1; these eliminate disconnected warehouse-only cycles."
+  },
+  "families": {
+    "sets": [
+      "D = {0}: central depot.",
+      "W = {1,2,3}: intermediate warehouses W1-W3.",
+      "C = {1,...,15}: customers C1-C15.",
+      "K = {1,2,3}: first-level trucks based at the depot.",
+      "V_w = {1,2} for each w in W: second-level vans allocated to warehouse w; V = union over w of V_w.",
+      "N1 = D union W: first-level nodes.",
+      "N_v = C union {w(v)} for v in V_w: nodes in van v's tour, where w(v) is its home warehouse."
+    ],
+    "parameters": [
+      "d1_ij: distance in km between first-level nodes i,j in N1, i != j; values are the supplied depot-warehouse and warehouse-warehouse distances.",
+      "d2_ij: distance in km between second-level nodes i,j; customer-customer distances from the supplied matrix and warehouse-customer distances from the supplied table, using w(v) for van v.",
+      "q_c: demand of customer c in units; values C1-C15 are given in the demand table.",
+      "Q1 = 50: capacity of each first-level truck in units.",
+      "Q2 = 20: capacity of each second-level van in units.",
+      "Each warehouse w has exactly two second-level vans, |V_w| = 2.",
+      "All distances are nonnegative and the supplied distance matrices are used as given; no additional cost data are specified."
+    ],
+    "variables": [
+      "o_w in {0,1}: 1 if warehouse w is opened/used, 0 otherwise.",
+      "a_kij in {0,1}: 1 if first-level truck k traverses arc (i,j) in N1 x N1, i != j.",
+      "b_kw in {0,1}: 1 if first-level truck k visits warehouse w.",
+      "r_k in {0,1}: 1 if first-level truck k is used.",
+      "p_cw in {0,1}: 1 if customer c is assigned to warehouse w.",
+      "x_vij in {0,1}: 1 if second-level van v traverses arc (i,j) in N_v x N_v, i != j.",
+      "z_v in {0,1}: 1 if second-level van v is used.",
+      "S_w >= 0: total customer demand in units flowing through warehouse w.",
+      "u_vc >= 0: continuous MTZ load/order variable for customer c on van v, bounded by q_c and Q2 when relevant."
+    ],
+    "objective": [
+      "Minimize total distance: sum_{k in K} sum_{i,j in N1, i != j} d1_ij a_kij + sum_{w in W} sum_{v in V_w} sum_{i,j in N_v, i != j} d2_ij x_vij.",
+      "The first term is first-level truck distance from depot through warehouses; the second term is second-level van distance from warehouses to customers."
+    ],
+    "constraints": [
+      "For each c in C: sum_{w in W} p_cw = 1; and for each c in C, w in W: p_cw = sum_{v in V_w} sum_{i in N_v, i != c} x_vic. Thus each customer is served exactly once by exactly one van at its assigned warehouse.",
+      "For each v in V_w: sum_{j in C} x_v,w(v),j = sum_{i in C} x_v,i,w(v) = z_v <= 1; each used van starts and ends once at its home warehouse.",
+      "For each v in V and c in C: sum_{i in N_v, i != c} x_vic = sum_{j in N_v, j != c} x_vcj; customer flow is conserved on each van route.",
+      "For each v in V_w: sum_{c in C} q_c sum_{i in N_v, i != c} x_vic <= Q2 z_v; van route load does not exceed Q2.",
+      "For each v in V and c in C: q_c <= u_vc <= Q2; for each i,j in C, i != j: u_vj >= u_vi + q_j - Q2(1 - x_vij); these MTZ inequalities eliminate customer-only subtours on van routes.",
+      "For each v in V_w and all i,j in N_v, i != j: x_vij <= o_w; and z_v <= o_w. Closed warehouses cannot use vans.",
+      "For each w in W: S_w = sum_{c in C} q_c p_cw; warehouse flow equals assigned customer demand.",
+      "For each c in C, w in W: p_cw <= o_w; customers can be assigned only to opened warehouses.",
+      "For each k in K: r_k = sum_{j in W} a_k,D,j = sum_{i in W} a_k,i,D <= 1; a first-level truck is used at most once and any used truck starts and ends at the depot.",
+      "For each k in K and w in W: sum_{i in N1, i != w} a_k,i,w = sum_{j in N1, j != w} a_k,w,j = b_kw.",
+      "For each w in W: sum_{k in K} b_kw = o_w; each opened warehouse is visited by exactly one first-level truck, and closed warehouses are not visited.",
+      "For each k in K: sum_{w in W} S_w b_kw <= Q1; the total demand delivered on a first-level truck route does not exceed Q1.",
+      "For each w in W: S_w <= Q1 o_w; demand through an opened warehouse cannot exceed one truck capacity.",
+      "For each k in K and every S subset of W with |S| >= 2: sum_{i,j in S, i != j} a_kij <= |S| - 1; these eliminate disconnected warehouse-only cycles."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "D = {NUM}: central depot. W = {NUM,NUM,NUM}: intermediate warehouses W1-W3. C = {NUM,...,NUM}: customers C1-C15. K = {NUM,NUM,NUM}: first-level trucks based at the depot. V_w = {NUM,NUM} for each w in W: second-level vans allocated to warehouse w; V = union over w of V_w. N1 = D union W: first-level nodes. N_v = C union {w(v)} for v in V_w: nodes in van v's tour, where w(v) is its home warehouse.",
+    "parameters": "d1_ij: distance in km between first-level nodes i,j in N1, i != j; values are the supplied depot-warehouse and warehouse-warehouse distances. d2_ij: distance in km between second-level nodes i,j; customer-customer distances from the supplied matrix and warehouse-customer distances from the supplied table, using w(v) for van v. q_c: demand of customer c in units; values C1-C15 are given in the demand table. Q1 = NUM: capacity of each first-level truck in units. Q2 = NUM: capacity of each second-level van in units. Each warehouse w has exactly two second-level vans, |V_w| = NUM. All distances are nonnegative and the supplied distance matrices are used as given; no additional cost data are specified.",
+    "variables": "o_w in BINARY_DOMAIN : 1 if warehouse w is opened/used, 0 otherwise. a_kij in BINARY_DOMAIN : 1 if first-level truck k traverses arc (i,j) in N1 x N1, i != j. b_kw in BINARY_DOMAIN : 1 if first-level truck k visits warehouse w. r_k in BINARY_DOMAIN : 1 if first-level truck k is used. p_cw in BINARY_DOMAIN : 1 if customer c is assigned to warehouse w. x_vij in BINARY_DOMAIN : 1 if second-level van v traverses arc (i,j) in N_v x N_v, i != j. z_v in BINARY_DOMAIN : 1 if second-level van v is used. S_w >= 0: total customer demand in units flowing through warehouse w. u_vc >= 0: continuous MTZ load/order variable for customer c on van v, bounded by q_c and Q2 when relevant.",
+    "objective": "Minimize total distance: sum_{k in K} sum_{i,j in N1, i != j} d1_ij a_kij + sum_{w in W} sum_{v in V_w} sum_{i,j in N_v, i != j} d2_ij x_vij. The first term is first-level truck distance from depot through warehouses; the second term is second-level van distance from warehouses to customers.",
+    "constraints": "For each c in C: sum_{w in W} p_cw = 1; and for each c in C, w in W: p_cw = sum_{v in V_w} sum_{i in N_v, i != c} x_vic. Thus each customer is served exactly once by exactly one van at its assigned warehouse. For each v in V_w: sum_{j in C} x_v,w(v),j = sum_{i in C} x_v,i,w(v) = z_v <= 1; each used van starts and ends once at its home warehouse. For each v in V and c in C: sum_{i in N_v, i != c} x_vic = sum_{j in N_v, j != c} x_vcj; customer flow is conserved on each van route. For each v in V_w: sum_{c in C} q_c sum_{i in N_v, i != c} x_vic <= Q2 z_v; van route load does not exceed Q2. For each v in V and c in C: q_c <= u_vc <= Q2; for each i,j in C, i != j: u_vj >= u_vi + q_j - Q2(1 - x_vij); these MTZ inequalities eliminate customer-only subtours on van routes. For each v in V_w and all i,j in N_v, i != j: x_vij <= o_w; and z_v <= o_w. Closed warehouses cannot use vans. For each w in W: S_w = sum_{c in C} q_c p_cw; warehouse flow equals assigned customer demand. For each c in C, w in W: p_cw <= o_w; customers can be assigned only to opened warehouses. For each k in K: r_k = sum_{j in W} a_k,D,j = sum_{i in W} a_k,i,D <= 1; a first-level truck is used at most once and any used truck starts and ends at the depot. For each k in K and w in W: sum_{i in N1, i != w} a_k,i,w = sum_{j in N1, j != w} a_k,w,j = b_kw. For each w in W: sum_{k in K} b_kw = o_w; each opened warehouse is visited by exactly one first-level truck, and closed warehouses are not visited. For each k in K: sum_{w in W} S_w b_kw <= Q1; the total demand delivered on a first-level truck route does not exceed Q1. For each w in W: S_w <= Q1 o_w; demand through an opened warehouse cannot exceed one truck capacity. For each k in K and every S subset of W with |S| >= NUM: sum_{i,j in S, i != j} a_kij <= |S| - 1; these eliminate disconnected warehouse-only cycles."
+  }
+}

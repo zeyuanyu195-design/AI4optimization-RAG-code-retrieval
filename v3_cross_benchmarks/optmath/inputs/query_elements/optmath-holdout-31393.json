@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "L = {0,1,...,7}: candidate transit lines.\nP = {OD_10_0, OD_5_4, OD_2_4, OD_8_4, OD_5_12, OD_12_2, OD_1_3, OD_12_3, OD_3_0, OD_0_7, OD_6_11}: origin-destination passenger demand pairs.\nS: stations whose transfer status is considered; the station list and line-station incidence must come from network data, which are not supplied in the prompt.",
+    "parameters": "F_l: fixed setup cost for selecting line l ($); F_0=2115, F_1=1870, F_2=2334, F_3=1129, F_4=2558, F_5=2430, F_6=2510, F_7=2786.\nC_l: operational cost per trip of line l ($/trip); C_0=125, C_1=104, C_2=162, C_3=160, C_4=105, C_5=217, C_6=115, C_7=201.\nd_p: passenger demand for OD pair p (passengers); the 11 values are 28,17,10,21,26,21,28,13,21,21,16 in the listed P order.\nP_p: penalty for unmet demand of OD pair p ($/passenger); the 11 values are 725,528,605,757,590,543,658,667,667,632,756 in the listed P order.\nv_l: vehicle-usage coefficient per trip of line l; v_0=99, v_1=96, and the remaining coefficients are from the supplied vehicle-coefficient table.\nq_{l,p}: capacity contribution per trip of line l to OD pair p (passengers/trip; zero if line l does not serve p); these capacity/service coefficients are required from line-OD data, not enumerated in the prompt.\na_{l,s}: 1 if line l passes station s, 0 otherwise; line-station incidence is required for transfer-station logic.\nf_min=2 and f_max=10: minimum and maximum allowed frequency for a selected line (trips/hour).\nV_max=40: maximum total vehicle usage.",
+    "variables": "y_l ∈ {0,1}: 1 if transit line l is established, 0 otherwise.\nf_l integer ≥ 0: operating frequency of line l (trips/hour), with f_l=0 if not selected and 2 ≤ f_l ≤ 10 if selected.\nu_p ≥ 0: unmet passenger demand for OD pair p (passengers); continuous in the absence of an explicit integer unmet-demand requirement.\nt_s ∈ {0,1}: 1 if station s is designated as a transfer station, 0 otherwise.",
+    "objective": "Minimize total cost: min ∑_{l∈L} F_l y_l + ∑_{l∈L} C_l f_l + ∑_{p∈P} P_p u_p, i.e., fixed setup cost of selected lines plus operating cost from selected frequencies plus penalty for unsatisfied passenger demand.",
+    "constraints": "Frequency-selection linkage: 2 y_l ≤ f_l ≤ 10 y_l for all l∈L; f_l integer, so an unselected line has zero frequency and a selected line uses 2–10 trips/hour.\nDemand coverage: ∑_{l∈L} q_{l,p} f_l + u_p ≥ d_p for all p∈P; capacity supplied by selected line frequencies plus unmet demand must cover each OD demand.\nVehicle limit: ∑_{l∈L} v_l f_l ≤ 40; total vehicle usage induced by frequencies cannot exceed the available vehicles.\nUnmet-demand domain: 0 ≤ u_p ≤ d_p for all p∈P.\nTransfer-station determination for each s∈S: let N_s = ∑_{l∈L} a_{l,s} y_l; enforce N_s ≥ 2 t_s and N_s ≤ 1 + (|L|-1) t_s, so t_s=1 exactly when at least two selected lines pass station s."
+  },
+  "families": {
+    "sets": [
+      "L = {0,1,...,7}: candidate transit lines.",
+      "P = {OD_10_0, OD_5_4, OD_2_4, OD_8_4, OD_5_12, OD_12_2, OD_1_3, OD_12_3, OD_3_0, OD_0_7, OD_6_11}: origin-destination passenger demand pairs.",
+      "S: stations whose transfer status is considered; the station list and line-station incidence must come from network data, which are not supplied in the prompt."
+    ],
+    "parameters": [
+      "F_l: fixed setup cost for selecting line l ($); F_0=2115, F_1=1870, F_2=2334, F_3=1129, F_4=2558, F_5=2430, F_6=2510, F_7=2786.",
+      "C_l: operational cost per trip of line l ($/trip); C_0=125, C_1=104, C_2=162, C_3=160, C_4=105, C_5=217, C_6=115, C_7=201.",
+      "d_p: passenger demand for OD pair p (passengers); the 11 values are 28,17,10,21,26,21,28,13,21,21,16 in the listed P order.",
+      "P_p: penalty for unmet demand of OD pair p ($/passenger); the 11 values are 725,528,605,757,590,543,658,667,667,632,756 in the listed P order.",
+      "v_l: vehicle-usage coefficient per trip of line l; v_0=99, v_1=96, and the remaining coefficients are from the supplied vehicle-coefficient table.",
+      "q_{l,p}: capacity contribution per trip of line l to OD pair p (passengers/trip; zero if line l does not serve p); these capacity/service coefficients are required from line-OD data, not enumerated in the prompt.",
+      "a_{l,s}: 1 if line l passes station s, 0 otherwise; line-station incidence is required for transfer-station logic.",
+      "f_min=2 and f_max=10: minimum and maximum allowed frequency for a selected line (trips/hour).",
+      "V_max=40: maximum total vehicle usage."
+    ],
+    "variables": [
+      "y_l ∈ {0,1}: 1 if transit line l is established, 0 otherwise.",
+      "f_l integer ≥ 0: operating frequency of line l (trips/hour), with f_l=0 if not selected and 2 ≤ f_l ≤ 10 if selected.",
+      "u_p ≥ 0: unmet passenger demand for OD pair p (passengers); continuous in the absence of an explicit integer unmet-demand requirement.",
+      "t_s ∈ {0,1}: 1 if station s is designated as a transfer station, 0 otherwise."
+    ],
+    "objective": [
+      "Minimize total cost: min ∑_{l∈L} F_l y_l + ∑_{l∈L} C_l f_l + ∑_{p∈P} P_p u_p, i.e., fixed setup cost of selected lines plus operating cost from selected frequencies plus penalty for unsatisfied passenger demand."
+    ],
+    "constraints": [
+      "Frequency-selection linkage: 2 y_l ≤ f_l ≤ 10 y_l for all l∈L; f_l integer, so an unselected line has zero frequency and a selected line uses 2–10 trips/hour.",
+      "Demand coverage: ∑_{l∈L} q_{l,p} f_l + u_p ≥ d_p for all p∈P; capacity supplied by selected line frequencies plus unmet demand must cover each OD demand.",
+      "Vehicle limit: ∑_{l∈L} v_l f_l ≤ 40; total vehicle usage induced by frequencies cannot exceed the available vehicles.",
+      "Unmet-demand domain: 0 ≤ u_p ≤ d_p for all p∈P.",
+      "Transfer-station determination for each s∈S: let N_s = ∑_{l∈L} a_{l,s} y_l; enforce N_s ≥ 2 t_s and N_s ≤ 1 + (|L|-1) t_s, so t_s=1 exactly when at least two selected lines pass station s."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "L = {NUM,NUM,...,NUM}: candidate transit lines. P = {OD_10_0, OD_5_4, OD_2_4, OD_8_4, OD_5_12, OD_12_2, OD_1_3, OD_12_3, OD_3_0, OD_0_7, OD_6_11}: origin-destination passenger demand pairs. S: stations whose transfer status is considered; the station list and line-station incidence must come from network data, which are not supplied in the prompt.",
+    "parameters": "F_l: fixed setup cost for selecting line l ($); F_0=NUM, F_1=NUM, F_2=NUM, F_3=NUM, F_4=NUM, F_5=NUM, F_6=NUM, F_7=NUM. C_l: operational cost per trip of line l ($/trip); C_0=NUM, C_1=NUM, C_2=NUM, C_3=NUM, C_4=NUM, C_5=NUM, C_6=NUM, C_7=NUM. d_p: passenger demand for OD pair p (passengers); the NUM values are NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM in the listed P order. P_p: penalty for unmet demand of OD pair p ($/passenger); the NUM values are NUM in the listed P order. v_l: vehicle-usage coefficient per trip of line l; v_0=NUM, v_1=NUM, and the remaining coefficients are from the supplied vehicle-coefficient table. q_{l,p}: capacity contribution per trip of line l to OD pair p (passengers/trip; zero if line l does not serve p); these capacity/service coefficients are required from line-OD data, not enumerated in the prompt. a_{l,s}: NUM if line l passes station s, NUM otherwise; line-station incidence is required for transfer-station logic. f_min=NUM and f_max=NUM: minimum and maximum allowed frequency for a selected line (trips/hour). V_max=NUM: maximum total vehicle usage.",
+    "variables": "y_l in BINARY_DOMAIN : 1 if transit line l is established, 0 otherwise. f_l integer >= 0: operating frequency of line l (trips/hour), with f_l=0 if not selected and NUM <= f_l <= NUM if selected. u_p >= 0: unmet passenger demand for OD pair p (passengers); continuous in the absence of an explicit integer unmet-demand requirement. t_s in BINARY_DOMAIN : 1 if station s is designated as a transfer station, 0 otherwise.",
+    "objective": "Minimize total cost: min ∑_{l in L} F_l y_l + ∑_{l in L} C_l f_l + ∑_{p in P} P_p u_p, i.e., fixed setup cost of selected lines plus operating cost from selected frequencies plus penalty for unsatisfied passenger demand.",
+    "constraints": "Frequency-selection linkage: NUM y_l <= f_l <= NUM y_l for all l in L; f_l integer, so an unselected line has zero frequency and a selected line uses NUM–NUM trips/hour. Demand coverage: ∑_{l in L} q_{l,p} f_l + u_p >= d_p for all p in P; capacity supplied by selected line frequencies plus unmet demand must cover each OD demand. Vehicle limit: ∑_{l in L} v_l f_l <= NUM; total vehicle usage induced by frequencies cannot exceed the available vehicles. Unmet-demand domain: 0 <= u_p <= d_p for all p in P. Transfer-station determination for each s in S: let N_s = ∑_{l in L} a_{l,s} y_l; enforce N_s >= NUM t_s and N_s <= 1 + (|L|-1) t_s, so t_s=1 exactly when at least two selected lines pass station s."
+  }
+}

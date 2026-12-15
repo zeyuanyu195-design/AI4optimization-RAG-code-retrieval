@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Transmission channels/antennas i ∈ C (N=156), the entities for activation and power decisions.\nRegional capacity sectors r ∈ R, each defining a capacity-limited channel group.\nMembership relation C_r ⊆ C linking each capacity sector r to its contained channels.\nInterference-conflict channel pairs P, unordered pairs {i,j} that cannot both be active.\nConditional-regulation master groups m ∈ M, each with a master channel and a specified slave subset S_m.\nMembership relation S_m ⊆ C linking each master regulation m to its slave channels.",
+    "parameters": "Number of transmission channels N = 156; units channels.\nHardware maximum power per channel Pmax_i = 3.0; units power units.\nBig-M constant M = 4096.0 used to relax conditional low-power restrictions when the master is inactive.\nCapacity threshold L_r for each regional sector r, value 3.0 or 4.0; units power units.\nCapacity-group incidence a_{ir} ∈ {0,1}: channel i belongs to sector r, derived from listed Channel_IDs.\nMaster-slave incidence b_{im} ∈ {0,1}: channel i is in slave subset S_m of master regulation m.\nConditional low-power limit K_m = 4.0 for each master group m; units power units.\nMaster channel identity m for each conditional regulation group, from Master_Channel_ID.",
+    "variables": "Binary activation status x_i for each channel i∈C; 1 = activated/on, 0 = deactivated/off.\nContinuous power level p_i for each channel i∈C; nonnegative power output amount, units power units.",
+    "objective": "Maximize total network throughput, directly proportional to total active-channel power ∑_{i∈C} p_i; direction maximize.",
+    "constraints": "For each channel i: 0 ≤ p_i ≤ Pmax_i x_i; activated channels may use up to hardware max, deactivated channels have zero power.\nFor each regional sector r: ∑_{i∈C_r} p_i ≤ L_r, limiting summed power in that sector to its capacity threshold.\nFor each conflicting channel pair (i,j)∈P: x_i + x_j ≤ 1; at most one endpoint can be activated.\nFor each master regulation m: if master m is active (x_m=1), ∑_{i∈S_m} p_i + p_m ≤ K_m (4.0); if inactive, the restriction is relaxed, e.g. via M(1−x_m)."
+  },
+  "families": {
+    "sets": [
+      "Transmission channels/antennas i ∈ C (N=156), the entities for activation and power decisions.",
+      "Regional capacity sectors r ∈ R, each defining a capacity-limited channel group.",
+      "Membership relation C_r ⊆ C linking each capacity sector r to its contained channels.",
+      "Interference-conflict channel pairs P, unordered pairs {i,j} that cannot both be active.",
+      "Conditional-regulation master groups m ∈ M, each with a master channel and a specified slave subset S_m.",
+      "Membership relation S_m ⊆ C linking each master regulation m to its slave channels."
+    ],
+    "parameters": [
+      "Number of transmission channels N = 156; units channels.",
+      "Hardware maximum power per channel Pmax_i = 3.0; units power units.",
+      "Big-M constant M = 4096.0 used to relax conditional low-power restrictions when the master is inactive.",
+      "Capacity threshold L_r for each regional sector r, value 3.0 or 4.0; units power units.",
+      "Capacity-group incidence a_{ir} ∈ {0,1}: channel i belongs to sector r, derived from listed Channel_IDs.",
+      "Master-slave incidence b_{im} ∈ {0,1}: channel i is in slave subset S_m of master regulation m.",
+      "Conditional low-power limit K_m = 4.0 for each master group m; units power units.",
+      "Master channel identity m for each conditional regulation group, from Master_Channel_ID."
+    ],
+    "variables": [
+      "Binary activation status x_i for each channel i∈C; 1 = activated/on, 0 = deactivated/off.",
+      "Continuous power level p_i for each channel i∈C; nonnegative power output amount, units power units."
+    ],
+    "objective": [
+      "Maximize total network throughput, directly proportional to total active-channel power ∑_{i∈C} p_i; direction maximize."
+    ],
+    "constraints": [
+      "For each channel i: 0 ≤ p_i ≤ Pmax_i x_i; activated channels may use up to hardware max, deactivated channels have zero power.",
+      "For each regional sector r: ∑_{i∈C_r} p_i ≤ L_r, limiting summed power in that sector to its capacity threshold.",
+      "For each conflicting channel pair (i,j)∈P: x_i + x_j ≤ 1; at most one endpoint can be activated.",
+      "For each master regulation m: if master m is active (x_m=1), ∑_{i∈S_m} p_i + p_m ≤ K_m (4.0); if inactive, the restriction is relaxed, e.g. via M(1−x_m)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

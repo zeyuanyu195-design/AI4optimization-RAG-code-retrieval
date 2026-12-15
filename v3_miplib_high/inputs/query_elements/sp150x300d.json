@@ -1,0 +1,46 @@
+{
+  "elements": {
+    "sets": "N = {1,...,150}: star systems\nA ⊆ N×N: potential directed wormhole links, |A|=300, endpoints given by routes.csv\nS = {i∈N: b_i<0}: Archive supply systems (18)\nC = {i∈N: b_i>0}: Colony demand systems (33)\nT = {i∈N: b_i=0}: passive Relay systems (99)",
+    "parameters": "n=150, m=300, |S|=18, |C|=33, |T|=99\nb_i: net data demand at system i from locations.csv; b_i>0 demand, b_i<0 supply, Σ_i b_i=0\nD = Σ_{i∈C} b_i: total positive demand, used as a finite bound for any single link flow",
+    "variables": "y_{ij} ∈ {0,1} for (i,j)∈A: 1 if wormhole link (i,j) is activated with one SSU, 0 otherwise\nf_{ij} ≥ 0 for (i,j)∈A: data flow on link (i,j); continuous and otherwise unbounded by link capacity",
+    "objective": "minimize Σ_{(i,j)∈A} y_{ij}: total number of SSUs deployed, equivalent to minimizing capital expenditure for wormhole activation",
+    "constraints": "For each i∈N: Σ_{j:(j,i)∈A} f_{ji} - Σ_{j:(i,j)∈A} f_{ij} = b_i (net inflow equals net demand; supply nodes have negative RHS)\nFor each (i,j)∈A: f_{ij} ≤ D y_{ij} (flow can be positive only if the link is activated)\ny_{ij} ∈ {0,1} for all (i,j)∈A\nf_{ij} ≥ 0 for all (i,j)∈A"
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,150}: star systems",
+      "A ⊆ N×N: potential directed wormhole links, |A|=300, endpoints given by routes.csv",
+      "S = {i∈N: b_i<0}: Archive supply systems (18)",
+      "C = {i∈N: b_i>0}: Colony demand systems (33)",
+      "T = {i∈N: b_i=0}: passive Relay systems (99)"
+    ],
+    "parameters": [
+      "n=150, m=300, |S|=18, |C|=33, |T|=99",
+      "b_i: net data demand at system i from locations.csv; b_i>0 demand, b_i<0 supply, Σ_i b_i=0",
+      "D = Σ_{i∈C} b_i: total positive demand, used as a finite bound for any single link flow"
+    ],
+    "variables": [
+      "y_{ij} ∈ {0,1} for (i,j)∈A: 1 if wormhole link (i,j) is activated with one SSU, 0 otherwise",
+      "f_{ij} ≥ 0 for (i,j)∈A: data flow on link (i,j); continuous and otherwise unbounded by link capacity"
+    ],
+    "objective": [
+      "minimize Σ_{(i,j)∈A} y_{ij}: total number of SSUs deployed, equivalent to minimizing capital expenditure for wormhole activation"
+    ],
+    "constraints": [
+      "For each i∈N: Σ_{j:(j,i)∈A} f_{ji} - Σ_{j:(i,j)∈A} f_{ij} = b_i (net inflow equals net demand; supply nodes have negative RHS)",
+      "For each (i,j)∈A: f_{ij} ≤ D y_{ij} (flow can be positive only if the link is activated)",
+      "y_{ij} ∈ {0,1} for all (i,j)∈A",
+      "f_{ij} ≥ 0 for all (i,j)∈A"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

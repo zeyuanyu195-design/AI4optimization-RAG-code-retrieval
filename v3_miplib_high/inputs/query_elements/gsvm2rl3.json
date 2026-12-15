@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "Sample/vial index set S; each sample is classified and routed.\nSpectral marker/sensor feature index set F; coordinates of weight vector and L1 sparsity cost.\nProcessing stream set K = {Automated Verification Stream, Manual Audit Stream}; routing choice for each sample.\nBinary class set Y = {pathogenic, non-pathogenic}; determines sample label and priority score.\nHigh-frequency sensor subset H = {1,...,5}; sensors in H have higher temporal resolution.",
+    "parameters": "y_i in {+1,-1}: class label of sample i (pathogenic/non-pathogenic).\nx_{ij}: spectral expression/marker value for sample i and feature j.\np_i: Base Priority Score per sample; p_i=C_global/n_pos for pathogenic and C_global/n_neg for non-pathogenic.\nC_global=0.3: global regulation constant used in Base Priority Score.\nn_pos=31, n_neg=29: class prevalence counts used to distribute C_global into priority scores.\nr=2: administrative-overhead multiplier in units of Base Priority Score per manual sample.\nf_j: sensor frequency in Hz; f_j=50 for j in {1,...,5}, f_j=20 for remaining sensors.\nP_max=1200W: facility total power consumption cap.\nn_samples=60: number of samples/vials.\nn_features=60: number of spectral markers/sensors.",
+    "variables": "u_j: real-valued feature weight for spectral marker j in the linear decision boundary.\nb: real-valued offset/bias of the linear decision boundary.\nz_i in {0,1}: routing indicator; z_i=1 if sample i is sent to Manual Audit Stream, z_i=0 if Automated Verification Stream.\nq_i >= 0: compliance-risk penalty amount charged for automated sample i; manual samples have no margin check.",
+    "objective": "Minimize Total Operational Burden = ||u||_1 + sum_i q_i + sum_i r p_i z_i, summing sensor sparsity, automated-stream compliance risk penalties, and manual-stream administrative overheads.",
+    "constraints": "Each sample must be assigned to exactly one of the Automated Verification Stream or Manual Audit Stream; binary z_i encodes the choice.\nAutomated-stream samples face a separation-margin requirement; their compliance penalty q_i is proportional to the positive margin violation magnitude, while manual-stream samples bypass the margin check and incur q_i=0; the numeric margin and proportionality constant are not stated.\nTotal facility power consumption must not exceed 1200W; the question does not specify how power consumption depends on weights, routing, or sensor frequencies."
+  },
+  "families": {
+    "sets": [
+      "Sample/vial index set S; each sample is classified and routed.",
+      "Spectral marker/sensor feature index set F; coordinates of weight vector and L1 sparsity cost.",
+      "Processing stream set K = {Automated Verification Stream, Manual Audit Stream}; routing choice for each sample.",
+      "Binary class set Y = {pathogenic, non-pathogenic}; determines sample label and priority score.",
+      "High-frequency sensor subset H = {1,...,5}; sensors in H have higher temporal resolution."
+    ],
+    "parameters": [
+      "y_i in {+1,-1}: class label of sample i (pathogenic/non-pathogenic).",
+      "x_{ij}: spectral expression/marker value for sample i and feature j.",
+      "p_i: Base Priority Score per sample; p_i=C_global/n_pos for pathogenic and C_global/n_neg for non-pathogenic.",
+      "C_global=0.3: global regulation constant used in Base Priority Score.",
+      "n_pos=31, n_neg=29: class prevalence counts used to distribute C_global into priority scores.",
+      "r=2: administrative-overhead multiplier in units of Base Priority Score per manual sample.",
+      "f_j: sensor frequency in Hz; f_j=50 for j in {1,...,5}, f_j=20 for remaining sensors.",
+      "P_max=1200W: facility total power consumption cap.",
+      "n_samples=60: number of samples/vials.",
+      "n_features=60: number of spectral markers/sensors."
+    ],
+    "variables": [
+      "u_j: real-valued feature weight for spectral marker j in the linear decision boundary.",
+      "b: real-valued offset/bias of the linear decision boundary.",
+      "z_i in {0,1}: routing indicator; z_i=1 if sample i is sent to Manual Audit Stream, z_i=0 if Automated Verification Stream.",
+      "q_i >= 0: compliance-risk penalty amount charged for automated sample i; manual samples have no margin check."
+    ],
+    "objective": [
+      "Minimize Total Operational Burden = ||u||_1 + sum_i q_i + sum_i r p_i z_i, summing sensor sparsity, automated-stream compliance risk penalties, and manual-stream administrative overheads."
+    ],
+    "constraints": [
+      "Each sample must be assigned to exactly one of the Automated Verification Stream or Manual Audit Stream; binary z_i encodes the choice.",
+      "Automated-stream samples face a separation-margin requirement; their compliance penalty q_i is proportional to the positive margin violation magnitude, while manual-stream samples bypass the margin check and incur q_i=0; the numeric margin and proportionality constant are not stated.",
+      "Total facility power consumption must not exceed 1200W; the question does not specify how power consumption depends on weights, routing, or sensor frequencies."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

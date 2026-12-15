@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Satellite clusters K indexed 1..n; each cluster is a network site for transceiver units and communication links.\nRelative transceiver units U={0..11} within each cluster; used as node indices inside a cluster.\nTransceiver node instances V=K×U, pairing a cluster k with relative unit u; these are endpoints of communication links and sites for interference conflicts.\nPrimary telemetry loop link edges P_k for each cluster, forming the stated closed cycle among the specified units.\nSecondary encrypted data loop link edges S_k for each cluster, forming the stated closed cycle among the specified units.\nInternal hardwired bridge link edges B_k for each cluster; standard bridge set except Cluster 1 uses the stated replacement bridge instead of the obstructed standard bridge.\nLong-range laser link edges L_k from unit 4 of cluster k to unit 1 of cluster k-1 for k=2..512.\nLink-node incidence relation over all communication links E=union(P,S,B,L) and transceiver node instances V, marking which node each link touches for conflict checks.\nFrequency-band label set F used to index distinct bands that may be assigned or procured; no fixed cardinality is stated.",
+    "parameters": "Number of satellite clusters n=512.\nNumber of transceiver units per cluster m=12.\nLicensing fee c=1.5 million USD per distinct frequency band utilized; units USD per band.\nAmplifier technology tech(u) by relative unit parity: even relative IDs SiGe, odd relative IDs GaN, with distinct power rail management.",
+    "variables": "x_{l,b} ∈ {0,1}: binary decision that communication link l is assigned frequency band b.\ny_b ∈ {0,1}: binary decision that band b is procured and used by at least one link.\nB ∈ Z_+: total number of distinct frequency bands procured.",
+    "objective": "Minimize total distinct frequency bands procured B; equivalently minimize licensing cost c·B with c=$1.5M per band.",
+    "constraints": "Each communication link in E is assigned exactly one procured frequency band: ∑_{b∈F} x_{l,b}=1 for all l∈E.\nAny two distinct links sharing a common transceiver node cannot use the same band: x_{e,b}+x_{g,b}≤1 for all bands b whenever e and g are incident to the same node v∈V, e≠g.\nA link-band assignment activates procurement of that band, and a procured band must be used by at least one link: x_{l,b}≤y_b for all l,b and y_b≤∑_{l∈E} x_{l,b}.\nTotal procured bands equals the number of activated band labels: B=∑_{b∈F} y_b."
+  },
+  "families": {
+    "sets": [
+      "Satellite clusters K indexed 1..n; each cluster is a network site for transceiver units and communication links.",
+      "Relative transceiver units U={0..11} within each cluster; used as node indices inside a cluster.",
+      "Transceiver node instances V=K×U, pairing a cluster k with relative unit u; these are endpoints of communication links and sites for interference conflicts.",
+      "Primary telemetry loop link edges P_k for each cluster, forming the stated closed cycle among the specified units.",
+      "Secondary encrypted data loop link edges S_k for each cluster, forming the stated closed cycle among the specified units.",
+      "Internal hardwired bridge link edges B_k for each cluster; standard bridge set except Cluster 1 uses the stated replacement bridge instead of the obstructed standard bridge.",
+      "Long-range laser link edges L_k from unit 4 of cluster k to unit 1 of cluster k-1 for k=2..512.",
+      "Link-node incidence relation over all communication links E=union(P,S,B,L) and transceiver node instances V, marking which node each link touches for conflict checks.",
+      "Frequency-band label set F used to index distinct bands that may be assigned or procured; no fixed cardinality is stated."
+    ],
+    "parameters": [
+      "Number of satellite clusters n=512.",
+      "Number of transceiver units per cluster m=12.",
+      "Licensing fee c=1.5 million USD per distinct frequency band utilized; units USD per band.",
+      "Amplifier technology tech(u) by relative unit parity: even relative IDs SiGe, odd relative IDs GaN, with distinct power rail management."
+    ],
+    "variables": [
+      "x_{l,b} ∈ {0,1}: binary decision that communication link l is assigned frequency band b.",
+      "y_b ∈ {0,1}: binary decision that band b is procured and used by at least one link.",
+      "B ∈ Z_+: total number of distinct frequency bands procured."
+    ],
+    "objective": [
+      "Minimize total distinct frequency bands procured B; equivalently minimize licensing cost c·B with c=$1.5M per band."
+    ],
+    "constraints": [
+      "Each communication link in E is assigned exactly one procured frequency band: ∑_{b∈F} x_{l,b}=1 for all l∈E.",
+      "Any two distinct links sharing a common transceiver node cannot use the same band: x_{e,b}+x_{g,b}≤1 for all bands b whenever e and g are incident to the same node v∈V, e≠g.",
+      "A link-band assignment activates procurement of that band, and a procured band must be used by at least one link: x_{l,b}≤y_b for all l,b and y_b≤∑_{l∈E} x_{l,b}.",
+      "Total procured bands equals the number of activated band labels: B=∑_{b∈F} y_b."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

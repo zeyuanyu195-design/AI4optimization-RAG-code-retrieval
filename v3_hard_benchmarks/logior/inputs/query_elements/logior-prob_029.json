@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "I={1,...,7}: container types ordered by increasing volume, with type 1 smallest and type 7 largest.\nN={0,1,...,7}: shortest-path nodes; node k means demands of container types 1,...,k are already satisfied (node 0 none, node 7 all).\nA={(i,j):0≤i<j≤7}: possible production batches where the next produced type is j and it covers pending demands i+1,...,j.",
+    "parameters": "V_i: volume/unit variable cost of type i in dollars per unit; vector (V_1,...,V_7)=(17,19,21,23,25,29,33).\nD_i: demand for type i in units; vector (D_1,...,D_7)=(500,400,300,250,200,150,100).\nF=1000: fixed cost in dollars incurred whenever a container type is produced.\nc_ij=F+V_j * sum_{t=i+1}^j D_t for (i,j) in A: cost in dollars of using production arc i→j, i.e. producing type j to satisfy all pending demands i+1 through j.",
+    "variables": "x_ij ∈ {0,1} for (i,j)∈A; x_ij=1 if arc i→j is selected, meaning type j is the next produced type and satisfies pending demands i+1,...,j, and 0 otherwise.",
+    "objective": "Minimize Σ_(i,j)∈A c_ij x_ij, the total fixed production cost plus variable container cost needed to satisfy all demands.",
+    "constraints": "Shortest-path flow conservation: Σ_{j=1}^7 x_0j=1 (start at node 0).\nFor k=1,...,6: Σ_{i=0}^{k-1} x_ik = Σ_{j=k+1}^7 x_kj (flow conservation at intermediate nodes).\nΣ_{i=0}^6 x_i7=1 (finish at node 7, all demands met).\nx_ij∈{0,1} for all (i,j)∈A."
+  },
+  "families": {
+    "sets": [
+      "I={1,...,7}: container types ordered by increasing volume, with type 1 smallest and type 7 largest.",
+      "N={0,1,...,7}: shortest-path nodes; node k means demands of container types 1,...,k are already satisfied (node 0 none, node 7 all).",
+      "A={(i,j):0≤i<j≤7}: possible production batches where the next produced type is j and it covers pending demands i+1,...,j."
+    ],
+    "parameters": [
+      "V_i: volume/unit variable cost of type i in dollars per unit; vector (V_1,...,V_7)=(17,19,21,23,25,29,33).",
+      "D_i: demand for type i in units; vector (D_1,...,D_7)=(500,400,300,250,200,150,100).",
+      "F=1000: fixed cost in dollars incurred whenever a container type is produced.",
+      "c_ij=F+V_j * sum_{t=i+1}^j D_t for (i,j) in A: cost in dollars of using production arc i→j, i.e. producing type j to satisfy all pending demands i+1 through j."
+    ],
+    "variables": [
+      "x_ij ∈ {0,1} for (i,j)∈A; x_ij=1 if arc i→j is selected, meaning type j is the next produced type and satisfies pending demands i+1,...,j, and 0 otherwise."
+    ],
+    "objective": [
+      "Minimize Σ_(i,j)∈A c_ij x_ij, the total fixed production cost plus variable container cost needed to satisfy all demands."
+    ],
+    "constraints": [
+      "Shortest-path flow conservation: Σ_{j=1}^7 x_0j=1 (start at node 0).",
+      "For k=1,...,6: Σ_{i=0}^{k-1} x_ik = Σ_{j=k+1}^7 x_kj (flow conservation at intermediate nodes).",
+      "Σ_{i=0}^6 x_i7=1 (finish at node 7, all demands met).",
+      "x_ij∈{0,1} for all (i,j)∈A."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I={NUM,...,NUM}: container types ordered by increasing volume, with type NUM smallest and type NUM largest. N={NUM,NUM,...,NUM}: shortest-path nodes; node k means demands of container types NUM,...,k are already satisfied (node NUM none, node NUM all). A={(i,j):NUM<=i<j<=NUM}: possible production batches where the next produced type is j and it covers pending demands i+NUM,...,j.",
+    "parameters": "V_i: volume/unit variable cost of type i in dollars per unit; vector (V_1,...,V_7)=(NUM,NUM,NUM,NUM,NUM,NUM,NUM). D_i: demand for type i in units; vector (D_1,...,D_7)=(NUM). F=NUM: fixed cost in dollars incurred whenever a container type is produced. c_ij=F+V_j * sum_{t=i+NUM}^j D_t for (i,j) in A: cost in dollars of using production arc i→j, i.e. producing type j to satisfy all pending demands i+NUM through j.",
+    "variables": "x_ij in BINARY_DOMAIN for (i,j) in A; x_ij=1 if arc i→j is selected, meaning type j is the next produced type and satisfies pending demands i+1,...,j, and 0 otherwise.",
+    "objective": "Minimize Σ_(i,j) in A c_ij x_ij, the total fixed production cost plus variable container cost needed to satisfy all demands.",
+    "constraints": "Shortest-path flow conservation: Σ_{j=1}^NUM x_0j=1 (start at node 0). For k=1,...,NUM: Σ_{i=0}^{k-1} x_ik = Σ_{j=k+1}^NUM x_kj (flow conservation at intermediate nodes). Σ_{i=0}^NUM x_i7=1 (finish at node NUM, all demands met). x_ij in BINARY_DOMAIN for all (i,j) in A."
+  }
+}

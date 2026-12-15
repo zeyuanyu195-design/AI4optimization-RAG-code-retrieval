@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "I = set of M=7 core subsystems, indexed i.\nO_i = set of alternative options for subsystem i, read from data/system.csv; each option indexed o.\nJ = set of N=100 KPI tests, indexed j.",
+    "parameters": "M = 7, number of subsystems.\nN = 100, number of performance tests/KPIs.\nO_i = available mutually exclusive options for subsystem i, from data/system.csv.\na_{j,i,o} = coefficient of option o of subsystem i in test j, from data/test.csv; refer to the supplied coefficient table for all values.\nT_j = threshold that test j must exceed for compliance, from data/test2.csv; refer to the supplied threshold table for all values.\nε > 0 = small tolerance used to model strict exceedance P_j > T_j.\nM_j = sufficiently large big-M constant for test j, chosen so the compliance constraint is inactive when y_j=0.",
+    "variables": "x_{i,o} ∈ {0,1}: equals 1 if option o is selected for subsystem i, 0 otherwise.\ny_j ∈ {0,1}: equals 1 if KPI test j is compliant, 0 otherwise.\nP_j ≥ 0 or unrestricted real: combined performance value of test j, if used as an auxiliary variable.",
+    "objective": "Maximize Σ_{j∈J} y_j, the number of compliant KPI tests.",
+    "constraints": "For each subsystem i∈I: Σ_{o∈O_i} x_{i,o} = 1; exactly one alternative option must be selected per subsystem.\nFor each test j∈J: P_j = Σ_{i∈I} Σ_{o∈O_i} a_{j,i,o} x_{i,o}; combined KPI value is linear in selected options.\nFor each test j∈J and x∈{0,1}, y∈{0,1}: P_j ≥ T_j + ε - M_j(1 - y_j); y_j=1 enforces P_j > T_j, and y_j=0 makes the threshold constraint inactive under sufficiently large M_j.\nx_{i,o} ∈ {0,1} for all i∈I, o∈O_i; y_j ∈ {0,1} for all j∈J."
+  },
+  "families": {
+    "sets": [
+      "I = set of M=7 core subsystems, indexed i.",
+      "O_i = set of alternative options for subsystem i, read from data/system.csv; each option indexed o.",
+      "J = set of N=100 KPI tests, indexed j."
+    ],
+    "parameters": [
+      "M = 7, number of subsystems.",
+      "N = 100, number of performance tests/KPIs.",
+      "O_i = available mutually exclusive options for subsystem i, from data/system.csv.",
+      "a_{j,i,o} = coefficient of option o of subsystem i in test j, from data/test.csv; refer to the supplied coefficient table for all values.",
+      "T_j = threshold that test j must exceed for compliance, from data/test2.csv; refer to the supplied threshold table for all values.",
+      "ε > 0 = small tolerance used to model strict exceedance P_j > T_j.",
+      "M_j = sufficiently large big-M constant for test j, chosen so the compliance constraint is inactive when y_j=0."
+    ],
+    "variables": [
+      "x_{i,o} ∈ {0,1}: equals 1 if option o is selected for subsystem i, 0 otherwise.",
+      "y_j ∈ {0,1}: equals 1 if KPI test j is compliant, 0 otherwise.",
+      "P_j ≥ 0 or unrestricted real: combined performance value of test j, if used as an auxiliary variable."
+    ],
+    "objective": [
+      "Maximize Σ_{j∈J} y_j, the number of compliant KPI tests."
+    ],
+    "constraints": [
+      "For each subsystem i∈I: Σ_{o∈O_i} x_{i,o} = 1; exactly one alternative option must be selected per subsystem.",
+      "For each test j∈J: P_j = Σ_{i∈I} Σ_{o∈O_i} a_{j,i,o} x_{i,o}; combined KPI value is linear in selected options.",
+      "For each test j∈J and x∈{0,1}, y∈{0,1}: P_j ≥ T_j + ε - M_j(1 - y_j); y_j=1 enforces P_j > T_j, and y_j=0 makes the threshold constraint inactive under sufficiently large M_j.",
+      "x_{i,o} ∈ {0,1} for all i∈I, o∈O_i; y_j ∈ {0,1} for all j∈J."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

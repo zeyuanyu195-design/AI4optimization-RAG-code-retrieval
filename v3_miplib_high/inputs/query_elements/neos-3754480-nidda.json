@@ -1,0 +1,56 @@
+{
+  "elements": {
+    "sets": "I = {1,...,N}: samples, with N = 50.",
+    "parameters": "N = 50: number of samples.\nCost_P1 = 516.31839019: cost coefficient for P1.\nCost_P2 = -516.3183902: cost coefficient for P2 as supplied.\nCost_Base = 20.0: cost coefficient for Base.\nRHS_Resource = 0.0: right-hand side of resource aggregate constraint.\nRHS_Quality = -95.70643118: right-hand side of quality aggregate constraint.\nM = 10000.0: Big-M constant for Aux = Param * Bin linearization.\nFor each i: a_i = Col_A_P2, b_i = Col_B_Aux1, c_i = Col_C_Bin, d_i = Col_D_RHS from Table T1 fitting_constraints_coeffs.csv.\nFor each i: u_i = Col_Obj_Aux_1, v_i = Col_Obj_Aux_2, w_i = Col_Obj_Bin from Table T2 objective_function_coeffs.csv.\nFor each i: r_i = Col_Res_W, q_i = Col_Qual_W from Table T3 global_constraints_weights.csv.",
+    "variables": "P1 >= 0: positive global regression component.\nP2 >= 0: negative-component magnitude parameter (split parameter).\nBase: baseline continuous variable.\nAux1_i >= 0 for i in I: auxiliary linearization variable corresponding to P1 and Bin_i.\nAux2_i >= 0 for i in I: auxiliary linearization variable corresponding to P2 and Bin_i.\ne_i >= 0 for i in I: fitting-error variable for sample i.\nBin_i in {0,1} for i in I: sample exclusion decision.",
+    "objective": "Minimize Cost_P1*P1 + Cost_P2*P2 + Cost_Base*Base + sum_i e_i + sum_i (u_i*Aux1_i + v_i*Aux2_i + w_i*Bin_i): parameter magnitude cost, total fitting error, auxiliary linearization costs, and exclusion penalties.",
+    "constraints": "Lower fitting bound for each i: -a_i*P1 + a_i*P2 + Base + b_i*Aux1_i - b_i*Aux2_i + c_i*Bin_i - e_i <= d_i.\nUpper fitting bound for each i: a_i*P1 - a_i*P2 + Base - b_i*Aux1_i + b_i*Aux2_i - c_i*Bin_i + e_i >= -d_i.\nP1/Aux1 Big-M for each i: P1 - Aux1_i + M*Bin_i <= M; -P1 + Aux1_i <= 0; Aux1_i - M*Bin_i <= 0.\nP2/Aux2 Big-M for each i: P2 - Aux2_i + M*Bin_i <= M; -P2 + Aux2_i <= 0; Aux2_i - M*Bin_i <= 0.\nResource limit: sum_i r_i*Bin_i <= RHS_Resource.\nQuality threshold: sum_i q_i*Bin_i >= RHS_Quality."
+  },
+  "families": {
+    "sets": [
+      "I = {1,...,N}: samples, with N = 50."
+    ],
+    "parameters": [
+      "N = 50: number of samples.",
+      "Cost_P1 = 516.31839019: cost coefficient for P1.",
+      "Cost_P2 = -516.3183902: cost coefficient for P2 as supplied.",
+      "Cost_Base = 20.0: cost coefficient for Base.",
+      "RHS_Resource = 0.0: right-hand side of resource aggregate constraint.",
+      "RHS_Quality = -95.70643118: right-hand side of quality aggregate constraint.",
+      "M = 10000.0: Big-M constant for Aux = Param * Bin linearization.",
+      "For each i: a_i = Col_A_P2, b_i = Col_B_Aux1, c_i = Col_C_Bin, d_i = Col_D_RHS from Table T1 fitting_constraints_coeffs.csv.",
+      "For each i: u_i = Col_Obj_Aux_1, v_i = Col_Obj_Aux_2, w_i = Col_Obj_Bin from Table T2 objective_function_coeffs.csv.",
+      "For each i: r_i = Col_Res_W, q_i = Col_Qual_W from Table T3 global_constraints_weights.csv."
+    ],
+    "variables": [
+      "P1 >= 0: positive global regression component.",
+      "P2 >= 0: negative-component magnitude parameter (split parameter).",
+      "Base: baseline continuous variable.",
+      "Aux1_i >= 0 for i in I: auxiliary linearization variable corresponding to P1 and Bin_i.",
+      "Aux2_i >= 0 for i in I: auxiliary linearization variable corresponding to P2 and Bin_i.",
+      "e_i >= 0 for i in I: fitting-error variable for sample i.",
+      "Bin_i in {0,1} for i in I: sample exclusion decision."
+    ],
+    "objective": [
+      "Minimize Cost_P1*P1 + Cost_P2*P2 + Cost_Base*Base + sum_i e_i + sum_i (u_i*Aux1_i + v_i*Aux2_i + w_i*Bin_i): parameter magnitude cost, total fitting error, auxiliary linearization costs, and exclusion penalties."
+    ],
+    "constraints": [
+      "Lower fitting bound for each i: -a_i*P1 + a_i*P2 + Base + b_i*Aux1_i - b_i*Aux2_i + c_i*Bin_i - e_i <= d_i.",
+      "Upper fitting bound for each i: a_i*P1 - a_i*P2 + Base - b_i*Aux1_i + b_i*Aux2_i - c_i*Bin_i + e_i >= -d_i.",
+      "P1/Aux1 Big-M for each i: P1 - Aux1_i + M*Bin_i <= M; -P1 + Aux1_i <= 0; Aux1_i - M*Bin_i <= 0.",
+      "P2/Aux2 Big-M for each i: P2 - Aux2_i + M*Bin_i <= M; -P2 + Aux2_i <= 0; Aux2_i - M*Bin_i <= 0.",
+      "Resource limit: sum_i r_i*Bin_i <= RHS_Resource.",
+      "Quality threshold: sum_i q_i*Bin_i >= RHS_Quality."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

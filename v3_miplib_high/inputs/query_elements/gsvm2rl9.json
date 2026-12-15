@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Entity set I of financial entities to classify and penalize\nFeature set J of quantitative risk indicators used in the linear score\nClass label set K={+1,-1} for positive and negative entities\nHigh-frequency feature subset J_HF={1,...,10} from trading logs\nBalance-sheet feature subset J_BS of remaining features from quarterly reports",
+    "parameters": "Entity feature vector x_i indexed by feature j in J; quantitative risk indicator values\nClass label y_i in {+1,-1} for entity i\nClass-stratified entity importance weight w_i: C_global/n_pos if y_i=+1, C_global/n_neg if y_i=-1\nGlobal importance scale C_global used in the w_i formula\nClass counts n_pos=112 and n_neg=88 used in stratified importance weights\nException-protocol relaxation buffer size M=100.0\nAdministrative-fee multiplier cost_ratio_outlier=2.0 applied to entity importance weight",
+    "variables": "Continuous real-valued weight u_j for feature j in J in the linear compliance score\nContinuous real-valued intercept b in the linear compliance score\nBinary exception-protocol indicator z_i in {0,1} for entity i (1=Exception, 0=Standard)\nNonnegative margin violation amount v_i>=0 for entity i",
+    "objective": "Minimize training objective: L1 sparsity penalty on u plus protocol-dependent weighted hinge penalties plus administrative fees; compact form ||u||_1 + sum_i[(1-z_i)w_i v_i + z_i w_i max(0,v_i-M) + cost_ratio_outlier w_i z_i]",
+    "constraints": "For each entity i, violation v_i represents nonnegative shortfall below the strict margin of the signed linear score; violations are penalized rather than imposed as hard feasibility\nIf z_i=0, variable penalty is w_i v_i; if z_i=1, variable penalty is w_i max(0, v_i-M)\nException relaxation ignores violation up to M; residual v_i-M is charged when v_i>M\nIf z_i=1, pay fixed fee cost_ratio_outlier*w_i; if z_i=0, no administrative fee"
+  },
+  "families": {
+    "sets": [
+      "Entity set I of financial entities to classify and penalize",
+      "Feature set J of quantitative risk indicators used in the linear score",
+      "Class label set K={+1,-1} for positive and negative entities",
+      "High-frequency feature subset J_HF={1,...,10} from trading logs",
+      "Balance-sheet feature subset J_BS of remaining features from quarterly reports"
+    ],
+    "parameters": [
+      "Entity feature vector x_i indexed by feature j in J; quantitative risk indicator values",
+      "Class label y_i in {+1,-1} for entity i",
+      "Class-stratified entity importance weight w_i: C_global/n_pos if y_i=+1, C_global/n_neg if y_i=-1",
+      "Global importance scale C_global used in the w_i formula",
+      "Class counts n_pos=112 and n_neg=88 used in stratified importance weights",
+      "Exception-protocol relaxation buffer size M=100.0",
+      "Administrative-fee multiplier cost_ratio_outlier=2.0 applied to entity importance weight"
+    ],
+    "variables": [
+      "Continuous real-valued weight u_j for feature j in J in the linear compliance score",
+      "Continuous real-valued intercept b in the linear compliance score",
+      "Binary exception-protocol indicator z_i in {0,1} for entity i (1=Exception, 0=Standard)",
+      "Nonnegative margin violation amount v_i>=0 for entity i"
+    ],
+    "objective": [
+      "Minimize training objective: L1 sparsity penalty on u plus protocol-dependent weighted hinge penalties plus administrative fees; compact form ||u||_1 + sum_i[(1-z_i)w_i v_i + z_i w_i max(0,v_i-M) + cost_ratio_outlier w_i z_i]"
+    ],
+    "constraints": [
+      "For each entity i, violation v_i represents nonnegative shortfall below the strict margin of the signed linear score; violations are penalized rather than imposed as hard feasibility",
+      "If z_i=0, variable penalty is w_i v_i; if z_i=1, variable penalty is w_i max(0, v_i-M)",
+      "Exception relaxation ignores violation up to M; residual v_i-M is charged when v_i>M",
+      "If z_i=1, pay fixed fee cost_ratio_outlier*w_i; if z_i=0, no administrative fee"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

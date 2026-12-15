@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "tours: feasible pre-generated delivery tours indexed by i (10 tours in data).\nstore_orders: store orders that must be fulfilled indexed by k (20 orders in data).\nlsp_tours: candidate logistics service providers that can execute tours indexed by j (5 LSPs in data).\ncommon_carriers: direct-shipment common carrier options indexed by n (3 carriers in data).\nvehicles: vehicle types indexed by v (4 types in data).",
+    "parameters": "tour_costs[i,j]: cost of assigning tour i to LSP j; currency units; use tour_costs table.\nshipment_costs[k,n]: cost of sending order k directly by common carrier n; currency units; use shipment_costs table.\ntour_orders[k]: tours i that would fulfill order k; use tour_orders table.\ntour_vehicles[v]: tours i that require vehicle type v; use tour_vehicles table.\nvehicle_limits[j,v]: number of vehicles of type v available from LSP j; integer; use vehicle_limits table.",
+    "variables": "x[i,j] ∈ {0,1}: 1 if tour i is executed and assigned to LSP j, 0 otherwise.\ny[k,n] ∈ {0,1}: 1 if store order k is fulfilled by a single direct shipment with common carrier n, 0 otherwise.",
+    "objective": "Minimize total fulfillment cost = sum_{i in tours} sum_{j in lsp_tours} tour_costs[i,j] x[i,j] + sum_{k in store_orders} sum_{n in common_carriers} shipment_costs[k,n] y[k,n]; chooses the cheapest mix of LSP tours and direct carrier shipments.",
+    "constraints": "For each order k in store_orders: sum_{i in tour_orders[k]} sum_{j in lsp_tours} x[i,j] + sum_{n in common_carriers} y[k,n] = 1; every store order is fulfilled exactly once by either a selected tour or one direct carrier.\nFor each tour i in tours: sum_{j in lsp_tours} x[i,j] <= 1; a tour is either not executed or assigned to at most one LSP.\nFor each LSP j in lsp_tours and vehicle type v in vehicles: sum_{i in tour_vehicles[v]} x[i,j] <= vehicle_limits[j,v]; tours assigned to an LSP respect that LSP's vehicle availability by type."
+  },
+  "families": {
+    "sets": [
+      "tours: feasible pre-generated delivery tours indexed by i (10 tours in data).",
+      "store_orders: store orders that must be fulfilled indexed by k (20 orders in data).",
+      "lsp_tours: candidate logistics service providers that can execute tours indexed by j (5 LSPs in data).",
+      "common_carriers: direct-shipment common carrier options indexed by n (3 carriers in data).",
+      "vehicles: vehicle types indexed by v (4 types in data)."
+    ],
+    "parameters": [
+      "tour_costs[i,j]: cost of assigning tour i to LSP j; currency units; use tour_costs table.",
+      "shipment_costs[k,n]: cost of sending order k directly by common carrier n; currency units; use shipment_costs table.",
+      "tour_orders[k]: tours i that would fulfill order k; use tour_orders table.",
+      "tour_vehicles[v]: tours i that require vehicle type v; use tour_vehicles table.",
+      "vehicle_limits[j,v]: number of vehicles of type v available from LSP j; integer; use vehicle_limits table."
+    ],
+    "variables": [
+      "x[i,j] ∈ {0,1}: 1 if tour i is executed and assigned to LSP j, 0 otherwise.",
+      "y[k,n] ∈ {0,1}: 1 if store order k is fulfilled by a single direct shipment with common carrier n, 0 otherwise."
+    ],
+    "objective": [
+      "Minimize total fulfillment cost = sum_{i in tours} sum_{j in lsp_tours} tour_costs[i,j] x[i,j] + sum_{k in store_orders} sum_{n in common_carriers} shipment_costs[k,n] y[k,n]; chooses the cheapest mix of LSP tours and direct carrier shipments."
+    ],
+    "constraints": [
+      "For each order k in store_orders: sum_{i in tour_orders[k]} sum_{j in lsp_tours} x[i,j] + sum_{n in common_carriers} y[k,n] = 1; every store order is fulfilled exactly once by either a selected tour or one direct carrier.",
+      "For each tour i in tours: sum_{j in lsp_tours} x[i,j] <= 1; a tour is either not executed or assigned to at most one LSP.",
+      "For each LSP j in lsp_tours and vehicle type v in vehicles: sum_{i in tour_vehicles[v]} x[i,j] <= vehicle_limits[j,v]; tours assigned to an LSP respect that LSP's vehicle availability by type."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "tours: feasible pre-generated delivery tours indexed by i (NUM tours in data). store_orders: store orders that must be fulfilled indexed by k (NUM orders in data). lsp_tours: candidate logistics service providers that can execute tours indexed by j (NUM LSPs in data). common_carriers: direct-shipment common carrier options indexed by n (NUM carriers in data). vehicles: vehicle types indexed by v (NUM types in data).",
+    "parameters": "tour_costs[i,j]: cost of assigning tour i to LSP j; currency units; use tour_costs table. shipment_costs[k,n]: cost of sending order k directly by common carrier n; currency units; use shipment_costs table. tour_orders[k]: tours i that would fulfill order k; use tour_orders table. tour_vehicles[v]: tours i that require vehicle type v; use tour_vehicles table. vehicle_limits[j,v]: number of vehicles of type v available from LSP j; integer; use vehicle_limits table.",
+    "variables": "x[i,j] in BINARY_DOMAIN : 1 if tour i is executed and assigned to LSP j, 0 otherwise. y[k,n] in BINARY_DOMAIN : 1 if store order k is fulfilled by a single direct shipment with common carrier n, 0 otherwise.",
+    "objective": "Minimize total fulfillment cost = sum_{i in tours} sum_{j in lsp_tours} tour_costs[i,j] x[i,j] + sum_{k in store_orders} sum_{n in common_carriers} shipment_costs[k,n] y[k,n]; chooses the cheapest mix of LSP tours and direct carrier shipments.",
+    "constraints": "For each order k in store_orders: sum_{i in tour_orders[k]} sum_{j in lsp_tours} x[i,j] + sum_{n in common_carriers} y[k,n] = 1; every store order is fulfilled exactly once by either a selected tour or one direct carrier. For each tour i in tours: sum_{j in lsp_tours} x[i,j] <= 1; a tour is either not executed or assigned to at most one LSP. For each LSP j in lsp_tours and vehicle type v in vehicles: sum_{i in tour_vehicles[v]} x[i,j] <= vehicle_limits[j,v]; tours assigned to an LSP respect that LSP's vehicle availability by type."
+  }
+}

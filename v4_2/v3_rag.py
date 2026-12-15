@@ -17,7 +17,7 @@ import re
 import shutil
 
 from .adapter import ModelClient, make_provider
-from .data import CORPUS, ROOT, RUNS, dump, read
+from .data import CORPUS, ROOT, RUNS, dump, ensure_public_inputs, ensure_shared_v3_inputs, read
 from .r3_anchors import files as anchor_files, load as load_anchors
 from .r3_branches import _code
 from .r3_front import SEARCH_FIELDS
@@ -180,8 +180,8 @@ def run(work: Path, ids: list[str], out: Path, cfg: V3RagSettings, index: Index,
     work, out = Path(work).resolve(), Path(out).resolve()
     if not ids or len(ids) != len(set(ids)) or workers < 1:
         raise ValueError("Require positive workers and distinct nonempty IDs")
-    if not (work / "inputs/corpus.jsonl").is_file():
-        shutil.copy2(CORPUS, work / "inputs/corpus.jsonl")
+    ensure_shared_v3_inputs(work)
+    ensure_public_inputs(work)
 
     inputs = {}
     for q in ids:

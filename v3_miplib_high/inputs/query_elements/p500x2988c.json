@@ -1,0 +1,47 @@
+{
+  "elements": {
+    "sets": "V: set of 500 zones/nodes, indexed by i or j\nA: set of 2928 potential unidirectional corridors/arcs, indexed by (i,j)\nS ⊆ V: supply/production zones with b_i>0 (1 primary production facility)\nD ⊆ V: demand/processing zones with b_i<0 (6 downstream processing plants)\nT ⊆ V: transshipment zones with b_i=0 (493 cross-docking terminals)\nH ⊆ V: high-security sectors with node id divisible by 5",
+    "parameters": "b_i: net supply/demand at zone i from nodes.csv; positive means supply, negative means demand, zero means transshipment\nc_ij: OPEX per unit flow on corridor (i,j), from edges.csv flow_cost\nf_ij: fixed CAPEX to commission corridor (i,j), from edges.csv fixed_cost\nM: sufficient upper bound on any arc flow for the fixed-charge linking constraint, e.g. total positive supply\nn=500 zones; m=2928 potential corridors",
+    "variables": "x_ij ≥ 0: continuous volume of Compound Sigma transported on corridor (i,j)\ny_ij ∈ {0,1}: binary commissioning decision for corridor (i,j), where 1 means commissioned and 0 otherwise",
+    "objective": "Minimize total acquisition cost: Σ_{(i,j)∈A} (f_ij y_ij + c_ij x_ij), i.e. total corridor CAPEX plus transport OPEX.",
+    "constraints": "Flow conservation: Σ_{j:(i,j)∈A} x_ij − Σ_{j:(j,i)∈A} x_ji = b_i, ∀ i∈V (net outflow equals net supply; negative b_i imposes demand fulfillment).\nCommissioning link: x_ij ≤ M y_ij, ∀ (i,j)∈A (positive flow is allowed only on commissioned corridors)."
+  },
+  "families": {
+    "sets": [
+      "V: set of 500 zones/nodes, indexed by i or j",
+      "A: set of 2928 potential unidirectional corridors/arcs, indexed by (i,j)",
+      "S ⊆ V: supply/production zones with b_i>0 (1 primary production facility)",
+      "D ⊆ V: demand/processing zones with b_i<0 (6 downstream processing plants)",
+      "T ⊆ V: transshipment zones with b_i=0 (493 cross-docking terminals)",
+      "H ⊆ V: high-security sectors with node id divisible by 5"
+    ],
+    "parameters": [
+      "b_i: net supply/demand at zone i from nodes.csv; positive means supply, negative means demand, zero means transshipment",
+      "c_ij: OPEX per unit flow on corridor (i,j), from edges.csv flow_cost",
+      "f_ij: fixed CAPEX to commission corridor (i,j), from edges.csv fixed_cost",
+      "M: sufficient upper bound on any arc flow for the fixed-charge linking constraint, e.g. total positive supply",
+      "n=500 zones; m=2928 potential corridors"
+    ],
+    "variables": [
+      "x_ij ≥ 0: continuous volume of Compound Sigma transported on corridor (i,j)",
+      "y_ij ∈ {0,1}: binary commissioning decision for corridor (i,j), where 1 means commissioned and 0 otherwise"
+    ],
+    "objective": [
+      "Minimize total acquisition cost: Σ_{(i,j)∈A} (f_ij y_ij + c_ij x_ij), i.e. total corridor CAPEX plus transport OPEX."
+    ],
+    "constraints": [
+      "Flow conservation: Σ_{j:(i,j)∈A} x_ij − Σ_{j:(j,i)∈A} x_ji = b_i, ∀ i∈V (net outflow equals net supply; negative b_i imposes demand fulfillment).",
+      "Commissioning link: x_ij ≤ M y_ij, ∀ (i,j)∈A (positive flow is allowed only on commissioned corridors)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

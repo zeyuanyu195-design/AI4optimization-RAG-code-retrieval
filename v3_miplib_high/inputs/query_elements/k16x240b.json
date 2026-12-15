@@ -1,0 +1,44 @@
+{
+  "elements": {
+    "sets": "Regional hub node set N={1,...,n}, n=16; each hub has a net inventory position as supply surplus or demand deficit.\nUndirected transit vector set E={1,...,m}, m=120, connecting hub pairs.\nDirected route options A={(e,forward),(e,backward)} for each vector e; each direction can be separately utilized and charged.",
+    "parameters": "d_i: net requirement for hub i; positive means demand deficit, negative means supply surplus, in cargo units.\nf_{e,dir}: non-recoverable route commissioning fee paid if vector e is utilized in direction dir, in monetary units.\nc_{e,dir}: volumetric handling charge per unit of cargo on directed route (e,dir), in monetary units per cargo unit.\nU=1000.0 maximum flow volume on any active vector.",
+    "variables": "x_{e,dir}: nonnegative cargo flow on directed vector (e,dir), in cargo units.\ny_{e,dir}: binary indicator equal to 1 if directed vector (e,dir) is utilized/commissioned, 0 otherwise.",
+    "objective": "Minimize total current-period logistics outlay: ∑_{(e,dir)∈A} ( f_{e,dir} y_{e,dir} + c_{e,dir} x_{e,dir} ), including only route commissioning fees and volumetric handling charges.",
+    "constraints": "For each hub i, net inflow minus outflow equals its net requirement d_i (positive demand, negative supply): ∑_{a: head(a)=i} x_a - ∑_{a: tail(a)=i} x_a = d_i.\nFor each directed route (e,dir), flow is allowed only when active and limited by capacity: x_{e,dir} ≤ U y_{e,dir}.\nAggregate supply equals aggregate clinical demand: ∑_i d_i = 0."
+  },
+  "families": {
+    "sets": [
+      "Regional hub node set N={1,...,n}, n=16; each hub has a net inventory position as supply surplus or demand deficit.",
+      "Undirected transit vector set E={1,...,m}, m=120, connecting hub pairs.",
+      "Directed route options A={(e,forward),(e,backward)} for each vector e; each direction can be separately utilized and charged."
+    ],
+    "parameters": [
+      "d_i: net requirement for hub i; positive means demand deficit, negative means supply surplus, in cargo units.",
+      "f_{e,dir}: non-recoverable route commissioning fee paid if vector e is utilized in direction dir, in monetary units.",
+      "c_{e,dir}: volumetric handling charge per unit of cargo on directed route (e,dir), in monetary units per cargo unit.",
+      "U=1000.0 maximum flow volume on any active vector."
+    ],
+    "variables": [
+      "x_{e,dir}: nonnegative cargo flow on directed vector (e,dir), in cargo units.",
+      "y_{e,dir}: binary indicator equal to 1 if directed vector (e,dir) is utilized/commissioned, 0 otherwise."
+    ],
+    "objective": [
+      "Minimize total current-period logistics outlay: ∑_{(e,dir)∈A} ( f_{e,dir} y_{e,dir} + c_{e,dir} x_{e,dir} ), including only route commissioning fees and volumetric handling charges."
+    ],
+    "constraints": [
+      "For each hub i, net inflow minus outflow equals its net requirement d_i (positive demand, negative supply): ∑_{a: head(a)=i} x_a - ∑_{a: tail(a)=i} x_a = d_i.",
+      "For each directed route (e,dir), flow is allowed only when active and limited by capacity: x_{e,dir} ≤ U y_{e,dir}.",
+      "Aggregate supply equals aggregate clinical demand: ∑_i d_i = 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,47 @@
+{
+  "elements": {
+    "sets": "N = set of 500 nodes/zones\nA = set of 2986 directed logistics corridors (i,j)\nS = {i ∈ N : b_i > 0} production facilities\nD = {i ∈ N : b_i < 0} demand fulfillment centers\nT = {i ∈ N : b_i = 0} intermediate cross-docking hubs",
+    "parameters": "b_i = net output value of node i from nodes.csv; positive supply, negative demand, zero transshipment\nc_ij = unit transit tariff (flow_cost) for corridor (i,j) from edges.csv\nf_ij = corridor activation fee (fixed_cost) for corridor (i,j) from edges.csv\nB = Σ_{i∈S} b_i = total supply, used as a finite flow upper bound",
+    "variables": "x_ij ≥ 0 continuous cargo flow on corridor (i,j) ∈ A\ny_ij ∈ {0,1} binary indicator that corridor (i,j) ∈ A is activated",
+    "objective": "Minimize Σ_(i,j)∈A (f_ij y_ij + c_ij x_ij), the total immediate deployment cost: activation fees plus unit transit tariffs.",
+    "constraints": "Flow conservation for each i ∈ N: Σ_{j:(i,j)∈A} x_ij − Σ_{j:(j,i)∈A} x_ji = b_i.\nActivation linking for each (i,j) ∈ A: x_ij ≤ B y_ij, so positive flow requires corridor activation.\nBinary/integrality: y_ij ∈ {0,1} for all (i,j) ∈ A.\nNonnegativity: x_ij ≥ 0 for all (i,j) ∈ A."
+  },
+  "families": {
+    "sets": [
+      "N = set of 500 nodes/zones",
+      "A = set of 2986 directed logistics corridors (i,j)",
+      "S = {i ∈ N : b_i > 0} production facilities",
+      "D = {i ∈ N : b_i < 0} demand fulfillment centers",
+      "T = {i ∈ N : b_i = 0} intermediate cross-docking hubs"
+    ],
+    "parameters": [
+      "b_i = net output value of node i from nodes.csv; positive supply, negative demand, zero transshipment",
+      "c_ij = unit transit tariff (flow_cost) for corridor (i,j) from edges.csv",
+      "f_ij = corridor activation fee (fixed_cost) for corridor (i,j) from edges.csv",
+      "B = Σ_{i∈S} b_i = total supply, used as a finite flow upper bound"
+    ],
+    "variables": [
+      "x_ij ≥ 0 continuous cargo flow on corridor (i,j) ∈ A",
+      "y_ij ∈ {0,1} binary indicator that corridor (i,j) ∈ A is activated"
+    ],
+    "objective": [
+      "Minimize Σ_(i,j)∈A (f_ij y_ij + c_ij x_ij), the total immediate deployment cost: activation fees plus unit transit tariffs."
+    ],
+    "constraints": [
+      "Flow conservation for each i ∈ N: Σ_{j:(i,j)∈A} x_ij − Σ_{j:(j,i)∈A} x_ji = b_i.",
+      "Activation linking for each (i,j) ∈ A: x_ij ≤ B y_ij, so positive flow requires corridor activation.",
+      "Binary/integrality: y_ij ∈ {0,1} for all (i,j) ∈ A.",
+      "Nonnegativity: x_ij ≥ 0 for all (i,j) ∈ A."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

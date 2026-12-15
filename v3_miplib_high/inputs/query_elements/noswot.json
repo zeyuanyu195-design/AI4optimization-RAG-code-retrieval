@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "I = {1,...,5}: satellite edge computing nodes (machines).\nS = {1,...,5}: algorithmic pipeline stages.",
+    "parameters": "n=|I|=5, m=|S|=5.\nC_i: active duty-cycle capacity of node i in time units, from machine_capacities.limit.\nf_{i,s}: fixed kernel boot-up overhead for executing stage s on node i in time units, from task_parameters.fixed_cost.\nu_{i,s}: computation time per integer data unit for stage s on node i, from task_parameters.unit_cost.\nq_{i,s}: maximum single-batch throughput for stage s on node i, from task_parameters.max_qty.\nL_s, U_s: regulatory lower and upper bounds on total stage-s data processed across all nodes, from stage_limits.min_limit and stage_limits.max_limit.\nG=43.0: system-wide total processed-output cap from global_limit.\nτ=21.0: maximum allowable idle/handover time between consecutive algorithmic stages from time_limit.",
+    "variables": "x_{i,s} ∈ Z_{\\ge 0}: integer data units of stage s processed on node i.\ny_{i,s} ∈ {0,1}: 1 if stage s is executed on node i and incurs its kernel boot-up overhead, 0 otherwise.",
+    "objective": "Maximize total processed data volume: max ∑_{i∈I} ∑_{s∈S} x_{i,s}.",
+    "constraints": "x_{i,s} ≤ q_{i,s} y_{i,s} for all i∈I, s∈S: positive processing requires setup, and the batch throughput cap applies when active.\n∑_{s∈S} (f_{i,s} y_{i,s} + u_{i,s} x_{i,s}) ≤ C_i for all i∈I: node active-time capacity includes fixed boot-up and proportional computation time.\nL_s ≤ ∑_{i∈I} x_{i,s} ≤ U_s for all s∈S: aggregate data volume for each stage must meet regulatory bounds.\n∑_{i∈I} ∑_{s∈S} x_{i,s} ≤ G=43.0: total system-wide processed output is capped by downlink bandwidth.\nHandover idle-time condition: the idle time between consecutive stages s and s+1 is at most τ=21.0; no further stage start/finish timing data are specified, so this does not add a quantity-coupling restriction beyond the stated bound."
+  },
+  "families": {
+    "sets": [
+      "I = {1,...,5}: satellite edge computing nodes (machines).",
+      "S = {1,...,5}: algorithmic pipeline stages."
+    ],
+    "parameters": [
+      "n=|I|=5, m=|S|=5.",
+      "C_i: active duty-cycle capacity of node i in time units, from machine_capacities.limit.",
+      "f_{i,s}: fixed kernel boot-up overhead for executing stage s on node i in time units, from task_parameters.fixed_cost.",
+      "u_{i,s}: computation time per integer data unit for stage s on node i, from task_parameters.unit_cost.",
+      "q_{i,s}: maximum single-batch throughput for stage s on node i, from task_parameters.max_qty.",
+      "L_s, U_s: regulatory lower and upper bounds on total stage-s data processed across all nodes, from stage_limits.min_limit and stage_limits.max_limit.",
+      "G=43.0: system-wide total processed-output cap from global_limit.",
+      "τ=21.0: maximum allowable idle/handover time between consecutive algorithmic stages from time_limit."
+    ],
+    "variables": [
+      "x_{i,s} ∈ Z_{\\ge 0}: integer data units of stage s processed on node i.",
+      "y_{i,s} ∈ {0,1}: 1 if stage s is executed on node i and incurs its kernel boot-up overhead, 0 otherwise."
+    ],
+    "objective": [
+      "Maximize total processed data volume: max ∑_{i∈I} ∑_{s∈S} x_{i,s}."
+    ],
+    "constraints": [
+      "x_{i,s} ≤ q_{i,s} y_{i,s} for all i∈I, s∈S: positive processing requires setup, and the batch throughput cap applies when active.",
+      "∑_{s∈S} (f_{i,s} y_{i,s} + u_{i,s} x_{i,s}) ≤ C_i for all i∈I: node active-time capacity includes fixed boot-up and proportional computation time.",
+      "L_s ≤ ∑_{i∈I} x_{i,s} ≤ U_s for all s∈S: aggregate data volume for each stage must meet regulatory bounds.",
+      "∑_{i∈I} ∑_{s∈S} x_{i,s} ≤ G=43.0: total system-wide processed output is capped by downlink bandwidth.",
+      "Handover idle-time condition: the idle time between consecutive stages s and s+1 is at most τ=21.0; no further stage start/finish timing data are specified, so this does not add a quantity-coupling restriction beyond the stated bound."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

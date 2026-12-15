@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "I: set of independent work orders/tasks to be launched.\nH: set of discrete calendar ticks over the planning horizon.\nW_i: allowed start-tick window for each order i, derived from its release and latest-start data.",
+    "parameters": "N: number of work orders (count).\nC: shared facility capacity available at each tick (capacity units).\nd_i: processing duration of order i (ticks).\nr_i: fixed capacity consumption of order i while it is being processed (capacity units).\na_i: ready/release tick of order i (ticks).\nb_i: last allowed start tick of order i (ticks).\ntau_i: preferred target launch tick of order i (ticks).\nmin_time: first tick of the discrete calendar.\nmax_time: final tick of the discrete calendar.\nhorizon: number of discrete ticks in the calendar.",
+    "variables": "s_i: chosen launch tick for order i, a discrete tick in its allowed start window.",
+    "objective": "Minimize total service delay sum_i max(0, s_i - tau_i) across all work orders.",
+    "constraints": "Each order's start tick must satisfy release_i <= s_i <= latest_start_i.\nExactly one start tick is selected for each order.\nIf order i starts at s_i, it occupies consecutive ticks s_i,...,s_i+d_i-1 with no pause.\nFor every tick t in H, sum_i r_i * 1[s_i <= t <= s_i+d_i-1] <= C."
+  },
+  "families": {
+    "sets": [
+      "I: set of independent work orders/tasks to be launched.",
+      "H: set of discrete calendar ticks over the planning horizon.",
+      "W_i: allowed start-tick window for each order i, derived from its release and latest-start data."
+    ],
+    "parameters": [
+      "N: number of work orders (count).",
+      "C: shared facility capacity available at each tick (capacity units).",
+      "d_i: processing duration of order i (ticks).",
+      "r_i: fixed capacity consumption of order i while it is being processed (capacity units).",
+      "a_i: ready/release tick of order i (ticks).",
+      "b_i: last allowed start tick of order i (ticks).",
+      "tau_i: preferred target launch tick of order i (ticks).",
+      "min_time: first tick of the discrete calendar.",
+      "max_time: final tick of the discrete calendar.",
+      "horizon: number of discrete ticks in the calendar."
+    ],
+    "variables": [
+      "s_i: chosen launch tick for order i, a discrete tick in its allowed start window."
+    ],
+    "objective": [
+      "Minimize total service delay sum_i max(0, s_i - tau_i) across all work orders."
+    ],
+    "constraints": [
+      "Each order's start tick must satisfy release_i <= s_i <= latest_start_i.",
+      "Exactly one start tick is selected for each order.",
+      "If order i starts at s_i, it occupies consecutive ticks s_i,...,s_i+d_i-1 with no pause.",
+      "For every tick t in H, sum_i r_i * 1[s_i <= t <= s_i+d_i-1] <= C."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

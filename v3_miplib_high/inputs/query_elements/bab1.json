@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "D: set of all selectable discrete choices/decisions in the plan.\nL ⊆ D×D: synchronization-link relation pairing choices that must share status.\nB: set of balance groups requiring equal selected counts on two sides.\nMembership relation assigning each decision to a balance group and side pos/neg.\nC: set of conflict groups of mutually incompatible choices.\nMembership relation C_c ⊆ D listing choices in each conflict group.\nG: set of coverage groups with required minimum selections.\nMembership relation G_g ⊆ D listing choices counted toward each coverage group.\nK: set of cap groups limiting selected members in protected subsets.\nMembership relation K_k ⊆ D listing choices in each cap group.\nM: set of policy dimensions limiting concentration of an attribute among selected choices.\nAttribute-flag relation a_{m,d} indicating whether decision d carries the flagged attribute under dimension m.\nR: set of additional generic linear rules outside the higher-level families.\nCoefficient relation α_{r,d} linking decision d to generic rule r.",
+    "parameters": "c_d: net cost of selecting decision d; positive is expense, negative is profit credit, monetary units.\nq_g: required minimum number of selected members for coverage group g.\nu_k: maximum number of selected members allowed in cap group k.\ns_m: maximum allowed share of selected choices carrying the flagged attribute in policy dimension m.\na_{m,d}: binary attribute flag of decision d under policy dimension m.\nβ_r: right-hand side of generic linear rule r.\nα_{r,d}: coefficient of decision d in generic linear rule r.\nsense_r: comparison direction (<=, =, >=) of generic linear rule r.",
+    "variables": "x_d ∈ {0,1}: binary decision to select/commit to choice d; 1 means selected, 0 means not selected.",
+    "objective": "Minimize ∑_{d∈D} c_d x_d: minimum total net cost of selected consistent choices.",
+    "constraints": "For every synchronization link (a,b)∈L, x_a = x_b; linked choices must share on/off status.\nFor every balance group b∈B, ∑_{d∈B_b^pos} x_d = ∑_{d∈B_b^neg} x_d; selected positive-side count equals selected negative-side count.\nFor every conflict group c∈C, ∑_{d∈C_c} x_d ≤ 1; at most one member may be selected.\nFor every coverage group g∈G, ∑_{d∈G_g} x_d ≥ q_g; at least the group minimum must be selected.\nFor every cap group k∈K, ∑_{d∈K_k} x_d ≤ u_k; selected members are capped within the protected subset.\nFor each policy dimension m∈M, ∑_d a_{m,d} x_d ≤ s_m ∑_d x_d; flagged selected share cannot exceed max share.\nFor each generic rule r∈R, ∑_d α_{r,d} x_d (≤,=,≥) β_r according to its stated sense."
+  },
+  "families": {
+    "sets": [
+      "D: set of all selectable discrete choices/decisions in the plan.",
+      "L ⊆ D×D: synchronization-link relation pairing choices that must share status.",
+      "B: set of balance groups requiring equal selected counts on two sides.",
+      "Membership relation assigning each decision to a balance group and side pos/neg.",
+      "C: set of conflict groups of mutually incompatible choices.",
+      "Membership relation C_c ⊆ D listing choices in each conflict group.",
+      "G: set of coverage groups with required minimum selections.",
+      "Membership relation G_g ⊆ D listing choices counted toward each coverage group.",
+      "K: set of cap groups limiting selected members in protected subsets.",
+      "Membership relation K_k ⊆ D listing choices in each cap group.",
+      "M: set of policy dimensions limiting concentration of an attribute among selected choices.",
+      "Attribute-flag relation a_{m,d} indicating whether decision d carries the flagged attribute under dimension m.",
+      "R: set of additional generic linear rules outside the higher-level families.",
+      "Coefficient relation α_{r,d} linking decision d to generic rule r."
+    ],
+    "parameters": [
+      "c_d: net cost of selecting decision d; positive is expense, negative is profit credit, monetary units.",
+      "q_g: required minimum number of selected members for coverage group g.",
+      "u_k: maximum number of selected members allowed in cap group k.",
+      "s_m: maximum allowed share of selected choices carrying the flagged attribute in policy dimension m.",
+      "a_{m,d}: binary attribute flag of decision d under policy dimension m.",
+      "β_r: right-hand side of generic linear rule r.",
+      "α_{r,d}: coefficient of decision d in generic linear rule r.",
+      "sense_r: comparison direction (<=, =, >=) of generic linear rule r."
+    ],
+    "variables": [
+      "x_d ∈ {0,1}: binary decision to select/commit to choice d; 1 means selected, 0 means not selected."
+    ],
+    "objective": [
+      "Minimize ∑_{d∈D} c_d x_d: minimum total net cost of selected consistent choices."
+    ],
+    "constraints": [
+      "For every synchronization link (a,b)∈L, x_a = x_b; linked choices must share on/off status.",
+      "For every balance group b∈B, ∑_{d∈B_b^pos} x_d = ∑_{d∈B_b^neg} x_d; selected positive-side count equals selected negative-side count.",
+      "For every conflict group c∈C, ∑_{d∈C_c} x_d ≤ 1; at most one member may be selected.",
+      "For every coverage group g∈G, ∑_{d∈G_g} x_d ≥ q_g; at least the group minimum must be selected.",
+      "For every cap group k∈K, ∑_{d∈K_k} x_d ≤ u_k; selected members are capped within the protected subset.",
+      "For each policy dimension m∈M, ∑_d a_{m,d} x_d ≤ s_m ∑_d x_d; flagged selected share cannot exceed max share.",
+      "For each generic rule r∈R, ∑_d α_{r,d} x_d (≤,=,≥) β_r according to its stated sense."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

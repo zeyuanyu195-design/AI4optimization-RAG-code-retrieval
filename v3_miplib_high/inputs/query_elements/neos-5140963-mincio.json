@@ -1,0 +1,46 @@
+{
+  "elements": {
+    "sets": "V = set of all locations {1,...,N}, with N=14; location 1 is the depot/start and end point.\nC = set of customer/non-depot locations, C = V \\ {1}.\nA = set of directed travel arcs (i,j) with i,j in V and i != j.",
+    "parameters": "N = 14, total number of locations including the depot.\nc_ij = travel cost/distance from location i to location j, given by Table D for i,j in V.\nSelf-travel costs c_ii are given as Big M (99999.0) and are not used because self-arcs are forbidden.",
+    "variables": "x_ij = binary decision variable equal to 1 if the vehicle travels directly from location i to location j on arc (i,j), and 0 otherwise, for i,j in V, i != j.\nu_i = auxiliary integer/continuous order variable for each customer location i in C, representing the visit position in the tour; domain 1 <= u_i <= N-1.",
+    "objective": "Minimize total travel cost: minimize sum_{i in V} sum_{j in V, j != i} c_ij * x_ij, meaning the minimum-cost single-vehicle route that starts at the depot, visits every location exactly once, and returns to the depot.",
+    "constraints": "Outgoing degree: sum_{j in V, j != i} x_ij = 1 for all i in V; the vehicle leaves every location exactly once.\nIncoming degree: sum_{i in V, i != j} x_ij = 1 for all j in V; the vehicle arrives at every location exactly once.\nNo self-arcs: x_ii = 0 for all i in V, consistent with forbidding staying at the same location.\nSubtour elimination/order constraints (MTZ): u_i - u_j + N * x_ij <= N - 1 for all i,j in C with i != j.\nOrder variable bounds: 1 <= u_i <= N - 1 for all i in C; these auxiliary order positions enforce one continuous tour by eliminating isolated subtours.\nBinary domain: x_ij in {0,1} for all i,j in V with i != j."
+  },
+  "families": {
+    "sets": [
+      "V = set of all locations {1,...,N}, with N=14; location 1 is the depot/start and end point.",
+      "C = set of customer/non-depot locations, C = V \\ {1}.",
+      "A = set of directed travel arcs (i,j) with i,j in V and i != j."
+    ],
+    "parameters": [
+      "N = 14, total number of locations including the depot.",
+      "c_ij = travel cost/distance from location i to location j, given by Table D for i,j in V.",
+      "Self-travel costs c_ii are given as Big M (99999.0) and are not used because self-arcs are forbidden."
+    ],
+    "variables": [
+      "x_ij = binary decision variable equal to 1 if the vehicle travels directly from location i to location j on arc (i,j), and 0 otherwise, for i,j in V, i != j.",
+      "u_i = auxiliary integer/continuous order variable for each customer location i in C, representing the visit position in the tour; domain 1 <= u_i <= N-1."
+    ],
+    "objective": [
+      "Minimize total travel cost: minimize sum_{i in V} sum_{j in V, j != i} c_ij * x_ij, meaning the minimum-cost single-vehicle route that starts at the depot, visits every location exactly once, and returns to the depot."
+    ],
+    "constraints": [
+      "Outgoing degree: sum_{j in V, j != i} x_ij = 1 for all i in V; the vehicle leaves every location exactly once.",
+      "Incoming degree: sum_{i in V, i != j} x_ij = 1 for all j in V; the vehicle arrives at every location exactly once.",
+      "No self-arcs: x_ii = 0 for all i in V, consistent with forbidding staying at the same location.",
+      "Subtour elimination/order constraints (MTZ): u_i - u_j + N * x_ij <= N - 1 for all i,j in C with i != j.",
+      "Order variable bounds: 1 <= u_i <= N - 1 for all i in C; these auxiliary order positions enforce one continuous tour by eliminating isolated subtours.",
+      "Binary domain: x_ij in {0,1} for all i,j in V with i != j."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

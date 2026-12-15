@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "Projects/units i: potential investment projects available for funding.\nQuarters/batches t: financial quarters in the planning horizon, indexed 0 to T-1.\nProject-quarter funding activities (i,t): possible fund/hold decisions by project and quarter.\nMutually exclusive investment opportunity groups g from C1.\nConflict-group membership relation G_g: project-quarter pairs belonging to each mutually exclusive group.\nESG metrics/constraint rows k from C3, each defining a net ESG balance.",
+    "parameters": "M: number of potential investment projects/units.\nT: number of financial quarters/batches in the planning horizon.\nN1: lower smoothing multiplier for quarter-to-quarter capital deployment ratio.\nN2: upper smoothing multiplier for quarter-to-quarter capital deployment ratio.\nc_{i,t}: capital requirement for funding project i in quarter t.\nr_{i,t}: projected ROI/profit from funding project i in quarter t.\ne_{k,i,t}: ESG score impact, credit if positive or deficit if negative, of funding project i in quarter t under metric/constraint row k.",
+    "variables": "x_{i,t}: binary fund/hold decision for project i in quarter t.",
+    "objective": "Maximize total ROI/profit from funded project-quarter activities: max sum_i,t r_{i,t} x_{i,t}.",
+    "constraints": "For each mutually exclusive group g from C1, select at most one project-quarter pair: sum_{(i,t) in G_g} x_{i,t} <= 1 for all g.\nCapital deployment smoothing for t=2..T-1: total capital Q_t=sum_i c_{i,t} x_{i,t} must satisfy N1 Q_{t-1} <= Q_t <= N2 Q_{t-1}.\nFor each ESG metric/constraint row k, net ESG score must be nonnegative: sum_{i,t} e_{k,i,t} x_{i,t} >= 0 for all k."
+  },
+  "families": {
+    "sets": [
+      "Projects/units i: potential investment projects available for funding.",
+      "Quarters/batches t: financial quarters in the planning horizon, indexed 0 to T-1.",
+      "Project-quarter funding activities (i,t): possible fund/hold decisions by project and quarter.",
+      "Mutually exclusive investment opportunity groups g from C1.",
+      "Conflict-group membership relation G_g: project-quarter pairs belonging to each mutually exclusive group.",
+      "ESG metrics/constraint rows k from C3, each defining a net ESG balance."
+    ],
+    "parameters": [
+      "M: number of potential investment projects/units.",
+      "T: number of financial quarters/batches in the planning horizon.",
+      "N1: lower smoothing multiplier for quarter-to-quarter capital deployment ratio.",
+      "N2: upper smoothing multiplier for quarter-to-quarter capital deployment ratio.",
+      "c_{i,t}: capital requirement for funding project i in quarter t.",
+      "r_{i,t}: projected ROI/profit from funding project i in quarter t.",
+      "e_{k,i,t}: ESG score impact, credit if positive or deficit if negative, of funding project i in quarter t under metric/constraint row k."
+    ],
+    "variables": [
+      "x_{i,t}: binary fund/hold decision for project i in quarter t."
+    ],
+    "objective": [
+      "Maximize total ROI/profit from funded project-quarter activities: max sum_i,t r_{i,t} x_{i,t}."
+    ],
+    "constraints": [
+      "For each mutually exclusive group g from C1, select at most one project-quarter pair: sum_{(i,t) in G_g} x_{i,t} <= 1 for all g.",
+      "Capital deployment smoothing for t=2..T-1: total capital Q_t=sum_i c_{i,t} x_{i,t} must satisfy N1 Q_{t-1} <= Q_t <= N2 Q_{t-1}.",
+      "For each ESG metric/constraint row k, net ESG score must be nonnegative: sum_{i,t} e_{k,i,t} x_{i,t} >= 0 for all k."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "Computing nodes/stations N; each node has a TDP base capacity and can host optional AI kernels and auxiliary cooling units.\nDistributed microservice types P; integer batches are scheduled and consume per-node load profiles.\nGlobal infrastructure upgrade categories K; continuous investment levels raise all node TDP capacities.\nSubset of nodes with prime-number IDs designated as primary telemetry aggregators for network log streams.",
+    "parameters": "base_capacity_i: initial TDP capacity of node i, in capacity units.\nlab_value_i: revenue from activating an AI training kernel on node i.\nlab_load_i: TDP capacity permanently occupied by an activated AI training kernel on node i.\nunit_value_p: revenue per batch of microservice type p.\nmax_batches_p: global production limit for microservice type p.\nload_{i,p}: TDP load imposed on node i per batch of microservice type p.\ncost_k: cost per unit investment level in global infrastructure upgrade category k.\nmax_level_k: technological ceiling on investment level for global infrastructure upgrade category k.\nEach unit invested in any global upgrade category raises every node TDP capacity by 1 unit.\nAdditional TDP capacity provided by one auxiliary cooling unit: 100 capacity units.\nLeasing cost per auxiliary cooling unit: 100.\nPhysical per-node limit on leased auxiliary cooling units: 100 units.\nAuxiliary cooling electricity consumption per unit: 500 W, billed externally to the facility management provider.",
+    "variables": "x_i: binary decision to activate an optional AI training kernel on node i; activation earns lab_value_i and consumes lab_load_i TDP.\ny_p: integer number of batches scheduled for microservice type p, bounded by its global production limit.\nu_k: continuous investment level in global infrastructure upgrade category k; each unit raises all node TDP capacities by 1, bounded by max_level_k.\ng_i: integer number of leased auxiliary cooling units at node i; each adds 100 TDP capacity and incurs lease cost, bounded by the per-node hard limit.",
+    "objective": "Maximize NOY = Σ_i lab_value_i x_i + Σ_p unit_value_p y_p − Σ_k cost_k u_k − Σ_i generator_cost g_i; node construction cost is excluded because it was fully amortized.",
+    "constraints": "For every node i, TDP use satisfies lab_load_i x_i + Σ_p load_{i,p} y_p ≤ base_capacity_i + Σ_k u_k + 100 g_i; upgrades raise all nodes and leased cooling units add per-node capacity.\nEach microservice batch of type p contributes load_{i,p} y_p simultaneously to every node i in the network.\nFor each microservice type p, scheduled batches satisfy y_p ≤ max_batches_p.\nFor each global infrastructure upgrade category k, investment level satisfies 0 ≤ u_k ≤ max_level_k.\nFor each node i, leased auxiliary cooling units satisfy g_i ≤ 100 due to floor space constraints."
+  },
+  "families": {
+    "sets": [
+      "Computing nodes/stations N; each node has a TDP base capacity and can host optional AI kernels and auxiliary cooling units.",
+      "Distributed microservice types P; integer batches are scheduled and consume per-node load profiles.",
+      "Global infrastructure upgrade categories K; continuous investment levels raise all node TDP capacities.",
+      "Subset of nodes with prime-number IDs designated as primary telemetry aggregators for network log streams."
+    ],
+    "parameters": [
+      "base_capacity_i: initial TDP capacity of node i, in capacity units.",
+      "lab_value_i: revenue from activating an AI training kernel on node i.",
+      "lab_load_i: TDP capacity permanently occupied by an activated AI training kernel on node i.",
+      "unit_value_p: revenue per batch of microservice type p.",
+      "max_batches_p: global production limit for microservice type p.",
+      "load_{i,p}: TDP load imposed on node i per batch of microservice type p.",
+      "cost_k: cost per unit investment level in global infrastructure upgrade category k.",
+      "max_level_k: technological ceiling on investment level for global infrastructure upgrade category k.",
+      "Each unit invested in any global upgrade category raises every node TDP capacity by 1 unit.",
+      "Additional TDP capacity provided by one auxiliary cooling unit: 100 capacity units.",
+      "Leasing cost per auxiliary cooling unit: 100.",
+      "Physical per-node limit on leased auxiliary cooling units: 100 units.",
+      "Auxiliary cooling electricity consumption per unit: 500 W, billed externally to the facility management provider."
+    ],
+    "variables": [
+      "x_i: binary decision to activate an optional AI training kernel on node i; activation earns lab_value_i and consumes lab_load_i TDP.",
+      "y_p: integer number of batches scheduled for microservice type p, bounded by its global production limit.",
+      "u_k: continuous investment level in global infrastructure upgrade category k; each unit raises all node TDP capacities by 1, bounded by max_level_k.",
+      "g_i: integer number of leased auxiliary cooling units at node i; each adds 100 TDP capacity and incurs lease cost, bounded by the per-node hard limit."
+    ],
+    "objective": [
+      "Maximize NOY = Σ_i lab_value_i x_i + Σ_p unit_value_p y_p − Σ_k cost_k u_k − Σ_i generator_cost g_i; node construction cost is excluded because it was fully amortized."
+    ],
+    "constraints": [
+      "For every node i, TDP use satisfies lab_load_i x_i + Σ_p load_{i,p} y_p ≤ base_capacity_i + Σ_k u_k + 100 g_i; upgrades raise all nodes and leased cooling units add per-node capacity.",
+      "Each microservice batch of type p contributes load_{i,p} y_p simultaneously to every node i in the network.",
+      "For each microservice type p, scheduled batches satisfy y_p ≤ max_batches_p.",
+      "For each global infrastructure upgrade category k, investment level satisfies 0 ≤ u_k ≤ max_level_k.",
+      "For each node i, leased auxiliary cooling units satisfy g_i ≤ 100 due to floor space constraints."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

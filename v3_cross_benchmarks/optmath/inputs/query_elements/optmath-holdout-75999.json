@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "E = employees {0,1,2,3,4,5,6,7}\nR = restaurants {0,1}\nS = shifts {0,1}\nK = skills required {0}, where only Skill 0 has staffing demand",
+    "parameters": "q_{e,k}: 1 if employee e has skill k; q_{0,0}=q_{3,0}=q_{4,0}=q_{6,0}=q_{7,0}=1, and other q_{e,0}=0.\na_{e,r,s}: 1 if employee e is available for shift s at restaurant r, 0 otherwise; availability data are supplied, with a_{2,r,s}=0 for all r,s.\nd_{r,s,k}: required number of employees with skill k for shift s at restaurant r; d_{0,0,0}=3, d_{0,1,0}=3, d_{1,0,0}=1, d_{1,1,0}=2, and d_{r,s,k}=0 for k not equal 0.\nc_{e,k}: preference cost per assignment of employee e to skill k; for k=0, c_{0,0}=1, c_{1,0}=2, c_{2,0}=2, c_{3,0}=2, c_{4,0}=2, c_{5,0}=3, c_{6,0}=2, c_{7,0}=2.\nP=100: penalty cost per unfulfilled position.",
+    "variables": "x_{e,r,s,k} in {0,1}: 1 if employee e is assigned to shift s at restaurant r to perform skill k; forced to 0 if q_{e,k}=0 or a_{e,r,s}=0.\nu_{r,s,k} integer >= 0: number of unfulfilled positions for skill k at restaurant r in shift s.",
+    "objective": "Minimize total cost = sum_{e,r,s,k} c_{e,k} x_{e,r,s,k} + P sum_{r,s,k} u_{r,s,k}; this is the preference cost of assignments plus penalty cost for unmet staffing demand.",
+    "constraints": "x_{e,r,s,k} <= q_{e,k} a_{e,r,s} for all e,r,s,k (employees only work shifts they are available for and tasks matching their skills).\nsum_{e} x_{e,r,s,k} + u_{r,s,k} = d_{r,s,k} for all r,s,k (filled assignments plus unfulfilled positions equal required staffing demand).\nsum_{r,s,k} x_{e,r,s,k} <= 1 for all e (each employee works at most one shift per day across all restaurants)."
+  },
+  "families": {
+    "sets": [
+      "E = employees {0,1,2,3,4,5,6,7}",
+      "R = restaurants {0,1}",
+      "S = shifts {0,1}",
+      "K = skills required {0}, where only Skill 0 has staffing demand"
+    ],
+    "parameters": [
+      "q_{e,k}: 1 if employee e has skill k; q_{0,0}=q_{3,0}=q_{4,0}=q_{6,0}=q_{7,0}=1, and other q_{e,0}=0.",
+      "a_{e,r,s}: 1 if employee e is available for shift s at restaurant r, 0 otherwise; availability data are supplied, with a_{2,r,s}=0 for all r,s.",
+      "d_{r,s,k}: required number of employees with skill k for shift s at restaurant r; d_{0,0,0}=3, d_{0,1,0}=3, d_{1,0,0}=1, d_{1,1,0}=2, and d_{r,s,k}=0 for k not equal 0.",
+      "c_{e,k}: preference cost per assignment of employee e to skill k; for k=0, c_{0,0}=1, c_{1,0}=2, c_{2,0}=2, c_{3,0}=2, c_{4,0}=2, c_{5,0}=3, c_{6,0}=2, c_{7,0}=2.",
+      "P=100: penalty cost per unfulfilled position."
+    ],
+    "variables": [
+      "x_{e,r,s,k} in {0,1}: 1 if employee e is assigned to shift s at restaurant r to perform skill k; forced to 0 if q_{e,k}=0 or a_{e,r,s}=0.",
+      "u_{r,s,k} integer >= 0: number of unfulfilled positions for skill k at restaurant r in shift s."
+    ],
+    "objective": [
+      "Minimize total cost = sum_{e,r,s,k} c_{e,k} x_{e,r,s,k} + P sum_{r,s,k} u_{r,s,k}; this is the preference cost of assignments plus penalty cost for unmet staffing demand."
+    ],
+    "constraints": [
+      "x_{e,r,s,k} <= q_{e,k} a_{e,r,s} for all e,r,s,k (employees only work shifts they are available for and tasks matching their skills).",
+      "sum_{e} x_{e,r,s,k} + u_{r,s,k} = d_{r,s,k} for all r,s,k (filled assignments plus unfulfilled positions equal required staffing demand).",
+      "sum_{r,s,k} x_{e,r,s,k} <= 1 for all e (each employee works at most one shift per day across all restaurants)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "E = employees {NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM} R = restaurants BINARY_DOMAIN S = shifts BINARY_DOMAIN K = skills required {NUM}, where only Skill NUM has staffing demand",
+    "parameters": "q_{e,k}: NUM if employee e has skill k; q_{NUM,NUM}=q_{NUM,NUM}=q_{NUM,NUM}=q_{NUM,NUM}=q_{NUM,NUM}=NUM, and other q_{e,NUM}=NUM. a_{e,r,s}: NUM if employee e is available for shift s at restaurant r, NUM otherwise; availability data are supplied, with a_{NUM,r,s}=NUM for all r,s. d_{r,s,k}: required number of employees with skill k for shift s at restaurant r; d_{NUM,NUM,NUM}=NUM, d_{NUM,NUM,NUM}=NUM, d_{NUM,NUM,NUM}=NUM, d_{NUM,NUM,NUM}=NUM, and d_{r,s,k}=NUM for k not equal NUM. c_{e,k}: preference cost per assignment of employee e to skill k; for k=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM. P=NUM: penalty cost per unfulfilled position.",
+    "variables": "x_{e,r,s,k} in BINARY_DOMAIN : 1 if employee e is assigned to shift s at restaurant r to perform skill k; forced to 0 if q_{e,k}=0 or a_{e,r,s}=0. u_{r,s,k} integer >= 0: number of unfulfilled positions for skill k at restaurant r in shift s.",
+    "objective": "Minimize total cost = sum_{e,r,s,k} c_{e,k} x_{e,r,s,k} + P sum_{r,s,k} u_{r,s,k}; this is the preference cost of assignments plus penalty cost for unmet staffing demand.",
+    "constraints": "x_{e,r,s,k} <= q_{e,k} a_{e,r,s} for all e,r,s,k (employees only work shifts they are available for and tasks matching their skills). sum_{e} x_{e,r,s,k} + u_{r,s,k} = d_{r,s,k} for all r,s,k (filled assignments plus unfulfilled positions equal required staffing demand). sum_{r,s,k} x_{e,r,s,k} <= 1 for all e (each employee works at most one shift per day across all restaurants)."
+  }
+}

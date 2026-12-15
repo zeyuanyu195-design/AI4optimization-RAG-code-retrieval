@@ -1,0 +1,70 @@
+{
+  "elements": {
+    "sets": "All selectable choices/decisions, partitioned by role into vehicle arcs/trips, crew or vehicle blocks, and auxiliary transitions.\nIndependent starting requirements/start slots; each must choose exactly one starting option.\nTime-space balance nodes for vehicle and crew movement consistency, each with a required net balance.\nOperational blocks/packages that may be opened and anchored by boundary choices.\nPacing windows for vehicle-side activity.\nPolicy dimensions for limiting concentration of vehicle-side attributes among selected transitions.\nCoverage groups requiring minimum selections.\nConflict groups of mutually incompatible choices.\nProtected subsets subject to additional cardinality caps.\nVehicle-side decision subset used for window pacing and attribute concentration limits.",
+    "parameters": "Net cost c_d for each decision d; may be positive expense or negative profit credit.\nStart-option membership a_{s,d}=1 if decision d is an allowed starting option for start slot s.\nRequired net balance b_n for each time-space node n.\nDirected flow-arc endpoint mapping from_node(d) and to_node(d) for standard transition decisions d.\nNon-standard balance coefficient e_{d,n} for decision d at node n.\nOpening decision open(P) associated with each operational block P.\nBoundary-candidate membership Cand(P) for each operational block P.\nWindow-specific lower band l_w, upper band u_w, and hard cap h_w on selected activity counts.\nWindow membership W_w of decisions subject to pacing limits.\nMaximum share m_k for each policy dimension k among selected vehicle-side transitions.\nBinary attribute flag f_{d,k}=1 if vehicle-side decision d has policy attribute k.\nMinimum selected count g_g for each coverage group g.\nCoverage-group membership of decisions.\nConflict-group membership of mutually incompatible decisions.\nParent-child prerequisite links: selected parent requires at least one supporting child continuation.\nMaximum selected count for each cardinality-cap protected subset.\nCardinality-cap group membership of decisions.",
+    "variables": "Binary selection variable x_d for each decision d∈D; x_d=1 means the transition, block, start option, or auxiliary choice is committed.",
+    "objective": "Minimize total net cost: min Σ_{d∈D} c_d x_d.",
+    "constraints": "For each start slot s∈S, select exactly one allowed starting option: Σ_{d∈StartOptions(s)} x_d = 1.\nFor each opened block P, select exactly two associated boundary choices; if not opened, select none: Σ_{d∈Candidates(P)} x_d = 2 x_{open(P)}.\nFor each pacing window w, selected vehicle-side activity must lie within its band: l_w ≤ Σ_{d∈W_w} x_d ≤ u_w.\nFor each pacing window w, selected activity must not exceed the hard cap: Σ_{d∈W_w} x_d ≤ h_w.\nFor each policy dimension k, flagged selected vehicle-side transitions cannot exceed the allowed share: Σ_{d∈V} f_{d,k} x_d ≤ m_k Σ_{d∈V} x_d.\nFor each coverage group g, select at least its minimum requirement: Σ_{d∈G_g} x_d ≥ g_g.\nFor each conflict group c, no more than one member may be selected: Σ_{d∈C_c} x_d ≤ 1.\nFor each selected parent p, at least one supporting continuation child must be selected: x_p ≤ Σ_{d:(p,d)∈Dep} x_d.\nFor each protected cardinality-cap subset q, selected members cannot exceed its cap: Σ_{d∈Q_q} x_d ≤ cap_q.\nFor each time-space node n, standard outgoing minus incoming selections plus exception coefficients equals the required node balance: Σ_{d:from=n} x_d - Σ_{d:to=n} x_d + Σ_{(d,n)} e_{d,n} x_d = b_n."
+  },
+  "families": {
+    "sets": [
+      "All selectable choices/decisions, partitioned by role into vehicle arcs/trips, crew or vehicle blocks, and auxiliary transitions.",
+      "Independent starting requirements/start slots; each must choose exactly one starting option.",
+      "Time-space balance nodes for vehicle and crew movement consistency, each with a required net balance.",
+      "Operational blocks/packages that may be opened and anchored by boundary choices.",
+      "Pacing windows for vehicle-side activity.",
+      "Policy dimensions for limiting concentration of vehicle-side attributes among selected transitions.",
+      "Coverage groups requiring minimum selections.",
+      "Conflict groups of mutually incompatible choices.",
+      "Protected subsets subject to additional cardinality caps.",
+      "Vehicle-side decision subset used for window pacing and attribute concentration limits."
+    ],
+    "parameters": [
+      "Net cost c_d for each decision d; may be positive expense or negative profit credit.",
+      "Start-option membership a_{s,d}=1 if decision d is an allowed starting option for start slot s.",
+      "Required net balance b_n for each time-space node n.",
+      "Directed flow-arc endpoint mapping from_node(d) and to_node(d) for standard transition decisions d.",
+      "Non-standard balance coefficient e_{d,n} for decision d at node n.",
+      "Opening decision open(P) associated with each operational block P.",
+      "Boundary-candidate membership Cand(P) for each operational block P.",
+      "Window-specific lower band l_w, upper band u_w, and hard cap h_w on selected activity counts.",
+      "Window membership W_w of decisions subject to pacing limits.",
+      "Maximum share m_k for each policy dimension k among selected vehicle-side transitions.",
+      "Binary attribute flag f_{d,k}=1 if vehicle-side decision d has policy attribute k.",
+      "Minimum selected count g_g for each coverage group g.",
+      "Coverage-group membership of decisions.",
+      "Conflict-group membership of mutually incompatible decisions.",
+      "Parent-child prerequisite links: selected parent requires at least one supporting child continuation.",
+      "Maximum selected count for each cardinality-cap protected subset.",
+      "Cardinality-cap group membership of decisions."
+    ],
+    "variables": [
+      "Binary selection variable x_d for each decision d∈D; x_d=1 means the transition, block, start option, or auxiliary choice is committed."
+    ],
+    "objective": [
+      "Minimize total net cost: min Σ_{d∈D} c_d x_d."
+    ],
+    "constraints": [
+      "For each start slot s∈S, select exactly one allowed starting option: Σ_{d∈StartOptions(s)} x_d = 1.",
+      "For each opened block P, select exactly two associated boundary choices; if not opened, select none: Σ_{d∈Candidates(P)} x_d = 2 x_{open(P)}.",
+      "For each pacing window w, selected vehicle-side activity must lie within its band: l_w ≤ Σ_{d∈W_w} x_d ≤ u_w.",
+      "For each pacing window w, selected activity must not exceed the hard cap: Σ_{d∈W_w} x_d ≤ h_w.",
+      "For each policy dimension k, flagged selected vehicle-side transitions cannot exceed the allowed share: Σ_{d∈V} f_{d,k} x_d ≤ m_k Σ_{d∈V} x_d.",
+      "For each coverage group g, select at least its minimum requirement: Σ_{d∈G_g} x_d ≥ g_g.",
+      "For each conflict group c, no more than one member may be selected: Σ_{d∈C_c} x_d ≤ 1.",
+      "For each selected parent p, at least one supporting continuation child must be selected: x_p ≤ Σ_{d:(p,d)∈Dep} x_d.",
+      "For each protected cardinality-cap subset q, selected members cannot exceed its cap: Σ_{d∈Q_q} x_d ≤ cap_q.",
+      "For each time-space node n, standard outgoing minus incoming selections plus exception coefficients equals the required node balance: Σ_{d:from=n} x_d - Σ_{d:to=n} x_d + Σ_{(d,n)} e_{d,n} x_d = b_n."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "Sites N: regional network locations that can originate, receive, send, or relay shipment streams.\nCandidate directed service lanes A: possible from-site to-site lanes whose activation is decided.\nProduct streams K: independent shipment streams planned separately.\nAllowed stream-lane relation A_k: pairs (k,a) with a capacity multiplier, i.e. lanes that stream k may use.\nNet receipt requirement index D: (stream, site) pairs with a signed net inflow requirement; the stream origin is typically omitted.",
+    "parameters": "s_k: designated origin site of product stream k; shipments are injected there and need not be routed into the origin.\nd_{k,i}: signed net receipt requirement in shipment units at site i for stream k, equal to total received minus total sent onward.\nm_{k,a}: maximum shipment units of stream k per unit activation of lane a for allowed stream-lane pairs.\nx_lb_a, x_ub_a: lower and upper bounds on the activation amount of lane a in standard capacity blocks.\nx_decision_type_a: whether lane a activation must be integer/whole or may be continuous/fractional.\nr^out_i: required number of outgoing lanes activated at site i.\nr^in_i: required number of incoming lanes activated at site i.",
+    "variables": "x_a: activation amount for each directed lane a, in standard capacity blocks, bounded by x_lb_a and x_ub_a and integer or continuous according to x_decision_type_a.\ny_{k,a}: nonnegative shipment units of stream k routed on allowed lane a; streams may be split across lanes and relayed through intermediate sites.\nC: congestion indicator equal to the largest total shipped volume over all lanes, in shipment units.",
+    "objective": "Minimize C, the maximum total shipped volume on any lane, while meeting all stream net receipt requirements.",
+    "constraints": "Each site must activate exactly r^out_i outgoing lanes; because activation x_a may be fractional, whether the count means positive-activation lanes or total activation units is unresolved.\nEach site must activate exactly r^in_i incoming lanes; because activation x_a may be fractional, whether the count means positive-activation lanes or total activation units is unresolved.\nFor each required stream-site pair (k,i), net inflow (inflow minus outflow) of stream k at site i equals d_{k,i}; transshipment through intermediate sites is allowed.\nFor each stream k, its designated source s_k injects the stream and is not required to receive inbound flow; source supply balances the stream’s net receipts.\nFor any stream-lane pair absent from the capacity multiplier relation, flow y_{k,a}=0; only listed pairs can carry that stream.\nFor each allowed pair (k,a), flow is limited by activation: y_{k,a} ≤ m_{k,a} x_a; usable capability scales proportionally with activation amount.\nFor every lane a, total lane volume Σ_k y_{k,a} is at most C; with minimization, C represents the busiest lane volume."
+  },
+  "families": {
+    "sets": [
+      "Sites N: regional network locations that can originate, receive, send, or relay shipment streams.",
+      "Candidate directed service lanes A: possible from-site to-site lanes whose activation is decided.",
+      "Product streams K: independent shipment streams planned separately.",
+      "Allowed stream-lane relation A_k: pairs (k,a) with a capacity multiplier, i.e. lanes that stream k may use.",
+      "Net receipt requirement index D: (stream, site) pairs with a signed net inflow requirement; the stream origin is typically omitted."
+    ],
+    "parameters": [
+      "s_k: designated origin site of product stream k; shipments are injected there and need not be routed into the origin.",
+      "d_{k,i}: signed net receipt requirement in shipment units at site i for stream k, equal to total received minus total sent onward.",
+      "m_{k,a}: maximum shipment units of stream k per unit activation of lane a for allowed stream-lane pairs.",
+      "x_lb_a, x_ub_a: lower and upper bounds on the activation amount of lane a in standard capacity blocks.",
+      "x_decision_type_a: whether lane a activation must be integer/whole or may be continuous/fractional.",
+      "r^out_i: required number of outgoing lanes activated at site i.",
+      "r^in_i: required number of incoming lanes activated at site i."
+    ],
+    "variables": [
+      "x_a: activation amount for each directed lane a, in standard capacity blocks, bounded by x_lb_a and x_ub_a and integer or continuous according to x_decision_type_a.",
+      "y_{k,a}: nonnegative shipment units of stream k routed on allowed lane a; streams may be split across lanes and relayed through intermediate sites.",
+      "C: congestion indicator equal to the largest total shipped volume over all lanes, in shipment units."
+    ],
+    "objective": [
+      "Minimize C, the maximum total shipped volume on any lane, while meeting all stream net receipt requirements."
+    ],
+    "constraints": [
+      "Each site must activate exactly r^out_i outgoing lanes; because activation x_a may be fractional, whether the count means positive-activation lanes or total activation units is unresolved.",
+      "Each site must activate exactly r^in_i incoming lanes; because activation x_a may be fractional, whether the count means positive-activation lanes or total activation units is unresolved.",
+      "For each required stream-site pair (k,i), net inflow (inflow minus outflow) of stream k at site i equals d_{k,i}; transshipment through intermediate sites is allowed.",
+      "For each stream k, its designated source s_k injects the stream and is not required to receive inbound flow; source supply balances the stream’s net receipts.",
+      "For any stream-lane pair absent from the capacity multiplier relation, flow y_{k,a}=0; only listed pairs can carry that stream.",
+      "For each allowed pair (k,a), flow is limited by activation: y_{k,a} ≤ m_{k,a} x_a; usable capability scales proportionally with activation amount.",
+      "For every lane a, total lane volume Σ_k y_{k,a} is at most C; with minimization, C represents the busiest lane volume."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

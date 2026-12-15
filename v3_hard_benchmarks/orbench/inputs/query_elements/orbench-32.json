@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "P: products, p = 1,...,NumProducts\nM: machine types, m = 1,...,NumMachinesTypes\nT: periods, t = 1,...,NumPeriods",
+    "parameters": "Profit[p]: unit profit from selling product p (currency/unit)\nTime[p][m]: machine-hours of type m required per unit of product p (hours/unit)\nNumMachines[m]: number of installed machines of type m (machines)\nMaintain[m][t]: number of machines of type m unavailable in period t due to maintenance (machines)\nLimit[p][t]: maximum units of product p that can be sold in period t (units)\nStorePrice: inventory holding cost per unit per period (currency/unit/period)\nKeepQuantity: required final inventory quantity to keep for each product (units)\nMaxInventory: maximum inventory allowed for each product at a period end (units)\nNumWorkHours: working hours per available machine per day (hours/day)\nWorkingDaysPerPeriod: production days per period (days/period)\nInitial inventory Inventory[p,0] = 0 for all products p",
+    "variables": "Production[p,t]: units of product p manufactured in period t; nonnegative real\nSales[p,t]: units of product p sold in period t; nonnegative real\nInventory[p,t]: units of product p held in inventory at the end of period t; nonnegative real",
+    "objective": "Maximize total profit = Σ_{p∈P} Σ_{t∈T} ( Profit[p] · Sales[p,t] − StorePrice · Inventory[p,t] ), i.e. maximize sales profit minus inventory holding cost.",
+    "constraints": "Inventory balance: Inventory[p,t] = Inventory[p,t−1] + Production[p,t] − Sales[p,t] for all p,t, with Inventory[p,0] = 0.\nSales limit: Sales[p,t] ≤ Limit[p,t] for all p,t.\nInventory capacity: Inventory[p,t] ≤ MaxInventory for all p,t.\nKeep requirement: Inventory[p,T] ≥ KeepQuantity for all p (final inventory target; if a per-period minimum is intended, use Inventory[p,t] ≥ KeepQuantity for all p,t).\nMachine capacity: Σ_{p∈P} Time[p][m] · Production[p,t] ≤ (NumMachines[m] − Maintain[m,t]) · NumWorkHours · WorkingDaysPerPeriod for all m,t.\nNonnegativity: Production[p,t], Sales[p,t], Inventory[p,t] ≥ 0 for all p,t."
+  },
+  "families": {
+    "sets": [
+      "P: products, p = 1,...,NumProducts",
+      "M: machine types, m = 1,...,NumMachinesTypes",
+      "T: periods, t = 1,...,NumPeriods"
+    ],
+    "parameters": [
+      "Profit[p]: unit profit from selling product p (currency/unit)",
+      "Time[p][m]: machine-hours of type m required per unit of product p (hours/unit)",
+      "NumMachines[m]: number of installed machines of type m (machines)",
+      "Maintain[m][t]: number of machines of type m unavailable in period t due to maintenance (machines)",
+      "Limit[p][t]: maximum units of product p that can be sold in period t (units)",
+      "StorePrice: inventory holding cost per unit per period (currency/unit/period)",
+      "KeepQuantity: required final inventory quantity to keep for each product (units)",
+      "MaxInventory: maximum inventory allowed for each product at a period end (units)",
+      "NumWorkHours: working hours per available machine per day (hours/day)",
+      "WorkingDaysPerPeriod: production days per period (days/period)",
+      "Initial inventory Inventory[p,0] = 0 for all products p"
+    ],
+    "variables": [
+      "Production[p,t]: units of product p manufactured in period t; nonnegative real",
+      "Sales[p,t]: units of product p sold in period t; nonnegative real",
+      "Inventory[p,t]: units of product p held in inventory at the end of period t; nonnegative real"
+    ],
+    "objective": [
+      "Maximize total profit = Σ_{p∈P} Σ_{t∈T} ( Profit[p] · Sales[p,t] − StorePrice · Inventory[p,t] ), i.e. maximize sales profit minus inventory holding cost."
+    ],
+    "constraints": [
+      "Inventory balance: Inventory[p,t] = Inventory[p,t−1] + Production[p,t] − Sales[p,t] for all p,t, with Inventory[p,0] = 0.",
+      "Sales limit: Sales[p,t] ≤ Limit[p,t] for all p,t.",
+      "Inventory capacity: Inventory[p,t] ≤ MaxInventory for all p,t.",
+      "Keep requirement: Inventory[p,T] ≥ KeepQuantity for all p (final inventory target; if a per-period minimum is intended, use Inventory[p,t] ≥ KeepQuantity for all p,t).",
+      "Machine capacity: Σ_{p∈P} Time[p][m] · Production[p,t] ≤ (NumMachines[m] − Maintain[m,t]) · NumWorkHours · WorkingDaysPerPeriod for all m,t.",
+      "Nonnegativity: Production[p,t], Sales[p,t], Inventory[p,t] ≥ 0 for all p,t."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P: products, p = NUM,...,NumProducts M: machine types, m = NUM,...,NumMachinesTypes T: periods, t = NUM,...,NumPeriods",
+    "parameters": "Profit[p]: unit profit from selling product p (currency/unit) Time[p][m]: machine-hours of type m required per unit of product p (hours/unit) NumMachines[m]: number of installed machines of type m (machines) Maintain[m][t]: number of machines of type m unavailable in period t due to maintenance (machines) Limit[p][t]: maximum units of product p that can be sold in period t (units) StorePrice: inventory holding cost per unit per period (currency/unit/period) KeepQuantity: required final inventory quantity to keep for each product (units) MaxInventory: maximum inventory allowed for each product at a period end (units) NumWorkHours: working hours per available machine per day (hours/day) WorkingDaysPerPeriod: production days per period (days/period) Initial inventory Inventory[p,NUM] = NUM for all products p",
+    "variables": "Production[p,t]: units of product p manufactured in period t; nonnegative real Sales[p,t]: units of product p sold in period t; nonnegative real Inventory[p,t]: units of product p held in inventory at the end of period t; nonnegative real",
+    "objective": "Maximize total profit = Σ_{p in P} Σ_{t in T} ( Profit[p] · Sales[p,t] - StorePrice · Inventory[p,t] ), i.e. maximize sales profit minus inventory holding cost.",
+    "constraints": "Inventory balance: Inventory[p,t] = Inventory[p,t-1] + Production[p,t] - Sales[p,t] for all p,t, with Inventory[p,0] = 0. Sales limit: Sales[p,t] <= Limit[p,t] for all p,t. Inventory capacity: Inventory[p,t] <= MaxInventory for all p,t. Keep requirement: Inventory[p,T] >= KeepQuantity for all p (final inventory target; if a per-period minimum is intended, use Inventory[p,t] >= KeepQuantity for all p,t). Machine capacity: Σ_{p in P} Time[p][m] · Production[p,t] <= (NumMachines[m] - Maintain[m,t]) · NumWorkHours · WorkingDaysPerPeriod for all m,t. Nonnegativity: Production[p,t], Sales[p,t], Inventory[p,t] >= 0 for all p,t."
+  }
+}

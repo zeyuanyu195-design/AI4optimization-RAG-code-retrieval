@@ -1,0 +1,63 @@
+{
+  "elements": {
+    "sets": "N = {A,B,C}: airports.\nP = {F,L}: fare products, F = Eco_flexi and L = Eco_lite.\nK = {(A,B),(A,C),(B,A),(C,A)}: origin-destination pairs in od_demand.csv.\nJ: candidate flights indexed by OD pair and departure time from the stated list; J_k = {j in J: (o_j,d_j)=k}.\nW = {12pm-6pm, 6pm-10pm, 10pm-8am, 8am-12pm}: departure-time windows for attraction values.",
+    "parameters": "For each j in J: origin o_j, destination d_j, departure time t_j, and window ω(t_j) in W.\nr_{j,p}: average ticket price for product p on flight j from flight.csv, in currency per passenger.\nD_k: average passenger demand for OD pair k from od_demand.csv.\na_{k,p,w}: v1 attraction value for OD k, product p, and time window w; a^0_k: v1 no-purchase attraction value.\nb_{k,p,w}: v2 shadow attraction value ratio for OD k, product p, and time window w; b^0_k: no-purchase shadow ratio.\nA_{j,p} = a_{k,p,ω(t_j)} b_{k,p,ω(t_j)} for k=(o_j,d_j): shadow-adjusted attraction of fare p on flight j; A^0_k = a^0_k b^0_k: shadow-adjusted no-purchase attraction for OD k.\nc_F = 1.5 and c_L = 1: capacity units consumed by one Eco_flexi and one Eco_lite ticket, respectively.\nC_j: per-flight capacity in capacity units; not supplied in the given tables, so retained as a symbolic input parameter.\nQ = 4: required number of recommended flights.",
+    "variables": "y_j in {0,1}: equals 1 if candidate flight j is selected/offered, 0 otherwise.\nx_{j,p} >= 0: ticket sales quantity for fare product p on flight j, in passengers.\nu_k >= 0: no-purchase passenger quantity for OD pair k.",
+    "objective": "Maximize total ticket-sale revenue: max sum_{j in J} sum_{p in P} r_{j,p} x_{j,p}.",
+    "constraints": "Flight count: sum_{j in J} y_j = 4, selecting exactly the four recommended flights.\nDemand conservation by OD: for each k in K, sum_{j in J_k} sum_{p in P} x_{j,p} + u_k = D_k.\nSBLP attraction inequalities: for each k in K, j in J_k, and p in P, A^0_k x_{j,p} <= A_{j,p} u_k; this enforces the shadow-adjusted choice-share relation between ticket sales and no purchase.\nSelection linkage: for each j in J and p in P, x_{j,p} <= D_{(o_j,d_j)} y_j, so unselected flights have zero sales.\nFlight capacity consumption: for each j in J, c_F x_{j,F} + c_L x_{j,L} <= C_j y_j, using c_F=1.5 and c_L=1.\nAirport flow conservation for long-term planning: for each airport n in N, sum_{j:o_j=n} y_j = sum_{j:d_j=n} y_j, balancing selected departures and arrivals at each airport.\nDomain and nonnegativity: y_j in {0,1}, x_{j,p} >= 0 for all j,p, and u_k >= 0 for all k."
+  },
+  "families": {
+    "sets": [
+      "N = {A,B,C}: airports.",
+      "P = {F,L}: fare products, F = Eco_flexi and L = Eco_lite.",
+      "K = {(A,B),(A,C),(B,A),(C,A)}: origin-destination pairs in od_demand.csv.",
+      "J: candidate flights indexed by OD pair and departure time from the stated list; J_k = {j in J: (o_j,d_j)=k}.",
+      "W = {12pm-6pm, 6pm-10pm, 10pm-8am, 8am-12pm}: departure-time windows for attraction values."
+    ],
+    "parameters": [
+      "For each j in J: origin o_j, destination d_j, departure time t_j, and window ω(t_j) in W.",
+      "r_{j,p}: average ticket price for product p on flight j from flight.csv, in currency per passenger.",
+      "D_k: average passenger demand for OD pair k from od_demand.csv.",
+      "a_{k,p,w}: v1 attraction value for OD k, product p, and time window w; a^0_k: v1 no-purchase attraction value.",
+      "b_{k,p,w}: v2 shadow attraction value ratio for OD k, product p, and time window w; b^0_k: no-purchase shadow ratio.",
+      "A_{j,p} = a_{k,p,ω(t_j)} b_{k,p,ω(t_j)} for k=(o_j,d_j): shadow-adjusted attraction of fare p on flight j; A^0_k = a^0_k b^0_k: shadow-adjusted no-purchase attraction for OD k.",
+      "c_F = 1.5 and c_L = 1: capacity units consumed by one Eco_flexi and one Eco_lite ticket, respectively.",
+      "C_j: per-flight capacity in capacity units; not supplied in the given tables, so retained as a symbolic input parameter.",
+      "Q = 4: required number of recommended flights."
+    ],
+    "variables": [
+      "y_j in {0,1}: equals 1 if candidate flight j is selected/offered, 0 otherwise.",
+      "x_{j,p} >= 0: ticket sales quantity for fare product p on flight j, in passengers.",
+      "u_k >= 0: no-purchase passenger quantity for OD pair k."
+    ],
+    "objective": [
+      "Maximize total ticket-sale revenue: max sum_{j in J} sum_{p in P} r_{j,p} x_{j,p}."
+    ],
+    "constraints": [
+      "Flight count: sum_{j in J} y_j = 4, selecting exactly the four recommended flights.",
+      "Demand conservation by OD: for each k in K, sum_{j in J_k} sum_{p in P} x_{j,p} + u_k = D_k.",
+      "SBLP attraction inequalities: for each k in K, j in J_k, and p in P, A^0_k x_{j,p} <= A_{j,p} u_k; this enforces the shadow-adjusted choice-share relation between ticket sales and no purchase.",
+      "Selection linkage: for each j in J and p in P, x_{j,p} <= D_{(o_j,d_j)} y_j, so unselected flights have zero sales.",
+      "Flight capacity consumption: for each j in J, c_F x_{j,F} + c_L x_{j,L} <= C_j y_j, using c_F=1.5 and c_L=1.",
+      "Airport flow conservation for long-term planning: for each airport n in N, sum_{j:o_j=n} y_j = sum_{j:d_j=n} y_j, balancing selected departures and arrivals at each airport.",
+      "Domain and nonnegativity: y_j in {0,1}, x_{j,p} >= 0 for all j,p, and u_k >= 0 for all k."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {A,B,C}: airports. P = {F,L}: fare products, F = Eco_flexi and L = Eco_lite. K = {(A,B),(A,C),(B,A),(C,A)}: origin-destination pairs in od_demand.csv. J: candidate flights indexed by OD pair and departure time from the stated list; J_k = {j in J: (o_j,d_j)=k}. W = {12pm-6pm, 6pm-10pm, 10pm-8am, 8am-12pm}: departure-time windows for attraction values.",
+    "parameters": "For each j in J: origin o_j, destination d_j, departure time t_j, and window ω(t_j) in W. r_{j,p}: average ticket price for product p on flight j from flight.csv, in currency per passenger. D_k: average passenger demand for OD pair k from od_demand.csv. a_{k,p,w}: v1 attraction value for OD k, product p, and time window w; a^0_k: v1 no-purchase attraction value. b_{k,p,w}: v2 shadow attraction value ratio for OD k, product p, and time window w; b^0_k: no-purchase shadow ratio. A_{j,p} = a_{k,p,ω(t_j)} b_{k,p,ω(t_j)} for k=(o_j,d_j): shadow-adjusted attraction of fare p on flight j; A^0_k = a^0_k b^0_k: shadow-adjusted no-purchase attraction for OD k. c_F = NUM and c_L = NUM: capacity units consumed by one Eco_flexi and one Eco_lite ticket, respectively. C_j: per-flight capacity in capacity units; not supplied in the given tables, so retained as a symbolic input parameter. Q = NUM: required number of recommended flights.",
+    "variables": "y_j in BINARY_DOMAIN : equals 1 if candidate flight j is selected/offered, 0 otherwise. x_{j,p} >= 0: ticket sales quantity for fare product p on flight j, in passengers. u_k >= 0: no-purchase passenger quantity for OD pair k.",
+    "objective": "Maximize total ticket-sale revenue: max sum_{j in J} sum_{p in P} r_{j,p} x_{j,p}.",
+    "constraints": "Flight count: sum_{j in J} y_j = NUM, selecting exactly the four recommended flights. Demand conservation by OD: for each k in K, sum_{j in J_k} sum_{p in P} x_{j,p} + u_k = D_k. SBLP attraction inequalities: for each k in K, j in J_k, and p in P, A^0_k x_{j,p} <= A_{j,p} u_k; this enforces the shadow-adjusted choice-share relation between ticket sales and no purchase. Selection linkage: for each j in J and p in P, x_{j,p} <= D_{(o_j,d_j)} y_j, so unselected flights have zero sales. Flight capacity consumption: for each j in J, c_F x_{j,F} + c_L x_{j,L} <= C_j y_j, using c_F=NUM and c_L=1. Airport flow conservation for long-term planning: for each airport n in N, sum_{j:o_j=n} y_j = sum_{j:d_j=n} y_j, balancing selected departures and arrivals at each airport. Domain and nonnegativity: y_j in BINARY_DOMAIN , x_{j,p} >= 0 for all j,p, and u_k >= 0 for all k."
+  }
+}

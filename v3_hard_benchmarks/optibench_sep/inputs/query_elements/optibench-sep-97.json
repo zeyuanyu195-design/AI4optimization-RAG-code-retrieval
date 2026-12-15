@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "I = set of warehouses/cities in warehouses.csv\nJ = set of regions in regions.csv\nA = set of feasible warehouse-region shipping arcs (i,j) in shipping_costs.csv\nD = set of dependency ordered pairs from constraints.csv\nP = set of mandatory-pair ordered pairs from constraints.csv",
+    "parameters": "cap_i: weekly shipping capacity of warehouse i (units/week), i in I, from warehouses.csv\nf_i: weekly fixed cost of keeping warehouse i open, i in I, from warehouses.csv\nd_j: weekly demand of region j (units/week), j in J, from regions.csv; given d_1=80, d_2=70, d_3=40\nc_ij: production plus shipping cost per unit from warehouse i to region j, (i,j) in A, from shipping_costs.csv\nDependency pairs D: (a,b) means if a is opened then b must be opened; given D={(1,2)} from constraints.csv\nM: maximum number of warehouses that may be opened; given M=2 from constraints.csv\nP: mandatory pairs (a,b) requiring at least one of a or b to be opened; given P={(4,2)} from constraints.csv",
+    "variables": "y_i in {0,1}: 1 if warehouse/city i is opened, 0 otherwise, for i in I\nx_ij >= 0: units shipped per week from warehouse i to region j on arc (i,j) in A, continuous",
+    "objective": "Minimize sum_{i in I} f_i y_i + sum_{(i,j) in A} c_ij x_ij; total weekly fixed warehouse opening cost plus production/shipping cost for meeting regional demand.",
+    "constraints": "Demand satisfaction: for each j in J, sum_{i:(i,j) in A} x_ij = d_j; every region's weekly demand must be met exactly.\nCapacity and opening link: for each i in I, sum_{j:(i,j) in A} x_ij <= cap_i y_i; shipments from warehouse i cannot exceed its capacity and must be zero unless it is opened.\nDependency: for each (a,b) in D, y_a <= y_b; opening warehouse a forces warehouse b to be opened, with D={(1,2)}.\nMaximum open warehouses: sum_{i in I} y_i <= M; at most M warehouses may be opened, with M=2.\nMandatory pair: for each (a,b) in P, y_a + y_b >= 1; at least one warehouse in each listed pair must be opened, with P={(4,2)}.\nDomain/integrality: y_i in {0,1} for all i in I; x_ij >= 0 for all (i,j) in A."
+  },
+  "families": {
+    "sets": [
+      "I = set of warehouses/cities in warehouses.csv",
+      "J = set of regions in regions.csv",
+      "A = set of feasible warehouse-region shipping arcs (i,j) in shipping_costs.csv",
+      "D = set of dependency ordered pairs from constraints.csv",
+      "P = set of mandatory-pair ordered pairs from constraints.csv"
+    ],
+    "parameters": [
+      "cap_i: weekly shipping capacity of warehouse i (units/week), i in I, from warehouses.csv",
+      "f_i: weekly fixed cost of keeping warehouse i open, i in I, from warehouses.csv",
+      "d_j: weekly demand of region j (units/week), j in J, from regions.csv; given d_1=80, d_2=70, d_3=40",
+      "c_ij: production plus shipping cost per unit from warehouse i to region j, (i,j) in A, from shipping_costs.csv",
+      "Dependency pairs D: (a,b) means if a is opened then b must be opened; given D={(1,2)} from constraints.csv",
+      "M: maximum number of warehouses that may be opened; given M=2 from constraints.csv",
+      "P: mandatory pairs (a,b) requiring at least one of a or b to be opened; given P={(4,2)} from constraints.csv"
+    ],
+    "variables": [
+      "y_i in {0,1}: 1 if warehouse/city i is opened, 0 otherwise, for i in I",
+      "x_ij >= 0: units shipped per week from warehouse i to region j on arc (i,j) in A, continuous"
+    ],
+    "objective": [
+      "Minimize sum_{i in I} f_i y_i + sum_{(i,j) in A} c_ij x_ij; total weekly fixed warehouse opening cost plus production/shipping cost for meeting regional demand."
+    ],
+    "constraints": [
+      "Demand satisfaction: for each j in J, sum_{i:(i,j) in A} x_ij = d_j; every region's weekly demand must be met exactly.",
+      "Capacity and opening link: for each i in I, sum_{j:(i,j) in A} x_ij <= cap_i y_i; shipments from warehouse i cannot exceed its capacity and must be zero unless it is opened.",
+      "Dependency: for each (a,b) in D, y_a <= y_b; opening warehouse a forces warehouse b to be opened, with D={(1,2)}.",
+      "Maximum open warehouses: sum_{i in I} y_i <= M; at most M warehouses may be opened, with M=2.",
+      "Mandatory pair: for each (a,b) in P, y_a + y_b >= 1; at least one warehouse in each listed pair must be opened, with P={(4,2)}.",
+      "Domain/integrality: y_i in {0,1} for all i in I; x_ij >= 0 for all (i,j) in A."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = set of warehouses/cities in warehouses.csv J = set of regions in regions.csv A = set of feasible warehouse-region shipping arcs (i,j) in shipping_costs.csv D = set of dependency ordered pairs from constraints.csv P = set of mandatory-pair ordered pairs from constraints.csv",
+    "parameters": "cap_i: weekly shipping capacity of warehouse i (units/week), i in I, from warehouses.csv f_i: weekly fixed cost of keeping warehouse i open, i in I, from warehouses.csv d_j: weekly demand of region j (units/week), j in J, from regions.csv; given d_1=NUM, d_2=NUM, d_3=NUM c_ij: production plus shipping cost per unit from warehouse i to region j, (i,j) in A, from shipping_costs.csv Dependency pairs D: (a,b) means if a is opened then b must be opened; given D={(NUM,NUM)} from constraints.csv M: maximum number of warehouses that may be opened; given M=NUM from constraints.csv P: mandatory pairs (a,b) requiring at least one of a or b to be opened; given P={(NUM,NUM)} from constraints.csv",
+    "variables": "y_i in BINARY_DOMAIN : 1 if warehouse/city i is opened, 0 otherwise, for i in I x_ij >= 0: units shipped per week from warehouse i to region j on arc (i,j) in A, continuous",
+    "objective": "Minimize sum_{i in I} f_i y_i + sum_{(i,j) in A} c_ij x_ij; total weekly fixed warehouse opening cost plus production/shipping cost for meeting regional demand.",
+    "constraints": "Demand satisfaction: for each j in J, sum_{i:(i,j) in A} x_ij = d_j; every region's weekly demand must be met exactly. Capacity and opening link: for each i in I, sum_{j:(i,j) in A} x_ij <= cap_i y_i; shipments from warehouse i cannot exceed its capacity and must be zero unless it is opened. Dependency: for each (a,b) in D, y_a <= y_b; opening warehouse a forces warehouse b to be opened, with D={(1,NUM)}. Maximum open warehouses: sum_{i in I} y_i <= M; at most M warehouses may be opened, with M=NUM. Mandatory pair: for each (a,b) in P, y_a + y_b >= 1; at least one warehouse in each listed pair must be opened, with P={(NUM,NUM)}. Domain/integrality: y_i in BINARY_DOMAIN for all i in I; x_ij >= 0 for all (i,j) in A."
+  }
+}

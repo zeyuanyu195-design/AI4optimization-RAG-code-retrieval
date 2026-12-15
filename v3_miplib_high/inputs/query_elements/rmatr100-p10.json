@@ -1,0 +1,43 @@
+{
+  "elements": {
+    "sets": "I = {0,...,n-1}: regional sectors and potential Primary Uplink Nodes\nC_i: ordered priority chain for sector i, given by rows in chains.csv with chain_owner_city_id = i, sorted by order",
+    "parameters": "n = 100: number of sectors\np = 10: number of Primary Uplink Nodes to activate\nc_{ij} = order value for j in C_i: zero-based Transmission Lag Index if sector i connects to uplink node j",
+    "variables": "y_j ∈ {0,1}: 1 if sector j is activated as a Primary Uplink Node\nx_{ij} ∈ {0,1} for j ∈ C_i: 1 if sector i is assigned to uplink node j in its priority chain",
+    "objective": "Minimize ∑_{i∈I} ∑_{j∈C_i} c_{ij} x_{ij}: total Transmission Lag Index across all sectors",
+    "constraints": "∑_{j∈I} y_j = p: activate exactly 10 Primary Uplink Nodes\n∑_{j∈C_i} x_{ij} = 1 ∀ i∈I: each sector connects to exactly one uplink node from its priority chain\nx_{ij} ≤ y_j ∀ i∈I, j∈C_i: a sector can connect only to an activated uplink node\ny_j ∈ {0,1} ∀ j∈I; x_{ij} ∈ {0,1} ∀ i∈I, j∈C_i: binary activation and assignment decisions"
+  },
+  "families": {
+    "sets": [
+      "I = {0,...,n-1}: regional sectors and potential Primary Uplink Nodes",
+      "C_i: ordered priority chain for sector i, given by rows in chains.csv with chain_owner_city_id = i, sorted by order"
+    ],
+    "parameters": [
+      "n = 100: number of sectors",
+      "p = 10: number of Primary Uplink Nodes to activate",
+      "c_{ij} = order value for j in C_i: zero-based Transmission Lag Index if sector i connects to uplink node j"
+    ],
+    "variables": [
+      "y_j ∈ {0,1}: 1 if sector j is activated as a Primary Uplink Node",
+      "x_{ij} ∈ {0,1} for j ∈ C_i: 1 if sector i is assigned to uplink node j in its priority chain"
+    ],
+    "objective": [
+      "Minimize ∑_{i∈I} ∑_{j∈C_i} c_{ij} x_{ij}: total Transmission Lag Index across all sectors"
+    ],
+    "constraints": [
+      "∑_{j∈I} y_j = p: activate exactly 10 Primary Uplink Nodes",
+      "∑_{j∈C_i} x_{ij} = 1 ∀ i∈I: each sector connects to exactly one uplink node from its priority chain",
+      "x_{ij} ≤ y_j ∀ i∈I, j∈C_i: a sector can connect only to an activated uplink node",
+      "y_j ∈ {0,1} ∀ j∈I; x_{ij} ∈ {0,1} ∀ i∈I, j∈C_i: binary activation and assignment decisions"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

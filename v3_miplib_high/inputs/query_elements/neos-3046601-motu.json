@@ -1,0 +1,47 @@
+{
+  "elements": {
+    "sets": "Welding points/locations to be visited, indexed by i or j.\nDirected ordered point pairs (i,j) representing possible arm movements and setup-time entries.",
+    "parameters": "Number of welding points N.\nBig-M constant M used in conditional continuity constraints.\nProcess efficiency constant K subtracted in the objective.\nSequence-dependent arm movement/setup time from point i to point j, time units, indexed by directed point pair.\nMin_Arrival_Time earliest ready/start time for point i, time units.\nDeadline for point i, time units.",
+    "variables": "Binary decision whether the robot moves directly from point i to point j in the welding sequence; domain {0,1}.\nStart time of welding at point i, time units, with stated lower bound r_i.\nNonnegative tardiness/delay at point i when start exceeds its deadline.",
+    "objective": "Minimize TotalCost = sum_i t_i + sum_i s_i - K, i.e. total tardiness penalties plus total start times minus process efficiency constant K.",
+    "constraints": "Each welding point has exactly one outgoing and one incoming sequence arc: sum_j x_ij = 1 and sum_i x_ij = 1 for each point.\nStart time at each point must satisfy s_i >= r_i.\nTardiness at point i satisfies t_i >= s_i - d_i with t_i >= 0, so late delay is charged and zero if early.\nIf x_ij = 1 then s_j >= s_i + T_ij; Big-M form: s_j >= s_i + T_ij - M(1 - x_ij) for each movement pair."
+  },
+  "families": {
+    "sets": [
+      "Welding points/locations to be visited, indexed by i or j.",
+      "Directed ordered point pairs (i,j) representing possible arm movements and setup-time entries."
+    ],
+    "parameters": [
+      "Number of welding points N.",
+      "Big-M constant M used in conditional continuity constraints.",
+      "Process efficiency constant K subtracted in the objective.",
+      "Sequence-dependent arm movement/setup time from point i to point j, time units, indexed by directed point pair.",
+      "Min_Arrival_Time earliest ready/start time for point i, time units.",
+      "Deadline for point i, time units."
+    ],
+    "variables": [
+      "Binary decision whether the robot moves directly from point i to point j in the welding sequence; domain {0,1}.",
+      "Start time of welding at point i, time units, with stated lower bound r_i.",
+      "Nonnegative tardiness/delay at point i when start exceeds its deadline."
+    ],
+    "objective": [
+      "Minimize TotalCost = sum_i t_i + sum_i s_i - K, i.e. total tardiness penalties plus total start times minus process efficiency constant K."
+    ],
+    "constraints": [
+      "Each welding point has exactly one outgoing and one incoming sequence arc: sum_j x_ij = 1 and sum_i x_ij = 1 for each point.",
+      "Start time at each point must satisfy s_i >= r_i.",
+      "Tardiness at point i satisfies t_i >= s_i - d_i with t_i >= 0, so late delay is charged and zero if early.",
+      "If x_ij = 1 then s_j >= s_i + T_ij; Big-M form: s_j >= s_i + T_ij - M(1 - x_ij) for each movement pair."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

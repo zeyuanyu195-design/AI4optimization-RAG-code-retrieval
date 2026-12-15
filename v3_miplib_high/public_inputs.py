@@ -15,16 +15,16 @@ def loaders(manifest_path):
     manifest_p = Path(manifest_path).resolve()
     manifest = rt.read(manifest_p)
     raw_root = str(manifest['public_root'])
-    root = Path(raw_root)
-    if not root.is_dir():
-        parts = PurePosixPath(raw_root.replace('\\', '/')).parts
-        for k in (2, 3):
-            if len(parts) >= k:
-                alt = (manifest_p.parents[2] / Path(*parts[-k:])).resolve()
-                if alt.is_dir():
-                    root = alt
-                    break
-    root = root.resolve()
+    parts = PurePosixPath(raw_root.replace('\\', '/')).parts
+    root = None
+    for k in (2, 3):
+        if len(parts) >= k:
+            alt = (manifest_p.parents[2] / Path(*parts[-k:])).resolve()
+            if alt.is_dir():
+                root = alt
+                break
+    if root is None:
+        root = Path(raw_root).resolve()
     allowed = manifest['input_files']
 
     def content(name):

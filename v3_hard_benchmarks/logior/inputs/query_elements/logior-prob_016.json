@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "Customers I={1,...,10}: demand points that must each be served exactly once.\nDepots D={A,B}: distribution centers, with A at (-5,-5), B at (5,5).\nVehicles K_d={1,2,3} for each depot d in D: three trucks are available at each depot; use is optional.\nNodes N_d=I union {d}: the assigned depot and all customers for a vehicle based at d.",
+    "parameters": "Customer coordinates p_i: (-4.53,-5.12), (2.14,5.85), (-4.88,-8.33), (2.24,1.63), (3.91,-5.88), (-1.1,0.25), (7.92,-3.4), (-1.89,-5.0), (0.72,-8.8), (-1.88,-2.89).\nCustomer demands q_i in tons: 2, 2, 9, 1, 4, 4, 10, 6, 4, 4.\nTruck capacities: Q_A=20 tons for depot A; Q_B=18 tons for depot B.\nc_ij = sqrt((x_i-x_j)^2+(y_i-y_j)^2): straight-line distance between locations i and j; distance units are the same as the coordinates.\nn=10: number of customers.",
+    "variables": "x_kij: binary; 1 if vehicle k traverses arc i to j, where k is in K_d and i,j are in N_d with i != j.\ny_ki: binary; 1 if customer i is served by vehicle k.\nz_k: binary; 1 if vehicle k is used.\nu_ki: continuous cumulative load after serving customer i by vehicle k, in tons; auxiliary load/order variable for subtour elimination and capacity consistency.",
+    "objective": "Minimize sum over d in D, k in K_d, and i,j in N_d with i != j of c_ij * x_kij: the total Euclidean travel distance of all truck routes.",
+    "constraints": "Each customer is visited exactly once: sum over d in D and k in K_d of y_ki = 1 for every i in I.\nEach vehicle route starts and ends at its assigned depot: sum_{j in I} x_k,d,j = sum_{j in I} x_k,j,d = z_k for every d in D and k in K_d, and z_k <= 1.\nRoute flow conservation for each vehicle k in K_d and customer i in I: sum_{j in N_d, j != i} x_kji = sum_{j in N_d, j != i} x_kij = y_ki.\nVehicle-use linking: y_ki <= z_k for every k in K_d and i in I, and sum_i y_ki <= n z_k; unused trucks serve no customers.\nCapacity for each vehicle k based at depot d: sum_{i in I} q_i y_ki <= Q_d z_k.\nSubtour elimination and load propagation for customers i != j with k in K_d: q_i y_ki <= u_ki <= Q_d y_ki and u_kj >= u_ki + q_j - Q_d(1 - x_kij).\nBinary restrictions: x_kij, y_ki, z_k in {0,1}; nonnegative load variables u_ki."
+  },
+  "families": {
+    "sets": [
+      "Customers I={1,...,10}: demand points that must each be served exactly once.",
+      "Depots D={A,B}: distribution centers, with A at (-5,-5), B at (5,5).",
+      "Vehicles K_d={1,2,3} for each depot d in D: three trucks are available at each depot; use is optional.",
+      "Nodes N_d=I union {d}: the assigned depot and all customers for a vehicle based at d."
+    ],
+    "parameters": [
+      "Customer coordinates p_i: (-4.53,-5.12), (2.14,5.85), (-4.88,-8.33), (2.24,1.63), (3.91,-5.88), (-1.1,0.25), (7.92,-3.4), (-1.89,-5.0), (0.72,-8.8), (-1.88,-2.89).",
+      "Customer demands q_i in tons: 2, 2, 9, 1, 4, 4, 10, 6, 4, 4.",
+      "Truck capacities: Q_A=20 tons for depot A; Q_B=18 tons for depot B.",
+      "c_ij = sqrt((x_i-x_j)^2+(y_i-y_j)^2): straight-line distance between locations i and j; distance units are the same as the coordinates.",
+      "n=10: number of customers."
+    ],
+    "variables": [
+      "x_kij: binary; 1 if vehicle k traverses arc i to j, where k is in K_d and i,j are in N_d with i != j.",
+      "y_ki: binary; 1 if customer i is served by vehicle k.",
+      "z_k: binary; 1 if vehicle k is used.",
+      "u_ki: continuous cumulative load after serving customer i by vehicle k, in tons; auxiliary load/order variable for subtour elimination and capacity consistency."
+    ],
+    "objective": [
+      "Minimize sum over d in D, k in K_d, and i,j in N_d with i != j of c_ij * x_kij: the total Euclidean travel distance of all truck routes."
+    ],
+    "constraints": [
+      "Each customer is visited exactly once: sum over d in D and k in K_d of y_ki = 1 for every i in I.",
+      "Each vehicle route starts and ends at its assigned depot: sum_{j in I} x_k,d,j = sum_{j in I} x_k,j,d = z_k for every d in D and k in K_d, and z_k <= 1.",
+      "Route flow conservation for each vehicle k in K_d and customer i in I: sum_{j in N_d, j != i} x_kji = sum_{j in N_d, j != i} x_kij = y_ki.",
+      "Vehicle-use linking: y_ki <= z_k for every k in K_d and i in I, and sum_i y_ki <= n z_k; unused trucks serve no customers.",
+      "Capacity for each vehicle k based at depot d: sum_{i in I} q_i y_ki <= Q_d z_k.",
+      "Subtour elimination and load propagation for customers i != j with k in K_d: q_i y_ki <= u_ki <= Q_d y_ki and u_kj >= u_ki + q_j - Q_d(1 - x_kij).",
+      "Binary restrictions: x_kij, y_ki, z_k in {0,1}; nonnegative load variables u_ki."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Customers I={NUM,...,NUM}: demand points that must each be served exactly once. Depots D={A,B}: distribution centers, with A at (-NUM,-NUM), B at (NUM,NUM). Vehicles K_d={NUM,NUM,NUM} for each depot d in D: three trucks are available at each depot; use is optional. Nodes N_d=I union {d}: the assigned depot and all customers for a vehicle based at d.",
+    "parameters": "Customer coordinates p_i: (-NUM,-NUM), (NUM,NUM), (-NUM,-NUM), (NUM,NUM), (NUM,-NUM), (-NUM,NUM), (NUM,-NUM), (-NUM,-NUM), (NUM,-NUM), (-NUM,-NUM). Customer demands q_i in tons: NUM, NUM, NUM, NUM, NUM, NUM, NUM, NUM, NUM, NUM. Truck capacities: Q_A=NUM tons for depot A; Q_B=NUM tons for depot B. c_ij = sqrt((x_i-x_j)^NUM+(y_i-y_j)^NUM): straight-line distance between locations i and j; distance units are the same as the coordinates. n=NUM: number of customers.",
+    "variables": "x_kij: binary; 1 if vehicle k traverses arc i to j, where k is in K_d and i,j are in N_d with i != j. y_ki: binary; 1 if customer i is served by vehicle k. z_k: binary; 1 if vehicle k is used. u_ki: continuous cumulative load after serving customer i by vehicle k, in tons; auxiliary load/order variable for subtour elimination and capacity consistency.",
+    "objective": "Minimize sum over d in D, k in K_d, and i,j in N_d with i != j of c_ij * x_kij: the total Euclidean travel distance of all truck routes.",
+    "constraints": "Each customer is visited exactly once: sum over d in D and k in K_d of y_ki = 1 for every i in I. Each vehicle route starts and ends at its assigned depot: sum_{j in I} x_k,d,j = sum_{j in I} x_k,j,d = z_k for every d in D and k in K_d, and z_k <= 1. Route flow conservation for each vehicle k in K_d and customer i in I: sum_{j in N_d, j != i} x_kji = sum_{j in N_d, j != i} x_kij = y_ki. Vehicle-use linking: y_ki <= z_k for every k in K_d and i in I, and sum_i y_ki <= n z_k; unused trucks serve no customers. Capacity for each vehicle k based at depot d: sum_{i in I} q_i y_ki <= Q_d z_k. Subtour elimination and load propagation for customers i != j with k in K_d: q_i y_ki <= u_ki <= Q_d y_ki and u_kj >= u_ki + q_j - Q_d(1 - x_kij). Binary restrictions: x_kij, y_ki, z_k in BINARY_DOMAIN ; nonnegative load variables u_ki."
+  }
+}

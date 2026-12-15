@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "i ∈ I: investment instruments, where I is read from instrument_returns.csv; IDs include bonds (Municipal Bonds), cds (CDs), tbills (T-bills), and stocks (Growth Stocks referenced by constraints).\nG_min = {tbills, cds}, G_num = {tbills, cds}, G_den = {bonds, stocks}: constraint groups for the minimum combined proportion and group-ratio rules.",
+    "parameters": "C: total capital available from capital_config.csv row total_capital (currency); displayed value 70000.\nr_i: annual return rate of instrument i, decimal, read from instrument_returns.csv; displayed r_bonds=0.085, r_cds=0.050, r_tbills=0.065; r_stocks is not shown in the prompt rows and must be read from the file.\nu_bonds: maximum allowed proportion in Municipal Bonds from max_single_proportion; u_bonds=0.20.\nl_min: minimum combined proportion of T-bills and CDs from min_group_proportion; l_min=0.30.\nR_min: minimum ratio (T-bills + CDs) / (Municipal Bonds + Growth Stocks) from group_ratio; R_min=1.2.",
+    "variables": "x_i ≥ 0: amount of capital allocated to instrument i ∈ I, continuous, in currency units (i includes bonds, cds, tbills, stocks when present).",
+    "objective": "Maximize total profit: max ∑_{i∈I} r_i x_i.",
+    "constraints": "∑_{i∈I} x_i = C: all available capital is fully invested.\nx_bonds ≤ u_bonds C = 0.20 C: Municipal Bonds proportion does not exceed the maximum.\nx_cds ≤ x_bonds + x_tbills + x_stocks: CDs investment is no more than the sum of the other three alternatives.\nx_tbills + x_cds ≥ l_min C = 0.30 C: T-bills plus CDs meet the minimum combined proportion.\nx_tbills + x_cds ≥ R_min (x_bonds + x_stocks) = 1.2 (x_bonds + x_stocks): required group ratio, with denominator positive when the ratio is interpreted.\nx_i ≥ 0 for all i ∈ I: nonnegativity of allocations."
+  },
+  "families": {
+    "sets": [
+      "i ∈ I: investment instruments, where I is read from instrument_returns.csv; IDs include bonds (Municipal Bonds), cds (CDs), tbills (T-bills), and stocks (Growth Stocks referenced by constraints).",
+      "G_min = {tbills, cds}, G_num = {tbills, cds}, G_den = {bonds, stocks}: constraint groups for the minimum combined proportion and group-ratio rules."
+    ],
+    "parameters": [
+      "C: total capital available from capital_config.csv row total_capital (currency); displayed value 70000.",
+      "r_i: annual return rate of instrument i, decimal, read from instrument_returns.csv; displayed r_bonds=0.085, r_cds=0.050, r_tbills=0.065; r_stocks is not shown in the prompt rows and must be read from the file.",
+      "u_bonds: maximum allowed proportion in Municipal Bonds from max_single_proportion; u_bonds=0.20.",
+      "l_min: minimum combined proportion of T-bills and CDs from min_group_proportion; l_min=0.30.",
+      "R_min: minimum ratio (T-bills + CDs) / (Municipal Bonds + Growth Stocks) from group_ratio; R_min=1.2."
+    ],
+    "variables": [
+      "x_i ≥ 0: amount of capital allocated to instrument i ∈ I, continuous, in currency units (i includes bonds, cds, tbills, stocks when present)."
+    ],
+    "objective": [
+      "Maximize total profit: max ∑_{i∈I} r_i x_i."
+    ],
+    "constraints": [
+      "∑_{i∈I} x_i = C: all available capital is fully invested.",
+      "x_bonds ≤ u_bonds C = 0.20 C: Municipal Bonds proportion does not exceed the maximum.",
+      "x_cds ≤ x_bonds + x_tbills + x_stocks: CDs investment is no more than the sum of the other three alternatives.",
+      "x_tbills + x_cds ≥ l_min C = 0.30 C: T-bills plus CDs meet the minimum combined proportion.",
+      "x_tbills + x_cds ≥ R_min (x_bonds + x_stocks) = 1.2 (x_bonds + x_stocks): required group ratio, with denominator positive when the ratio is interpreted.",
+      "x_i ≥ 0 for all i ∈ I: nonnegativity of allocations."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "i in I: investment instruments, where I is read from instrument_returns.csv; IDs include bonds (Municipal Bonds), cds (CDs), tbills (T-bills), and stocks (Growth Stocks referenced by constraints). G_min = {tbills, cds}, G_num = {tbills, cds}, G_den = {bonds, stocks}: constraint groups for the minimum combined proportion and group-ratio rules.",
+    "parameters": "C: total capital available from capital_config.csv row total_capital (currency); displayed value NUM. r_i: annual return rate of instrument i, decimal, read from instrument_returns.csv; displayed r_bonds=NUM, r_cds=NUM, r_tbills=NUM; r_stocks is not shown in the prompt rows and must be read from the file. u_bonds: maximum allowed proportion in Municipal Bonds from max_single_proportion; u_bonds=NUM. l_min: minimum combined proportion of T-bills and CDs from min_group_proportion; l_min=NUM. R_min: minimum ratio (T-bills + CDs) / (Municipal Bonds + Growth Stocks) from group_ratio; R_min=NUM.",
+    "variables": "x_i >= 0: amount of capital allocated to instrument i in I, continuous, in currency units (i includes bonds, cds, tbills, stocks when present).",
+    "objective": "Maximize total profit: max ∑_{i in I} r_i x_i.",
+    "constraints": "∑_{i in I} x_i = C: all available capital is fully invested. x_bonds <= u_bonds C = NUM C: Municipal Bonds proportion does not exceed the maximum. x_cds <= x_bonds + x_tbills + x_stocks: CDs investment is no more than the sum of the other three alternatives. x_tbills + x_cds >= l_min C = NUM C: T-bills plus CDs meet the minimum combined proportion. x_tbills + x_cds >= R_min (x_bonds + x_stocks) = NUM (x_bonds + x_stocks): required group ratio, with denominator positive when the ratio is interpreted. x_i >= 0 for all i in I: nonnegativity of allocations."
+  }
+}

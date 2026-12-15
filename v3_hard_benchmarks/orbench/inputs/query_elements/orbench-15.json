@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "d ∈ D: selected origin-destination pairs, D={('A','B'),('A','C'),('B','A'),('C','A')}\nb ∈ B: departure time-of-day buckets {12pm-6pm, 6pm-10pm, 10pm-8am, 8am-12pm}\nk ∈ K: fare products, K={Eco_flexi,Eco_lite}\np=(d,t,k) ∈ P: selected flight-product alternatives formed by the listed OD/time pairs and products present in flight.csv; P_d⊆P for OD d and P_{d,t}⊆P for departure flight (d,t)\nb(t(p)): mapping from departure time t to its time-of-day bucket b",
+    "parameters": "Q_d: average passenger demand for OD d from od_demand.csv, in passengers\nr_p: average ticket price for product p from flight.csv, in currency per ticket\nc_k: capacity consumption per ticket, c_Eco_flexi=2.8 and c_Eco_lite=1 capacity units per ticket\na_{d,b,k}: attraction value for OD d, bucket b, product k from v1.csv; a_{0,d}=v1 no_purchase value (=1)\ns_{d,b,k}: shadow attraction value ratio for OD d, bucket b, product k from v2.csv; s_{0,d}=v2 no_purchase ratio\nα_p=a_{d(p),b(t(p)),k(p)}s_{d(p),b(t(p)),k(p)}: effective product attraction from v1 and v2; α_{0,d}=a_{0,d}s_{0,d}\nβ_p=α_p/α_{0,d(p)}: product-to-no-purchase effective attraction ratio\nC_{d,t}: available capacity of selected departure flight (d,t); not supplied in the given files, so it must be provided externally or treated as +∞ if no capacity limit applies\nM_p=Q_{d(p)}: sufficiently large demand bound for linking sales to selection",
+    "variables": "x_p ≥ 0: number of tickets sold for product p∈P, in passengers (continuous)\nx_{0,d} ≥ 0: no-purchase or unmet demand for OD d∈D, in passengers (continuous)\nz_p ∈ {0,1}: selection/availability indicator for product p; z_p=1 if p may be sold, 0 otherwise (use 0≤z_p≤1 only for the LP relaxation)",
+    "objective": "Maximize total ticket revenue: max Σ_{p∈P} r_p x_p. Only sold tickets generate revenue; no-purchase demand has zero revenue.",
+    "constraints": "Balance constraints: for each d∈D, Σ_{p∈P_d} x_p + x_{0,d} = Q_d. Total tickets sold plus no-purchase/unmet demand equals OD average demand.\nScale constraints: for each p∈P, x_p ≤ β_p x_{0,d(p)}. Product sales are bounded by the effective product-to-no-purchase attraction ratio times no-purchase demand.\nSelection constraints: for each p∈P, x_p ≤ Q_{d(p)} z_p, with z_p∈{0,1}. If product p is not selected, x_p=0; if selected, sales may be positive.\nCapacity constraints: for each selected departure (d,t), Σ_{p∈P_{d,t}} c_{k(p)} x_p ≤ C_{d,t}. Eco_flexi tickets use 2.8 capacity units and Eco_lite tickets use 1 capacity unit; C_{d,t} is not specified in the supplied tables.\nNonnegative constraints: x_p ≥ 0 for all p∈P and x_{0,d} ≥ 0 for all d∈D."
+  },
+  "families": {
+    "sets": [
+      "d ∈ D: selected origin-destination pairs, D={('A','B'),('A','C'),('B','A'),('C','A')}",
+      "b ∈ B: departure time-of-day buckets {12pm-6pm, 6pm-10pm, 10pm-8am, 8am-12pm}",
+      "k ∈ K: fare products, K={Eco_flexi,Eco_lite}",
+      "p=(d,t,k) ∈ P: selected flight-product alternatives formed by the listed OD/time pairs and products present in flight.csv; P_d⊆P for OD d and P_{d,t}⊆P for departure flight (d,t)",
+      "b(t(p)): mapping from departure time t to its time-of-day bucket b"
+    ],
+    "parameters": [
+      "Q_d: average passenger demand for OD d from od_demand.csv, in passengers",
+      "r_p: average ticket price for product p from flight.csv, in currency per ticket",
+      "c_k: capacity consumption per ticket, c_Eco_flexi=2.8 and c_Eco_lite=1 capacity units per ticket",
+      "a_{d,b,k}: attraction value for OD d, bucket b, product k from v1.csv; a_{0,d}=v1 no_purchase value (=1)",
+      "s_{d,b,k}: shadow attraction value ratio for OD d, bucket b, product k from v2.csv; s_{0,d}=v2 no_purchase ratio",
+      "α_p=a_{d(p),b(t(p)),k(p)}s_{d(p),b(t(p)),k(p)}: effective product attraction from v1 and v2; α_{0,d}=a_{0,d}s_{0,d}",
+      "β_p=α_p/α_{0,d(p)}: product-to-no-purchase effective attraction ratio",
+      "C_{d,t}: available capacity of selected departure flight (d,t); not supplied in the given files, so it must be provided externally or treated as +∞ if no capacity limit applies",
+      "M_p=Q_{d(p)}: sufficiently large demand bound for linking sales to selection"
+    ],
+    "variables": [
+      "x_p ≥ 0: number of tickets sold for product p∈P, in passengers (continuous)",
+      "x_{0,d} ≥ 0: no-purchase or unmet demand for OD d∈D, in passengers (continuous)",
+      "z_p ∈ {0,1}: selection/availability indicator for product p; z_p=1 if p may be sold, 0 otherwise (use 0≤z_p≤1 only for the LP relaxation)"
+    ],
+    "objective": [
+      "Maximize total ticket revenue: max Σ_{p∈P} r_p x_p. Only sold tickets generate revenue; no-purchase demand has zero revenue."
+    ],
+    "constraints": [
+      "Balance constraints: for each d∈D, Σ_{p∈P_d} x_p + x_{0,d} = Q_d. Total tickets sold plus no-purchase/unmet demand equals OD average demand.",
+      "Scale constraints: for each p∈P, x_p ≤ β_p x_{0,d(p)}. Product sales are bounded by the effective product-to-no-purchase attraction ratio times no-purchase demand.",
+      "Selection constraints: for each p∈P, x_p ≤ Q_{d(p)} z_p, with z_p∈{0,1}. If product p is not selected, x_p=0; if selected, sales may be positive.",
+      "Capacity constraints: for each selected departure (d,t), Σ_{p∈P_{d,t}} c_{k(p)} x_p ≤ C_{d,t}. Eco_flexi tickets use 2.8 capacity units and Eco_lite tickets use 1 capacity unit; C_{d,t} is not specified in the supplied tables.",
+      "Nonnegative constraints: x_p ≥ 0 for all p∈P and x_{0,d} ≥ 0 for all d∈D."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "d in D: selected origin-destination pairs, D={('A','B'),('A','C'),('B','A'),('C','A')} b in B: departure time-of-day buckets {12pm-6pm, 6pm-10pm, 10pm-8am, 8am-12pm} k in K: fare products, K={Eco_flexi,Eco_lite} p=(d,t,k) in P: selected flight-product alternatives formed by the listed OD/time pairs and products present in flight.csv; P_d⊆P for OD d and P_{d,t}⊆P for departure flight (d,t) b(t(p)): mapping from departure time t to its time-of-day bucket b",
+    "parameters": "Q_d: average passenger demand for OD d from od_demand.csv, in passengers r_p: average ticket price for product p from flight.csv, in currency per ticket c_k: capacity consumption per ticket, c_Eco_flexi=NUM and c_Eco_lite=NUM capacity units per ticket a_{d,b,k}: attraction value for OD d, bucket b, product k from v1.csv; a_{NUM,d}=v1 no_purchase value (=NUM) s_{d,b,k}: shadow attraction value ratio for OD d, bucket b, product k from v2.csv; s_{NUM,d}=v2 no_purchase ratio α_p=a_{d(p),b(t(p)),k(p)}s_{d(p),b(t(p)),k(p)}: effective product attraction from v1 and v2; α_{NUM,d}=a_{NUM,d}s_{NUM,d} β_p=α_p/α_{NUM,d(p)}: product-to-no-purchase effective attraction ratio C_{d,t}: available capacity of selected departure flight (d,t); not supplied in the given files, so it must be provided externally or treated as +∞ if no capacity limit applies M_p=Q_{d(p)}: sufficiently large demand bound for linking sales to selection",
+    "variables": "x_p >= 0: number of tickets sold for product p in P, in passengers (continuous) x_{0,d} >= 0: no-purchase or unmet demand for OD d in D, in passengers (continuous) z_p in BINARY_DOMAIN : selection/availability indicator for product p; z_p=1 if p may be sold, 0 otherwise (use 0<=z_p<=1 only for the LP relaxation)",
+    "objective": "Maximize total ticket revenue: max Σ_{p in P} r_p x_p. Only sold tickets generate revenue; no-purchase demand has zero revenue.",
+    "constraints": "Balance constraints: for each d in D, Σ_{p in P_d} x_p + x_{0,d} = Q_d. Total tickets sold plus no-purchase/unmet demand equals OD average demand. Scale constraints: for each p in P, x_p <= β_p x_{0,d(p)}. Product sales are bounded by the effective product-to-no-purchase attraction ratio times no-purchase demand. Selection constraints: for each p in P, x_p <= Q_{d(p)} z_p, with z_p in BINARY_DOMAIN . If product p is not selected, x_p=0; if selected, sales may be positive. Capacity constraints: for each selected departure (d,t), Σ_{p in P_{d,t}} c_{k(p)} x_p <= C_{d,t}. Eco_flexi tickets use NUM capacity units and Eco_lite tickets use 1 capacity unit; C_{d,t} is not specified in the supplied tables. Nonnegative constraints: x_p >= 0 for all p in P and x_{0,d} >= 0 for all d in D."
+  }
+}

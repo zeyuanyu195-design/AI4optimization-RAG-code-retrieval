@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import shutil
+import tarfile
 import tempfile
+import threading
 
 ROOT = Path(__file__).resolve().parents[1]
+_INIT_LOCK = threading.Lock()
 RUNS = {
     "miplib": ROOT / "v3_miplib_high",
     "logior": ROOT / "v3_hard_benchmarks/logior",
@@ -67,3 +71,44 @@ def base_request(work: Path | str, qid: str) -> dict:
     if [m["role"] for m in messages] != ["system", "user"]:
         raise ValueError("Expected V3 system and user prompts")
     return request
+
+
+def ensure_shared_v3_inputs(work: Path | str) -> None:
+    inp = Path(work) / "inputs"
+    if not inp.is_dir():
+        return
+    docs_src = (
+        CORPUS.with_name("documents_v3.json")
+        if CORPUS.with_name("documents_v3.json").is_file()
+        else ROOT / "data/documents_v3.json"
+    )
+    tok_src = ROOT / "v3_miplib_high/inputs/tokenizer.json"
+    with _INIT_LOCK:
+        for dst_name, src_path in (
+            ("corpus.jsonl", CORPUS),
+            ("documents.json", docs_src),
+            ("tokenizer.json", tok_src),
+        ):
+            dst_p = inp / dst_name
+            if not dst_p.is_file() and src_path.is_file():
+                shutil.copy2(src_path, dst_p)
+
+
+def ensure_public_inputs(work: Path | str) -> None:
+    w = Path(work)
+    archive = w / "miplib_public_194.tar.xz"
+    marker = w / "public/.extracted_194_ok"
+    if not archive.is_file() or marker.is_file():
+        return
+    with _INIT_LOCK:
+        if marker.is_file():
+            return
+        pub_root = (w / "public").resolve()
+        pub_root.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(archive, "r:xz") as tf:
+            for member in tf.getmembers():
+                target = (pub_root / member.name).resolve()
+                if not target.is_relative_to(pub_root):
+                    raise ValueError(f"Unsafe archive member path: {member.name}")
+            tf.extractall(pub_root)
+        marker.write_text("ok\n", encoding="utf-8")

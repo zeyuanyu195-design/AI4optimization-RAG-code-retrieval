@@ -1,0 +1,48 @@
+{
+  "elements": {
+    "sets": "I: set of upstream reservoirs/warehouses, |I|=m=13\nJ: set of downstream municipal districts/stores, |J|=n=13\nE ⊆ I×J: potential reservoir-to-district pipelines/routes listed in routes.csv",
+    "parameters": "s_i: verified hydrological supply cap of reservoir i, in cubic units; given in warehouses.csv\nd_j: fixed hydration demand of district j, in cubic units; given in stores.csv\nc_ij: unit flow tariff for pipeline (i,j), cost per cubic unit; given in routes.csv\nf_ij: one-time fixed setup expenditure for activating pipeline (i,j); given in routes.csv\nu_ij: strict capacity ceiling of pipeline (i,j), in cubic units; given in routes.csv\nGlobal supply equals global demand: Σ_i s_i = Σ_j d_j",
+    "variables": "x_ij: flow quantity transported from reservoir i to district j, continuous cubic units, x_ij ≥ 0\ny_ij: binary pipeline activation decision, y_ij ∈ {0,1}, where 1 means pipeline (i,j) is selected/active",
+    "objective": "Minimize Σ_{(i,j)∈E} f_ij y_ij + Σ_{(i,j)∈E} c_ij x_ij, the combined fixed setup expenditures and total unit flow tariffs",
+    "constraints": "Σ_{i:(i,j)∈E} x_ij = d_j for each district j ∈ J: satisfy each district's fixed demand\nΣ_{j:(i,j)∈E} x_ij ≤ s_i for each reservoir i ∈ I: respect each reservoir's supply cap\nx_ij ≤ u_ij y_ij for each pipeline (i,j) ∈ E: flow allowed only on activated pipelines and cannot exceed capacity\ny_ij ∈ {0,1} for all (i,j) ∈ E: pipeline activation is binary\nx_ij ≥ 0 for all (i,j) ∈ E: flows are nonnegative"
+  },
+  "families": {
+    "sets": [
+      "I: set of upstream reservoirs/warehouses, |I|=m=13",
+      "J: set of downstream municipal districts/stores, |J|=n=13",
+      "E ⊆ I×J: potential reservoir-to-district pipelines/routes listed in routes.csv"
+    ],
+    "parameters": [
+      "s_i: verified hydrological supply cap of reservoir i, in cubic units; given in warehouses.csv",
+      "d_j: fixed hydration demand of district j, in cubic units; given in stores.csv",
+      "c_ij: unit flow tariff for pipeline (i,j), cost per cubic unit; given in routes.csv",
+      "f_ij: one-time fixed setup expenditure for activating pipeline (i,j); given in routes.csv",
+      "u_ij: strict capacity ceiling of pipeline (i,j), in cubic units; given in routes.csv",
+      "Global supply equals global demand: Σ_i s_i = Σ_j d_j"
+    ],
+    "variables": [
+      "x_ij: flow quantity transported from reservoir i to district j, continuous cubic units, x_ij ≥ 0",
+      "y_ij: binary pipeline activation decision, y_ij ∈ {0,1}, where 1 means pipeline (i,j) is selected/active"
+    ],
+    "objective": [
+      "Minimize Σ_{(i,j)∈E} f_ij y_ij + Σ_{(i,j)∈E} c_ij x_ij, the combined fixed setup expenditures and total unit flow tariffs"
+    ],
+    "constraints": [
+      "Σ_{i:(i,j)∈E} x_ij = d_j for each district j ∈ J: satisfy each district's fixed demand",
+      "Σ_{j:(i,j)∈E} x_ij ≤ s_i for each reservoir i ∈ I: respect each reservoir's supply cap",
+      "x_ij ≤ u_ij y_ij for each pipeline (i,j) ∈ E: flow allowed only on activated pipelines and cannot exceed capacity",
+      "y_ij ∈ {0,1} for all (i,j) ∈ E: pipeline activation is binary",
+      "x_ij ≥ 0 for all (i,j) ∈ E: flows are nonnegative"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

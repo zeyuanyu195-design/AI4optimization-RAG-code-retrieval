@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "Subject index set I of clinical subjects/samples used for classification, loss terms, deviance flags, and follow-up ranking.\nFeature index set J of gene expression markers indexing the weight vector and expression matrix.\nBinary class label set C = {+1,-1} representing confirmed pathology cases and controls, used for class-specific importance weights.",
+    "parameters": "n_samples = 500; number of clinical subjects/samples.\nn_features = 500; number of gene expression markers per subject.\ny_i in {+1,-1}; diagnosis label of subject i separating pathology cases and controls.\nx_{ij}; gene expression level of feature j for subject i, with units not stated.\nn_c; number of samples in class c, with n_+ = 267 and n_- = 233.\nC_global = 25.0; global regularization intensity used to derive class-specific importance weights.\nM = 100.0; saturation parameter relaxing margin constraints for deviant subjects and setting the residual-violation threshold.\nr = cost_ratio_outlier = 2.0; multiplier on the class-specific importance weight for the manual-review penalty of a deviant subject.\nC_c = C_global / n_c; class-specific importance weight derived inversely proportional to class size, used in weighted hinge and manual-review penalties.\nm = 1; standard classification margin for conforming subjects.\nq = 0.05; top fraction of samples ranked by decision value for longitudinal follow-up.",
+    "variables": "u_j; signed real-valued feature-weight coefficient for gene marker j in the linear discriminator.\nb; real-valued scalar bias/intercept of the linear discriminator.\nz_i in {0,1}; binary indicator that subject i is flagged deviant (1) rather than conforming (0).\nxi_i >= 0; nonnegative margin-violation/slack amount for subject i, expressing hinge loss and residual violation under saturation.",
+    "objective": "Minimize the composite cost min_{u,b,z,xi} ||u||_1 + sum_i C_{y_i} xi_i + sum_i r C_{y_i} z_i: L1 sparsity of weights, weighted slack/violation cost implementing conforming hinge loss and residual deviant violations beyond M, and fixed manual-review penalty for deviant subjects.",
+    "constraints": "For every subject i, xi_i >= 1 - y_i(u^T x_i + b) - M z_i and xi_i >= 0; when z_i=0 (conforming) the lower bound is the standard margin-1 hinge violation, when z_i=1 (deviant) the margin is relaxed by M and only violations exceeding M leave positive residual slack."
+  },
+  "families": {
+    "sets": [
+      "Subject index set I of clinical subjects/samples used for classification, loss terms, deviance flags, and follow-up ranking.",
+      "Feature index set J of gene expression markers indexing the weight vector and expression matrix.",
+      "Binary class label set C = {+1,-1} representing confirmed pathology cases and controls, used for class-specific importance weights."
+    ],
+    "parameters": [
+      "n_samples = 500; number of clinical subjects/samples.",
+      "n_features = 500; number of gene expression markers per subject.",
+      "y_i in {+1,-1}; diagnosis label of subject i separating pathology cases and controls.",
+      "x_{ij}; gene expression level of feature j for subject i, with units not stated.",
+      "n_c; number of samples in class c, with n_+ = 267 and n_- = 233.",
+      "C_global = 25.0; global regularization intensity used to derive class-specific importance weights.",
+      "M = 100.0; saturation parameter relaxing margin constraints for deviant subjects and setting the residual-violation threshold.",
+      "r = cost_ratio_outlier = 2.0; multiplier on the class-specific importance weight for the manual-review penalty of a deviant subject.",
+      "C_c = C_global / n_c; class-specific importance weight derived inversely proportional to class size, used in weighted hinge and manual-review penalties.",
+      "m = 1; standard classification margin for conforming subjects.",
+      "q = 0.05; top fraction of samples ranked by decision value for longitudinal follow-up."
+    ],
+    "variables": [
+      "u_j; signed real-valued feature-weight coefficient for gene marker j in the linear discriminator.",
+      "b; real-valued scalar bias/intercept of the linear discriminator.",
+      "z_i in {0,1}; binary indicator that subject i is flagged deviant (1) rather than conforming (0).",
+      "xi_i >= 0; nonnegative margin-violation/slack amount for subject i, expressing hinge loss and residual violation under saturation."
+    ],
+    "objective": [
+      "Minimize the composite cost min_{u,b,z,xi} ||u||_1 + sum_i C_{y_i} xi_i + sum_i r C_{y_i} z_i: L1 sparsity of weights, weighted slack/violation cost implementing conforming hinge loss and residual deviant violations beyond M, and fixed manual-review penalty for deviant subjects."
+    ],
+    "constraints": [
+      "For every subject i, xi_i >= 1 - y_i(u^T x_i + b) - M z_i and xi_i >= 0; when z_i=0 (conforming) the lower bound is the standard margin-1 hinge violation, when z_i=1 (deviant) the margin is relaxed by M and only violations exceeding M leave positive residual slack."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

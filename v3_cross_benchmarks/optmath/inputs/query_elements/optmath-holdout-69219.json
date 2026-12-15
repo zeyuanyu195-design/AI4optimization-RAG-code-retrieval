@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "A = {0,1,2}: aircraft to be scheduled\nP = {(i,j): i,j in A, i != j}: ordered aircraft pairs with directional separation requirements",
+    "parameters": "T_i: target landing times in minutes; T=(61,69,67) for i=0,1,2\nE_i: earliest landing times in minutes; E=(55,55,55)\nL_i: latest landing times in minutes; L=(75,75,75)\nalpha_i: early penalty cost per minute early; alpha=(29,28,26)\nbeta_i: late penalty cost per minute late; beta=(34,34,26)\ns_ij: required separation in minutes if i lands before j; s_01=3, s_10=20, s_02=3, s_20=4, s_12=3, s_21=4\nM_ij: sufficiently large relaxation constant for inactive ordering constraint; M_ij=max(0, L_i + s_ij - E_j)",
+    "variables": "x_i: actual landing time of aircraft i, in minutes; continuous with E_i <= x_i <= L_i\ne_i: early deviation minutes of aircraft i before T_i; continuous, e_i >= 0\nl_i: late deviation minutes of aircraft i after T_i; continuous, l_i >= 0\ny_ij: binary ordering variable for ordered pair (i,j) in P; y_ij=1 if aircraft i lands before aircraft j, otherwise 0",
+    "objective": "Minimize sum_{i in A} (alpha_i e_i + beta_i l_i), the total early and late penalty cost.",
+    "constraints": "E_i <= x_i <= L_i for all i in A.\ne_i >= T_i - x_i for all i in A.\nl_i >= x_i - T_i for all i in A.\ny_ij + y_ji = 1 for all i<j in A, ensuring exactly one of each pair lands first.\nx_j - x_i >= s_ij - M_ij(1 - y_ij) for all (i,j) in P, enforcing separation if i lands before j and relaxing otherwise."
+  },
+  "families": {
+    "sets": [
+      "A = {0,1,2}: aircraft to be scheduled",
+      "P = {(i,j): i,j in A, i != j}: ordered aircraft pairs with directional separation requirements"
+    ],
+    "parameters": [
+      "T_i: target landing times in minutes; T=(61,69,67) for i=0,1,2",
+      "E_i: earliest landing times in minutes; E=(55,55,55)",
+      "L_i: latest landing times in minutes; L=(75,75,75)",
+      "alpha_i: early penalty cost per minute early; alpha=(29,28,26)",
+      "beta_i: late penalty cost per minute late; beta=(34,34,26)",
+      "s_ij: required separation in minutes if i lands before j; s_01=3, s_10=20, s_02=3, s_20=4, s_12=3, s_21=4",
+      "M_ij: sufficiently large relaxation constant for inactive ordering constraint; M_ij=max(0, L_i + s_ij - E_j)"
+    ],
+    "variables": [
+      "x_i: actual landing time of aircraft i, in minutes; continuous with E_i <= x_i <= L_i",
+      "e_i: early deviation minutes of aircraft i before T_i; continuous, e_i >= 0",
+      "l_i: late deviation minutes of aircraft i after T_i; continuous, l_i >= 0",
+      "y_ij: binary ordering variable for ordered pair (i,j) in P; y_ij=1 if aircraft i lands before aircraft j, otherwise 0"
+    ],
+    "objective": [
+      "Minimize sum_{i in A} (alpha_i e_i + beta_i l_i), the total early and late penalty cost."
+    ],
+    "constraints": [
+      "E_i <= x_i <= L_i for all i in A.",
+      "e_i >= T_i - x_i for all i in A.",
+      "l_i >= x_i - T_i for all i in A.",
+      "y_ij + y_ji = 1 for all i<j in A, ensuring exactly one of each pair lands first.",
+      "x_j - x_i >= s_ij - M_ij(1 - y_ij) for all (i,j) in P, enforcing separation if i lands before j and relaxing otherwise."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "A = {NUM,NUM,NUM}: aircraft to be scheduled P = {(i,j): i,j in A, i != j}: ordered aircraft pairs with directional separation requirements",
+    "parameters": "T_i: target landing times in minutes; T=(NUM,NUM,NUM) for i=NUM,NUM,NUM E_i: earliest landing times in minutes; E=(NUM,NUM,NUM) L_i: latest landing times in minutes; L=(NUM,NUM,NUM) alpha_i: early penalty cost per minute early; alpha=(NUM,NUM,NUM) beta_i: late penalty cost per minute late; beta=(NUM,NUM,NUM) s_ij: required separation in minutes if i lands before j; s_01=NUM, s_10=NUM, s_02=NUM, s_20=NUM, s_12=NUM, s_21=NUM M_ij: sufficiently large relaxation constant for inactive ordering constraint; M_ij=max(NUM, L_i + s_ij - E_j)",
+    "variables": "x_i: actual landing time of aircraft i, in minutes; continuous with E_i <= x_i <= L_i e_i: early deviation minutes of aircraft i before T_i; continuous, e_i >= 0 l_i: late deviation minutes of aircraft i after T_i; continuous, l_i >= 0 y_ij: binary ordering variable for ordered pair (i,j) in P; y_ij=1 if aircraft i lands before aircraft j, otherwise 0",
+    "objective": "Minimize sum_{i in A} (alpha_i e_i + beta_i l_i), the total early and late penalty cost.",
+    "constraints": "E_i <= x_i <= L_i for all i in A. e_i >= T_i - x_i for all i in A. l_i >= x_i - T_i for all i in A. y_ij + y_ji = 1 for all i<j in A, ensuring exactly one of each pair lands first. x_j - x_i >= s_ij - M_ij(1 - y_ij) for all (i,j) in P, enforcing separation if i lands before j and relaxing otherwise."
+  }
+}

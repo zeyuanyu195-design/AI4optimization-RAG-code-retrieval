@@ -1,0 +1,69 @@
+{
+  "elements": {
+    "sets": "t ∈ T = {1,...,6}: planning months.\np ∈ P = {P1,P2}: manufacturing plants.\nd ∈ D = {DC1,DC2,DC3}: potential distribution centers.\nr ∈ R = {R1,R2,R3,R4}: demand regions.",
+    "parameters": "D_{r,t}: demand for region r in month t (units), as in the supplied demand table.\nQ_{p,t}: production capacity; Q_{P1,.} = [instance values], Q_{P2,.} = [instance values] units.\nF_d: fixed monthly operating cost; F_DC1 = 10000, F_DC2 = 12000, F_DC3 = 9000 ($/month).\nS_d: storage capacity; S_DC1 = 300, S_DC2 = 350, S_DC3 = 280 units.\ncPD_{p,d}: per-unit plant-to-DC transport costs from the supplied matrix.\ncDR_{d,r}: per-unit DC-to-region transport costs from the supplied matrix.\nh_d: monthly holding cost per ending inventory unit; h_DC1 = 2.0, h_DC2 = 2.5, h_DC3 = 1.8 ($/unit-month).\ncE = 1 ($/expired unit); cS = 50 ($/unmet demand unit).\nI0_d: initial old/expiring stock available in month 1 iff DC d is open; I0_DC1 = 15 units (10 one-month-old plus 5 two-month-old), I0_DC2 = I0_DC3 = 0.",
+    "variables": "open_{d,t} ∈ {0,1}: 1 if DC d is operated in month t, else 0.\nq_{p,t} ≥ 0: units produced at plant p in month t.\nx_{p,d,t} ≥ 0: units shipped from plant p to DC d in month t.\nv_{d,r,t} ≥ 0: units shipped from old/expiring DC stock at d to region r in month t.\nw_{d,r,t} ≥ 0: units shipped from current-month DC stock at d to region r in month t.\nA_{d,t} ≥ 0: old/expiring inventory available at DC d at start of month t, to be used or discarded during t.\nH_{d,t} ≥ 0: ending inventory at DC d at end of month t from current-month production, held for the next month.\ne_{d,t} ≥ 0: expired/old units discarded at DC d in month t.\ns_{r,t} ≥ 0: unmet demand in region r in month t.",
+    "objective": "Minimize total cost = Σ_{d,t} F_d open_{d,t} + Σ_{p,d,t} cPD_{p,d} x_{p,d,t} + Σ_{d,r,t} cDR_{d,r}(v_{d,r,t}+w_{d,r,t}) + Σ_{d,t} h_d H_{d,t} + Σ_{d,t} cE e_{d,t} + Σ_{r,t} cS s_{r,t}: fixed DC operations, plant-to-DC transport, DC-to-region transport, inventory holding, disposal, and shortage cost.",
+    "constraints": "q_{p,t} = Σ_{d∈D} x_{p,d,t} and q_{p,t} ≤ Q_{p,t} ∀p,t: produced units are shipped and plant capacity is respected.\nΣ_{d∈D}(v_{d,r,t}+w_{d,r,t}) + s_{r,t} = D_{r,t} ∀r,t: demand is met by old/current DC shipments or recorded as shortage.\nA_{d,t} = Σ_{r∈R} v_{d,r,t} + e_{d,t} ∀d,t: all old/expiring stock must be shipped to demand or discarded in the month.\nΣ_{p∈P} x_{p,d,t} = Σ_{r∈R} w_{d,r,t} + H_{d,t} ∀d,t: current-month receipts are shipped to regions or held for the next month.\nA_{d,1} = I0_d open_{d,1}; A_{d,t} = H_{d,t-1} ∀d,t=2,...,6: initial stock and 2-month shelf-life carryover.\nx_{p,d,t} ≤ Q_{p,t} open_{d,t}; v_{d,r,t} ≤ D_{r,t} open_{d,t}; w_{d,r,t} ≤ D_{r,t} open_{d,t} ∀p,d,r,t: no flows through a closed DC.\nA_{d,t} ≤ S_d open_{d,t}; H_{d,t} ≤ S_d open_{d,t} ∀d,t: storage capacity is respected and inventory cannot be held at a closed DC.\nopen_{d,t} ∈ {0,1}; q_{p,t}, x_{p,d,t}, v_{d,r,t}, w_{d,r,t}, A_{d,t}, H_{d,t}, e_{d,t}, s_{r,t} ≥ 0."
+  },
+  "families": {
+    "sets": [
+      "t ∈ T = {1,...,6}: planning months.",
+      "p ∈ P = {P1,P2}: manufacturing plants.",
+      "d ∈ D = {DC1,DC2,DC3}: potential distribution centers.",
+      "r ∈ R = {R1,R2,R3,R4}: demand regions."
+    ],
+    "parameters": [
+      "D_{r,t}: demand for region r in month t (units), as in the supplied demand table.",
+      "Q_{p,t}: production capacity; Q_{P1,.} = [250,250,260,260,270,270], Q_{P2,.} = [200,200,210,210,220,220] units.",
+      "F_d: fixed monthly operating cost; F_DC1 = 10000, F_DC2 = 12000, F_DC3 = 9000 ($/month).",
+      "S_d: storage capacity; S_DC1 = 300, S_DC2 = 350, S_DC3 = 280 units.",
+      "cPD_{p,d}: per-unit plant-to-DC transport costs from the supplied matrix.",
+      "cDR_{d,r}: per-unit DC-to-region transport costs from the supplied matrix.",
+      "h_d: monthly holding cost per ending inventory unit; h_DC1 = 2.0, h_DC2 = 2.5, h_DC3 = 1.8 ($/unit-month).",
+      "cE = 1 ($/expired unit); cS = 50 ($/unmet demand unit).",
+      "I0_d: initial old/expiring stock available in month 1 iff DC d is open; I0_DC1 = 15 units (10 one-month-old plus 5 two-month-old), I0_DC2 = I0_DC3 = 0."
+    ],
+    "variables": [
+      "open_{d,t} ∈ {0,1}: 1 if DC d is operated in month t, else 0.",
+      "q_{p,t} ≥ 0: units produced at plant p in month t.",
+      "x_{p,d,t} ≥ 0: units shipped from plant p to DC d in month t.",
+      "v_{d,r,t} ≥ 0: units shipped from old/expiring DC stock at d to region r in month t.",
+      "w_{d,r,t} ≥ 0: units shipped from current-month DC stock at d to region r in month t.",
+      "A_{d,t} ≥ 0: old/expiring inventory available at DC d at start of month t, to be used or discarded during t.",
+      "H_{d,t} ≥ 0: ending inventory at DC d at end of month t from current-month production, held for the next month.",
+      "e_{d,t} ≥ 0: expired/old units discarded at DC d in month t.",
+      "s_{r,t} ≥ 0: unmet demand in region r in month t."
+    ],
+    "objective": [
+      "Minimize total cost = Σ_{d,t} F_d open_{d,t} + Σ_{p,d,t} cPD_{p,d} x_{p,d,t} + Σ_{d,r,t} cDR_{d,r}(v_{d,r,t}+w_{d,r,t}) + Σ_{d,t} h_d H_{d,t} + Σ_{d,t} cE e_{d,t} + Σ_{r,t} cS s_{r,t}: fixed DC operations, plant-to-DC transport, DC-to-region transport, inventory holding, disposal, and shortage cost."
+    ],
+    "constraints": [
+      "q_{p,t} = Σ_{d∈D} x_{p,d,t} and q_{p,t} ≤ Q_{p,t} ∀p,t: produced units are shipped and plant capacity is respected.",
+      "Σ_{d∈D}(v_{d,r,t}+w_{d,r,t}) + s_{r,t} = D_{r,t} ∀r,t: demand is met by old/current DC shipments or recorded as shortage.",
+      "A_{d,t} = Σ_{r∈R} v_{d,r,t} + e_{d,t} ∀d,t: all old/expiring stock must be shipped to demand or discarded in the month.",
+      "Σ_{p∈P} x_{p,d,t} = Σ_{r∈R} w_{d,r,t} + H_{d,t} ∀d,t: current-month receipts are shipped to regions or held for the next month.",
+      "A_{d,1} = I0_d open_{d,1}; A_{d,t} = H_{d,t-1} ∀d,t=2,...,6: initial stock and 2-month shelf-life carryover.",
+      "x_{p,d,t} ≤ Q_{p,t} open_{d,t}; v_{d,r,t} ≤ D_{r,t} open_{d,t}; w_{d,r,t} ≤ D_{r,t} open_{d,t} ∀p,d,r,t: no flows through a closed DC.",
+      "A_{d,t} ≤ S_d open_{d,t}; H_{d,t} ≤ S_d open_{d,t} ∀d,t: storage capacity is respected and inventory cannot be held at a closed DC.",
+      "open_{d,t} ∈ {0,1}; q_{p,t}, x_{p,d,t}, v_{d,r,t}, w_{d,r,t}, A_{d,t}, H_{d,t}, e_{d,t}, s_{r,t} ≥ 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "t in T = {NUM,...,NUM}: planning months. p in P = {P1,P2}: manufacturing plants. d in D = {DC1,DC2,DC3}: potential distribution centers. r in R = {R1,R2,R3,R4}: demand regions.",
+    "parameters": "D_{r,t}: demand for region r in month t (units), as in the supplied demand table. Q_{p,t}: production capacity; Q_{P1,.} = [instance values], Q_{P2,.} = [instance values] units. F_d: fixed monthly operating cost; F_DC1 = NUM, F_DC2 = NUM, F_DC3 = NUM ($/month). S_d: storage capacity; S_DC1 = NUM, S_DC2 = NUM, S_DC3 = NUM units. cPD_{p,d}: per-unit plant-to-DC transport costs from the supplied matrix. cDR_{d,r}: per-unit DC-to-region transport costs from the supplied matrix. h_d: monthly holding cost per ending inventory unit; h_DC1 = NUM, h_DC2 = NUM, h_DC3 = NUM ($/unit-month). cE = NUM ($/expired unit); cS = NUM ($/unmet demand unit). I0_d: initial old/expiring stock available in month NUM iff DC d is open; I0_DC1 = NUM units (NUM one-month-old plus NUM two-month-old), I0_DC2 = I0_DC3 = NUM.",
+    "variables": "open_{d,t} in BINARY_DOMAIN : 1 if DC d is operated in month t, else 0. q_{p,t} >= 0: units produced at plant p in month t. x_{p,d,t} >= 0: units shipped from plant p to DC d in month t. v_{d,r,t} >= 0: units shipped from old/expiring DC stock at d to region r in month t. w_{d,r,t} >= 0: units shipped from current-month DC stock at d to region r in month t. A_{d,t} >= 0: old/expiring inventory available at DC d at start of month t, to be used or discarded during t. H_{d,t} >= 0: ending inventory at DC d at end of month t from current-month production, held for the next month. e_{d,t} >= 0: expired/old units discarded at DC d in month t. s_{r,t} >= 0: unmet demand in region r in month t.",
+    "objective": "Minimize total cost = Σ_{d,t} F_d open_{d,t} + Σ_{p,d,t} cPD_{p,d} x_{p,d,t} + Σ_{d,r,t} cDR_{d,r}(v_{d,r,t}+w_{d,r,t}) + Σ_{d,t} h_d H_{d,t} + Σ_{d,t} cE e_{d,t} + Σ_{r,t} cS s_{r,t}: fixed DC operations, plant-to-DC transport, DC-to-region transport, inventory holding, disposal, and shortage cost.",
+    "constraints": "q_{p,t} = Σ_{d in D} x_{p,d,t} and q_{p,t} <= Q_{p,t} ∀p,t: produced units are shipped and plant capacity is respected. Σ_{d in D}(v_{d,r,t}+w_{d,r,t}) + s_{r,t} = D_{r,t} ∀r,t: demand is met by old/current DC shipments or recorded as shortage. A_{d,t} = Σ_{r in R} v_{d,r,t} + e_{d,t} ∀d,t: all old/expiring stock must be shipped to demand or discarded in the month. Σ_{p in P} x_{p,d,t} = Σ_{r in R} w_{d,r,t} + H_{d,t} ∀d,t: current-month receipts are shipped to regions or held for the next month. A_{d,1} = I0_d open_{d,1}; A_{d,t} = H_{d,t-1} ∀d,t=NUM,...,NUM: initial stock and NUM-month shelf-life carryover. x_{p,d,t} <= Q_{p,t} open_{d,t}; v_{d,r,t} <= D_{r,t} open_{d,t}; w_{d,r,t} <= D_{r,t} open_{d,t} ∀p,d,r,t: no flows through a closed DC. A_{d,t} <= S_d open_{d,t}; H_{d,t} <= S_d open_{d,t} ∀d,t: storage capacity is respected and inventory cannot be held at a closed DC. open_{d,t} in BINARY_DOMAIN ; q_{p,t}, x_{p,d,t}, v_{d,r,t}, w_{d,r,t}, A_{d,t}, H_{d,t}, e_{d,t}, s_{r,t} >= 0."
+  }
+}

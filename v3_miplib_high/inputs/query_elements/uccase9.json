@@ -1,0 +1,66 @@
+{
+  "elements": {
+    "sets": "T: planning time intervals t.\nU: cogeneration units u.\nM_u: operating modes m available for unit u.\nR: policy rules r, partitioned by rule_family; each rule has terms τ.\nE: event types {START, STOP}.",
+    "parameters": "Pmin_{u,m}, Pmax_{u,m}: minimum and maximum output of unit u in mode m (MW).\nc_{u,m}=fuel_consumption_rate_mmbtu_per_mwh_{u,m} * fuel_price_per_mmbtu_{u,m}: marginal fuel cost ($/MWh).\nF_{u,m}: hourly fixed cost when mode m is active for unit u ($/h).\nD_t: process demand in interval t (MW); R_t: spinning reserve requirement in interval t (MW).\nπ_U=15.0: unserved-energy penalty ($/MWh).\nA_{u,m,t}: availability indicator from mode_unavailability_windows; 1 if mode is available, 0 otherwise.\ne^{START}_{u,t}, e^{STOP}_{u,t}: activation/deactivation surcharge from start_stop_event_cost_windows ($/event).\na_{r,τ}, b_r, sense_r: coefficient, right-hand side, and comparison sense from policy_rules and policy_rule_terms; min up/down durations, initial states, ramp and stage data are encoded by these rule rows.\nK^{start}_u, K^{stop}_u: startup and shutdown trajectory stage sets when present in policy rule terms.",
+    "variables": "g_{u,m,t} ≥ 0: power output of unit u in mode m during interval t (MW).\nz_{u,m,t} ∈ {0,1}: mode m of unit u is active in interval t.\ny_{u,t} ∈ {0,1}: unit u is online in interval t.\nv_{u,t} ∈ {0,1}: startup event of unit u in interval t.\nw_{u,t} ∈ {0,1}: shutdown event of unit u in interval t.\ns^{start}_{u,t,k} ∈ {0,1}, s^{stop}_{u,t,k} ∈ {0,1}: startup/shutdown trajectory stage indicators when required by policy rules.\nC^{start}_{u,t} ≥ 0: accumulated startup/ignition cost variable for unit u in interval t ($).\nU_t ≥ 0: unserved load in interval t (MW).",
+    "objective": "minimize Σ_{t∈T} Σ_{u∈U} Σ_{m∈M_u} [c_{u,m} g_{u,m,t} + F_{u,m} z_{u,m,t}] + Σ_{u,t} C^{start}_{u,t} + Σ_{u,t} [e^{START}_{u,t} v_{u,t} + e^{STOP}_{u,t} w_{u,t}] + π_U Σ_{t∈T} U_t; this minimizes total fuel, fixed operating, startup/activation, event-surcharge, and unserved-energy penalty cost.",
+    "constraints": "Demand balance: Σ_{u∈U} Σ_{m∈M_u} g_{u,m,t} + U_t = D_t for all t; served generation plus unserved load meets process demand.\nBackup generation requirement: Σ_{u∈U} Σ_{m∈M_u} Pmax_{u,m} z_{u,m,t} − Σ_{u∈U} Σ_{m∈M_u} g_{u,m,t} ≥ R_t for all t; online capacity headroom provides spinning reserve.\nMode output bounds: Pmin_{u,m} z_{u,m,t} ≤ g_{u,m,t} ≤ Pmax_{u,m} z_{u,m,t} for all u,m,t.\nMode exclusivity: Σ_{m∈M_u} z_{u,m,t} = y_{u,t} for all u,t; at most one mode is active and active mode implies online.\nOperational state link: y_{u,t} − y_{u,t−1} = v_{u,t} − w_{u,t} for all u,t.\nInitial state patch: y_{u,0} and any initial stage/online states are fixed by the INITIAL_STATE_PATCH rule rows.\nMinimum up/down time: for all u,t, Σ_{τ=t−L^{up}_u+1}^{t} v_{u,τ} ≤ y_{u,t} and Σ_{τ=t−L^{down}_u+1}^{t} w_{u,τ} ≤ 1−y_{u,t}, with durations and exact forms given by PROCESS_STABILITY_LIMIT_UP and PROCESS_STABILITY_LIMIT_DOWN rule rows.\nBoiler ignition/startup cost logic: C^{start}_{u,t} satisfies the BOILER_IGNITION_COST_LOGIC rule inequalities using STARTUP_COST, ONLINE, START, and stage terms as listed for all u,t.\nStartup/shutdown ramp and stage links: g_{u,m,t}, y_{u,t}, v_{u,t}, w_{u,t}, and stage binaries satisfy STARTUP_RAMP_BOUND, SHUTDOWN_RAMP_BOUND, START_STAGE_LINK, and STOP_STAGE_LINK rule expressions.\nPolicy-rule terms: for every rule r∈R, Σ_{τ∈terms(r)} a_{r,τ} X_{τ} sense_r b_r, where X includes GEN, ONLINE, START, STOP, START_STAGE, STOP_STAGE, STARTUP_COST, and UNSERVED variables as specified.\nMode unavailability: z_{u,m,t}=0 for every (u,m,t) covered by a mode_unavailability_windows row.\nDomains and signs: g_{u,m,t} ≥ 0, U_t ≥ 0, C^{start}_{u,t} ≥ 0, and all z,y,v,w,s stage indicators binary."
+  },
+  "families": {
+    "sets": [
+      "T: planning time intervals t.",
+      "U: cogeneration units u.",
+      "M_u: operating modes m available for unit u.",
+      "R: policy rules r, partitioned by rule_family; each rule has terms τ.",
+      "E: event types {START, STOP}."
+    ],
+    "parameters": [
+      "Pmin_{u,m}, Pmax_{u,m}: minimum and maximum output of unit u in mode m (MW).",
+      "c_{u,m}=fuel_consumption_rate_mmbtu_per_mwh_{u,m} * fuel_price_per_mmbtu_{u,m}: marginal fuel cost ($/MWh).",
+      "F_{u,m}: hourly fixed cost when mode m is active for unit u ($/h).",
+      "D_t: process demand in interval t (MW); R_t: spinning reserve requirement in interval t (MW).",
+      "π_U=15.0: unserved-energy penalty ($/MWh).",
+      "A_{u,m,t}: availability indicator from mode_unavailability_windows; 1 if mode is available, 0 otherwise.",
+      "e^{START}_{u,t}, e^{STOP}_{u,t}: activation/deactivation surcharge from start_stop_event_cost_windows ($/event).",
+      "a_{r,τ}, b_r, sense_r: coefficient, right-hand side, and comparison sense from policy_rules and policy_rule_terms; min up/down durations, initial states, ramp and stage data are encoded by these rule rows.",
+      "K^{start}_u, K^{stop}_u: startup and shutdown trajectory stage sets when present in policy rule terms."
+    ],
+    "variables": [
+      "g_{u,m,t} ≥ 0: power output of unit u in mode m during interval t (MW).",
+      "z_{u,m,t} ∈ {0,1}: mode m of unit u is active in interval t.",
+      "y_{u,t} ∈ {0,1}: unit u is online in interval t.",
+      "v_{u,t} ∈ {0,1}: startup event of unit u in interval t.",
+      "w_{u,t} ∈ {0,1}: shutdown event of unit u in interval t.",
+      "s^{start}_{u,t,k} ∈ {0,1}, s^{stop}_{u,t,k} ∈ {0,1}: startup/shutdown trajectory stage indicators when required by policy rules.",
+      "C^{start}_{u,t} ≥ 0: accumulated startup/ignition cost variable for unit u in interval t ($).",
+      "U_t ≥ 0: unserved load in interval t (MW)."
+    ],
+    "objective": [
+      "minimize Σ_{t∈T} Σ_{u∈U} Σ_{m∈M_u} [c_{u,m} g_{u,m,t} + F_{u,m} z_{u,m,t}] + Σ_{u,t} C^{start}_{u,t} + Σ_{u,t} [e^{START}_{u,t} v_{u,t} + e^{STOP}_{u,t} w_{u,t}] + π_U Σ_{t∈T} U_t; this minimizes total fuel, fixed operating, startup/activation, event-surcharge, and unserved-energy penalty cost."
+    ],
+    "constraints": [
+      "Demand balance: Σ_{u∈U} Σ_{m∈M_u} g_{u,m,t} + U_t = D_t for all t; served generation plus unserved load meets process demand.",
+      "Backup generation requirement: Σ_{u∈U} Σ_{m∈M_u} Pmax_{u,m} z_{u,m,t} − Σ_{u∈U} Σ_{m∈M_u} g_{u,m,t} ≥ R_t for all t; online capacity headroom provides spinning reserve.",
+      "Mode output bounds: Pmin_{u,m} z_{u,m,t} ≤ g_{u,m,t} ≤ Pmax_{u,m} z_{u,m,t} for all u,m,t.",
+      "Mode exclusivity: Σ_{m∈M_u} z_{u,m,t} = y_{u,t} for all u,t; at most one mode is active and active mode implies online.",
+      "Operational state link: y_{u,t} − y_{u,t−1} = v_{u,t} − w_{u,t} for all u,t.",
+      "Initial state patch: y_{u,0} and any initial stage/online states are fixed by the INITIAL_STATE_PATCH rule rows.",
+      "Minimum up/down time: for all u,t, Σ_{τ=t−L^{up}_u+1}^{t} v_{u,τ} ≤ y_{u,t} and Σ_{τ=t−L^{down}_u+1}^{t} w_{u,τ} ≤ 1−y_{u,t}, with durations and exact forms given by PROCESS_STABILITY_LIMIT_UP and PROCESS_STABILITY_LIMIT_DOWN rule rows.",
+      "Boiler ignition/startup cost logic: C^{start}_{u,t} satisfies the BOILER_IGNITION_COST_LOGIC rule inequalities using STARTUP_COST, ONLINE, START, and stage terms as listed for all u,t.",
+      "Startup/shutdown ramp and stage links: g_{u,m,t}, y_{u,t}, v_{u,t}, w_{u,t}, and stage binaries satisfy STARTUP_RAMP_BOUND, SHUTDOWN_RAMP_BOUND, START_STAGE_LINK, and STOP_STAGE_LINK rule expressions.",
+      "Policy-rule terms: for every rule r∈R, Σ_{τ∈terms(r)} a_{r,τ} X_{τ} sense_r b_r, where X includes GEN, ONLINE, START, STOP, START_STAGE, STOP_STAGE, STARTUP_COST, and UNSERVED variables as specified.",
+      "Mode unavailability: z_{u,m,t}=0 for every (u,m,t) covered by a mode_unavailability_windows row.",
+      "Domains and signs: g_{u,m,t} ≥ 0, U_t ≥ 0, C^{start}_{u,t} ≥ 0, and all z,y,v,w,s stage indicators binary."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

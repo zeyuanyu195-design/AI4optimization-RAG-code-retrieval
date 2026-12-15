@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "J = {J1,J2,J3,J4}: customer orders/jobs.\nM = {M1,M2,M3,M4,M5}: machines.\nO = {(j,k): j in J, k=1,2,3}: operations; for each j, (j,1),(j,2),(j,3) are in the required processing sequence.",
+    "parameters": "For operation o=(j,k), processing times p in hours: J1 [instance values], J2 [instance values], J3 [instance values], J4 [instance values].\nMachine assignment m_o for o=(j,k): J1 [M1,M2,M5], J2 [M3,M4,M5], J3 [M2,M1,M4], J4 [M1,M3,M4].\nM = sum_{o in O} p_o hours: sufficiently large horizon for big-M machine-disjunction constraints.",
+    "variables": "S_o >= 0: start time of operation o, in hours.\nC_o >= 0: completion time of operation o, in hours.\nY_{o,o'} in {0,1} for each unordered pair {o,o'} of distinct operations on the same machine (using a fixed orientation within the pair): 1 if the first operation precedes the second, 0 otherwise.\nCmax >= 0: makespan, the completion time when all operations/orders are finished, in hours.",
+    "objective": "Minimize Cmax, the total elapsed time needed to complete all orders/tasks (makespan).",
+    "constraints": "C_o = S_o + p_o for all o in O: completion equals start plus processing time; fixed processing implies nonpreemption.\nS_{j,k+1} >= C_{j,k} for all j in J and k=1,2: operation sequence within each order must be respected.\nFor every unordered pair {o,o'} with o != o' and m_o = m_o': C_o <= S_{o'} + M(1 - Y_{o,o'}) and C_{o'} <= S_o + M Y_{o,o'}; with M defined above: no two operations on the same machine overlap.\nCmax >= C_o for all o in O: makespan is at least every operation completion time.\nS_o, C_o, Cmax >= 0; Y_{o,o'} in {0,1}: time nonnegativity and sequencing binary domains."
+  },
+  "families": {
+    "sets": [
+      "J = {J1,J2,J3,J4}: customer orders/jobs.",
+      "M = {M1,M2,M3,M4,M5}: machines.",
+      "O = {(j,k): j in J, k=1,2,3}: operations; for each j, (j,1),(j,2),(j,3) are in the required processing sequence."
+    ],
+    "parameters": [
+      "For operation o=(j,k), processing times p in hours: J1 [3,2,4], J2 [4,3,2], J3 [3,5,2], J4 [2,3,4].",
+      "Machine assignment m_o for o=(j,k): J1 [M1,M2,M5], J2 [M3,M4,M5], J3 [M2,M1,M4], J4 [M1,M3,M4].",
+      "M = sum_{o in O} p_o hours: sufficiently large horizon for big-M machine-disjunction constraints."
+    ],
+    "variables": [
+      "S_o >= 0: start time of operation o, in hours.",
+      "C_o >= 0: completion time of operation o, in hours.",
+      "Y_{o,o'} in {0,1} for each unordered pair {o,o'} of distinct operations on the same machine (using a fixed orientation within the pair): 1 if the first operation precedes the second, 0 otherwise.",
+      "Cmax >= 0: makespan, the completion time when all operations/orders are finished, in hours."
+    ],
+    "objective": [
+      "Minimize Cmax, the total elapsed time needed to complete all orders/tasks (makespan)."
+    ],
+    "constraints": [
+      "C_o = S_o + p_o for all o in O: completion equals start plus processing time; fixed processing implies nonpreemption.",
+      "S_{j,k+1} >= C_{j,k} for all j in J and k=1,2: operation sequence within each order must be respected.",
+      "For every unordered pair {o,o'} with o != o' and m_o = m_o': C_o <= S_{o'} + M(1 - Y_{o,o'}) and C_{o'} <= S_o + M Y_{o,o'}; with M defined above: no two operations on the same machine overlap.",
+      "Cmax >= C_o for all o in O: makespan is at least every operation completion time.",
+      "S_o, C_o, Cmax >= 0; Y_{o,o'} in {0,1}: time nonnegativity and sequencing binary domains."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "J = {J1,J2,J3,J4}: customer orders/jobs. M = {M1,M2,M3,M4,M5}: machines. O = {(j,k): j in J, k=NUM,NUM,NUM}: operations; for each j, (j,NUM),(j,NUM),(j,NUM) are in the required processing sequence.",
+    "parameters": "For operation o=(j,k), processing times p in hours: J1 [instance values], J2 [instance values], J3 [instance values], J4 [instance values]. Machine assignment m_o for o=(j,k): J1 [M1,M2,M5], J2 [M3,M4,M5], J3 [M2,M1,M4], J4 [M1,M3,M4]. M = sum_{o in O} p_o hours: sufficiently large horizon for big-M machine-disjunction constraints.",
+    "variables": "S_o >= 0: start time of operation o, in hours. C_o >= 0: completion time of operation o, in hours. Y_{o,o'} in BINARY_DOMAIN for each unordered pair {o,o'} of distinct operations on the same machine (using a fixed orientation within the pair): 1 if the first operation precedes the second, 0 otherwise. Cmax >= 0: makespan, the completion time when all operations/orders are finished, in hours.",
+    "objective": "Minimize Cmax, the total elapsed time needed to complete all orders/tasks (makespan).",
+    "constraints": "C_o = S_o + p_o for all o in O: completion equals start plus processing time; fixed processing implies nonpreemption. S_{j,k+1} >= C_{j,k} for all j in J and k=1,NUM: operation sequence within each order must be respected. For every unordered pair {o,o'} with o != o' and m_o = m_o': C_o <= S_{o'} + M(1 - Y_{o,o'}) and C_{o'} <= S_o + M Y_{o,o'}; with M defined above: no two operations on the same machine overlap. Cmax >= C_o for all o in O: makespan is at least every operation completion time. S_o, C_o, Cmax >= 0; Y_{o,o'} in BINARY_DOMAIN : time nonnegativity and sequencing binary domains."
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "Entity set I: diagram boxes to place on the grid.\nRelationship edge set A: connected entity pairs whose separation contributes to the objective.\nUnordered entity pair set P: pairs requiring exactly one non-overlap separation option.\nAxis index set {row,column}: separation and distance dimensions.\nOrdered triples of distinct entities used for before/after cycle consistency on each axis.",
+    "parameters": "Number of entities N=31.\nNumber of relationship edges E=33.\nNumber of unordered entity pairs pair_count=465.\nObjective weight center_weight=1 applied to total anchor deviation.\nRequired minimum total anchor deviation center_sum_lb=67.\nAllowed row/column placement window bounds row_min_i,row_max_i,col_min_i,col_max_i for each entity i; grid-cell units.\nAnchor row/column coordinates anchor_row_i,anchor_col_i for each entity i; grid-cell units.\nRelationship edge weight weight_e for each edge e, used in the objective.\nMinimum total row+column edge separation manhattan_lb_e for each edge e.\nDirectional minimum separations row_gap_i_before_j,row_gap_j_before_i,col_gap_i_before_j,col_gap_j_before_i for each unordered pair.\nAxis-specific distance linearization right-hand constants rhs_for_v_minus_u[e,a] and rhs_for_u_minus_v[e,a].\nMinimum axis distance if that axis is chosen, min_axis_distance_if_axis_chosen[e,a], for each edge e and axis a.\nProvided edge-axis distance upper-bound data distance_ub[e,a].",
+    "variables": "Integer row position r_i of entity i; domain Z, bounded by the entity row window.\nInteger column position c_i of entity i; domain Z, bounded by the entity column window.\nBinary non-overlap option q_{p,k} for each unordered pair p and k in {row i before j, row j before i, col i before j, col j before i}; 1 selects that separation option.\nNonnegative row-axis separation distance d^row_e for each relationship edge e; continuous nonnegative auxiliary.\nNonnegative column-axis separation distance d^col_e for each relationship edge e; continuous nonnegative auxiliary.",
+    "objective": "Minimize sum_e weight_e(d^row_e+d^col_e) + center_weight times total anchor deviation D, where D is total deviation from anchor positions; direction minimize.",
+    "constraints": "For every entity i: row_min_i <= r_i <= row_max_i and col_min_i <= c_i <= col_max_i.\nFor every unordered pair p: q_{p,row i before j}+q_{p,row j before i}+q_{p,col i before j}+q_{p,col j before i}=1; exactly one non-overlap separation option is selected.\nFor a chosen row separation: q^row_{i before j}=1 implies r_j-r_i >= row_gap_i_before_j; q^row_{j before i}=1 implies r_i-r_j >= row_gap_j_before_i.\nFor a chosen column separation: q^col_{i before j}=1 implies c_j-c_i >= col_gap_i_before_j; q^col_{j before i}=1 implies c_i-c_j >= col_gap_j_before_i.\nFor every triple of distinct entities (a,b,c): row_before[a,b]+row_before[b,c]+row_before[c,a] <= 2 and row_before[a,c]+row_before[c,b]+row_before[b,a] <= 2.\nFor every triple of distinct entities (a,b,c): col_before[a,b]+col_before[b,c]+col_before[c,a] <= 2 and col_before[a,c]+col_before[c,b]+col_before[b,a] <= 2.\nFor each edge e and axis a in {row,col}: d^a_e+(pos_a[v]-pos_a[u]) >= rhs_for_v_minus_u[e,a] and d^a_e+(pos_a[u]-pos_a[v]) >= rhs_for_u_minus_v[e,a].\nFor each edge e: d^row_e+d^col_e >= manhattan_lb_e.\nFor edge e paired with unordered pair p: if axis=row, d^row_e + min_axis_distance_if_axis_chosen[e,row]*z_col_p >= min_axis_distance_if_axis_chosen[e,row]; if axis=col, d^col_e + min_axis_distance_if_axis_chosen[e,col]*z_row_p >= min_axis_distance_if_axis_chosen[e,col], where z_row/z_col are sums of row/column option binaries.\nTotal anchor deviation over entities must be at least center_sum_lb=67."
+  },
+  "families": {
+    "sets": [
+      "Entity set I: diagram boxes to place on the grid.",
+      "Relationship edge set A: connected entity pairs whose separation contributes to the objective.",
+      "Unordered entity pair set P: pairs requiring exactly one non-overlap separation option.",
+      "Axis index set {row,column}: separation and distance dimensions.",
+      "Ordered triples of distinct entities used for before/after cycle consistency on each axis."
+    ],
+    "parameters": [
+      "Number of entities N=31.",
+      "Number of relationship edges E=33.",
+      "Number of unordered entity pairs pair_count=465.",
+      "Objective weight center_weight=1 applied to total anchor deviation.",
+      "Required minimum total anchor deviation center_sum_lb=67.",
+      "Allowed row/column placement window bounds row_min_i,row_max_i,col_min_i,col_max_i for each entity i; grid-cell units.",
+      "Anchor row/column coordinates anchor_row_i,anchor_col_i for each entity i; grid-cell units.",
+      "Relationship edge weight weight_e for each edge e, used in the objective.",
+      "Minimum total row+column edge separation manhattan_lb_e for each edge e.",
+      "Directional minimum separations row_gap_i_before_j,row_gap_j_before_i,col_gap_i_before_j,col_gap_j_before_i for each unordered pair.",
+      "Axis-specific distance linearization right-hand constants rhs_for_v_minus_u[e,a] and rhs_for_u_minus_v[e,a].",
+      "Minimum axis distance if that axis is chosen, min_axis_distance_if_axis_chosen[e,a], for each edge e and axis a.",
+      "Provided edge-axis distance upper-bound data distance_ub[e,a]."
+    ],
+    "variables": [
+      "Integer row position r_i of entity i; domain Z, bounded by the entity row window.",
+      "Integer column position c_i of entity i; domain Z, bounded by the entity column window.",
+      "Binary non-overlap option q_{p,k} for each unordered pair p and k in {row i before j, row j before i, col i before j, col j before i}; 1 selects that separation option.",
+      "Nonnegative row-axis separation distance d^row_e for each relationship edge e; continuous nonnegative auxiliary.",
+      "Nonnegative column-axis separation distance d^col_e for each relationship edge e; continuous nonnegative auxiliary."
+    ],
+    "objective": [
+      "Minimize sum_e weight_e(d^row_e+d^col_e) + center_weight times total anchor deviation D, where D is total deviation from anchor positions; direction minimize."
+    ],
+    "constraints": [
+      "For every entity i: row_min_i <= r_i <= row_max_i and col_min_i <= c_i <= col_max_i.",
+      "For every unordered pair p: q_{p,row i before j}+q_{p,row j before i}+q_{p,col i before j}+q_{p,col j before i}=1; exactly one non-overlap separation option is selected.",
+      "For a chosen row separation: q^row_{i before j}=1 implies r_j-r_i >= row_gap_i_before_j; q^row_{j before i}=1 implies r_i-r_j >= row_gap_j_before_i.",
+      "For a chosen column separation: q^col_{i before j}=1 implies c_j-c_i >= col_gap_i_before_j; q^col_{j before i}=1 implies c_i-c_j >= col_gap_j_before_i.",
+      "For every triple of distinct entities (a,b,c): row_before[a,b]+row_before[b,c]+row_before[c,a] <= 2 and row_before[a,c]+row_before[c,b]+row_before[b,a] <= 2.",
+      "For every triple of distinct entities (a,b,c): col_before[a,b]+col_before[b,c]+col_before[c,a] <= 2 and col_before[a,c]+col_before[c,b]+col_before[b,a] <= 2.",
+      "For each edge e and axis a in {row,col}: d^a_e+(pos_a[v]-pos_a[u]) >= rhs_for_v_minus_u[e,a] and d^a_e+(pos_a[u]-pos_a[v]) >= rhs_for_u_minus_v[e,a].",
+      "For each edge e: d^row_e+d^col_e >= manhattan_lb_e.",
+      "For edge e paired with unordered pair p: if axis=row, d^row_e + min_axis_distance_if_axis_chosen[e,row]*z_col_p >= min_axis_distance_if_axis_chosen[e,row]; if axis=col, d^col_e + min_axis_distance_if_axis_chosen[e,col]*z_row_p >= min_axis_distance_if_axis_chosen[e,col], where z_row/z_col are sums of row/column option binaries.",
+      "Total anchor deviation over entities must be at least center_sum_lb=67."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

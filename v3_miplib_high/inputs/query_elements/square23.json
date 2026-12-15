@@ -1,0 +1,42 @@
+{
+  "elements": {
+    "sets": "N = {1,...,23}: unit grid rows/columns of the 23x23 courtyard.\nS = {1,...,23}: allowable whole-cubit slab edge lengths; sample CSV does not restrict this set.\nA = {(s,i,j): s in S, integer lower-left placement coordinates i,j with 0 <= i,j <= 23-s}: all possible axis-aligned square slab placements on the unit grid.",
+    "parameters": "n = 23: courtyard side length in royal cubits.\nFor each (s,i,j) in A, s is the slab side length in cubits and (i,j) is the lower-left grid coordinate of a possible slab placement.\nPer-slab budget/labor cost is uniform across slab sizes and marble/polish samples, so only the number of placed slabs affects the minimization.",
+    "variables": "x_{s,i,j} in {0,1}: equals 1 if one square slab of side length s is placed with lower-left corner at grid coordinate (i,j), and 0 otherwise.",
+    "objective": "Minimize total number of slabs placed: min sum_{(s,i,j) in A} x_{s,i,j}; this also minimizes total project budget because per-slab cost is uniform.",
+    "constraints": "Exact coverage for every courtyard cell (r,c) in N x N: sum_{(s,i,j) in A: i < r <= i+s and j < c <= j+s} x_{s,i,j} = 1. This enforces complete coverage with no overlaps and no cutting.\nBinary domain: x_{s,i,j} in {0,1} for all (s,i,j) in A.\nNo slab may extend beyond the courtyard: this is encoded by allowing (s,i,j) only when 0 <= i <= 23-s and 0 <= j <= 23-s."
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,23}: unit grid rows/columns of the 23x23 courtyard.",
+      "S = {1,...,23}: allowable whole-cubit slab edge lengths; sample CSV does not restrict this set.",
+      "A = {(s,i,j): s in S, integer lower-left placement coordinates i,j with 0 <= i,j <= 23-s}: all possible axis-aligned square slab placements on the unit grid."
+    ],
+    "parameters": [
+      "n = 23: courtyard side length in royal cubits.",
+      "For each (s,i,j) in A, s is the slab side length in cubits and (i,j) is the lower-left grid coordinate of a possible slab placement.",
+      "Per-slab budget/labor cost is uniform across slab sizes and marble/polish samples, so only the number of placed slabs affects the minimization."
+    ],
+    "variables": [
+      "x_{s,i,j} in {0,1}: equals 1 if one square slab of side length s is placed with lower-left corner at grid coordinate (i,j), and 0 otherwise."
+    ],
+    "objective": [
+      "Minimize total number of slabs placed: min sum_{(s,i,j) in A} x_{s,i,j}; this also minimizes total project budget because per-slab cost is uniform."
+    ],
+    "constraints": [
+      "Exact coverage for every courtyard cell (r,c) in N x N: sum_{(s,i,j) in A: i < r <= i+s and j < c <= j+s} x_{s,i,j} = 1. This enforces complete coverage with no overlaps and no cutting.",
+      "Binary domain: x_{s,i,j} in {0,1} for all (s,i,j) in A.",
+      "No slab may extend beyond the courtyard: this is encoded by allowing (s,i,j) only when 0 <= i <= 23-s and 0 <= j <= 23-s."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

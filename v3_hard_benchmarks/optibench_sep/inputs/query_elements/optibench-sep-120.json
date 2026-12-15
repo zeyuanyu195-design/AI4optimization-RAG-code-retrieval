@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "P = {Compact, Midsize, Large}: product types.\nR = {Steel, Labor}: shared resource types.",
+    "parameters": "a_i: steel required per unit of product i (tons/unit); from product_specs.csv: a_Compact=1.5, a_Midsize=3, a_Large=5.\nb_i: labor required per unit of product i (hours/unit); from product_specs.csv: b_Compact=30, b_Midsize=40, b_Large=25.\np_i: profit per unit of product i ($/unit); from product_specs.csv: p_Compact=2000, p_Midsize=3000, p_Large=4000.\nm_i: minimum production quantity if product i is activated (units); from product_specs.csv: m_i=1000 for all i.\nS: available steel (tons); S=10000 from resource_limits.csv.\nL: available labor (hours); L=120000 from resource_limits.csv.\nU_i: big-M upper bound on production if activated; U_i=min(S/a_i, L/b_i), giving U_Compact=4000, U_Midsize=3000, U_Large=2000.",
+    "variables": "x_i >= 0: production quantity of product i (units); continuous unless integer units are separately required.\ny_i in {0,1}: activation indicator for product i; y_i=1 if product i is produced, y_i=0 otherwise.",
+    "objective": "Maximize total profit: max sum_i p_i x_i = 2000 x_Compact + 3000 x_Midsize + 4000 x_Large ($).",
+    "constraints": "Steel capacity: sum_i a_i x_i <= S, i.e. 1.5 x_Compact + 3 x_Midsize + 5 x_Large <= 10000.\nLabor capacity: sum_i b_i x_i <= L, i.e. 30 x_Compact + 40 x_Midsize + 25 x_Large <= 120000.\nMinimum production if activated: x_i >= m_i y_i, i.e. x_i >= 1000 y_i for all i in P.\nActivation/link upper bound: x_i <= U_i y_i for all i in P, e.g. x_Compact <= 4000 y_Compact, x_Midsize <= 3000 y_Midsize, x_Large <= 2000 y_Large.\nDomains: x_i >= 0 for all i in P; y_i in {0,1} for all i in P."
+  },
+  "families": {
+    "sets": [
+      "P = {Compact, Midsize, Large}: product types.",
+      "R = {Steel, Labor}: shared resource types."
+    ],
+    "parameters": [
+      "a_i: steel required per unit of product i (tons/unit); from product_specs.csv: a_Compact=1.5, a_Midsize=3, a_Large=5.",
+      "b_i: labor required per unit of product i (hours/unit); from product_specs.csv: b_Compact=30, b_Midsize=40, b_Large=25.",
+      "p_i: profit per unit of product i ($/unit); from product_specs.csv: p_Compact=2000, p_Midsize=3000, p_Large=4000.",
+      "m_i: minimum production quantity if product i is activated (units); from product_specs.csv: m_i=1000 for all i.",
+      "S: available steel (tons); S=10000 from resource_limits.csv.",
+      "L: available labor (hours); L=120000 from resource_limits.csv.",
+      "U_i: big-M upper bound on production if activated; U_i=min(S/a_i, L/b_i), giving U_Compact=4000, U_Midsize=3000, U_Large=2000."
+    ],
+    "variables": [
+      "x_i >= 0: production quantity of product i (units); continuous unless integer units are separately required.",
+      "y_i in {0,1}: activation indicator for product i; y_i=1 if product i is produced, y_i=0 otherwise."
+    ],
+    "objective": [
+      "Maximize total profit: max sum_i p_i x_i = 2000 x_Compact + 3000 x_Midsize + 4000 x_Large ($)."
+    ],
+    "constraints": [
+      "Steel capacity: sum_i a_i x_i <= S, i.e. 1.5 x_Compact + 3 x_Midsize + 5 x_Large <= 10000.",
+      "Labor capacity: sum_i b_i x_i <= L, i.e. 30 x_Compact + 40 x_Midsize + 25 x_Large <= 120000.",
+      "Minimum production if activated: x_i >= m_i y_i, i.e. x_i >= 1000 y_i for all i in P.",
+      "Activation/link upper bound: x_i <= U_i y_i for all i in P, e.g. x_Compact <= 4000 y_Compact, x_Midsize <= 3000 y_Midsize, x_Large <= 2000 y_Large.",
+      "Domains: x_i >= 0 for all i in P; y_i in {0,1} for all i in P."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {Compact, Midsize, Large}: product types. R = {Steel, Labor}: shared resource types.",
+    "parameters": "a_i: steel required per unit of product i (tons/unit); from product_specs.csv: a_Compact=NUM, a_Midsize=NUM, a_Large=NUM. b_i: labor required per unit of product i (hours/unit); from product_specs.csv: b_Compact=NUM, b_Midsize=NUM, b_Large=NUM. p_i: profit per unit of product i ($/unit); from product_specs.csv: p_Compact=NUM, p_Midsize=NUM, p_Large=NUM. m_i: minimum production quantity if product i is activated (units); from product_specs.csv: m_i=NUM for all i. S: available steel (tons); S=NUM from resource_limits.csv. L: available labor (hours); L=NUM from resource_limits.csv. U_i: big-M upper bound on production if activated; U_i=min(S/a_i, L/b_i), giving U_Compact=NUM, U_Midsize=NUM, U_Large=NUM.",
+    "variables": "x_i >= 0: production quantity of product i (units); continuous unless integer units are separately required. y_i in BINARY_DOMAIN : activation indicator for product i; y_i=1 if product i is produced, y_i=0 otherwise.",
+    "objective": "Maximize total profit: max sum_i p_i x_i = NUM x_Compact + NUM x_Midsize + NUM x_Large ($).",
+    "constraints": "Steel capacity: sum_i a_i x_i <= S, i.e. NUM x_Compact + NUM x_Midsize + NUM x_Large <= NUM. Labor capacity: sum_i b_i x_i <= L, i.e. NUM x_Compact + NUM x_Midsize + NUM x_Large <= NUM. Minimum production if activated: x_i >= m_i y_i, i.e. x_i >= NUM y_i for all i in P. Activation/link upper bound: x_i <= U_i y_i for all i in P, e.g. x_Compact <= NUM y_Compact, x_Midsize <= NUM y_Midsize, x_Large <= NUM y_Large. Domains: x_i >= 0 for all i in P; y_i in BINARY_DOMAIN for all i in P."
+  }
+}

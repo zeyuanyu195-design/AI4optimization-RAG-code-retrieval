@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "Available processor modules/pieces indexed by piece_id from the port table.\nSlot positions in the n by n wafer-scale array grid.\nPort sides/directions of a square module: Top, Right, Bottom, Left.\nAllowed orientation rotations for a module in a slot, without flipping/reflection.\nTouching internal port pairs between orthogonally adjacent occupied slots.\nExternal-perimeter slots of the array chassis, including corner and side boundary positions.\nSlot categories by boundary exposure: corner slots, noncorner perimeter slots, and interior/core slots.\nModule inventory categories by exhaust-port count: corner/two-exhaust, perimeter/one-exhaust, core/zero-exhaust.\nPositive integer protocol/bus channel IDs appearing on module ports.",
+    "parameters": "Array dimension n=9 slots per side.\nProtocol ID e_{p,d} on port direction d of module p; 0 denotes exhaust, positive IDs denote bus channels.\nNumber of corner modules with two exhaust ports: 4.\nNumber of noncorner perimeter modules with one exhaust port: 4*9-8.\nNumber of core modules with no exhaust ports: (9-2)^2.\nProcess class rule for prime-number IDs versus composite IDs: 7nm versus 14nm; application to a module with multiple port IDs is ambiguous.\nLocalized voltage requirement reduction for 7nm modules: 0.05V.\nTotal power draw expression equals sum of active bus channel IDs multiplied by voltage coefficient.",
+    "variables": "Binary x_{p,s}: module p is integrated/placed in slot s.\nBinary o_{p,s,r}: selected non-flipped rotation r for module p if placed in slot s.",
+    "objective": "Maximize total number of modules integrated into the chassis while satisfying port compatibility and boundary thermal rules; compact form max sum_{p,s} x_{p,s}.",
+    "constraints": "Each module is assigned to at most one slot.\nEach slot receives at most one module.\nIf a module is integrated in a slot, exactly one allowed rotation is selected; otherwise no rotation is selected, and no flipping/reflection is allowed.\nFor every touching pair of internal module ports, their positive protocol IDs must be identical.\nAny port with protocol ID 0 must face an external chassis boundary, not an internal neighboring module.\nUse no more than 4 corner/two-exhaust modules.\nUse no more than 4*9-8 perimeter/one-exhaust modules.\nUse no more than (9-2)^2 core/zero-exhaust modules."
+  },
+  "families": {
+    "sets": [
+      "Available processor modules/pieces indexed by piece_id from the port table.",
+      "Slot positions in the n by n wafer-scale array grid.",
+      "Port sides/directions of a square module: Top, Right, Bottom, Left.",
+      "Allowed orientation rotations for a module in a slot, without flipping/reflection.",
+      "Touching internal port pairs between orthogonally adjacent occupied slots.",
+      "External-perimeter slots of the array chassis, including corner and side boundary positions.",
+      "Slot categories by boundary exposure: corner slots, noncorner perimeter slots, and interior/core slots.",
+      "Module inventory categories by exhaust-port count: corner/two-exhaust, perimeter/one-exhaust, core/zero-exhaust.",
+      "Positive integer protocol/bus channel IDs appearing on module ports."
+    ],
+    "parameters": [
+      "Array dimension n=9 slots per side.",
+      "Protocol ID e_{p,d} on port direction d of module p; 0 denotes exhaust, positive IDs denote bus channels.",
+      "Number of corner modules with two exhaust ports: 4.",
+      "Number of noncorner perimeter modules with one exhaust port: 4*9-8.",
+      "Number of core modules with no exhaust ports: (9-2)^2.",
+      "Process class rule for prime-number IDs versus composite IDs: 7nm versus 14nm; application to a module with multiple port IDs is ambiguous.",
+      "Localized voltage requirement reduction for 7nm modules: 0.05V.",
+      "Total power draw expression equals sum of active bus channel IDs multiplied by voltage coefficient."
+    ],
+    "variables": [
+      "Binary x_{p,s}: module p is integrated/placed in slot s.",
+      "Binary o_{p,s,r}: selected non-flipped rotation r for module p if placed in slot s."
+    ],
+    "objective": [
+      "Maximize total number of modules integrated into the chassis while satisfying port compatibility and boundary thermal rules; compact form max sum_{p,s} x_{p,s}."
+    ],
+    "constraints": [
+      "Each module is assigned to at most one slot.",
+      "Each slot receives at most one module.",
+      "If a module is integrated in a slot, exactly one allowed rotation is selected; otherwise no rotation is selected, and no flipping/reflection is allowed.",
+      "For every touching pair of internal module ports, their positive protocol IDs must be identical.",
+      "Any port with protocol ID 0 must face an external chassis boundary, not an internal neighboring module.",
+      "Use no more than 4 corner/two-exhaust modules.",
+      "Use no more than 4*9-8 perimeter/one-exhaust modules.",
+      "Use no more than (9-2)^2 core/zero-exhaust modules."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

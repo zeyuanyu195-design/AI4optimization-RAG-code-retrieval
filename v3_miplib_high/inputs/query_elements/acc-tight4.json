@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "Planning periods T, chronological time index for all scheduling decisions.\nChannels J, parallel media tracks that can receive headline/support/promotion actions.\nAllowed directed promotion pairs A = {(sender, target)} from the promotion-requirement file; only these sender-to-target promotions are options.\nDirected paired periods L = {(src_period_id, dst_period_id)} used for cross-period coordination of headlines and promotions.\nEven-numbered periods E, the subset on which parity quota requirements are evaluated.\nCadence rule set R, each rule defining a time window, target action family, sense, channel and right-hand side.\nParity action families F = {headline, host} for even-period balanced usage requirements.",
+    "parameters": "T = number of periods; J = number of channels.\nh_j: required headline count for channel j over the whole horizon, in number of periods.\ns_t: required number of support hosts in period t, in channels per period.\nr_{ij}: required number of times allowed directed promotion i -> j must be used over the whole horizon, in count.\nq_{j,f}: required count of action family f in F for channel j over even-numbered periods, in count.\np_{t,j}: nonnegative penalty weight for choosing channel j as headline in period t.\nFor each rule r: target family, sense LE/GE, channel, window start/step/length, and rhs bound governing time-window action sums.\nDiscouraged headline location t0 = period 1, j0 = channel 1, represented through penalty weight p_{t0,j0}.",
+    "variables": "x_{j,t}: binary, 1 if channel j receives the headline placement in period t.\ny_{j,t}: binary, 1 if channel j acts as a support host in period t.\nw_{i,j,t}: binary for allowed directed pair (i,j) in A and period t, 1 if channel i sends a cross-channel promotion to channel j in period t.",
+    "objective": "Minimize the total penalty of discouraged headline placements: min Σ_{t,j} p_{t,j} x_{j,t}, including the penalized location (period 1, channel 1).",
+    "constraints": "Exactly one channel receives the headline in each period: Σ_j x_{j,t} = 1 for all t.\nEach channel receives exactly its required number of headline placements over the horizon: Σ_t x_{j,t} = h_j for all j.\nEach period has exactly its required number of support hosts: Σ_j y_{j,t} = s_t for all t.\nFor every period-channel pair exactly one action is chosen among headline, support host, or promotion sending: x_{j,t}+y_{j,t}+Σ_{i:(j,i)∈A} w_{j,i,t}=1.\nPromotion decisions are restricted to allowed directed pairs: w_{i,j,t} is defined only for (i,j) ∈ A; unlisted directed pairs are not options.\nIf channel i promotes into channel j in period t, then j must be a support host in that same period: w_{i,j,t} ≤ y_{j,t} for all allowed (i,j), t.\nEach channel receives at most one incoming promotion per period: Σ_i w_{i,j,t} ≤ 1 for all j, t.\nEach allowed directed promotion pair is used exactly its required number of times over the horizon: Σ_t w_{i,j,t} = r_{ij} for all (i,j) ∈ A.\nEven-period balanced usage quotas hold for headline and support host actions: Σ_{t∈E} x_{j,t}=q_{j,headline} and Σ_{t∈E} y_{j,t}=q_{j,host} for all channels.\nHeadline linking across paired periods: if channel j is headline in src_period_id, it must also be headline in dst_period_id, expressed as x_{j,src} ≤ x_{j,dst} for each (src,dst) ∈ L.\nPromotion reciprocity across paired periods: if sender i promotes into target j in src_period_id, then j promotes back into i in dst_period_id, expressed as w_{i,j,src} ≤ w_{j,i,dst} for each link; if the reverse pair is not allowed, the source promotion is forced to zero.\nFor each cadence rule r with channel j and window W_r, impose the stated LE/GE bound on the window sum of target family B = Σ y_{j,t}, AB = Σ (x_{j,t}+y_{j,t}), or Csum = Σ_i w_{j,i,t}; compare to rhs_r."
+  },
+  "families": {
+    "sets": [
+      "Planning periods T, chronological time index for all scheduling decisions.",
+      "Channels J, parallel media tracks that can receive headline/support/promotion actions.",
+      "Allowed directed promotion pairs A = {(sender, target)} from the promotion-requirement file; only these sender-to-target promotions are options.",
+      "Directed paired periods L = {(src_period_id, dst_period_id)} used for cross-period coordination of headlines and promotions.",
+      "Even-numbered periods E, the subset on which parity quota requirements are evaluated.",
+      "Cadence rule set R, each rule defining a time window, target action family, sense, channel and right-hand side.",
+      "Parity action families F = {headline, host} for even-period balanced usage requirements."
+    ],
+    "parameters": [
+      "T = number of periods; J = number of channels.",
+      "h_j: required headline count for channel j over the whole horizon, in number of periods.",
+      "s_t: required number of support hosts in period t, in channels per period.",
+      "r_{ij}: required number of times allowed directed promotion i -> j must be used over the whole horizon, in count.",
+      "q_{j,f}: required count of action family f in F for channel j over even-numbered periods, in count.",
+      "p_{t,j}: nonnegative penalty weight for choosing channel j as headline in period t.",
+      "For each rule r: target family, sense LE/GE, channel, window start/step/length, and rhs bound governing time-window action sums.",
+      "Discouraged headline location t0 = period 1, j0 = channel 1, represented through penalty weight p_{t0,j0}."
+    ],
+    "variables": [
+      "x_{j,t}: binary, 1 if channel j receives the headline placement in period t.",
+      "y_{j,t}: binary, 1 if channel j acts as a support host in period t.",
+      "w_{i,j,t}: binary for allowed directed pair (i,j) in A and period t, 1 if channel i sends a cross-channel promotion to channel j in period t."
+    ],
+    "objective": [
+      "Minimize the total penalty of discouraged headline placements: min Σ_{t,j} p_{t,j} x_{j,t}, including the penalized location (period 1, channel 1)."
+    ],
+    "constraints": [
+      "Exactly one channel receives the headline in each period: Σ_j x_{j,t} = 1 for all t.",
+      "Each channel receives exactly its required number of headline placements over the horizon: Σ_t x_{j,t} = h_j for all j.",
+      "Each period has exactly its required number of support hosts: Σ_j y_{j,t} = s_t for all t.",
+      "For every period-channel pair exactly one action is chosen among headline, support host, or promotion sending: x_{j,t}+y_{j,t}+Σ_{i:(j,i)∈A} w_{j,i,t}=1.",
+      "Promotion decisions are restricted to allowed directed pairs: w_{i,j,t} is defined only for (i,j) ∈ A; unlisted directed pairs are not options.",
+      "If channel i promotes into channel j in period t, then j must be a support host in that same period: w_{i,j,t} ≤ y_{j,t} for all allowed (i,j), t.",
+      "Each channel receives at most one incoming promotion per period: Σ_i w_{i,j,t} ≤ 1 for all j, t.",
+      "Each allowed directed promotion pair is used exactly its required number of times over the horizon: Σ_t w_{i,j,t} = r_{ij} for all (i,j) ∈ A.",
+      "Even-period balanced usage quotas hold for headline and support host actions: Σ_{t∈E} x_{j,t}=q_{j,headline} and Σ_{t∈E} y_{j,t}=q_{j,host} for all channels.",
+      "Headline linking across paired periods: if channel j is headline in src_period_id, it must also be headline in dst_period_id, expressed as x_{j,src} ≤ x_{j,dst} for each (src,dst) ∈ L.",
+      "Promotion reciprocity across paired periods: if sender i promotes into target j in src_period_id, then j promotes back into i in dst_period_id, expressed as w_{i,j,src} ≤ w_{j,i,dst} for each link; if the reverse pair is not allowed, the source promotion is forced to zero.",
+      "For each cadence rule r with channel j and window W_r, impose the stated LE/GE bound on the window sum of target family B = Σ y_{j,t}, AB = Σ (x_{j,t}+y_{j,t}), or Csum = Σ_i w_{j,i,t}; compare to rhs_r."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

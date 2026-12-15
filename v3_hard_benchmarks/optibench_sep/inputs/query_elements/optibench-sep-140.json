@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "P: gasoline product types (product_id in product_specs.csv).\nO: crude oil types (oil_id in inventory_limits.csv and product_specs.csv).\nT_o: purchase tiers for oil o (tier_sequence in purchase_tiers.csv).\nS ⊆ P×O: product-oil pairs with a specified min_percentage in product_specs.csv.",
+    "parameters": "m_{p,o}: minimum required fraction of oil o in product p for (p,o)∈S (dimensionless; from product_specs.csv; no positive minimum for unspecified pairs).\nr_p: selling price per unit of product p (currency/unit; from product_specs.csv).\ns_o: initial free stock of oil o (gallons; from inventory_limits.csv).\nC_{o,t}: capacity of purchase tier t for oil o (gallons; from purchase_tiers.csv).\nc_{o,t}: unit cost in purchase tier t for oil o (currency/gallon; from purchase_tiers.csv).",
+    "variables": "x_p ≥ 0: quantity of gasoline p produced and sold (product units).\ny_{p,o} ≥ 0: gallons of crude oil o blended into gasoline p.\nz_{o,t} ≥ 0: gallons of crude oil o purchased from tier t, bounded by 0 ≤ z_{o,t} ≤ C_{o,t}.",
+    "objective": "Maximize ∑_{p∈P} r_p x_p − ∑_{o∈O}∑_{t∈T_o} c_{o,t} z_{o,t}: total revenue from gasoline sales minus additional crude purchase cost; initial stock is free.",
+    "constraints": "Composition: ∑_{o∈O} y_{p,o} = x_p for all p∈P.\nBlending minima: y_{p,o} ≥ m_{p,o} x_p for all (p,o)∈S.\nCrude availability: ∑_{p∈P} y_{p,o} ≤ s_o + ∑_{t∈T_o} z_{o,t} for all o∈O.\nTier capacities: 0 ≤ z_{o,t} ≤ C_{o,t} for all o∈O and t∈T_o.\nNonnegativity: x_p ≥ 0 and y_{p,o} ≥ 0 for all p∈P and o∈O.\nNo explicit product demand limits are provided, so none are imposed. Strict use-in-order of tier_sequence would require binary tier-use variables and is not enforced in this LP."
+  },
+  "families": {
+    "sets": [
+      "P: gasoline product types (product_id in product_specs.csv).",
+      "O: crude oil types (oil_id in inventory_limits.csv and product_specs.csv).",
+      "T_o: purchase tiers for oil o (tier_sequence in purchase_tiers.csv).",
+      "S ⊆ P×O: product-oil pairs with a specified min_percentage in product_specs.csv."
+    ],
+    "parameters": [
+      "m_{p,o}: minimum required fraction of oil o in product p for (p,o)∈S (dimensionless; from product_specs.csv; no positive minimum for unspecified pairs).",
+      "r_p: selling price per unit of product p (currency/unit; from product_specs.csv).",
+      "s_o: initial free stock of oil o (gallons; from inventory_limits.csv).",
+      "C_{o,t}: capacity of purchase tier t for oil o (gallons; from purchase_tiers.csv).",
+      "c_{o,t}: unit cost in purchase tier t for oil o (currency/gallon; from purchase_tiers.csv)."
+    ],
+    "variables": [
+      "x_p ≥ 0: quantity of gasoline p produced and sold (product units).",
+      "y_{p,o} ≥ 0: gallons of crude oil o blended into gasoline p.",
+      "z_{o,t} ≥ 0: gallons of crude oil o purchased from tier t, bounded by 0 ≤ z_{o,t} ≤ C_{o,t}."
+    ],
+    "objective": [
+      "Maximize ∑_{p∈P} r_p x_p − ∑_{o∈O}∑_{t∈T_o} c_{o,t} z_{o,t}: total revenue from gasoline sales minus additional crude purchase cost; initial stock is free."
+    ],
+    "constraints": [
+      "Composition: ∑_{o∈O} y_{p,o} = x_p for all p∈P.",
+      "Blending minima: y_{p,o} ≥ m_{p,o} x_p for all (p,o)∈S.",
+      "Crude availability: ∑_{p∈P} y_{p,o} ≤ s_o + ∑_{t∈T_o} z_{o,t} for all o∈O.",
+      "Tier capacities: 0 ≤ z_{o,t} ≤ C_{o,t} for all o∈O and t∈T_o.",
+      "Nonnegativity: x_p ≥ 0 and y_{p,o} ≥ 0 for all p∈P and o∈O.",
+      "No explicit product demand limits are provided, so none are imposed. Strict use-in-order of tier_sequence would require binary tier-use variables and is not enforced in this LP."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P: gasoline product types (product_id in product_specs.csv). O: crude oil types (oil_id in inventory_limits.csv and product_specs.csv). T_o: purchase tiers for oil o (tier_sequence in purchase_tiers.csv). S ⊆ P×O: product-oil pairs with a specified min_percentage in product_specs.csv.",
+    "parameters": "m_{p,o}: minimum required fraction of oil o in product p for (p,o) in S (dimensionless; from product_specs.csv; no positive minimum for unspecified pairs). r_p: selling price per unit of product p (currency/unit; from product_specs.csv). s_o: initial free stock of oil o (gallons; from inventory_limits.csv). C_{o,t}: capacity of purchase tier t for oil o (gallons; from purchase_tiers.csv). c_{o,t}: unit cost in purchase tier t for oil o (currency/gallon; from purchase_tiers.csv).",
+    "variables": "x_p >= 0: quantity of gasoline p produced and sold (product units). y_{p,o} >= 0: gallons of crude oil o blended into gasoline p. z_{o,t} >= 0: gallons of crude oil o purchased from tier t, bounded by 0 <= z_{o,t} <= C_{o,t}.",
+    "objective": "Maximize ∑_{p in P} r_p x_p - ∑_{o in O}∑_{t in T_o} c_{o,t} z_{o,t}: total revenue from gasoline sales minus additional crude purchase cost; initial stock is free.",
+    "constraints": "Composition: ∑_{o in O} y_{p,o} = x_p for all p in P. Blending minima: y_{p,o} >= m_{p,o} x_p for all (p,o) in S. Crude availability: ∑_{p in P} y_{p,o} <= s_o + ∑_{t in T_o} z_{o,t} for all o in O. Tier capacities: 0 <= z_{o,t} <= C_{o,t} for all o in O and t in T_o. Nonnegativity: x_p >= 0 and y_{p,o} >= 0 for all p in P and o in O. No explicit product demand limits are provided, so none are imposed. Strict use-in-order of tier_sequence would require binary tier-use variables and is not enforced in this LP."
+  }
+}

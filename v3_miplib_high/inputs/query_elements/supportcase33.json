@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "A={1,2}: robotic arms.\nJ={0,...,44}: parts.\nN_j={1,...,K_j}: ordered processing occurrences of part j, where K_j=floor((E_j-S_j)/min_a p_a).\nN={(j,k): j in J, k in N_j}: all possible part-processing occurrences.\nM={(j,l)}: mutually exclusive part pairs from mutex.csv.",
+    "parameters": "p=[15,20] for a=1,2: fixed processing time per arm operation in minutes.\nd_j: required processing time/demand of part j.\nR_j: recovery time of part j.\n[S_j,E_j]: available time window of part j.\nT_{j,l}: setup time from finishing part j to starting part l on the same arm, from transitions.csv, including j=l.\nG=5: maximum allowed start gap after the previous end for another processing of the same part.\nH=512: latest completion and recovery time; arms may start at time 0.\nK_j: maximum number of occurrences of part j derived from its window length and the minimum arm processing time; M: large Big-M constant.",
+    "variables": "u_{j,k} binary: occurrence (j,k) is used.\nx_{j,k,a} binary: occurrence (j,k) is assigned to arm a; sum_a x_{j,k,a}=u_{j,k}.\ns_{j,k}, e_{j,k} continuous: start and end times of occurrence (j,k).\nr_{j,k,l,m,a} binary: occurrence (j,k) immediately precedes occurrence (l,m) on arm a.\nl_{j,k,a} binary: occurrence (j,k) is the last operation on arm a.\ny_j binary: part j is processed at least once.\nz_j binary: part j reaches its required processing time and earns profit.\nP_j continuous: total processing time assigned to part j.",
+    "objective": "Maximize sum_{j in J} d_j z_j, the total profit from parts whose total processing time is at least their demand.",
+    "constraints": "For all (j,k) in N: sum_{a in A} x_{j,k,a}=u_{j,k}; for k>=2, u_{j,k}<=u_{j,k-1}, so used occurrences of a part form a prefix.\nFor all (j,k) in N: e_{j,k}=s_{j,k}+sum_{a in A} p_a x_{j,k,a}; if u_{j,k}=1 then S_j<=s_{j,k} and e_{j,k}<=E_j, and s_{j,k}>=0.\nFor k>=2: if u_{j,k}=u_{j,k-1}=1 then 0<=s_{j,k}-e_{j,k-1}<=G; otherwise linearized by Big-M.\nFor all j: P_j=sum_{k in N_j} sum_{a in A} p_a x_{j,k,a}; P_j>=d_j z_j; z_j<=y_j.\nFor all (j,k) in N: u_{j,k}<=y_j; y_j<=sum_{k in N_j} u_{j,k}.\nFor all (j,l) in M: y_j+y_l<=1.\nFor all (j,k) in N and a in A: sum_{(l,m) in N, (l,m)!=(j,k)} r_{j,k,l,m,a}+l_{j,k,a}=x_{j,k,a}; sum_{(j,k) in N} l_{j,k,a}<=1.\nFor all (l,m) in N and a in A: sum_{(j,k) in N, (j,k)!=(l,m)} r_{j,k,l,m,a}<=x_{l,m,a}.\nFor all (j,k),(l,m) in N and a in A: s_{l,m}>=e_{j,k}+T_{j,l}-M(1-r_{j,k,l,m,a}).\nFor all (j,k) in N and a in A: e_{j,k}+R_j<=H+M(1-l_{j,k,a}).\nDomains: u,x,r,l,y,z binary; s,e,P nonnegative; timing constraints apply only when the corresponding occurrence is used."
+  },
+  "families": {
+    "sets": [
+      "A={1,2}: robotic arms.",
+      "J={0,...,44}: parts.",
+      "N_j={1,...,K_j}: ordered processing occurrences of part j, where K_j=floor((E_j-S_j)/min_a p_a).",
+      "N={(j,k): j in J, k in N_j}: all possible part-processing occurrences.",
+      "M={(j,l)}: mutually exclusive part pairs from mutex.csv."
+    ],
+    "parameters": [
+      "p=[15,20] for a=1,2: fixed processing time per arm operation in minutes.",
+      "d_j: required processing time/demand of part j.",
+      "R_j: recovery time of part j.",
+      "[S_j,E_j]: available time window of part j.",
+      "T_{j,l}: setup time from finishing part j to starting part l on the same arm, from transitions.csv, including j=l.",
+      "G=5: maximum allowed start gap after the previous end for another processing of the same part.",
+      "H=512: latest completion and recovery time; arms may start at time 0.",
+      "K_j: maximum number of occurrences of part j derived from its window length and the minimum arm processing time; M: large Big-M constant."
+    ],
+    "variables": [
+      "u_{j,k} binary: occurrence (j,k) is used.",
+      "x_{j,k,a} binary: occurrence (j,k) is assigned to arm a; sum_a x_{j,k,a}=u_{j,k}.",
+      "s_{j,k}, e_{j,k} continuous: start and end times of occurrence (j,k).",
+      "r_{j,k,l,m,a} binary: occurrence (j,k) immediately precedes occurrence (l,m) on arm a.",
+      "l_{j,k,a} binary: occurrence (j,k) is the last operation on arm a.",
+      "y_j binary: part j is processed at least once.",
+      "z_j binary: part j reaches its required processing time and earns profit.",
+      "P_j continuous: total processing time assigned to part j."
+    ],
+    "objective": [
+      "Maximize sum_{j in J} d_j z_j, the total profit from parts whose total processing time is at least their demand."
+    ],
+    "constraints": [
+      "For all (j,k) in N: sum_{a in A} x_{j,k,a}=u_{j,k}; for k>=2, u_{j,k}<=u_{j,k-1}, so used occurrences of a part form a prefix.",
+      "For all (j,k) in N: e_{j,k}=s_{j,k}+sum_{a in A} p_a x_{j,k,a}; if u_{j,k}=1 then S_j<=s_{j,k} and e_{j,k}<=E_j, and s_{j,k}>=0.",
+      "For k>=2: if u_{j,k}=u_{j,k-1}=1 then 0<=s_{j,k}-e_{j,k-1}<=G; otherwise linearized by Big-M.",
+      "For all j: P_j=sum_{k in N_j} sum_{a in A} p_a x_{j,k,a}; P_j>=d_j z_j; z_j<=y_j.",
+      "For all (j,k) in N: u_{j,k}<=y_j; y_j<=sum_{k in N_j} u_{j,k}.",
+      "For all (j,l) in M: y_j+y_l<=1.",
+      "For all (j,k) in N and a in A: sum_{(l,m) in N, (l,m)!=(j,k)} r_{j,k,l,m,a}+l_{j,k,a}=x_{j,k,a}; sum_{(j,k) in N} l_{j,k,a}<=1.",
+      "For all (l,m) in N and a in A: sum_{(j,k) in N, (j,k)!=(l,m)} r_{j,k,l,m,a}<=x_{l,m,a}.",
+      "For all (j,k),(l,m) in N and a in A: s_{l,m}>=e_{j,k}+T_{j,l}-M(1-r_{j,k,l,m,a}).",
+      "For all (j,k) in N and a in A: e_{j,k}+R_j<=H+M(1-l_{j,k,a}).",
+      "Domains: u,x,r,l,y,z binary; s,e,P nonnegative; timing constraints apply only when the corresponding occurrence is used."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "N={0,...,15}: depot 0 and customers I={1,...,15}.\nT={1,...,5}: workdays Monday-Friday.\nV={1,2,3}: available vehicles.\nC_D, C_A, C_W partition I into daily, every-other-day, and weekly customers; |C_D|=3, |C_A|=5, |C_W|=7, but memberships are not specified.",
+    "parameters": "d_ij: distance in km from node i to node j for i,j in N, i≠j; values are given by the 16x16 distance table.\nq_i: delivery quantity in units when customer i is served; given daily demands for i=1..15 are [instance values]. Any aggregation rule for non-daily frequency is unspecified.\nQ=200: vehicle capacity in units.\nR_i ⊆ T: required delivery days for customer i, encoding the frequency requirement; exact R_i, including customer memberships and every-other-day/weekly day choices, are not specified. If only counts are imposed, |R_i|=5 for i in C_D, |R_i|=1 for i in C_W, and |R_i| is an unspecified alternating count for i in C_A.",
+    "variables": "x_{i,j,v,t} ∈ {0,1}: 1 if vehicle v travels arc i->j on day t, for i,j∈N, i≠j, v∈V, t∈T.\ny_{i,v,t} ∈ {0,1}: 1 if customer i is served by vehicle v on day t.\nf_{i,j,v,t} ≥ 0: load in units carried on arc i->j by vehicle v on day t; f=0 when the arc is unused by the capacity-link constraint.",
+    "objective": "Minimize ∑_{t∈T}∑_{v∈V}∑_{i∈N}∑_{j∈N,j≠i} d_ij x_{i,j,v,t}: total distance in km traveled by all vehicles over the week.",
+    "constraints": "Service/frequency: for each i∈I,t∈T, ∑_{v∈V} y_{i,v,t}=1 if t∈R_i and =0 if t∉R_i. If only frequency counts are specified, replace by ∑_{v∈V,t∈T} y_{i,v,t}=|R_i| with class-specific cardinalities/alternation from R_i; exact day sets are unspecified.\nAt most one vehicle serves a customer per day: ∑_{v∈V} y_{i,v,t}≤1 for all i∈I,t∈T.\nVehicle route balance at customers: ∑_{j∈N,j≠i} x_{i,j,v,t}=y_{i,v,t} and ∑_{j∈N,j≠i} x_{j,i,v,t}=y_{i,v,t}, for i∈I,v∈V,t∈T.\nVehicle depot-route limit: ∑_{j∈I} x_{0,j,v,t}=∑_{i∈I} x_{i,0,v,t}≤1, for v∈V,t∈T.\nArc-load capacity link: 0≤f_{i,j,v,t}≤Q x_{i,j,v,t}, for i,j∈N,i≠j,v∈V,t∈T.\nCustomer load balance/delivery: ∑_{j∈N,j≠i} f_{j,i,v,t}-∑_{j∈N,j≠i} f_{i,j,v,t}=q_i y_{i,v,t}, for i∈I,v∈V,t∈T.\nDepot load balance: ∑_{j∈I} f_{0,j,v,t}-∑_{i∈I} f_{i,0,v,t}=∑_{i∈I} q_i y_{i,v,t}, for v∈V,t∈T."
+  },
+  "families": {
+    "sets": [
+      "N={0,...,15}: depot 0 and customers I={1,...,15}.",
+      "T={1,...,5}: workdays Monday-Friday.",
+      "V={1,2,3}: available vehicles.",
+      "C_D, C_A, C_W partition I into daily, every-other-day, and weekly customers; |C_D|=3, |C_A|=5, |C_W|=7, but memberships are not specified."
+    ],
+    "parameters": [
+      "d_ij: distance in km from node i to node j for i,j in N, i≠j; values are given by the 16x16 distance table.",
+      "q_i: delivery quantity in units when customer i is served; given daily demands for i=1..15 are [25,30,20,15,35,40,18,22,28,32,19,21,26,24,23]. Any aggregation rule for non-daily frequency is unspecified.",
+      "Q=200: vehicle capacity in units.",
+      "R_i ⊆ T: required delivery days for customer i, encoding the frequency requirement; exact R_i, including customer memberships and every-other-day/weekly day choices, are not specified. If only counts are imposed, |R_i|=5 for i in C_D, |R_i|=1 for i in C_W, and |R_i| is an unspecified alternating count for i in C_A."
+    ],
+    "variables": [
+      "x_{i,j,v,t} ∈ {0,1}: 1 if vehicle v travels arc i->j on day t, for i,j∈N, i≠j, v∈V, t∈T.",
+      "y_{i,v,t} ∈ {0,1}: 1 if customer i is served by vehicle v on day t.",
+      "f_{i,j,v,t} ≥ 0: load in units carried on arc i->j by vehicle v on day t; f=0 when the arc is unused by the capacity-link constraint."
+    ],
+    "objective": [
+      "Minimize ∑_{t∈T}∑_{v∈V}∑_{i∈N}∑_{j∈N,j≠i} d_ij x_{i,j,v,t}: total distance in km traveled by all vehicles over the week."
+    ],
+    "constraints": [
+      "Service/frequency: for each i∈I,t∈T, ∑_{v∈V} y_{i,v,t}=1 if t∈R_i and =0 if t∉R_i. If only frequency counts are specified, replace by ∑_{v∈V,t∈T} y_{i,v,t}=|R_i| with class-specific cardinalities/alternation from R_i; exact day sets are unspecified.",
+      "At most one vehicle serves a customer per day: ∑_{v∈V} y_{i,v,t}≤1 for all i∈I,t∈T.",
+      "Vehicle route balance at customers: ∑_{j∈N,j≠i} x_{i,j,v,t}=y_{i,v,t} and ∑_{j∈N,j≠i} x_{j,i,v,t}=y_{i,v,t}, for i∈I,v∈V,t∈T.",
+      "Vehicle depot-route limit: ∑_{j∈I} x_{0,j,v,t}=∑_{i∈I} x_{i,0,v,t}≤1, for v∈V,t∈T.",
+      "Arc-load capacity link: 0≤f_{i,j,v,t}≤Q x_{i,j,v,t}, for i,j∈N,i≠j,v∈V,t∈T.",
+      "Customer load balance/delivery: ∑_{j∈N,j≠i} f_{j,i,v,t}-∑_{j∈N,j≠i} f_{i,j,v,t}=q_i y_{i,v,t}, for i∈I,v∈V,t∈T.",
+      "Depot load balance: ∑_{j∈I} f_{0,j,v,t}-∑_{i∈I} f_{i,0,v,t}=∑_{i∈I} q_i y_{i,v,t}, for v∈V,t∈T."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N={NUM,...,NUM}: depot NUM and customers I={NUM,...,NUM}. T={NUM,...,NUM}: workdays Monday-Friday. V={NUM,NUM,NUM}: available vehicles. C_D, C_A, C_W partition I into daily, every-other-day, and weekly customers; |C_D|=NUM, |C_A|=NUM, |C_W|=NUM, but memberships are not specified.",
+    "parameters": "d_ij: distance in km from node i to node j for i,j in N, i≠j; values are given by the 16x16 distance table. q_i: delivery quantity in units when customer i is served; given daily demands for i=NUM..NUM are [instance values]. Any aggregation rule for non-daily frequency is unspecified. Q=NUM: vehicle capacity in units. R_i ⊆ T: required delivery days for customer i, encoding the frequency requirement; exact R_i, including customer memberships and every-other-day/weekly day choices, are not specified. If only counts are imposed, |R_i|=NUM for i in C_D, |R_i|=NUM for i in C_W, and |R_i| is an unspecified alternating count for i in C_A.",
+    "variables": "x_{i,j,v,t} in BINARY_DOMAIN : 1 if vehicle v travels arc i->j on day t, for i,j in N, i≠j, v in V, t in T. y_{i,v,t} in BINARY_DOMAIN : 1 if customer i is served by vehicle v on day t. f_{i,j,v,t} >= 0: load in units carried on arc i->j by vehicle v on day t; f=0 when the arc is unused by the capacity-link constraint.",
+    "objective": "Minimize ∑_{t in T}∑_{v in V}∑_{i in N}∑_{j in N,j≠i} d_ij x_{i,j,v,t}: total distance in km traveled by all vehicles over the week.",
+    "constraints": "Service/frequency: for each i in I,t in T, ∑_{v in V} y_{i,v,t}=1 if t in R_i and =0 if t∉R_i. If only frequency counts are specified, replace by ∑_{v in V,t in T} y_{i,v,t}=|R_i| with class-specific cardinalities/alternation from R_i; exact day sets are unspecified. At most one vehicle serves a customer per day: ∑_{v in V} y_{i,v,t}<=1 for all i in I,t in T. Vehicle route balance at customers: ∑_{j in N,j≠i} x_{i,j,v,t}=y_{i,v,t} and ∑_{j in N,j≠i} x_{j,i,v,t}=y_{i,v,t}, for i in I,v in V,t in T. Vehicle depot-route limit: ∑_{j in I} x_{0,j,v,t}=∑_{i in I} x_{i,0,v,t}<=1, for v in V,t in T. Arc-load capacity link: 0<=f_{i,j,v,t}<=Q x_{i,j,v,t}, for i,j in N,i≠j,v in V,t in T. Customer load balance/delivery: ∑_{j in N,j≠i} f_{j,i,v,t}-∑_{j in N,j≠i} f_{i,j,v,t}=q_i y_{i,v,t}, for i in I,v in V,t in T. Depot load balance: ∑_{j in I} f_{0,j,v,t}-∑_{i in I} f_{i,0,v,t}=∑_{i in I} q_i y_{i,v,t}, for v in V,t in T."
+  }
+}

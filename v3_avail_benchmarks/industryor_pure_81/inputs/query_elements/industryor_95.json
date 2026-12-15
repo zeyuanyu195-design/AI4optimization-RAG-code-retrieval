@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "I = {1,2,3,4}: demanded pipe types, with lengths 290,315,350,455 mm.\nP: set of all feasible cutting patterns p satisfying the cutting limits below.\nR = {1,2,3,4}: frequency ranks, where 1 = most frequently used pattern.",
+    "parameters": "l_i: length of type i in mm; l = (290,315,350,455).\nd_i: required pieces of type i; d = (15,28,21,30).\nL_raw = 1850 mm: length of one raw steel pipe.\nw_max = 100 mm: maximum leftover per cutting pattern.\nq_max = 5: maximum number of pieces produced from one raw pipe.\na_{i,p}: integer number of pieces of type i produced by pattern p; these coefficients define P.\nC: value/cost of one raw pipe; use C=1 for normalized total cost if the raw-pipe value is not specified.\nN_max = Σ_i d_i = 94: safe upper bound on n_p and on usage-frequency differences.",
+    "variables": "n_p ∈ Z_+: number of raw pipes processed using cutting pattern p.\ny_p ∈ {0,1}: equals 1 if cutting pattern p is used, i.e. n_p>0.\nz_{p,r} ∈ {0,1}: equals 1 if pattern p is the r-th most frequently used selected pattern.",
+    "objective": "Minimize C [ Σ_{p∈P} n_p + (1/10) Σ_{p∈P} Σ_{r∈R} r z_{p,r} ], i.e. raw-pipe purchase cost plus frequency-rank surcharges of 1/10, 2/10, 3/10, and 4/10 of one raw-pipe value for ranks 1 to 4.",
+    "constraints": "Pattern feasibility defining P: a_{i,p} ∈ Z_+, Σ_i a_{i,p} ≤ 5, and 1750 ≤ Σ_i l_i a_{i,p} ≤ 1850 for all p∈P (leftover ≤100 mm).\nDemand satisfaction: Σ_{p∈P} a_{i,p} n_p = d_i for all i∈I.\nAt most four cutting patterns may be used: Σ_{p∈P} y_p ≤ 4.\nUsage-selection link: y_p ≤ n_p ≤ N_max y_p for all p∈P (n_p>0 if and only if y_p=1).\nRank assignment: Σ_{r∈R} z_{p,r} = y_p for all p∈P; and Σ_{p∈P} z_{p,r} ≤ 1 for all r∈R.\nNo rank gaps: Σ_{p∈P} z_{p,r+1} ≤ Σ_{p∈P} z_{p,r} for r=1,2,3, so used ranks are filled from 1 upward.\nFrequency order: for all p,q∈P and r<s in R, n_p ≥ n_q - N_max (2 - z_{p,r} - z_{q,s}); if z_{p,r}=z_{q,s}=1 then n_p ≥ n_q, so ranks are nonincreasing in usage, with ties ordered arbitrarily.\nDomains: n_p integer ≥0; y_p,z_{p,r}∈{0,1} for all p∈P and r∈R."
+  },
+  "families": {
+    "sets": [
+      "I = {1,2,3,4}: demanded pipe types, with lengths 290,315,350,455 mm.",
+      "P: set of all feasible cutting patterns p satisfying the cutting limits below.",
+      "R = {1,2,3,4}: frequency ranks, where 1 = most frequently used pattern."
+    ],
+    "parameters": [
+      "ℓ_i: length of type i in mm; ℓ = (290,315,350,455).",
+      "d_i: required pieces of type i; d = (15,28,21,30).",
+      "L_raw = 1850 mm: length of one raw steel pipe.",
+      "w_max = 100 mm: maximum leftover per cutting pattern.",
+      "q_max = 5: maximum number of pieces produced from one raw pipe.",
+      "a_{i,p}: integer number of pieces of type i produced by pattern p; these coefficients define P.",
+      "C: value/cost of one raw pipe; use C=1 for normalized total cost if the raw-pipe value is not specified.",
+      "N_max = Σ_i d_i = 94: safe upper bound on n_p and on usage-frequency differences."
+    ],
+    "variables": [
+      "n_p ∈ Z_+: number of raw pipes processed using cutting pattern p.",
+      "y_p ∈ {0,1}: equals 1 if cutting pattern p is used, i.e. n_p>0.",
+      "z_{p,r} ∈ {0,1}: equals 1 if pattern p is the r-th most frequently used selected pattern."
+    ],
+    "objective": [
+      "Minimize C [ Σ_{p∈P} n_p + (1/10) Σ_{p∈P} Σ_{r∈R} r z_{p,r} ], i.e. raw-pipe purchase cost plus frequency-rank surcharges of 1/10, 2/10, 3/10, and 4/10 of one raw-pipe value for ranks 1 to 4."
+    ],
+    "constraints": [
+      "Pattern feasibility defining P: a_{i,p} ∈ Z_+, Σ_i a_{i,p} ≤ 5, and 1750 ≤ Σ_i ℓ_i a_{i,p} ≤ 1850 for all p∈P (leftover ≤100 mm).",
+      "Demand satisfaction: Σ_{p∈P} a_{i,p} n_p = d_i for all i∈I.",
+      "At most four cutting patterns may be used: Σ_{p∈P} y_p ≤ 4.",
+      "Usage-selection link: y_p ≤ n_p ≤ N_max y_p for all p∈P (n_p>0 if and only if y_p=1).",
+      "Rank assignment: Σ_{r∈R} z_{p,r} = y_p for all p∈P; and Σ_{p∈P} z_{p,r} ≤ 1 for all r∈R.",
+      "No rank gaps: Σ_{p∈P} z_{p,r+1} ≤ Σ_{p∈P} z_{p,r} for r=1,2,3, so used ranks are filled from 1 upward.",
+      "Frequency order: for all p,q∈P and r<s in R, n_p ≥ n_q - N_max (2 - z_{p,r} - z_{q,s}); if z_{p,r}=z_{q,s}=1 then n_p ≥ n_q, so ranks are nonincreasing in usage, with ties ordered arbitrarily.",
+      "Domains: n_p integer ≥0; y_p,z_{p,r}∈{0,1} for all p∈P and r∈R."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {NUM,NUM,NUM,NUM}: demanded pipe types, with lengths NUM mm. P: set of all feasible cutting patterns p satisfying the cutting limits below. R = {NUM,NUM,NUM,NUM}: frequency ranks, where NUM = most frequently used pattern.",
+    "parameters": "l_i: length of type i in mm; l = (NUM). d_i: required pieces of type i; d = (NUM,NUM,NUM,NUM). L_raw = NUM mm: length of one raw steel pipe. w_max = NUM mm: maximum leftover per cutting pattern. q_max = NUM: maximum number of pieces produced from one raw pipe. a_{i,p}: integer number of pieces of type i produced by pattern p; these coefficients define P. C: value/cost of one raw pipe; use C=NUM for normalized total cost if the raw-pipe value is not specified. N_max = Σ_i d_i = NUM: safe upper bound on n_p and on usage-frequency differences.",
+    "variables": "n_p in Z_+: number of raw pipes processed using cutting pattern p. y_p in BINARY_DOMAIN : equals 1 if cutting pattern p is used, i.e. n_p>0. z_{p,r} in BINARY_DOMAIN : equals 1 if pattern p is the r-th most frequently used selected pattern.",
+    "objective": "Minimize C [ Σ_{p in P} n_p + (NUM) Σ_{p in P} Σ_{r in R} r z_{p,r} ], i.e. raw-pipe purchase cost plus frequency-rank surcharges of NUM, NUM, NUM, and NUM of one raw-pipe value for ranks NUM to NUM.",
+    "constraints": "Pattern feasibility defining P: a_{i,p} in Z_+, Σ_i a_{i,p} <= NUM, and NUM <= Σ_i l_i a_{i,p} <= NUM for all p in P (leftover <=NUM mm). Demand satisfaction: Σ_{p in P} a_{i,p} n_p = d_i for all i in I. At most four cutting patterns may be used: Σ_{p in P} y_p <= NUM. Usage-selection link: y_p <= n_p <= N_max y_p for all p in P (n_p>0 if and only if y_p=1). Rank assignment: Σ_{r in R} z_{p,r} = y_p for all p in P; and Σ_{p in P} z_{p,r} <= 1 for all r in R. No rank gaps: Σ_{p in P} z_{p,r+1} <= Σ_{p in P} z_{p,r} for r=1,NUM,NUM, so used ranks are filled from 1 upward. Frequency order: for all p,q in P and r<s in R, n_p >= n_q - N_max (NUM - z_{p,r} - z_{q,s}); if z_{p,r}=z_{q,s}=1 then n_p >= n_q, so ranks are nonincreasing in usage, with ties ordered arbitrarily. Domains: n_p integer >=0; y_p,z_{p,r} in BINARY_DOMAIN for all p in P and r in R."
+  }
+}

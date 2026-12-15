@@ -1,0 +1,70 @@
+{
+  "elements": {
+    "sets": "O: operations i=1..552\nS: workstation options s=0..9\nV: board variants v=0..6\nC: internal checkpoints c=0..26\nP: additional policy checks p=0..66\nR subset O x S: allowed routing pairs (operation_id,station_id) listed in routing.csv\nK subset R: splittable routing choices with assignment_type_id=1\nD subset R: all-or-nothing/discrete routing choices with assignment_type_id=0\nE subset D: priority-eligible discrete routing choices with priority_eligible=1\nF subset S: flexible stations with crew_capacity_per_unit>0",
+    "parameters": "station_type_id tau_s in {0,1}: 0 all-or-nothing lane, 1 splittable lane (stations.csv)\nbase_capacity b_s and crew_capacity_per_unit g_s for each station s (stations.csv)\nworkload_units w_{i,s}, priority_eligible flag p_{i,s}, and workcontent_score q_{i,s} for allowed (i,s) in R (routing.csv; q used only for discrete choices)\ncheckpoint weight W_c for each checkpoint c (checkpoint_weights.csv)\nrate_denominators: denominator d_{v,c}, rhs r1_{v,c}, sense sigma1_{v,c} in {0,1} where 0 means <= and 1 means >=\nrate_contributions: coefficient a1_{v,c,i,s} for allowed routing choices in family 1 (missing entries are 0)\nbudget_meta: budget_coefficient B_{v,c}, rhs r2_{v,c}, sense sigma2_{v,c} in {0,1}\nbudget_contributions: coefficient a2_{v,c,i,s} for allowed routing choices in family 2 (missing entries are 0)\npolicy_meta: rhs r3_p and sense sigma3_p in {0,1} for each policy check p\npolicy_contributions: coefficient a3_{p,i,s} for discrete routing choices in policy checks (missing entries are 0)\ncheckpoint_upper_bound=0.15; priority_budget=6\nobjective weights: alpha_staff=2.10186, alpha_min=20.0, alpha_agg1=1000.0, alpha_agg2=500.0, alpha_score=0.00439947",
+    "variables": "x_{i,s}: workload share of operation i assigned to station s; x_{i,s} in [0,1] for (i,s) in K, and x_{i,s} in {0,1} for (i,s) in D\ny_{i,s}: binary priority token applied to eligible discrete routed choice (i,s) in E\nu >= 0: crew units staffing proxy for flexible capacity pool (integrality not specified)\ntheta_{v,c}: checkpoint-family-1 indicator; theta_{v,c} <= 0.15 with no lower-bound requirement\nphi_{v,c}: checkpoint-family-2 indicator; phi_{v,c} <= 0.15 with no lower-bound requirement\nm: auxiliary minimum-checkpoint indicator (free)",
+    "objective": "Minimize alpha_staff*u - alpha_min*m - alpha_agg1*sum_{v in V,c in C} W_c*theta_{v,c} - alpha_agg2*sum_{v in V,c in C} W_c*phi_{v,c} - alpha_score*sum_{(i,s) in D} q_{i,s}*x_{i,s}; staffing increases cost while larger checkpoint summaries and higher discrete routing scores reduce cost.",
+    "constraints": "Routing allocation: sum_{s:(i,s) in R} x_{i,s} = 1 for every operation i in O\nStation capacity: sum_{i:(i,s) in R} w_{i,s}*x_{i,s} <= b_s + g_s*u for every station s in S\nPriority budget: sum_{(i,s) in E} y_{i,s} <= 6\nPriority linking: y_{i,s} <= x_{i,s} for every eligible discrete choice (i,s) in E\nFamily-1 checkpoint rule: sum_{(i,s) in R} a1_{v,c,i,s}*x_{i,s} - d_{v,c}*theta_{v,c} (<= if sigma1_{v,c}=0, >= if sigma1_{v,c}=1) r1_{v,c} for every v in V, c in C\nFamily-1 indicator bound: theta_{v,c} <= 0.15 for every v in V, c in C; nonnegativity is not imposed\nFamily-2 checkpoint rule: B_{v,c}*phi_{v,c} + sum_{(i,s) in R} a2_{v,c,i,s}*x_{i,s} - sum_{(i,s) in E} a2_{v,c,i,s}*y_{i,s} (<= if sigma2_{v,c}=0, >= if sigma2_{v,c}=1) r2_{v,c} for every v in V, c in C\nFamily-2 indicator bound: phi_{v,c} <= 0.15 for every v in V, c in C; nonnegativity is not imposed\nPolicy checks: sum_{(i,s) in D} a3_{p,i,s}*x_{i,s} (<= if sigma3_p=0, >= if sigma3_p=1) r3_p for every policy check p in P\nMinimum-checkpoint linking: m <= theta_{v,c} and m <= phi_{v,c} for every v in V, c in C"
+  },
+  "families": {
+    "sets": [
+      "O: operations i=1..552",
+      "S: workstation options s=0..9",
+      "V: board variants v=0..6",
+      "C: internal checkpoints c=0..26",
+      "P: additional policy checks p=0..66",
+      "R subset O x S: allowed routing pairs (operation_id,station_id) listed in routing.csv",
+      "K subset R: splittable routing choices with assignment_type_id=1",
+      "D subset R: all-or-nothing/discrete routing choices with assignment_type_id=0",
+      "E subset D: priority-eligible discrete routing choices with priority_eligible=1",
+      "F subset S: flexible stations with crew_capacity_per_unit>0"
+    ],
+    "parameters": [
+      "station_type_id tau_s in {0,1}: 0 all-or-nothing lane, 1 splittable lane (stations.csv)",
+      "base_capacity b_s and crew_capacity_per_unit g_s for each station s (stations.csv)",
+      "workload_units w_{i,s}, priority_eligible flag p_{i,s}, and workcontent_score q_{i,s} for allowed (i,s) in R (routing.csv; q used only for discrete choices)",
+      "checkpoint weight W_c for each checkpoint c (checkpoint_weights.csv)",
+      "rate_denominators: denominator d_{v,c}, rhs r1_{v,c}, sense sigma1_{v,c} in {0,1} where 0 means <= and 1 means >=",
+      "rate_contributions: coefficient a1_{v,c,i,s} for allowed routing choices in family 1 (missing entries are 0)",
+      "budget_meta: budget_coefficient B_{v,c}, rhs r2_{v,c}, sense sigma2_{v,c} in {0,1}",
+      "budget_contributions: coefficient a2_{v,c,i,s} for allowed routing choices in family 2 (missing entries are 0)",
+      "policy_meta: rhs r3_p and sense sigma3_p in {0,1} for each policy check p",
+      "policy_contributions: coefficient a3_{p,i,s} for discrete routing choices in policy checks (missing entries are 0)",
+      "checkpoint_upper_bound=0.15; priority_budget=6",
+      "objective weights: alpha_staff=2.10186, alpha_min=20.0, alpha_agg1=1000.0, alpha_agg2=500.0, alpha_score=0.00439947"
+    ],
+    "variables": [
+      "x_{i,s}: workload share of operation i assigned to station s; x_{i,s} in [0,1] for (i,s) in K, and x_{i,s} in {0,1} for (i,s) in D",
+      "y_{i,s}: binary priority token applied to eligible discrete routed choice (i,s) in E",
+      "u >= 0: crew units staffing proxy for flexible capacity pool (integrality not specified)",
+      "theta_{v,c}: checkpoint-family-1 indicator; theta_{v,c} <= 0.15 with no lower-bound requirement",
+      "phi_{v,c}: checkpoint-family-2 indicator; phi_{v,c} <= 0.15 with no lower-bound requirement",
+      "m: auxiliary minimum-checkpoint indicator (free)"
+    ],
+    "objective": [
+      "Minimize alpha_staff*u - alpha_min*m - alpha_agg1*sum_{v in V,c in C} W_c*theta_{v,c} - alpha_agg2*sum_{v in V,c in C} W_c*phi_{v,c} - alpha_score*sum_{(i,s) in D} q_{i,s}*x_{i,s}; staffing increases cost while larger checkpoint summaries and higher discrete routing scores reduce cost."
+    ],
+    "constraints": [
+      "Routing allocation: sum_{s:(i,s) in R} x_{i,s} = 1 for every operation i in O",
+      "Station capacity: sum_{i:(i,s) in R} w_{i,s}*x_{i,s} <= b_s + g_s*u for every station s in S",
+      "Priority budget: sum_{(i,s) in E} y_{i,s} <= 6",
+      "Priority linking: y_{i,s} <= x_{i,s} for every eligible discrete choice (i,s) in E",
+      "Family-1 checkpoint rule: sum_{(i,s) in R} a1_{v,c,i,s}*x_{i,s} - d_{v,c}*theta_{v,c} (<= if sigma1_{v,c}=0, >= if sigma1_{v,c}=1) r1_{v,c} for every v in V, c in C",
+      "Family-1 indicator bound: theta_{v,c} <= 0.15 for every v in V, c in C; nonnegativity is not imposed",
+      "Family-2 checkpoint rule: B_{v,c}*phi_{v,c} + sum_{(i,s) in R} a2_{v,c,i,s}*x_{i,s} - sum_{(i,s) in E} a2_{v,c,i,s}*y_{i,s} (<= if sigma2_{v,c}=0, >= if sigma2_{v,c}=1) r2_{v,c} for every v in V, c in C",
+      "Family-2 indicator bound: phi_{v,c} <= 0.15 for every v in V, c in C; nonnegativity is not imposed",
+      "Policy checks: sum_{(i,s) in D} a3_{p,i,s}*x_{i,s} (<= if sigma3_p=0, >= if sigma3_p=1) r3_p for every policy check p in P",
+      "Minimum-checkpoint linking: m <= theta_{v,c} and m <= phi_{v,c} for every v in V, c in C"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

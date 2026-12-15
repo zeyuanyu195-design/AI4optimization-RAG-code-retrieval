@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "L: set of production lines from lines.csv.\nG: set of glue types from demands.csv.\nA = {(l,g) in L x G : productivity p_{l,g} is given in productivity.csv}; allowed line-glue production pairs.",
+    "parameters": "M_l: maximum number of workers allowed simultaneously on line l; workers/week, from lines.csv (M_1=M_2=7).\nw_l: weekly wage per worker on line l; currency/worker-week, from lines.csv (w_1=500, w_2=900).\ns_l: fixed weekly setup cost for using line l; currency/week, from lines.csv (s_1=1000, s_2=2000).\np_{l,g}: units of glue g produced per worker per week on line l for (l,g) in A; units/worker-week, from productivity.csv.\nd_g: minimum weekly demand for glue g; units/week, from demands.csv (d_Glue1=120, d_Glue2=150, d_Glue3=200).",
+    "variables": "x_{l,g} >= 0: units of glue g produced on line l per week, for (l,g) in A; continuous production quantity (units/week).\ny_l in {0,1}: 1 if line l is set up/used in the week, 0 otherwise; binary indicator for fixed setup cost and capacity activation.",
+    "objective": "Minimize sum_{l in L} s_l y_l + sum_{(l,g) in A} w_l (x_{l,g}/p_{l,g}); total fixed setup cost plus labor cost for the worker-equivalents required to produce the chosen output (currency/week).",
+    "constraints": "Demand: sum_{l:(l,g) in A} x_{l,g} >= d_g for all g in G; weekly production of each glue meets or exceeds its minimum demand.\nLine capacity/use: sum_{g:(l,g) in A} x_{l,g}/p_{l,g} <= M_l y_l for all l in L; worker-equivalents assigned to line l cannot exceed its maximum and production is allowed only if the line is set up.\nDomains: x_{l,g} >= 0 for all (l,g) in A; y_l in {0,1} for all l in L. If a pure LP relaxation is required, replace y_l in {0,1} by 0 <= y_l <= 1, but this relaxes the exact fixed-setup condition."
+  },
+  "families": {
+    "sets": [
+      "L: set of production lines from lines.csv.",
+      "G: set of glue types from demands.csv.",
+      "A = {(l,g) in L x G : productivity p_{l,g} is given in productivity.csv}; allowed line-glue production pairs."
+    ],
+    "parameters": [
+      "M_l: maximum number of workers allowed simultaneously on line l; workers/week, from lines.csv (M_1=M_2=7).",
+      "w_l: weekly wage per worker on line l; currency/worker-week, from lines.csv (w_1=500, w_2=900).",
+      "s_l: fixed weekly setup cost for using line l; currency/week, from lines.csv (s_1=1000, s_2=2000).",
+      "p_{l,g}: units of glue g produced per worker per week on line l for (l,g) in A; units/worker-week, from productivity.csv.",
+      "d_g: minimum weekly demand for glue g; units/week, from demands.csv (d_Glue1=120, d_Glue2=150, d_Glue3=200)."
+    ],
+    "variables": [
+      "x_{l,g} >= 0: units of glue g produced on line l per week, for (l,g) in A; continuous production quantity (units/week).",
+      "y_l in {0,1}: 1 if line l is set up/used in the week, 0 otherwise; binary indicator for fixed setup cost and capacity activation."
+    ],
+    "objective": [
+      "Minimize sum_{l in L} s_l y_l + sum_{(l,g) in A} w_l (x_{l,g}/p_{l,g}); total fixed setup cost plus labor cost for the worker-equivalents required to produce the chosen output (currency/week)."
+    ],
+    "constraints": [
+      "Demand: sum_{l:(l,g) in A} x_{l,g} >= d_g for all g in G; weekly production of each glue meets or exceeds its minimum demand.",
+      "Line capacity/use: sum_{g:(l,g) in A} x_{l,g}/p_{l,g} <= M_l y_l for all l in L; worker-equivalents assigned to line l cannot exceed its maximum and production is allowed only if the line is set up.",
+      "Domains: x_{l,g} >= 0 for all (l,g) in A; y_l in {0,1} for all l in L. If a pure LP relaxation is required, replace y_l in {0,1} by 0 <= y_l <= 1, but this relaxes the exact fixed-setup condition."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "L: set of production lines from lines.csv. G: set of glue types from demands.csv. A = {(l,g) in L x G : productivity p_{l,g} is given in productivity.csv}; allowed line-glue production pairs.",
+    "parameters": "M_l: maximum number of workers allowed simultaneously on line l; workers/week, from lines.csv (M_1=M_2=NUM). w_l: weekly wage per worker on line l; currency/worker-week, from lines.csv (w_1=NUM, w_2=NUM). s_l: fixed weekly setup cost for using line l; currency/week, from lines.csv (s_1=NUM, s_2=NUM). p_{l,g}: units of glue g produced per worker per week on line l for (l,g) in A; units/worker-week, from productivity.csv. d_g: minimum weekly demand for glue g; units/week, from demands.csv (d_Glue1=NUM, d_Glue2=NUM, d_Glue3=NUM).",
+    "variables": "x_{l,g} >= 0: units of glue g produced on line l per week, for (l,g) in A; continuous production quantity (units/week). y_l in BINARY_DOMAIN : 1 if line l is set up/used in the week, 0 otherwise; binary indicator for fixed setup cost and capacity activation.",
+    "objective": "Minimize sum_{l in L} s_l y_l + sum_{(l,g) in A} w_l (x_{l,g}/p_{l,g}); total fixed setup cost plus labor cost for the worker-equivalents required to produce the chosen output (currency/week).",
+    "constraints": "Demand: sum_{l:(l,g) in A} x_{l,g} >= d_g for all g in G; weekly production of each glue meets or exceeds its minimum demand. Line capacity/use: sum_{g:(l,g) in A} x_{l,g}/p_{l,g} <= M_l y_l for all l in L; worker-equivalents assigned to line l cannot exceed its maximum and production is allowed only if the line is set up. Domains: x_{l,g} >= 0 for all (l,g) in A; y_l in BINARY_DOMAIN for all l in L. If a pure LP relaxation is required, replace y_l in BINARY_DOMAIN by 0 <= y_l <= 1, but this relaxes the exact fixed-setup condition."
+  }
+}

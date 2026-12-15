@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "Reactor node set N; individual reactors indexed i, size n=400.\nUndirected pipeline interconnect set P; each line p connects two reactors, size m=760.\nPrimary Safety Zone subset of odd-numbered reactors, used for regulatory reporting.\nSecondary Safety Zone subset of even-numbered reactors, used for regulatory reporting.\nDirected flow-option set A, with two orientations (p,fwd) and (p,bwd) for each pipeline p; used for directed flow and unidirectional check-valve activation.",
+    "parameters": "Number of reactor nodes n.\nNumber of pipeline interconnects m.\nNet solvent requirement/load d_i for each reactor i; positive demand sink, negative supply source.\nPhysical flow capacity U_p=169.0 per pipeline p, volumetric units.\nVariable pumping-energy cost c_{p,a} per volumetric unit on each directed orientation a of pipeline p, from var_cost_fwd/bwd.\nFixed initialization cost F_{p,a} for installing a unidirectional check-valve/static test on directed orientation a of pipeline p, from fixed_cost_fwd/bwd.\nAnnual maintenance budget rate 0.075 of total fixed initialization expenditure.",
+    "variables": "Directed flow amount x_{p,a} on orientation a of pipeline p, volumetric units; nonnegative physical transfer amount.\nBinary activation y_{p,a} in {0,1} for installing the check-valve/static-test setup on directed orientation a of pipeline p.",
+    "objective": "Minimize total combined cost of valve initialization and active pumping energy: sum_{p,a} F_{p,a} y_{p,a} + sum_{p,a} c_{p,a} x_{p,a}.",
+    "constraints": "Node mass balance: for each reactor i, inflow minus outflow equals net demand d_i; positive demand is a sink and negative demand is a source.\nTotal system equilibrium: aggregate sink load equals aggregate source load, sum_i d_i = 0.\nFlow on a directed orientation is allowed only if its check-valve/static-test setup is activated: x_{p,a} <= U_p y_{p,a}.\nPipeline physical capacity: combined flow over both orientations of pipeline p is at most U_p = 169.0 units."
+  },
+  "families": {
+    "sets": [
+      "Reactor node set N; individual reactors indexed i, size n=400.",
+      "Undirected pipeline interconnect set P; each line p connects two reactors, size m=760.",
+      "Primary Safety Zone subset of odd-numbered reactors, used for regulatory reporting.",
+      "Secondary Safety Zone subset of even-numbered reactors, used for regulatory reporting.",
+      "Directed flow-option set A, with two orientations (p,fwd) and (p,bwd) for each pipeline p; used for directed flow and unidirectional check-valve activation."
+    ],
+    "parameters": [
+      "Number of reactor nodes n.",
+      "Number of pipeline interconnects m.",
+      "Net solvent requirement/load d_i for each reactor i; positive demand sink, negative supply source.",
+      "Physical flow capacity U_p=169.0 per pipeline p, volumetric units.",
+      "Variable pumping-energy cost c_{p,a} per volumetric unit on each directed orientation a of pipeline p, from var_cost_fwd/bwd.",
+      "Fixed initialization cost F_{p,a} for installing a unidirectional check-valve/static test on directed orientation a of pipeline p, from fixed_cost_fwd/bwd.",
+      "Annual maintenance budget rate 0.075 of total fixed initialization expenditure."
+    ],
+    "variables": [
+      "Directed flow amount x_{p,a} on orientation a of pipeline p, volumetric units; nonnegative physical transfer amount.",
+      "Binary activation y_{p,a} in {0,1} for installing the check-valve/static-test setup on directed orientation a of pipeline p."
+    ],
+    "objective": [
+      "Minimize total combined cost of valve initialization and active pumping energy: sum_{p,a} F_{p,a} y_{p,a} + sum_{p,a} c_{p,a} x_{p,a}."
+    ],
+    "constraints": [
+      "Node mass balance: for each reactor i, inflow minus outflow equals net demand d_i; positive demand is a sink and negative demand is a source.",
+      "Total system equilibrium: aggregate sink load equals aggregate source load, sum_i d_i = 0.",
+      "Flow on a directed orientation is allowed only if its check-valve/static-test setup is activated: x_{p,a} <= U_p y_{p,a}.",
+      "Pipeline physical capacity: combined flow over both orientations of pipeline p is at most U_p = 169.0 units."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "C = {C1,...,C10}: communities to be served.\nN = {0} union C: depot 0 (Central City Hospital) plus all communities.",
+    "parameters": "v = 15 km/h: vehicle speed; t0 = 8 h: departure time from the depot.\nFor i in N, (x_i,y_i): coordinates in km; depot is (0,0), community coordinates are given in the supplied table.\nd_ij = sqrt((x_i-x_j)^2 + (y_i-y_j)^2): Euclidean distance from i to j in km, for i,j in N.\ntau_ij = d_ij / v: travel time from i to j in hours.\n[a_i,b_i]: time window for community i in C, as given in the supplied table; times are in hours.\nM: sufficiently large constant for linearizing selected-arc time constraints.\nDepot return time limit and service durations are not specified; the model has no service-duration parameter and no depot closing time.",
+    "variables": "x_ij in {0,1} for i,j in N, i != j: 1 if the vehicle travels directly from i to j, 0 otherwise; x_ii = 0.\nt_i continuous for i in C: arrival/service-start time at community i in hours.",
+    "objective": "Minimize total travel distance: min sum_{i in N} sum_{j in N, j != i} d_ij x_ij (km).",
+    "constraints": "Routing degree: for each i in C, sum_{j in N, j != i} x_ij = 1 and sum_{j in N, j != i} x_ji = 1; sum_{j in C} x_0j = 1 and sum_{i in C} x_i0 = 1.\nTime windows: a_i <= t_i <= b_i for all i in C.\nDepot time: t0 = 8.\nDeparture time link: t_j >= t0 + tau_0j - M(1 - x_0j) for all j in C.\nCommunity time links: t_j >= t_i + tau_ij - M(1 - x_ij) for all i,j in C with i != j."
+  },
+  "families": {
+    "sets": [
+      "C = {C1,...,C10}: communities to be served.",
+      "N = {0} union C: depot 0 (Central City Hospital) plus all communities."
+    ],
+    "parameters": [
+      "v = 15 km/h: vehicle speed; t0 = 8 h: departure time from the depot.",
+      "For i in N, (x_i,y_i): coordinates in km; depot is (0,0), community coordinates are given in the supplied table.",
+      "d_ij = sqrt((x_i-x_j)^2 + (y_i-y_j)^2): Euclidean distance from i to j in km, for i,j in N.",
+      "tau_ij = d_ij / v: travel time from i to j in hours.",
+      "[a_i,b_i]: time window for community i in C, as given in the supplied table; times are in hours.",
+      "M: sufficiently large constant for linearizing selected-arc time constraints.",
+      "Depot return time limit and service durations are not specified; the model has no service-duration parameter and no depot closing time."
+    ],
+    "variables": [
+      "x_ij in {0,1} for i,j in N, i != j: 1 if the vehicle travels directly from i to j, 0 otherwise; x_ii = 0.",
+      "t_i continuous for i in C: arrival/service-start time at community i in hours."
+    ],
+    "objective": [
+      "Minimize total travel distance: min sum_{i in N} sum_{j in N, j != i} d_ij x_ij (km)."
+    ],
+    "constraints": [
+      "Routing degree: for each i in C, sum_{j in N, j != i} x_ij = 1 and sum_{j in N, j != i} x_ji = 1; sum_{j in C} x_0j = 1 and sum_{i in C} x_i0 = 1.",
+      "Time windows: a_i <= t_i <= b_i for all i in C.",
+      "Depot time: t0 = 8.",
+      "Departure time link: t_j >= t0 + tau_0j - M(1 - x_0j) for all j in C.",
+      "Community time links: t_j >= t_i + tau_ij - M(1 - x_ij) for all i,j in C with i != j."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "C = {C1,...,C10}: communities to be served. N = {NUM} union C: depot NUM (Central City Hospital) plus all communities.",
+    "parameters": "v = NUM km/h: vehicle speed; t0 = NUM h: departure time from the depot. For i in N, (x_i,y_i): coordinates in km; depot is (NUM,NUM), community coordinates are given in the supplied table. d_ij = sqrt((x_i-x_j)^NUM + (y_i-y_j)^NUM): Euclidean distance from i to j in km, for i,j in N. tau_ij = d_ij / v: travel time from i to j in hours. [a_i,b_i]: time window for community i in C, as given in the supplied table; times are in hours. M: sufficiently large constant for linearizing selected-arc time constraints. Depot return time limit and service durations are not specified; the model has no service-duration parameter and no depot closing time.",
+    "variables": "x_ij in BINARY_DOMAIN for i,j in N, i != j: 1 if the vehicle travels directly from i to j, 0 otherwise; x_ii = 0. t_i continuous for i in C: arrival/service-start time at community i in hours.",
+    "objective": "Minimize total travel distance: min sum_{i in N} sum_{j in N, j != i} d_ij x_ij (km).",
+    "constraints": "Routing degree: for each i in C, sum_{j in N, j != i} x_ij = 1 and sum_{j in N, j != i} x_ji = 1; sum_{j in C} x_0j = 1 and sum_{i in C} x_i0 = 1. Time windows: a_i <= t_i <= b_i for all i in C. Depot time: t0 = NUM. Departure time link: t_j >= t0 + tau_0j - M(1 - x_0j) for all j in C. Community time links: t_j >= t_i + tau_ij - M(1 - x_ij) for all i,j in C with i != j."
+  }
+}

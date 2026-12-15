@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "Ships i∈I={A,B,C,D,E,F,G,H,I,J}.\nBerths k∈K={B1,B2,B3}.\nDependency arcs (p,i)∈D={(A,C),(D,E),(B,G),(H,I),(G,J)}, where p is the predecessor ship and i is the dependent ship.\nShip pairs i<j used for same-berth ordering.",
+    "parameters": "Arrival time a_i in hours: A=2, B=5, C=10, D=12, E=18, F=20, G=25, H=30, I=35, J=40.\nRequired berth operation duration d_i in hours: A=8, B=10, C=6, D=9, E=7, F=11, G=8, H=12, I=5, J=9.\nPlanning horizon H=72 hours; number of available berths |K|=3.\nRapid transshipment bonus R=50,000 CNY per dependency pair (p,i) satisfied with 0≤s_i-c_p≤2 hours.\nWaiting cost rate c_w=2,000 CNY per ship-hour.\nBig-M constant M sufficiently large for disjunctive constraints, e.g. M≥H+max_i d_i.",
+    "variables": "x_{i,k}∈{0,1}: 1 if ship i is assigned to berth k, 0 otherwise.\ns_i≥0: berthing start time of ship i in hours.\nc_i≥0: completion time of ship i in hours, with c_i=s_i+d_i.\nw_i≥0: waiting time of ship i before berthing in hours, with w_i=s_i-a_i.\nr_{p,i}∈{0,1} for (p,i)∈D: 1 if the dependent ship starts no later than 2 hours after predecessor completion and earns the bonus, 0 otherwise.\ny_{ij}∈{0,1} for i<j: same-berth ordering indicator; y_{ij}=1 means i precedes j, y_{ij}=0 means j precedes i when they share a berth.",
+    "objective": "Maximize net monetary value: max Z=50,000·Σ_{(p,i)∈D} r_{p,i} - 2,000·Σ_{i∈I} w_i in CNY; equivalently minimize 2,000·Σ_i w_i - 50,000·Σ_{(p,i)} r_{p,i}. This balances rapid transshipment bonuses against ship waiting-time costs.",
+    "constraints": "Berth uniqueness: Σ_{k∈K} x_{i,k}=1 for all i∈I.\nTime definitions: c_i=s_i+d_i and w_i=s_i-a_i for all i∈I.\nArrival and horizon limits: a_i≤s_i and c_i≤H for all i∈I; hence w_i≥0.\nDependency precedence: s_i≥c_p for all (p,i)∈D.\nBonus eligibility: s_i-c_p≤2+M(1-r_{p,i}) for all (p,i)∈D; with precedence and the positive bonus, r_{p,i}=1 exactly when 0≤s_i-c_p≤2 is used by the objective.\nSame-berth non-overlap: for all i<j and k∈K, s_i+d_i≤s_j+M(1-y_{ij})+M(2-x_{i,k}-x_{j,k}) and s_j+d_j≤s_i+M y_{ij}+M(2-x_{i,k}-x_{j,k}).\nBinary domains: x_{i,k}∈{0,1}, r_{p,i}∈{0,1}, y_{ij}∈{0,1}; continuous time variables s_i,c_i,w_i≥0."
+  },
+  "families": {
+    "sets": [
+      "Ships i∈I={A,B,C,D,E,F,G,H,I,J}.",
+      "Berths k∈K={B1,B2,B3}.",
+      "Dependency arcs (p,i)∈D={(A,C),(D,E),(B,G),(H,I),(G,J)}, where p is the predecessor ship and i is the dependent ship.",
+      "Ship pairs i<j used for same-berth ordering."
+    ],
+    "parameters": [
+      "Arrival time a_i in hours: A=2, B=5, C=10, D=12, E=18, F=20, G=25, H=30, I=35, J=40.",
+      "Required berth operation duration d_i in hours: A=8, B=10, C=6, D=9, E=7, F=11, G=8, H=12, I=5, J=9.",
+      "Planning horizon H=72 hours; number of available berths |K|=3.",
+      "Rapid transshipment bonus R=50,000 CNY per dependency pair (p,i) satisfied with 0≤s_i-c_p≤2 hours.",
+      "Waiting cost rate c_w=2,000 CNY per ship-hour.",
+      "Big-M constant M sufficiently large for disjunctive constraints, e.g. M≥H+max_i d_i."
+    ],
+    "variables": [
+      "x_{i,k}∈{0,1}: 1 if ship i is assigned to berth k, 0 otherwise.",
+      "s_i≥0: berthing start time of ship i in hours.",
+      "c_i≥0: completion time of ship i in hours, with c_i=s_i+d_i.",
+      "w_i≥0: waiting time of ship i before berthing in hours, with w_i=s_i-a_i.",
+      "r_{p,i}∈{0,1} for (p,i)∈D: 1 if the dependent ship starts no later than 2 hours after predecessor completion and earns the bonus, 0 otherwise.",
+      "y_{ij}∈{0,1} for i<j: same-berth ordering indicator; y_{ij}=1 means i precedes j, y_{ij}=0 means j precedes i when they share a berth."
+    ],
+    "objective": [
+      "Maximize net monetary value: max Z=50,000·Σ_{(p,i)∈D} r_{p,i} - 2,000·Σ_{i∈I} w_i in CNY; equivalently minimize 2,000·Σ_i w_i - 50,000·Σ_{(p,i)} r_{p,i}. This balances rapid transshipment bonuses against ship waiting-time costs."
+    ],
+    "constraints": [
+      "Berth uniqueness: Σ_{k∈K} x_{i,k}=1 for all i∈I.",
+      "Time definitions: c_i=s_i+d_i and w_i=s_i-a_i for all i∈I.",
+      "Arrival and horizon limits: a_i≤s_i and c_i≤H for all i∈I; hence w_i≥0.",
+      "Dependency precedence: s_i≥c_p for all (p,i)∈D.",
+      "Bonus eligibility: s_i-c_p≤2+M(1-r_{p,i}) for all (p,i)∈D; with precedence and the positive bonus, r_{p,i}=1 exactly when 0≤s_i-c_p≤2 is used by the objective.",
+      "Same-berth non-overlap: for all i<j and k∈K, s_i+d_i≤s_j+M(1-y_{ij})+M(2-x_{i,k}-x_{j,k}) and s_j+d_j≤s_i+M y_{ij}+M(2-x_{i,k}-x_{j,k}).",
+      "Binary domains: x_{i,k}∈{0,1}, r_{p,i}∈{0,1}, y_{ij}∈{0,1}; continuous time variables s_i,c_i,w_i≥0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Ships i in I={A,B,C,D,E,F,G,H,I,J}. Berths k in K={B1,B2,B3}. Dependency arcs (p,i) in D={(A,C),(D,E),(B,G),(H,I),(G,J)}, where p is the predecessor ship and i is the dependent ship. Ship pairs i<j used for same-berth ordering.",
+    "parameters": "Arrival time a_i in hours: A=NUM, B=NUM, C=NUM, D=NUM, E=NUM, F=NUM, G=NUM, H=NUM, I=NUM, J=NUM. Required berth operation duration d_i in hours: A=NUM, B=NUM, C=NUM, D=NUM, E=NUM, F=NUM, G=NUM, H=NUM, I=NUM, J=NUM. Planning horizon H=NUM hours; number of available berths |K|=NUM. Rapid transshipment bonus R=NUM CNY per dependency pair (p,i) satisfied with NUM<=s_i-c_p<=NUM hours. Waiting cost rate c_w=NUM CNY per ship-hour. Big-M constant M sufficiently large for disjunctive constraints, e.g. M>=H+max_i d_i.",
+    "variables": "x_{i,k} in BINARY_DOMAIN : 1 if ship i is assigned to berth k, 0 otherwise. s_i>=0: berthing start time of ship i in hours. c_i>=0: completion time of ship i in hours, with c_i=s_i+d_i. w_i>=0: waiting time of ship i before berthing in hours, with w_i=s_i-a_i. r_{p,i} in BINARY_DOMAIN for (p,i) in D: 1 if the dependent ship starts no later than NUM hours after predecessor completion and earns the bonus, 0 otherwise. y_{ij} in BINARY_DOMAIN for i<j: same-berth ordering indicator; y_{ij}=1 means i precedes j, y_{ij}=0 means j precedes i when they share a berth.",
+    "objective": "Maximize net monetary value: max Z=NUM·Σ_{(p,i) in D} r_{p,i} - NUM·Σ_{i in I} w_i in CNY; equivalently minimize NUM·Σ_i w_i - NUM·Σ_{(p,i)} r_{p,i}. This balances rapid transshipment bonuses against ship waiting-time costs.",
+    "constraints": "Berth uniqueness: Σ_{k in K} x_{i,k}=1 for all i in I. Time definitions: c_i=s_i+d_i and w_i=s_i-a_i for all i in I. Arrival and horizon limits: a_i<=s_i and c_i<=H for all i in I; hence w_i>=0. Dependency precedence: s_i>=c_p for all (p,i) in D. Bonus eligibility: s_i-c_p<=NUM+M(1-r_{p,i}) for all (p,i) in D; with precedence and the positive bonus, r_{p,i}=1 exactly when 0<=s_i-c_p<=NUM is used by the objective. Same-berth non-overlap: for all i<j and k in K, s_i+d_i<=s_j+M(1-y_{ij})+M(NUM-x_{i,k}-x_{j,k}) and s_j+d_j<=s_i+M y_{ij}+M(NUM-x_{i,k}-x_{j,k}). Binary domains: x_{i,k} in BINARY_DOMAIN , r_{p,i} in BINARY_DOMAIN , y_{ij} in BINARY_DOMAIN ; continuous time variables s_i,c_i,w_i>=0."
+  }
+}

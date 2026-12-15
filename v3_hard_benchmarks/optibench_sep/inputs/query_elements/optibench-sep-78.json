@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "W: set of potential warehouses, indexed by w (includes 'New York', 'Los Angeles', 'Chicago', and 'Atlanta' per data/logical constraints).\nR: set of demand regions, indexed by r.",
+    "parameters": "c_w: weekly shipping capacity of warehouse w, in units, from warehouses.csv.\nf_w: fixed weekly operating cost of opening warehouse w, from warehouses.csv.\nd_r: weekly demand required by region r, in units, from regions.csv.\na_{w,r}: unit shipping cost from warehouse w to region r, from shipping_costs.csv.\nWarehouse-specific logical references: 'New York', 'Los Angeles', 'Atlanta'.",
+    "variables": "y_w ∈ {0,1}: 1 if warehouse w is opened, 0 otherwise.\nx_{w,r} ≥ 0: units shipped weekly from warehouse w to region r (continuous unless integer units are explicitly required).",
+    "objective": "Minimize total weekly cost: min ∑_{w∈W} f_w y_w + ∑_{w∈W}∑_{r∈R} a_{w,r} x_{w,r}, i.e., fixed opening costs plus variable shipping costs.",
+    "constraints": "Demand satisfaction: ∑_{w∈W} x_{w,r} = d_r for all r∈R.\nCapacity and opening link: ∑_{r∈R} x_{w,r} ≤ c_w y_w for all w∈W.\nDependency: y_{'New York'} ≤ y_{'Los Angeles'}; if New York is opened then Los Angeles must be opened.\nCardinality: ∑_{w∈W} y_w ≤ 2; at most two warehouses may be opened.\nDisjunctive opening: y_{'Atlanta'} + y_{'Los Angeles'} ≥ 1; at least one of Atlanta or Los Angeles must be opened.\nDomains: y_w ∈ {0,1} for all w∈W; x_{w,r} ≥ 0 for all w∈W, r∈R."
+  },
+  "families": {
+    "sets": [
+      "W: set of potential warehouses, indexed by w (includes 'New York', 'Los Angeles', 'Chicago', and 'Atlanta' per data/logical constraints).",
+      "R: set of demand regions, indexed by r."
+    ],
+    "parameters": [
+      "c_w: weekly shipping capacity of warehouse w, in units, from warehouses.csv.",
+      "f_w: fixed weekly operating cost of opening warehouse w, from warehouses.csv.",
+      "d_r: weekly demand required by region r, in units, from regions.csv.",
+      "a_{w,r}: unit shipping cost from warehouse w to region r, from shipping_costs.csv.",
+      "Warehouse-specific logical references: 'New York', 'Los Angeles', 'Atlanta'."
+    ],
+    "variables": [
+      "y_w ∈ {0,1}: 1 if warehouse w is opened, 0 otherwise.",
+      "x_{w,r} ≥ 0: units shipped weekly from warehouse w to region r (continuous unless integer units are explicitly required)."
+    ],
+    "objective": [
+      "Minimize total weekly cost: min ∑_{w∈W} f_w y_w + ∑_{w∈W}∑_{r∈R} a_{w,r} x_{w,r}, i.e., fixed opening costs plus variable shipping costs."
+    ],
+    "constraints": [
+      "Demand satisfaction: ∑_{w∈W} x_{w,r} = d_r for all r∈R.",
+      "Capacity and opening link: ∑_{r∈R} x_{w,r} ≤ c_w y_w for all w∈W.",
+      "Dependency: y_{'New York'} ≤ y_{'Los Angeles'}; if New York is opened then Los Angeles must be opened.",
+      "Cardinality: ∑_{w∈W} y_w ≤ 2; at most two warehouses may be opened.",
+      "Disjunctive opening: y_{'Atlanta'} + y_{'Los Angeles'} ≥ 1; at least one of Atlanta or Los Angeles must be opened.",
+      "Domains: y_w ∈ {0,1} for all w∈W; x_{w,r} ≥ 0 for all w∈W, r∈R."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "W: set of potential warehouses, indexed by w (includes 'New York', 'Los Angeles', 'Chicago', and 'Atlanta' per data/logical constraints). R: set of demand regions, indexed by r.",
+    "parameters": "c_w: weekly shipping capacity of warehouse w, in units, from warehouses.csv. f_w: fixed weekly operating cost of opening warehouse w, from warehouses.csv. d_r: weekly demand required by region r, in units, from regions.csv. a_{w,r}: unit shipping cost from warehouse w to region r, from shipping_costs.csv. Warehouse-specific logical references: 'New York', 'Los Angeles', 'Atlanta'.",
+    "variables": "y_w in BINARY_DOMAIN : 1 if warehouse w is opened, 0 otherwise. x_{w,r} >= 0: units shipped weekly from warehouse w to region r (continuous unless integer units are explicitly required).",
+    "objective": "Minimize total weekly cost: min ∑_{w in W} f_w y_w + ∑_{w in W}∑_{r in R} a_{w,r} x_{w,r}, i.e., fixed opening costs plus variable shipping costs.",
+    "constraints": "Demand satisfaction: ∑_{w in W} x_{w,r} = d_r for all r in R. Capacity and opening link: ∑_{r in R} x_{w,r} <= c_w y_w for all w in W. Dependency: y_{'New York'} <= y_{'Los Angeles'}; if New York is opened then Los Angeles must be opened. Cardinality: ∑_{w in W} y_w <= NUM; at most two warehouses may be opened. Disjunctive opening: y_{'Atlanta'} + y_{'Los Angeles'} >= 1; at least one of Atlanta or Los Angeles must be opened. Domains: y_w in BINARY_DOMAIN for all w in W; x_{w,r} >= 0 for all w in W, r in R."
+  }
+}

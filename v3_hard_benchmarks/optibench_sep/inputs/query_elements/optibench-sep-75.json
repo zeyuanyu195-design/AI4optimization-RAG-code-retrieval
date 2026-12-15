@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "I: clothing types {Shirt, Shorts, Pants}\nR: resources {Labor, Cloth}",
+    "parameters": "p_i: unit sales price for clothing i (USD/unit); Shirt=12, Shorts=8, Pants=15\nc_i: unit variable production cost for clothing i (USD/unit); Shirt=6, Shorts=4, Pants=8\nf_i: weekly machinery rental cost for clothing i (USD/week); Shirt=200, Shorts=150, Pants=100\na_{ri}: usage of resource r per unit of clothing i; from resource_requirements.csv\nb_r: weekly available resource amount; Labor=150, Cloth=160\nM_i: valid upper bound on production of clothing i implied by resource limits, e.g. min over r with a_{ri}>0 of b_r/a_{ri}",
+    "variables": "x_i ≥ 0: weekly production quantity of clothing type i (units/week)\ny_i ∈ {0,1}: 1 if machinery for clothing type i is rented/used, 0 otherwise",
+    "objective": "Maximize total weekly profit: max Σ_{i∈I} (p_i - c_i) x_i - Σ_{i∈I} f_i y_i, i.e. revenue minus variable costs minus machinery rental costs",
+    "constraints": "Resource capacity: Σ_{i∈I} a_{ri} x_i ≤ b_r for all r ∈ R\nProduction–rental linking: x_i ≤ M_i y_i for all i ∈ I\nNonnegativity and binary domains: x_i ≥ 0 for all i ∈ I; y_i ∈ {0,1} for all i ∈ I"
+  },
+  "families": {
+    "sets": [
+      "I: clothing types {Shirt, Shorts, Pants}",
+      "R: resources {Labor, Cloth}"
+    ],
+    "parameters": [
+      "p_i: unit sales price for clothing i (USD/unit); Shirt=12, Shorts=8, Pants=15",
+      "c_i: unit variable production cost for clothing i (USD/unit); Shirt=6, Shorts=4, Pants=8",
+      "f_i: weekly machinery rental cost for clothing i (USD/week); Shirt=200, Shorts=150, Pants=100",
+      "a_{ri}: usage of resource r per unit of clothing i; from resource_requirements.csv",
+      "b_r: weekly available resource amount; Labor=150, Cloth=160",
+      "M_i: valid upper bound on production of clothing i implied by resource limits, e.g. min over r with a_{ri}>0 of b_r/a_{ri}"
+    ],
+    "variables": [
+      "x_i ≥ 0: weekly production quantity of clothing type i (units/week)",
+      "y_i ∈ {0,1}: 1 if machinery for clothing type i is rented/used, 0 otherwise"
+    ],
+    "objective": [
+      "Maximize total weekly profit: max Σ_{i∈I} (p_i - c_i) x_i - Σ_{i∈I} f_i y_i, i.e. revenue minus variable costs minus machinery rental costs"
+    ],
+    "constraints": [
+      "Resource capacity: Σ_{i∈I} a_{ri} x_i ≤ b_r for all r ∈ R",
+      "Production–rental linking: x_i ≤ M_i y_i for all i ∈ I",
+      "Nonnegativity and binary domains: x_i ≥ 0 for all i ∈ I; y_i ∈ {0,1} for all i ∈ I"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I: clothing types {Shirt, Shorts, Pants} R: resources {Labor, Cloth}",
+    "parameters": "p_i: unit sales price for clothing i (USD/unit); Shirt=NUM, Shorts=NUM, Pants=NUM c_i: unit variable production cost for clothing i (USD/unit); Shirt=NUM, Shorts=NUM, Pants=NUM f_i: weekly machinery rental cost for clothing i (USD/week); Shirt=NUM, Shorts=NUM, Pants=NUM a_{ri}: usage of resource r per unit of clothing i; from resource_requirements.csv b_r: weekly available resource amount; Labor=NUM, Cloth=NUM M_i: valid upper bound on production of clothing i implied by resource limits, e.g. min over r with a_{ri}>NUM of b_r/a_{ri}",
+    "variables": "x_i >= 0: weekly production quantity of clothing type i (units/week) y_i in BINARY_DOMAIN : 1 if machinery for clothing type i is rented/used, 0 otherwise",
+    "objective": "Maximize total weekly profit: max Σ_{i in I} (p_i - c_i) x_i - Σ_{i in I} f_i y_i, i.e. revenue minus variable costs minus machinery rental costs",
+    "constraints": "Resource capacity: Σ_{i in I} a_{ri} x_i <= b_r for all r in R Production–rental linking: x_i <= M_i y_i for all i in I Nonnegativity and binary domains: x_i >= 0 for all i in I; y_i in BINARY_DOMAIN for all i in I"
+  }
+}

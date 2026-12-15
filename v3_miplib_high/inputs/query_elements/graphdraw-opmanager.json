@@ -1,0 +1,69 @@
+{
+  "elements": {
+    "sets": "Diagram entities to place, indexed by entity_id.\nRelationship edges connecting entity pairs, indexed by edge_id and carrying a weight and Manhattan lower bound.\nUnordered entity pairs for the four-way non-overlap disjunction, stored once per pair.\nAxis index set for row and column separation and consistency decisions.\nOrdered entity pairs used to define directed before/after indicators on an axis.\nOrdered triples of distinct entities used for 3-cycle prevention on each axis.",
+    "parameters": "Allowed placement window per entity: row_min, row_max, col_min, col_max in grid rows/columns.\nAnchor reference position per entity: anchor_row and anchor_col in grid rows/columns.\nRelationship edge weight used in the edge-separation objective term; unitless.\nMinimum required total row-plus-column separation for each relationship edge.\nFour minimum separation values per unordered entity pair, one for each row/column order option.\nEdge-axis linearization constants rhs_for_v_minus_u and rhs_for_u_minus_v for linking distance auxiliaries to coordinate differences.\nEdge-axis minimum distance activated when that axis is the chosen separation axis for the edge endpoints.\nScalar weight applied to total anchor deviation in the objective; unitless.\nRequired minimum total anchor deviation over all entities.\nNumber of diagram entities.\nNumber of relationship edges.\nNumber of unordered entity pairs.",
+    "variables": "Integer row coordinate r_i for each entity i within its allowed row window.\nInteger column coordinate c_i for each entity i within its allowed column window.\nBinary choice z_{p,o} for each unordered pair p and each of four non-overlap options: row i-before-j, row j-before-i, column i-before-j, column j-before-i.\nBinary directed before indicator row_before[a,b] for ordered entity pairs, derived from the chosen row-separation option placing a before b.\nBinary directed before indicator col_before[a,b] for ordered entity pairs, derived from the chosen column-separation option placing a before b.\nNonnegative auxiliary axis separation d_{e,axis} for each relationship edge and axis, linked to endpoint coordinates.\nNonnegative anchor-deviation auxiliary a_i per entity, used in the objective and minimum-deviation lower bound.",
+    "objective": "Minimize sum over relationship edges of weight_e times total row-plus-column edge separation, plus center_weight times total anchor deviation.",
+    "constraints": "Each entity position must satisfy its row and column allowed windows: row_min_i <= r_i <= row_max_i and col_min_i <= c_i <= col_max_i.\nFor every unordered entity pair, exactly one of the four non-overlap options is selected: sum_o z_{p,o}=1.\nIf a row-separation option is chosen for a pair, enforce the corresponding directed row gap: z row i-before-j implies r_j-r_i >= row_gap_i_before_j; z row j-before-i implies r_i-r_j >= row_gap_j_before_i.\nIf a column-separation option is chosen for a pair, enforce the corresponding directed column gap: z col i-before-j implies c_j-c_i >= col_gap_i_before_j; z col j-before-i implies c_i-c_j >= col_gap_j_before_i.\nFor every ordered triple of distinct entities and the row before indicators, prevent 3-cycles: row_before[a,b]+row_before[b,c]+row_before[c,a] <= 2 and row_before[a,c]+row_before[c,b]+row_before[b,a] <= 2.\nFor every ordered triple of distinct entities and the column before indicators, prevent 3-cycles: col_before[a,b]+col_before[b,c]+col_before[c,a] <= 2 and col_before[a,c]+col_before[c,b]+col_before[b,a] <= 2.\nFor each edge row axis, link d_row to row coordinates with d_row + (r_v-r_u) >= rhs_for_v_minus_u and d_row + (r_u-r_v) >= rhs_for_u_minus_v.\nFor each edge column axis, link d_col to column coordinates with d_col + (c_v-c_u) >= rhs_for_v_minus_u and d_col + (c_u-c_v) >= rhs_for_u_minus_v.\nFor each relationship edge, enforce total row-plus-column separation: d_row + d_col >= manhattan_lb_e.\nFor each edge-axis, activate the minimum axis distance only when that axis is chosen: for row, d_row + min_axis_distance_if_axis_chosen * z_col >= min_axis_distance_if_axis_chosen; for column, d_col + min_axis_distance_if_axis_chosen * z_row >= min_axis_distance_if_axis_chosen.\nRequire total anchor deviation over all entities to be at least center_sum_lb.\nThe exact aggregate anchor-deviation metric is not specified; absolute, squared, or axis-summed deviation forms are competing interpretations."
+  },
+  "families": {
+    "sets": [
+      "Diagram entities to place, indexed by entity_id.",
+      "Relationship edges connecting entity pairs, indexed by edge_id and carrying a weight and Manhattan lower bound.",
+      "Unordered entity pairs for the four-way non-overlap disjunction, stored once per pair.",
+      "Axis index set for row and column separation and consistency decisions.",
+      "Ordered entity pairs used to define directed before/after indicators on an axis.",
+      "Ordered triples of distinct entities used for 3-cycle prevention on each axis."
+    ],
+    "parameters": [
+      "Allowed placement window per entity: row_min, row_max, col_min, col_max in grid rows/columns.",
+      "Anchor reference position per entity: anchor_row and anchor_col in grid rows/columns.",
+      "Relationship edge weight used in the edge-separation objective term; unitless.",
+      "Minimum required total row-plus-column separation for each relationship edge.",
+      "Four minimum separation values per unordered entity pair, one for each row/column order option.",
+      "Edge-axis linearization constants rhs_for_v_minus_u and rhs_for_u_minus_v for linking distance auxiliaries to coordinate differences.",
+      "Edge-axis minimum distance activated when that axis is the chosen separation axis for the edge endpoints.",
+      "Scalar weight applied to total anchor deviation in the objective; unitless.",
+      "Required minimum total anchor deviation over all entities.",
+      "Number of diagram entities.",
+      "Number of relationship edges.",
+      "Number of unordered entity pairs."
+    ],
+    "variables": [
+      "Integer row coordinate r_i for each entity i within its allowed row window.",
+      "Integer column coordinate c_i for each entity i within its allowed column window.",
+      "Binary choice z_{p,o} for each unordered pair p and each of four non-overlap options: row i-before-j, row j-before-i, column i-before-j, column j-before-i.",
+      "Binary directed before indicator row_before[a,b] for ordered entity pairs, derived from the chosen row-separation option placing a before b.",
+      "Binary directed before indicator col_before[a,b] for ordered entity pairs, derived from the chosen column-separation option placing a before b.",
+      "Nonnegative auxiliary axis separation d_{e,axis} for each relationship edge and axis, linked to endpoint coordinates.",
+      "Nonnegative anchor-deviation auxiliary a_i per entity, used in the objective and minimum-deviation lower bound."
+    ],
+    "objective": [
+      "Minimize sum over relationship edges of weight_e times total row-plus-column edge separation, plus center_weight times total anchor deviation."
+    ],
+    "constraints": [
+      "Each entity position must satisfy its row and column allowed windows: row_min_i <= r_i <= row_max_i and col_min_i <= c_i <= col_max_i.",
+      "For every unordered entity pair, exactly one of the four non-overlap options is selected: sum_o z_{p,o}=1.",
+      "If a row-separation option is chosen for a pair, enforce the corresponding directed row gap: z row i-before-j implies r_j-r_i >= row_gap_i_before_j; z row j-before-i implies r_i-r_j >= row_gap_j_before_i.",
+      "If a column-separation option is chosen for a pair, enforce the corresponding directed column gap: z col i-before-j implies c_j-c_i >= col_gap_i_before_j; z col j-before-i implies c_i-c_j >= col_gap_j_before_i.",
+      "For every ordered triple of distinct entities and the row before indicators, prevent 3-cycles: row_before[a,b]+row_before[b,c]+row_before[c,a] <= 2 and row_before[a,c]+row_before[c,b]+row_before[b,a] <= 2.",
+      "For every ordered triple of distinct entities and the column before indicators, prevent 3-cycles: col_before[a,b]+col_before[b,c]+col_before[c,a] <= 2 and col_before[a,c]+col_before[c,b]+col_before[b,a] <= 2.",
+      "For each edge row axis, link d_row to row coordinates with d_row + (r_v-r_u) >= rhs_for_v_minus_u and d_row + (r_u-r_v) >= rhs_for_u_minus_v.",
+      "For each edge column axis, link d_col to column coordinates with d_col + (c_v-c_u) >= rhs_for_v_minus_u and d_col + (c_u-c_v) >= rhs_for_u_minus_v.",
+      "For each relationship edge, enforce total row-plus-column separation: d_row + d_col >= manhattan_lb_e.",
+      "For each edge-axis, activate the minimum axis distance only when that axis is chosen: for row, d_row + min_axis_distance_if_axis_chosen * z_col >= min_axis_distance_if_axis_chosen; for column, d_col + min_axis_distance_if_axis_chosen * z_row >= min_axis_distance_if_axis_chosen.",
+      "Require total anchor deviation over all entities to be at least center_sum_lb.",
+      "The exact aggregate anchor-deviation metric is not specified; absolute, squared, or axis-summed deviation forms are competing interpretations."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "T = {1,...,20}: trading intervals; odd t served by Cluster Odd, even t by Cluster Even.\nM = {0,1,2}: architectural modes/configurations.\nA = {A,B,C} (product ids {1,2,3}): asset classes.\nK = {2,4,...,20}: compliance checkpoints.\nP = {Odd,Even}: segregated clusters; cluster p is active on intervals with matching parity.",
+    "parameters": "n=20; num_states=3; demand_interval=2; demand_amount=5; max_inventory=25; prod_rate=(10,10,5): mode 0 produces Asset A at 10 units/interval, mode 1 produces Asset B at 10 units/interval, mode 2 produces Asset C at 5 units/interval.\nc_{t,i,j}: cost to reconfigure during interval t from entry mode i∈M to exit mode j∈M, given by transition_costs.csv.\nh_a: unit acquisition cost of reserve buffer for asset a, from initial_inventory_costs.csv (A=1, B=2, C=3).\nD_t = demand_amount·(t/demand_interval) = 5t/2 for t∈K: checkpoint threshold for each asset; values 5,10,...,50 if the schedule starts at 0 and rises by 5 every two intervals. If a nonzero initial threshold is intended, it is not supplied.\np(t)=t mod 2 identifies the active cluster parity (odd/even).",
+    "variables": "w_{t,i,j} ∈ {0,1}: 1 if in interval t the active cluster enters in mode i and exits in mode j; exactly one entry-exit pair per interval.\nq_a ∈ Z, 0≤q_a≤25: integer reserve buffer units purchased before operations for asset a.\nDerived exit-mode indicator z_{t,j}=Σ_i w_{t,i,j}; derived entry-mode indicator x_{t,i}=Σ_j w_{t,i,j}.\nDerived production P_{t,A}=10 z_{t,0}, P_{t,B}=10 z_{t,1}, P_{t,C}=5 z_{t,2} units in interval t.",
+    "objective": "Minimize Σ_{a∈A} h_a q_a + Σ_{t∈T}Σ_{i,j∈M} c_{t,i,j} w_{t,i,j}: reserve buffer acquisition cost plus cumulative reconfiguration cost.",
+    "constraints": "For each t∈T: Σ_{i∈M}Σ_{j∈M} w_{t,i,j}=1 (exactly one entry-exit reconfiguration per active interval).\nFor each t∈{3,...,20} and i∈M: Σ_j w_{t,i,j}=Σ_j w_{t-2,j,i} (entry mode at t equals exit mode at t−2 for the same cluster; initial entry modes for t=1,2 are not specified, so w_{1,·,·} and w_{2,·,·} are free subject to the one-pair constraint unless supplied).\nFor each checkpoint t∈K and asset a∈A: q_a + Σ_{s=1}^{t} P_{s,a} ≥ D_t, with P_{s,A}=10Σ_i w_{s,i,0}, P_{s,B}=10Σ_i w_{s,i,1}, P_{s,C}=5Σ_i w_{s,i,2} (cumulative production plus reserve meets the threshold).\nq_a∈Z and 0≤q_a≤25 for all a∈A; w_{t,i,j}∈{0,1} for all t∈T, i,j∈M."
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,20}: trading intervals; odd t served by Cluster Odd, even t by Cluster Even.",
+      "M = {0,1,2}: architectural modes/configurations.",
+      "A = {A,B,C} (product ids {1,2,3}): asset classes.",
+      "K = {2,4,...,20}: compliance checkpoints.",
+      "P = {Odd,Even}: segregated clusters; cluster p is active on intervals with matching parity."
+    ],
+    "parameters": [
+      "n=20; num_states=3; demand_interval=2; demand_amount=5; max_inventory=25; prod_rate=(10,10,5): mode 0 produces Asset A at 10 units/interval, mode 1 produces Asset B at 10 units/interval, mode 2 produces Asset C at 5 units/interval.",
+      "c_{t,i,j}: cost to reconfigure during interval t from entry mode i∈M to exit mode j∈M, given by transition_costs.csv.",
+      "h_a: unit acquisition cost of reserve buffer for asset a, from initial_inventory_costs.csv (A=1, B=2, C=3).",
+      "D_t = demand_amount·(t/demand_interval) = 5t/2 for t∈K: checkpoint threshold for each asset; values 5,10,...,50 if the schedule starts at 0 and rises by 5 every two intervals. If a nonzero initial threshold is intended, it is not supplied.",
+      "p(t)=t mod 2 identifies the active cluster parity (odd/even)."
+    ],
+    "variables": [
+      "w_{t,i,j} ∈ {0,1}: 1 if in interval t the active cluster enters in mode i and exits in mode j; exactly one entry-exit pair per interval.",
+      "q_a ∈ Z, 0≤q_a≤25: integer reserve buffer units purchased before operations for asset a.",
+      "Derived exit-mode indicator z_{t,j}=Σ_i w_{t,i,j}; derived entry-mode indicator x_{t,i}=Σ_j w_{t,i,j}.",
+      "Derived production P_{t,A}=10 z_{t,0}, P_{t,B}=10 z_{t,1}, P_{t,C}=5 z_{t,2} units in interval t."
+    ],
+    "objective": [
+      "Minimize Σ_{a∈A} h_a q_a + Σ_{t∈T}Σ_{i,j∈M} c_{t,i,j} w_{t,i,j}: reserve buffer acquisition cost plus cumulative reconfiguration cost."
+    ],
+    "constraints": [
+      "For each t∈T: Σ_{i∈M}Σ_{j∈M} w_{t,i,j}=1 (exactly one entry-exit reconfiguration per active interval).",
+      "For each t∈{3,...,20} and i∈M: Σ_j w_{t,i,j}=Σ_j w_{t-2,j,i} (entry mode at t equals exit mode at t−2 for the same cluster; initial entry modes for t=1,2 are not specified, so w_{1,·,·} and w_{2,·,·} are free subject to the one-pair constraint unless supplied).",
+      "For each checkpoint t∈K and asset a∈A: q_a + Σ_{s=1}^{t} P_{s,a} ≥ D_t, with P_{s,A}=10Σ_i w_{s,i,0}, P_{s,B}=10Σ_i w_{s,i,1}, P_{s,C}=5Σ_i w_{s,i,2} (cumulative production plus reserve meets the threshold).",
+      "q_a∈Z and 0≤q_a≤25 for all a∈A; w_{t,i,j}∈{0,1} for all t∈T, i,j∈M."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

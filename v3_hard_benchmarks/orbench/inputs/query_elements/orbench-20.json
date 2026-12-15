@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "J={1,...,n}: planning stages, with n=10",
+    "parameters": "n=10\nr_j: required number of tools in stage j; r=[instance values]\na=10: purchase cost per new tool\nb=1: slow repair cost per tool\nc=3: fast repair cost per tool (c>b)\np=3: slow repair return lag; a tool sent at end of stage j returns at start of stage j+p\nq=1: fast repair return lag; a tool sent at end of stage j returns at start of stage j+q",
+    "variables": "x_j∈Z_+: new tools purchased at the start of stage j and available for stage j, j∈J\ns_j∈Z_+: used tools at stage j sent to slow repair at the end of stage j, j∈J\nf_j∈Z_+: used tools at stage j sent to fast repair at the end of stage j, j∈J\ny_j∈Z_+: serviceable tools on hand at the start of stage j before new purchases, j∈J",
+    "objective": "Minimize a∑_{j∈J}x_j + b∑_{j∈J}s_j + c∑_{j∈J}f_j; total purchase, slow-repair, and fast-repair cost.",
+    "constraints": "y_1=0: no initial serviceable tools.\ny_j+x_j ≥ r_j, ∀j∈J: enough serviceable tools are available to meet stage j demand.\ny_{j+1}=y_j+x_j-r_j+∑_{t: t+p=j+1}s_t+∑_{t: t+q=j+1}f_t, j=1,...,n-1: serviceable inventory balance with repaired tools returning at the start of the stated stage.\ns_j+f_j ≤ r_j, ∀j∈J: repair assignments cannot exceed the tools used in stage j; used tools not repaired are unavailable for later stages (if the rule is mandatory, replace by equality for the relevant stages).\ns_j=0 if j+p>n; f_j=0 if j+q>n: no repairs that would return only after the planning horizon.\nx_j,s_j,f_j,y_j∈Z_+, j∈J."
+  },
+  "families": {
+    "sets": [
+      "J={1,...,n}: planning stages, with n=10"
+    ],
+    "parameters": [
+      "n=10",
+      "r_j: required number of tools in stage j; r=[3,5,2,4,6,5,4,3,2,1]",
+      "a=10: purchase cost per new tool",
+      "b=1: slow repair cost per tool",
+      "c=3: fast repair cost per tool (c>b)",
+      "p=3: slow repair return lag; a tool sent at end of stage j returns at start of stage j+p",
+      "q=1: fast repair return lag; a tool sent at end of stage j returns at start of stage j+q"
+    ],
+    "variables": [
+      "x_j∈Z_+: new tools purchased at the start of stage j and available for stage j, j∈J",
+      "s_j∈Z_+: used tools at stage j sent to slow repair at the end of stage j, j∈J",
+      "f_j∈Z_+: used tools at stage j sent to fast repair at the end of stage j, j∈J",
+      "y_j∈Z_+: serviceable tools on hand at the start of stage j before new purchases, j∈J"
+    ],
+    "objective": [
+      "Minimize a∑_{j∈J}x_j + b∑_{j∈J}s_j + c∑_{j∈J}f_j; total purchase, slow-repair, and fast-repair cost."
+    ],
+    "constraints": [
+      "y_1=0: no initial serviceable tools.",
+      "y_j+x_j ≥ r_j, ∀j∈J: enough serviceable tools are available to meet stage j demand.",
+      "y_{j+1}=y_j+x_j-r_j+∑_{t: t+p=j+1}s_t+∑_{t: t+q=j+1}f_t, j=1,...,n-1: serviceable inventory balance with repaired tools returning at the start of the stated stage.",
+      "s_j+f_j ≤ r_j, ∀j∈J: repair assignments cannot exceed the tools used in stage j; used tools not repaired are unavailable for later stages (if the rule is mandatory, replace by equality for the relevant stages).",
+      "s_j=0 if j+p>n; f_j=0 if j+q>n: no repairs that would return only after the planning horizon.",
+      "x_j,s_j,f_j,y_j∈Z_+, j∈J."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "J={NUM,...,n}: planning stages, with n=NUM",
+    "parameters": "n=NUM r_j: required number of tools in stage j; r=[instance values] a=NUM: purchase cost per new tool b=NUM: slow repair cost per tool c=NUM: fast repair cost per tool (c>b) p=NUM: slow repair return lag; a tool sent at end of stage j returns at start of stage j+p q=NUM: fast repair return lag; a tool sent at end of stage j returns at start of stage j+q",
+    "variables": "x_j in Z_+: new tools purchased at the start of stage j and available for stage j, j in J s_j in Z_+: used tools at stage j sent to slow repair at the end of stage j, j in J f_j in Z_+: used tools at stage j sent to fast repair at the end of stage j, j in J y_j in Z_+: serviceable tools on hand at the start of stage j before new purchases, j in J",
+    "objective": "Minimize a∑_{j in J}x_j + b∑_{j in J}s_j + c∑_{j in J}f_j; total purchase, slow-repair, and fast-repair cost.",
+    "constraints": "y_1=0: no initial serviceable tools. y_j+x_j >= r_j, ∀j in J: enough serviceable tools are available to meet stage j demand. y_{j+1}=y_j+x_j-r_j+∑_{t: t+p=j+1}s_t+∑_{t: t+q=j+1}f_t, j=1,...,n-1: serviceable inventory balance with repaired tools returning at the start of the stated stage. s_j+f_j <= r_j, ∀j in J: repair assignments cannot exceed the tools used in stage j; used tools not repaired are unavailable for later stages (if the rule is mandatory, replace by equality for the relevant stages). s_j=0 if j+p>n; f_j=0 if j+q>n: no repairs that would return only after the planning horizon. x_j,s_j,f_j,y_j in Z_+, j in J."
+  }
+}

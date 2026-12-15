@@ -1,0 +1,67 @@
+{
+  "elements": {
+    "sets": "T = {1,...,168}: consecutive time intervals in the one-week horizon.\nU: thermal/CHP units listed in units.csv.\nM_u: operating modes available to unit u from mode_specs.csv.\nS_{u,m,t}: piecewise-linear production-cost segments for unit u, mode m, time t from operating_cost_segments.csv.\nW^{mode}: unit-mode-time unavailability windows from mode_unavailability_windows.csv.\nE^{event}: start/stop event-cost windows from start_stop_event_cost_windows.csv.\nR: policy rules and their terms from policy_rules.csv and policy_rule_terms.csv.",
+    "parameters": "T = 168; currency_conversion_rate_eur_to_usd = 1.1 USD/EUR; unserved_energy_penalty = 2.0 EUR per MW of unserved demand per interval, converted to USD.\ndemand_t and reserve_t: thermal demand and spinning-reserve requirement in MW for each t ∈ T, from system_requirements.csv.\nmin_output_{u,m} and max_output_{u,m}: minimum and maximum MW output bounds for unit u in mode m, from mode_specs.csv.\nslope_{u,m,t,s} and intercept_{u,m,t,s}: EUR/MW and EUR/h coefficients of production-cost segment s for unit u, mode m, time t, from operating_cost_segments.csv.\nevent_cost^{START}_{u,t} and event_cost^{STOP}_{u,t}: EUR per start/stop event where an event-cost window applies, from start_stop_event_cost_windows.csv.\na_{r,k}, sense_r, b_r: coefficients, comparison sense, and right-hand side for policy rule r and term k in policy_rule_terms.csv; terms may reference ONLINE, START, STOP, STOP_STAGE, START_STAGE, STARTUP_COST, UNSERVED, GEN, MODE_ON.\nmode_costs marginal_cost and fixed_cost are zero placeholders in this instance; production costs are modeled via operating_cost_segments.csv.\nUnavailable mode windows impose forced mode_on = 0 where listed.",
+    "variables": "online_{u,t} ∈ {0,1}: whether unit u is online at time t.\nstart_{u,t} ∈ {0,1}: startup event of unit u at time t.\nstop_{u,t} ∈ {0,1}: shutdown event of unit u at time t.\nmode_on_{u,m,t} ∈ {0,1}: whether unit u operates in mode m at time t.\ngen_{u,m,t} ≥ 0: MW thermal generation by unit u in mode m at time t.\ncost_seg_{u,m,t,s} ≥ 0: cost variable for piecewise-linear operating-cost segment s of unit u, mode m, time t, in EUR.\nunserved_t ≥ 0: MW of unserved demand/load shedding at time t.\nstartup_cost_{u,t} ≥ 0: startup event cost variable in EUR when referenced by policy terms.\nSTART_STAGE and STOP_STAGE binaries ∈ {0,1}: stage-logic variables where defined in policy_rule_terms.csv.",
+    "objective": "Minimize total cost in USD: 1.1 × [ ∑_{u,m,t,s} cost_seg_{u,m,t,s} + ∑_{(u,t)∈E^{event}} event_cost^{START}_{u,t} start_{u,t} + ∑_{(u,t)∈E^{event}} event_cost^{STOP}_{u,t} stop_{u,t} + ∑_{t∈T} unserved_energy_penalty · unserved_t ], i.e., production, start/stop-event, and unserved-energy costs in EUR converted to USD.",
+    "constraints": "DISTRICT_HEAT_BALANCE: ∑_{u,m} gen_{u,m,t} + unserved_t = demand_t, ∀t ∈ T.\nMode output bounds: min_output_{u,m} · mode_on_{u,m,t} ≤ gen_{u,m,t} ≤ max_output_{u,m} · mode_on_{u,m,t}, ∀u,m,t.\nMode/online linkage: ∑_{m∈M_u} mode_on_{u,m,t} = online_{u,t}, ∀u,t, with any transition details enforced by OPERATIONAL_STATE_TRANSITION rules.\nTHERMAL_RESERVE_REQ: ∑_{u,m} max_output_{u,m} · mode_on_{u,m,t} − ∑_{u,m} gen_{u,m,t} ≥ reserve_t, ∀t ∈ T.\nStartup/shutdown logic: start_{u,t} ≥ online_{u,t} − online_{u,t−1}, stop_{u,t} ≥ online_{u,t−1} − online_{u,t}, and start_{u,t} + stop_{u,t} ≤ 1, ∀u,t; initial online_{u,0} is fixed by INITIAL_STATE_PATCH rules.\nMinimum runtime and cooldown: for each r ∈ R with rule_family MINIMUM_RUNTIME_CONSTRAINT or MINIMUM_COOLDOWN_CONSTRAINT, enforce ∑_k a_{r,k} y_k (sense_r) b_r using the ONLINE/START/STOP terms and time indices in policy_rule_terms.csv.\nOther policy rules: for each r ∈ R with BOILER_IGNITION_LOGIC, BOILER_SHUTDOWN_LOGIC, OPERATIONAL_STATE_TRANSITION, or INITIAL_STATE_PATCH, enforce ∑_k a_{r,k} y_k (sense_r) b_r with variables and coefficients from policy_rule_terms.csv.\nMode unavailability: mode_on_{u,m,t} = 0 for all (u,m,t) in W^{mode}.\nOperating-cost segments: cost_seg_{u,m,t,s} ≥ slope_{u,m,t,s} · gen_{u,m,t} + intercept_{u,m,t,s} · mode_on_{u,m,t} and cost_seg_{u,m,t,s} ≥ 0, ∀u,m,t,s.\nStartup-cost linkage where STARTUP_COST is used: startup_cost_{u,t} ≥ event_cost^{START}_{u,t} · start_{u,t} for active event-cost windows, and startup_cost_{u,t} ≥ 0.\nUnserved-energy nonnegativity: unserved_t ≥ 0, ∀t ∈ T; no tighter upper bound is imposed beyond the heat-balance equation."
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,168}: consecutive time intervals in the one-week horizon.",
+      "U: thermal/CHP units listed in units.csv.",
+      "M_u: operating modes available to unit u from mode_specs.csv.",
+      "S_{u,m,t}: piecewise-linear production-cost segments for unit u, mode m, time t from operating_cost_segments.csv.",
+      "W^{mode}: unit-mode-time unavailability windows from mode_unavailability_windows.csv.",
+      "E^{event}: start/stop event-cost windows from start_stop_event_cost_windows.csv.",
+      "R: policy rules and their terms from policy_rules.csv and policy_rule_terms.csv."
+    ],
+    "parameters": [
+      "T = 168; currency_conversion_rate_eur_to_usd = 1.1 USD/EUR; unserved_energy_penalty = 2.0 EUR per MW of unserved demand per interval, converted to USD.",
+      "demand_t and reserve_t: thermal demand and spinning-reserve requirement in MW for each t ∈ T, from system_requirements.csv.",
+      "min_output_{u,m} and max_output_{u,m}: minimum and maximum MW output bounds for unit u in mode m, from mode_specs.csv.",
+      "slope_{u,m,t,s} and intercept_{u,m,t,s}: EUR/MW and EUR/h coefficients of production-cost segment s for unit u, mode m, time t, from operating_cost_segments.csv.",
+      "event_cost^{START}_{u,t} and event_cost^{STOP}_{u,t}: EUR per start/stop event where an event-cost window applies, from start_stop_event_cost_windows.csv.",
+      "a_{r,k}, sense_r, b_r: coefficients, comparison sense, and right-hand side for policy rule r and term k in policy_rule_terms.csv; terms may reference ONLINE, START, STOP, STOP_STAGE, START_STAGE, STARTUP_COST, UNSERVED, GEN, MODE_ON.",
+      "mode_costs marginal_cost and fixed_cost are zero placeholders in this instance; production costs are modeled via operating_cost_segments.csv.",
+      "Unavailable mode windows impose forced mode_on = 0 where listed."
+    ],
+    "variables": [
+      "online_{u,t} ∈ {0,1}: whether unit u is online at time t.",
+      "start_{u,t} ∈ {0,1}: startup event of unit u at time t.",
+      "stop_{u,t} ∈ {0,1}: shutdown event of unit u at time t.",
+      "mode_on_{u,m,t} ∈ {0,1}: whether unit u operates in mode m at time t.",
+      "gen_{u,m,t} ≥ 0: MW thermal generation by unit u in mode m at time t.",
+      "cost_seg_{u,m,t,s} ≥ 0: cost variable for piecewise-linear operating-cost segment s of unit u, mode m, time t, in EUR.",
+      "unserved_t ≥ 0: MW of unserved demand/load shedding at time t.",
+      "startup_cost_{u,t} ≥ 0: startup event cost variable in EUR when referenced by policy terms.",
+      "START_STAGE and STOP_STAGE binaries ∈ {0,1}: stage-logic variables where defined in policy_rule_terms.csv."
+    ],
+    "objective": [
+      "Minimize total cost in USD: 1.1 × [ ∑_{u,m,t,s} cost_seg_{u,m,t,s} + ∑_{(u,t)∈E^{event}} event_cost^{START}_{u,t} start_{u,t} + ∑_{(u,t)∈E^{event}} event_cost^{STOP}_{u,t} stop_{u,t} + ∑_{t∈T} unserved_energy_penalty · unserved_t ], i.e., production, start/stop-event, and unserved-energy costs in EUR converted to USD."
+    ],
+    "constraints": [
+      "DISTRICT_HEAT_BALANCE: ∑_{u,m} gen_{u,m,t} + unserved_t = demand_t, ∀t ∈ T.",
+      "Mode output bounds: min_output_{u,m} · mode_on_{u,m,t} ≤ gen_{u,m,t} ≤ max_output_{u,m} · mode_on_{u,m,t}, ∀u,m,t.",
+      "Mode/online linkage: ∑_{m∈M_u} mode_on_{u,m,t} = online_{u,t}, ∀u,t, with any transition details enforced by OPERATIONAL_STATE_TRANSITION rules.",
+      "THERMAL_RESERVE_REQ: ∑_{u,m} max_output_{u,m} · mode_on_{u,m,t} − ∑_{u,m} gen_{u,m,t} ≥ reserve_t, ∀t ∈ T.",
+      "Startup/shutdown logic: start_{u,t} ≥ online_{u,t} − online_{u,t−1}, stop_{u,t} ≥ online_{u,t−1} − online_{u,t}, and start_{u,t} + stop_{u,t} ≤ 1, ∀u,t; initial online_{u,0} is fixed by INITIAL_STATE_PATCH rules.",
+      "Minimum runtime and cooldown: for each r ∈ R with rule_family MINIMUM_RUNTIME_CONSTRAINT or MINIMUM_COOLDOWN_CONSTRAINT, enforce ∑_k a_{r,k} y_k (sense_r) b_r using the ONLINE/START/STOP terms and time indices in policy_rule_terms.csv.",
+      "Other policy rules: for each r ∈ R with BOILER_IGNITION_LOGIC, BOILER_SHUTDOWN_LOGIC, OPERATIONAL_STATE_TRANSITION, or INITIAL_STATE_PATCH, enforce ∑_k a_{r,k} y_k (sense_r) b_r with variables and coefficients from policy_rule_terms.csv.",
+      "Mode unavailability: mode_on_{u,m,t} = 0 for all (u,m,t) in W^{mode}.",
+      "Operating-cost segments: cost_seg_{u,m,t,s} ≥ slope_{u,m,t,s} · gen_{u,m,t} + intercept_{u,m,t,s} · mode_on_{u,m,t} and cost_seg_{u,m,t,s} ≥ 0, ∀u,m,t,s.",
+      "Startup-cost linkage where STARTUP_COST is used: startup_cost_{u,t} ≥ event_cost^{START}_{u,t} · start_{u,t} for active event-cost windows, and startup_cost_{u,t} ≥ 0.",
+      "Unserved-energy nonnegativity: unserved_t ≥ 0, ∀t ∈ T; no tighter upper bound is imposed beyond the heat-balance equation."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

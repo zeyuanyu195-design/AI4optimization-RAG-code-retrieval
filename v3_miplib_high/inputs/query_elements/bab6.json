@@ -1,0 +1,69 @@
+{
+  "elements": {
+    "sets": "Set of all selectable choices/transitions d; decision universe for vehicle and crew plan.\nIndependent starting requirements/slots s.\nAllowed starting-option relation (s,d): choices available to each starting slot.\nTime-space balance nodes n with required net balance.\nStandard directed-transition relation (d,from_node,to_node) for decisions following leave-one-node/enter-another pattern.\nNon-standard balance-contribution relation (d,node,coefficient) for decisions not fitting standard directed transitions.\nPacing windows w.\nWindow-membership relation (w,d): decisions counted in each pacing window.\nPolicy mix dimensions m.\nMix-flag relation (m,d,flag): binary attributes of decisions under each policy dimension.\nMinimum-coverage groups g.\nCoverage-membership relation (g,d): decisions counted toward each coverage group.\nIncompatibility groups c.\nConflict-membership relation (c,d): decisions in each incompatibility group.\nPrerequisite parent-child relation (parent,child): supporting continuations for selected choices.\nGated families h, each associated with a gate decision.\nGuarded-membership relation (h,d): decisions in each gated family.\nProtected small-cap groups k.\nCap-membership relation (k,d): decisions in each protected cap group.",
+    "parameters": "Net cost c_d per decision d; positive expense or negative profit credit.\nRequired net balance value rhs_n for each flow node n.\nBalance coefficient a_{d,n} of decision d at flow node n: standard +1 from-node and -1 to-node incidence plus explicit exception coefficients.\nWindow activity bounds min_w, max_w, and hard_cap_w for each window w.\nMaximum share q_m for policy dimension m among selected decisions.\nMinimum selected count r_g required in coverage group g.\nMaximum selected count cap_k for protected cap group k.",
+    "variables": "x_d in {0,1}: select decision/transition d, where 1 means commit to that movement or linkage.",
+    "objective": "Minimize total net cost sum over d of c_d x_d, allowing negative profit credits.",
+    "constraints": "For each start slot s, exactly one allowed starting option is selected: sum_{d in O_s} x_d = 1.\nFor each flow node n, selected transitions plus exception contributions meet required net balance: sum_d a_{d,n} x_d = rhs_n.\nFor each window w, selected activity count lies in its band: min_w <= sum_{d in WM_w} x_d <= max_w.\nFor each window w, selected activity count also respects its hard upper limit: sum_{d in WM_w} x_d <= hard_cap_w.\nFor each policy dimension m, selected flagged decisions do not exceed max_share_m of selected decisions: sum_{d: flag=1} x_d <= q_m sum_d x_d.\nFor each coverage group g, select at least its minimum: sum_{d in GM_g} x_d >= r_g.\nFor each incompatibility group c, at most one member decision is selected: sum_{d in CM_c} x_d <= 1.\nIf parent p is selected, at least one child in its dependency list is selected: x_p <= sum_{d in Children(p)} x_d.\nFor each gated family h, member selections require its gate decision active: sum_{d in HM_h} x_d <= |HM_h| x_gate_h.\nFor each protected cap group k, selected members do not exceed its cap: sum_{d in KM_k} x_d <= cap_k."
+  },
+  "families": {
+    "sets": [
+      "Set of all selectable choices/transitions d; decision universe for vehicle and crew plan.",
+      "Independent starting requirements/slots s.",
+      "Allowed starting-option relation (s,d): choices available to each starting slot.",
+      "Time-space balance nodes n with required net balance.",
+      "Standard directed-transition relation (d,from_node,to_node) for decisions following leave-one-node/enter-another pattern.",
+      "Non-standard balance-contribution relation (d,node,coefficient) for decisions not fitting standard directed transitions.",
+      "Pacing windows w.",
+      "Window-membership relation (w,d): decisions counted in each pacing window.",
+      "Policy mix dimensions m.",
+      "Mix-flag relation (m,d,flag): binary attributes of decisions under each policy dimension.",
+      "Minimum-coverage groups g.",
+      "Coverage-membership relation (g,d): decisions counted toward each coverage group.",
+      "Incompatibility groups c.",
+      "Conflict-membership relation (c,d): decisions in each incompatibility group.",
+      "Prerequisite parent-child relation (parent,child): supporting continuations for selected choices.",
+      "Gated families h, each associated with a gate decision.",
+      "Guarded-membership relation (h,d): decisions in each gated family.",
+      "Protected small-cap groups k.",
+      "Cap-membership relation (k,d): decisions in each protected cap group."
+    ],
+    "parameters": [
+      "Net cost c_d per decision d; positive expense or negative profit credit.",
+      "Required net balance value rhs_n for each flow node n.",
+      "Balance coefficient a_{d,n} of decision d at flow node n: standard +1 from-node and -1 to-node incidence plus explicit exception coefficients.",
+      "Window activity bounds min_w, max_w, and hard_cap_w for each window w.",
+      "Maximum share q_m for policy dimension m among selected decisions.",
+      "Minimum selected count r_g required in coverage group g.",
+      "Maximum selected count cap_k for protected cap group k."
+    ],
+    "variables": [
+      "x_d in {0,1}: select decision/transition d, where 1 means commit to that movement or linkage."
+    ],
+    "objective": [
+      "Minimize total net cost sum over d of c_d x_d, allowing negative profit credits."
+    ],
+    "constraints": [
+      "For each start slot s, exactly one allowed starting option is selected: sum_{d in O_s} x_d = 1.",
+      "For each flow node n, selected transitions plus exception contributions meet required net balance: sum_d a_{d,n} x_d = rhs_n.",
+      "For each window w, selected activity count lies in its band: min_w <= sum_{d in WM_w} x_d <= max_w.",
+      "For each window w, selected activity count also respects its hard upper limit: sum_{d in WM_w} x_d <= hard_cap_w.",
+      "For each policy dimension m, selected flagged decisions do not exceed max_share_m of selected decisions: sum_{d: flag=1} x_d <= q_m sum_d x_d.",
+      "For each coverage group g, select at least its minimum: sum_{d in GM_g} x_d >= r_g.",
+      "For each incompatibility group c, at most one member decision is selected: sum_{d in CM_c} x_d <= 1.",
+      "If parent p is selected, at least one child in its dependency list is selected: x_p <= sum_{d in Children(p)} x_d.",
+      "For each gated family h, member selections require its gate decision active: sum_{d in HM_h} x_d <= |HM_h| x_gate_h.",
+      "For each protected cap group k, selected members do not exceed its cap: sum_{d in KM_k} x_d <= cap_k."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

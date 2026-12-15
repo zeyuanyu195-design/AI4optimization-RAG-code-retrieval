@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "Gates G = {G1, G2}.\nFlights F = {F1, F2, F3, F4} as enumerated in the data; the prompt says three flights but lists four, so all four listed flights are retained.",
+    "parameters": "Scheduled gate interval [a_f, b_f] in clock time: F1 = [10:00, 11:00], F2 = [10:30, 11:30], F3 = [11:15, 12:30], F4 = [10:45, 11:45].\nDuration p_f = b_f - a_f minutes for each flight f.\nUnit delay cost c_f = 1 cost unit per minute for every flight f.\nM = sufficiently large positive constant for the disjunctive non-overlap constraints.",
+    "variables": "x_{f,g} ∈ {0,1}: equals 1 if flight f is assigned to gate g, and 0 otherwise.\nd_f ≥ 0: delay of flight f in minutes relative to its scheduled departure/start time a_f; actual interval becomes [a_f + d_f, a_f + d_f + p_f].\ny_{f,k} ∈ {0,1} for flight pairs f < k: sequencing indicator when f and k share a gate; y_{f,k}=1 means f precedes k, y_{f,k}=0 means k precedes f.",
+    "objective": "Minimize total delay cost ∑_{f∈F} d_f, where each minute of delay costs 1 unit.",
+    "constraints": "Assignment: ∑_{g∈G} x_{f,g} = 1 for every flight f∈F; each flight is assigned to exactly one gate.\nNon-overlap on same gate: for every f<k and g∈G, a_f + d_f + p_f ≤ a_k + d_k + M(1 - y_{f,k}) + M(2 - x_{f,g} - x_{k,g}), and a_k + d_k + p_k ≤ a_f + d_f + M y_{f,k} + M(2 - x_{f,g} - x_{k,g}); if both flights use the same gate, one must finish before the other starts, while different gates relax the condition.\nDomains and bounds: d_f ≥ 0 for all f∈F; x_{f,g} ∈ {0,1} for all f∈F, g∈G; y_{f,k} ∈ {0,1} for all flight pairs f<k."
+  },
+  "families": {
+    "sets": [
+      "Gates G = {G1, G2}.",
+      "Flights F = {F1, F2, F3, F4} as enumerated in the data; the prompt says three flights but lists four, so all four listed flights are retained."
+    ],
+    "parameters": [
+      "Scheduled gate interval [a_f, b_f] in clock time: F1 = [10:00, 11:00], F2 = [10:30, 11:30], F3 = [11:15, 12:30], F4 = [10:45, 11:45].",
+      "Duration p_f = b_f - a_f minutes for each flight f.",
+      "Unit delay cost c_f = 1 cost unit per minute for every flight f.",
+      "M = sufficiently large positive constant for the disjunctive non-overlap constraints."
+    ],
+    "variables": [
+      "x_{f,g} ∈ {0,1}: equals 1 if flight f is assigned to gate g, and 0 otherwise.",
+      "d_f ≥ 0: delay of flight f in minutes relative to its scheduled departure/start time a_f; actual interval becomes [a_f + d_f, a_f + d_f + p_f].",
+      "y_{f,k} ∈ {0,1} for flight pairs f < k: sequencing indicator when f and k share a gate; y_{f,k}=1 means f precedes k, y_{f,k}=0 means k precedes f."
+    ],
+    "objective": [
+      "Minimize total delay cost ∑_{f∈F} d_f, where each minute of delay costs 1 unit."
+    ],
+    "constraints": [
+      "Assignment: ∑_{g∈G} x_{f,g} = 1 for every flight f∈F; each flight is assigned to exactly one gate.",
+      "Non-overlap on same gate: for every f<k and g∈G, a_f + d_f + p_f ≤ a_k + d_k + M(1 - y_{f,k}) + M(2 - x_{f,g} - x_{k,g}), and a_k + d_k + p_k ≤ a_f + d_f + M y_{f,k} + M(2 - x_{f,g} - x_{k,g}); if both flights use the same gate, one must finish before the other starts, while different gates relax the condition.",
+      "Domains and bounds: d_f ≥ 0 for all f∈F; x_{f,g} ∈ {0,1} for all f∈F, g∈G; y_{f,k} ∈ {0,1} for all flight pairs f<k."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Gates G = {G1, G2}. Flights F = {F1, F2, F3, F4} as enumerated in the data; the prompt says three flights but lists four, so all four listed flights are retained.",
+    "parameters": "Scheduled gate interval [a_f, b_f] in clock time: F1 = [NUM:NUM, NUM:NUM], F2 = [NUM:NUM, NUM:NUM], F3 = [NUM:NUM, NUM:NUM], F4 = [NUM:NUM, NUM:NUM]. Duration p_f = b_f - a_f minutes for each flight f. Unit delay cost c_f = NUM cost unit per minute for every flight f. M = sufficiently large positive constant for the disjunctive non-overlap constraints.",
+    "variables": "x_{f,g} in BINARY_DOMAIN : equals 1 if flight f is assigned to gate g, and 0 otherwise. d_f >= 0: delay of flight f in minutes relative to its scheduled departure/start time a_f; actual interval becomes [a_f + d_f, a_f + d_f + p_f]. y_{f,k} in BINARY_DOMAIN for flight pairs f < k: sequencing indicator when f and k share a gate; y_{f,k}=1 means f precedes k, y_{f,k}=0 means k precedes f.",
+    "objective": "Minimize total delay cost ∑_{f in F} d_f, where each minute of delay costs NUM unit.",
+    "constraints": "Assignment: ∑_{g in G} x_{f,g} = 1 for every flight f in F; each flight is assigned to exactly one gate. Non-overlap on same gate: for every f<k and g in G, a_f + d_f + p_f <= a_k + d_k + M(1 - y_{f,k}) + M(NUM - x_{f,g} - x_{k,g}), and a_k + d_k + p_k <= a_f + d_f + M y_{f,k} + M(NUM - x_{f,g} - x_{k,g}); if both flights use the same gate, one must finish before the other starts, while different gates relax the condition. Domains and bounds: d_f >= 0 for all f in F; x_{f,g} in BINARY_DOMAIN for all f in F, g in G; y_{f,k} in BINARY_DOMAIN for all flight pairs f<k."
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "elements": {
+    "sets": "N: water transport nodes, IDs 1..80; index set for supplies, demands, transit nodes and pipeline endpoints.\nS: singleton water-source node, node ID 1.\nD = N \\ {1}: non-source demand/transit nodes; includes demand points and zero-demand nodes usable as transit.\nE: potential undirected pipeline edges {id1,id2} with id1 <= id2, each carrying fixed and variable costs.\nA: ordered directions (i,j) of each potential pipeline in E, used for pipeline orientation and directed water-flow decisions.",
+    "parameters": "b_i: net supply/demand value at node i, in water units; positive = supply, negative = demand, zero = no local requirement but possible transit.\nQ: total water supply at the source, Q = 384.0.\nc^f_e: fixed construction cost of potential pipeline e in E, incurred if the pipeline is built.\nc^v_e: variable cost per unit of water flow on potential pipeline e in E.",
+    "variables": "x_{ij} ∈ {0,1} for ordered pipeline direction (i,j) in A: 1 if the potential pipeline is constructed and oriented from i to j in the tree, 0 otherwise.\nf_{ij} ≥ 0 for ordered pipeline direction (i,j) in A: nonnegative water flow amount on that directed pipeline.",
+    "objective": "Minimize total cost = fixed construction cost of selected pipelines plus variable flow cost: min ∑_{(i,j)∈A} c^f_{ij} x_{ij} + ∑_{(i,j)∈A} c^v_{ij} f_{ij}, with c^f_{ij} the fixed cost of the same undirected pipeline.",
+    "constraints": "Node net-flow balance: for each node i, outflow minus inflow equals b_i, ∑_{j:(i,j)∈A} f_{ij} - ∑_{j:(j,i)∈A} f_{ji} = b_i; source supplies, demand nodes consume, zero nodes conserve.\nFlow may occur only on selected/oriented pipelines: f_{ij} ≤ Q x_{ij} for each (i,j)∈A, using Q = 384.0 total supply as the flow upper bound.\nSelected pipelines must form a tree rooted at the water source; every node has at most one incoming selected pipeline, ∑_{i:(i,j)∈A} x_{ij} ≤ 1 for each node j."
+  },
+  "families": {
+    "sets": [
+      "N: water transport nodes, IDs 1..80; index set for supplies, demands, transit nodes and pipeline endpoints.",
+      "S: singleton water-source node, node ID 1.",
+      "D = N \\ {1}: non-source demand/transit nodes; includes demand points and zero-demand nodes usable as transit.",
+      "E: potential undirected pipeline edges {id1,id2} with id1 <= id2, each carrying fixed and variable costs.",
+      "A: ordered directions (i,j) of each potential pipeline in E, used for pipeline orientation and directed water-flow decisions."
+    ],
+    "parameters": [
+      "b_i: net supply/demand value at node i, in water units; positive = supply, negative = demand, zero = no local requirement but possible transit.",
+      "Q: total water supply at the source, Q = 384.0.",
+      "c^f_e: fixed construction cost of potential pipeline e in E, incurred if the pipeline is built.",
+      "c^v_e: variable cost per unit of water flow on potential pipeline e in E."
+    ],
+    "variables": [
+      "x_{ij} ∈ {0,1} for ordered pipeline direction (i,j) in A: 1 if the potential pipeline is constructed and oriented from i to j in the tree, 0 otherwise.",
+      "f_{ij} ≥ 0 for ordered pipeline direction (i,j) in A: nonnegative water flow amount on that directed pipeline."
+    ],
+    "objective": [
+      "Minimize total cost = fixed construction cost of selected pipelines plus variable flow cost: min ∑_{(i,j)∈A} c^f_{ij} x_{ij} + ∑_{(i,j)∈A} c^v_{ij} f_{ij}, with c^f_{ij} the fixed cost of the same undirected pipeline."
+    ],
+    "constraints": [
+      "Node net-flow balance: for each node i, outflow minus inflow equals b_i, ∑_{j:(i,j)∈A} f_{ij} - ∑_{j:(j,i)∈A} f_{ji} = b_i; source supplies, demand nodes consume, zero nodes conserve.",
+      "Flow may occur only on selected/oriented pipelines: f_{ij} ≤ Q x_{ij} for each (i,j)∈A, using Q = 384.0 total supply as the flow upper bound.",
+      "Selected pipelines must form a tree rooted at the water source; every node has at most one incoming selected pipeline, ∑_{i:(i,j)∈A} x_{ij} ≤ 1 for each node j."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

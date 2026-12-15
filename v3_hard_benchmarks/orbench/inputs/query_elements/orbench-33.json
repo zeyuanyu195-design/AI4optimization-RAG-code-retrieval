@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "M: machine types, m=1..5.\nP: products, p=1..7.\nT: time periods, t=1..6.",
+    "parameters": "NumMachines_m: installed machines of type m (units).\nDowntime_m: fixed downtime per machine of type m per period (hours; no separate maintenance decision is specified).\nWorkHours=8.0: hours per shift.\nWorkingDaysPerPeriod=24: working days per period.\nShiftsPerDay=2: shifts per working day.\nTotalHours = ShiftsPerDay*WorkHours*WorkingDaysPerPeriod = 384 h per machine per period.\nTime_{p,m}: production time per unit of product p on machine type m (hours/unit).\nProfit_p: profit per unit of product p sold (currency/unit).\nLimit_{p,t}: maximum sales of product p in period t (units).\nStorePrice=0.5: inventory holding cost per unit per period (currency/unit/period).\nKeepQuantity=100: required final inventory quantity (units per product unless aggregate specified).\nMaxInventory=100: maximum inventory level (units per product per period unless aggregate specified).\nI_{p,0}: initial inventory of product p (not specified in data; take as 0 if no initial stock).",
+    "variables": "x_{p,t} >= 0: manufacturing quantity of product p in period t (units, continuous).\ns_{p,t} >= 0: sales quantity of product p in period t (units, continuous).\nI_{p,t} >= 0: ending inventory of product p in period t (units, continuous).",
+    "objective": "Maximize sum_{p,t} Profit_p * s_{p,t} - StorePrice * sum_{p,t} I_{p,t} (total sales profit minus total inventory holding cost).",
+    "constraints": "Inventory balance: I_{p,t} = I_{p,t-1} + x_{p,t} - s_{p,t} for all p in P, t in T, with I_{p,0} given.\nMachine capacity: sum_{p in P} Time_{p,m} * x_{p,t} <= NumMachines_m*(ShiftsPerDay*WorkHours*WorkingDaysPerPeriod - Downtime_m) for all m in M, t in T.\nSales limits: s_{p,t} <= Limit_{p,t} for all p,t.\nInventory capacity: I_{p,t} <= MaxInventory for all p,t (or sum_p I_{p,t} <= MaxInventory if MaxInventory is aggregate).\nFinal inventory: I_{p,T} >= KeepQuantity for all p (or sum_p I_{p,T} >= KeepQuantity if KeepQuantity is aggregate).\nNonnegativity: x_{p,t}, s_{p,t}, I_{p,t} >= 0 for all p,t."
+  },
+  "families": {
+    "sets": [
+      "M: machine types, m=1..5.",
+      "P: products, p=1..7.",
+      "T: time periods, t=1..6."
+    ],
+    "parameters": [
+      "NumMachines_m: installed machines of type m (units).",
+      "Downtime_m: fixed downtime per machine of type m per period (hours; no separate maintenance decision is specified).",
+      "WorkHours=8.0: hours per shift.",
+      "WorkingDaysPerPeriod=24: working days per period.",
+      "ShiftsPerDay=2: shifts per working day.",
+      "TotalHours = ShiftsPerDay*WorkHours*WorkingDaysPerPeriod = 384 h per machine per period.",
+      "Time_{p,m}: production time per unit of product p on machine type m (hours/unit).",
+      "Profit_p: profit per unit of product p sold (currency/unit).",
+      "Limit_{p,t}: maximum sales of product p in period t (units).",
+      "StorePrice=0.5: inventory holding cost per unit per period (currency/unit/period).",
+      "KeepQuantity=100: required final inventory quantity (units per product unless aggregate specified).",
+      "MaxInventory=100: maximum inventory level (units per product per period unless aggregate specified).",
+      "I_{p,0}: initial inventory of product p (not specified in data; take as 0 if no initial stock)."
+    ],
+    "variables": [
+      "x_{p,t} >= 0: manufacturing quantity of product p in period t (units, continuous).",
+      "s_{p,t} >= 0: sales quantity of product p in period t (units, continuous).",
+      "I_{p,t} >= 0: ending inventory of product p in period t (units, continuous)."
+    ],
+    "objective": [
+      "Maximize sum_{p,t} Profit_p * s_{p,t} - StorePrice * sum_{p,t} I_{p,t} (total sales profit minus total inventory holding cost)."
+    ],
+    "constraints": [
+      "Inventory balance: I_{p,t} = I_{p,t-1} + x_{p,t} - s_{p,t} for all p in P, t in T, with I_{p,0} given.",
+      "Machine capacity: sum_{p in P} Time_{p,m} * x_{p,t} <= NumMachines_m*(ShiftsPerDay*WorkHours*WorkingDaysPerPeriod - Downtime_m) for all m in M, t in T.",
+      "Sales limits: s_{p,t} <= Limit_{p,t} for all p,t.",
+      "Inventory capacity: I_{p,t} <= MaxInventory for all p,t (or sum_p I_{p,t} <= MaxInventory if MaxInventory is aggregate).",
+      "Final inventory: I_{p,T} >= KeepQuantity for all p (or sum_p I_{p,T} >= KeepQuantity if KeepQuantity is aggregate).",
+      "Nonnegativity: x_{p,t}, s_{p,t}, I_{p,t} >= 0 for all p,t."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "M: machine types, m=NUM..NUM. P: products, p=NUM..NUM. T: time periods, t=NUM..NUM.",
+    "parameters": "NumMachines_m: installed machines of type m (units). Downtime_m: fixed downtime per machine of type m per period (hours; no separate maintenance decision is specified). WorkHours=NUM: hours per shift. WorkingDaysPerPeriod=NUM: working days per period. ShiftsPerDay=NUM: shifts per working day. TotalHours = ShiftsPerDay*WorkHours*WorkingDaysPerPeriod = NUM h per machine per period. Time_{p,m}: production time per unit of product p on machine type m (hours/unit). Profit_p: profit per unit of product p sold (currency/unit). Limit_{p,t}: maximum sales of product p in period t (units). StorePrice=NUM: inventory holding cost per unit per period (currency/unit/period). KeepQuantity=NUM: required final inventory quantity (units per product unless aggregate specified). MaxInventory=NUM: maximum inventory level (units per product per period unless aggregate specified). I_{p,NUM}: initial inventory of product p (not specified in data; take as NUM if no initial stock).",
+    "variables": "x_{p,t} >= 0: manufacturing quantity of product p in period t (units, continuous). s_{p,t} >= 0: sales quantity of product p in period t (units, continuous). I_{p,t} >= 0: ending inventory of product p in period t (units, continuous).",
+    "objective": "Maximize sum_{p,t} Profit_p * s_{p,t} - StorePrice * sum_{p,t} I_{p,t} (total sales profit minus total inventory holding cost).",
+    "constraints": "Inventory balance: I_{p,t} = I_{p,t-1} + x_{p,t} - s_{p,t} for all p in P, t in T, with I_{p,0} given. Machine capacity: sum_{p in P} Time_{p,m} * x_{p,t} <= NumMachines_m*(ShiftsPerDay*WorkHours*WorkingDaysPerPeriod - Downtime_m) for all m in M, t in T. Sales limits: s_{p,t} <= Limit_{p,t} for all p,t. Inventory capacity: I_{p,t} <= MaxInventory for all p,t (or sum_p I_{p,t} <= MaxInventory if MaxInventory is aggregate). Final inventory: I_{p,T} >= KeepQuantity for all p (or sum_p I_{p,T} >= KeepQuantity if KeepQuantity is aggregate). Nonnegativity: x_{p,t}, s_{p,t}, I_{p,t} >= 0 for all p,t."
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "Processor modules indexed sequentially; role: index per-module topology and daisy-chain links.\nLocal qubit positions within each module; role: endpoints for intra-module connections.\nIntra-module primary stabilization ring link relation; role: connection links requiring channel coloring.\nIntra-module secondary coherence ring link relation; role: connection links requiring channel coloring.\nStandard intra-module synchronization bridge link relation between the two rings; role: connection links requiring channel coloring in standard modules.\nModule-1-specific internal bridge link relation with the standard 3-9 link replaced by a 4-9 link; role: special-module connection links requiring channel coloring.\nDaisy-chain bus link relation from qubit 4 of module k to qubit 1 of module k-1; role: inter-module connection links requiring channel coloring.\nUnion of all intra-module ring, bridge, and inter-module bus links; role: set of links to assign frequency channels.\nEven-index qubits in the secondary ring; role: identify qubits with stated 15% transition-power overhead.",
+    "parameters": "n = number of processor modules; units: modules.\nq = number of local qubits per module; units: qubits.\nP_max = total system power budget per cluster; units: kW.\nalpha = additional transition-power factor for even-index qubits in the secondary ring; units: percent overhead.\na[l,k,q] = incidence indicator that link l has an endpoint at local qubit q in module k, derived from the described ring, bridge, module-1 deviation, and bus topology; role: determine shared-endpoint conflicts for coloring.",
+    "variables": "c_l = positive integer channel label assigned to connection link l in the full link set; role: frequency-channel assignment decision.\nC = integer number of distinct frequency channels allocated/used; role: decision quantity to be minimized.",
+    "objective": "Minimize C, the number of distinct frequency channels allocated to activate all links under crosstalk restrictions.",
+    "constraints": "Every connection link in the full link set receives exactly one frequency channel.\nFor any two distinct links sharing a common qubit endpoint, their assigned channels must differ: c_l != c_m whenever l and m share an endpoint.\nThe allocated channel count must dominate every used channel label: C >= c_l for all links l (equivalently C is the maximum used label after relabeling).\nTotal system power consumption per cluster must not exceed the stated 1200 kW cap.\nFor Module 1, the standard 3-9 bridge link is excluded and the substituted 4-9 bridge link is included while other standard internal links remain."
+  },
+  "families": {
+    "sets": [
+      "Processor modules indexed sequentially; role: index per-module topology and daisy-chain links.",
+      "Local qubit positions within each module; role: endpoints for intra-module connections.",
+      "Intra-module primary stabilization ring link relation; role: connection links requiring channel coloring.",
+      "Intra-module secondary coherence ring link relation; role: connection links requiring channel coloring.",
+      "Standard intra-module synchronization bridge link relation between the two rings; role: connection links requiring channel coloring in standard modules.",
+      "Module-1-specific internal bridge link relation with the standard 3-9 link replaced by a 4-9 link; role: special-module connection links requiring channel coloring.",
+      "Daisy-chain bus link relation from qubit 4 of module k to qubit 1 of module k-1; role: inter-module connection links requiring channel coloring.",
+      "Union of all intra-module ring, bridge, and inter-module bus links; role: set of links to assign frequency channels.",
+      "Even-index qubits in the secondary ring; role: identify qubits with stated 15% transition-power overhead."
+    ],
+    "parameters": [
+      "n = number of processor modules; units: modules.",
+      "q = number of local qubits per module; units: qubits.",
+      "P_max = total system power budget per cluster; units: kW.",
+      "alpha = additional transition-power factor for even-index qubits in the secondary ring; units: percent overhead.",
+      "a[l,k,q] = incidence indicator that link l has an endpoint at local qubit q in module k, derived from the described ring, bridge, module-1 deviation, and bus topology; role: determine shared-endpoint conflicts for coloring."
+    ],
+    "variables": [
+      "c_l = positive integer channel label assigned to connection link l in the full link set; role: frequency-channel assignment decision.",
+      "C = integer number of distinct frequency channels allocated/used; role: decision quantity to be minimized."
+    ],
+    "objective": [
+      "Minimize C, the number of distinct frequency channels allocated to activate all links under crosstalk restrictions."
+    ],
+    "constraints": [
+      "Every connection link in the full link set receives exactly one frequency channel.",
+      "For any two distinct links sharing a common qubit endpoint, their assigned channels must differ: c_l != c_m whenever l and m share an endpoint.",
+      "The allocated channel count must dominate every used channel label: C >= c_l for all links l (equivalently C is the maximum used label after relabeling).",
+      "Total system power consumption per cluster must not exceed the stated 1200 kW cap.",
+      "For Module 1, the standard 3-9 bridge link is excluded and the substituted 4-9 bridge link is included while other standard internal links remain."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

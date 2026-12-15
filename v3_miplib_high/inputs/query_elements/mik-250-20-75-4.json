@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "Server nodes i = 1..75; entities whose capacities and Kernel Override activations are decided.\nAdministrative zones {Alpha,Beta}, with Alpha = odd node IDs and Beta = even node IDs; zone classification for override initialization.\nAlgorithm types j = 1..100; batch production choices and global production caps.\nGlobal Bandwidth Expander classes k = 1..20; investment levels and class-specific costs/caps.\nStation-algorithm load relation (i,j); nonzero capacity consumption per algorithm batch where defined by production_consumption.",
+    "parameters": "c_i = base throughput capacity of node i in throughput units, from stations base_capacity.\nv_i = credit/profit from activating Kernel Override at node i, from stations lab_value.\nl_i = throughput capacity consumed by Kernel Override at node i, from stations lab_load.\nu_j = credit/profit per integer batch of algorithm j, from products unit_value.\nB_j = global production cap (maximum batches) for algorithm j, from products max_batches.\na_ij = throughput capacity consumed on node i per batch of algorithm j, from production_consumption load.\nd_k = cost per unit investment level for expander class k, from global_systems cost.\nL_k = maximum investment level for expander class k, from global_systems max_level.\ngamma = 1 throughput capacity added to every node per unit of expander investment.\nq = 100 throughput capacity liberated per cooling unit leased at a node.\nr = 100 lease fee per cooling unit.\nY = 100 maximum cooling units leasable at any individual node.\nalpha = 0.02 degrees ambient temperature increase per expander unit installed, tracked for sustainability reporting.",
+    "variables": "x_j = integer number of batches produced for algorithm j, 0 <= x_j <= B_j; algorithm batch production decision.\nz_i in {0,1}; select Kernel Override at node i.\ng_k >= 0 continuous investment level in Global Bandwidth Expander class k, 0 <= g_k <= L_k; capacity investment decision.\ny_i = number of modular cooling units leased at node i, 0 <= y_i <= 100; local capacity liberation decision.",
+    "objective": "Maximize net fiscal efficiency: sum_i v_i z_i + sum_j u_j x_j - sum_k d_k g_k - 100 sum_i y_i.",
+    "constraints": "For each node i: sum_j a_ij x_j + l_i z_i <= c_i + sum_k g_k + 100 y_i; algorithm batches and an active override consume local throughput, while expander investment and leased cooling add capacity.\nx_j <= B_j for every algorithm type j; global production cap for each algorithm type.\ny_i <= 100 for each node i; at most 100 cooling units per individual node.\ng_k <= L_k for each expander class k; class-specific upper bound on investment level."
+  },
+  "families": {
+    "sets": [
+      "Server nodes i = 1..75; entities whose capacities and Kernel Override activations are decided.",
+      "Administrative zones {Alpha,Beta}, with Alpha = odd node IDs and Beta = even node IDs; zone classification for override initialization.",
+      "Algorithm types j = 1..100; batch production choices and global production caps.",
+      "Global Bandwidth Expander classes k = 1..20; investment levels and class-specific costs/caps.",
+      "Station-algorithm load relation (i,j); nonzero capacity consumption per algorithm batch where defined by production_consumption."
+    ],
+    "parameters": [
+      "c_i = base throughput capacity of node i in throughput units, from stations base_capacity.",
+      "v_i = credit/profit from activating Kernel Override at node i, from stations lab_value.",
+      "l_i = throughput capacity consumed by Kernel Override at node i, from stations lab_load.",
+      "u_j = credit/profit per integer batch of algorithm j, from products unit_value.",
+      "B_j = global production cap (maximum batches) for algorithm j, from products max_batches.",
+      "a_ij = throughput capacity consumed on node i per batch of algorithm j, from production_consumption load.",
+      "d_k = cost per unit investment level for expander class k, from global_systems cost.",
+      "L_k = maximum investment level for expander class k, from global_systems max_level.",
+      "gamma = 1 throughput capacity added to every node per unit of expander investment.",
+      "q = 100 throughput capacity liberated per cooling unit leased at a node.",
+      "r = 100 lease fee per cooling unit.",
+      "Y = 100 maximum cooling units leasable at any individual node.",
+      "alpha = 0.02 degrees ambient temperature increase per expander unit installed, tracked for sustainability reporting."
+    ],
+    "variables": [
+      "x_j = integer number of batches produced for algorithm j, 0 <= x_j <= B_j; algorithm batch production decision.",
+      "z_i in {0,1}; select Kernel Override at node i.",
+      "g_k >= 0 continuous investment level in Global Bandwidth Expander class k, 0 <= g_k <= L_k; capacity investment decision.",
+      "y_i = number of modular cooling units leased at node i, 0 <= y_i <= 100; local capacity liberation decision."
+    ],
+    "objective": [
+      "Maximize net fiscal efficiency: sum_i v_i z_i + sum_j u_j x_j - sum_k d_k g_k - 100 sum_i y_i."
+    ],
+    "constraints": [
+      "For each node i: sum_j a_ij x_j + l_i z_i <= c_i + sum_k g_k + 100 y_i; algorithm batches and an active override consume local throughput, while expander investment and leased cooling add capacity.",
+      "x_j <= B_j for every algorithm type j; global production cap for each algorithm type.",
+      "y_i <= 100 for each node i; at most 100 cooling units per individual node.",
+      "g_k <= L_k for each expander class k; class-specific upper bound on investment level."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

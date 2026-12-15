@@ -1,0 +1,63 @@
+{
+  "elements": {
+    "sets": "m ∈ M = {1,2,3}: recycled-paper processing methods\ng ∈ G = {6,8,10}: quality-score grades\np ∈ P = {Premium, Standard}: product types\na = (g,g') ∈ A = {(6,8),(8,10)}: permitted one-step quality upgrades",
+    "parameters": "α_{m,g}: tons of grade g yielded per ton of recycled paper processed by method m; α values for g=6,8,10 are (0.3,0.4,0.3), (0.5,0.3,0.2), (0.2,0.5,0.3) for m=1,2,3 respectively\nc_m: processing cost per ton of recycled paper by method m; c_1=4.20, c_2=3.80, c_3=4.50 $/ton\nr_a: upgrade cost per ton on arc a; r_{(6,8)}=1.20, r_{(8,10)}=1.80 $/ton\ns_p: selling price per ton of product p; s_Premium=15, s_Standard=8 $/ton\nQ_p: minimum average quality score; Q_Premium=9, Q_Standard=7\nD_p: maximum monthly demand; D_Premium=2500, D_Standard=800 tons/month\ng: numerical quality score value 6, 8, or 10; no raw recycled-paper availability limit is specified in the data",
+    "variables": "x_m ≥ 0: tons of recycled paper processed by method m per month\nu_a ≥ 0 for a=(g,g')∈A: tons of grade g upgraded to grade g' per month, namely u_{(6,8)} and u_{(8,10)}\ny_{g,p} ≥ 0: tons of final quality grade g allocated to product p per month\nq_p ≥ 0: tons of product p produced and sold per month",
+    "objective": "Maximize monthly profit = ∑_{p∈P} s_p q_p − ∑_{m∈M} c_m x_m − ∑_{a∈A} r_a u_a.",
+    "constraints": "Grade-6 balance: ∑_{m∈M} α_{m,6} x_m = y_{6,Premium}+y_{6,Standard}+u_{(6,8)}.\nGrade-8 balance: ∑_{m∈M} α_{m,8} x_m + u_{(6,8)} = y_{8,Premium}+y_{8,Standard}+u_{(8,10)}.\nGrade-10 balance: ∑_{m∈M} α_{m,10} x_m + u_{(8,10)} = y_{10,Premium}+y_{10,Standard}.\nProduct output: q_p = ∑_{g∈G} y_{g,p} for each p∈P.\nPremium average quality: ∑_{g∈G} g y_{g,Premium} ≥ 9 q_Premium.\nStandard average quality: ∑_{g∈G} g y_{g,Standard} ≥ 7 q_Standard.\nDemand limits: q_Premium ≤ 2500 and q_Standard ≤ 800 tons/month.\nNonnegativity and continuous domains: x_m≥0, u_a≥0, y_{g,p}≥0, q_p≥0.\nNo raw recycled-paper availability constraint is specified; none is added."
+  },
+  "families": {
+    "sets": [
+      "m ∈ M = {1,2,3}: recycled-paper processing methods",
+      "g ∈ G = {6,8,10}: quality-score grades",
+      "p ∈ P = {Premium, Standard}: product types",
+      "a = (g,g') ∈ A = {(6,8),(8,10)}: permitted one-step quality upgrades"
+    ],
+    "parameters": [
+      "α_{m,g}: tons of grade g yielded per ton of recycled paper processed by method m; α values for g=6,8,10 are (0.3,0.4,0.3), (0.5,0.3,0.2), (0.2,0.5,0.3) for m=1,2,3 respectively",
+      "c_m: processing cost per ton of recycled paper by method m; c_1=4.20, c_2=3.80, c_3=4.50 $/ton",
+      "r_a: upgrade cost per ton on arc a; r_{(6,8)}=1.20, r_{(8,10)}=1.80 $/ton",
+      "s_p: selling price per ton of product p; s_Premium=15, s_Standard=8 $/ton",
+      "Q_p: minimum average quality score; Q_Premium=9, Q_Standard=7",
+      "D_p: maximum monthly demand; D_Premium=2500, D_Standard=800 tons/month",
+      "g: numerical quality score value 6, 8, or 10; no raw recycled-paper availability limit is specified in the data"
+    ],
+    "variables": [
+      "x_m ≥ 0: tons of recycled paper processed by method m per month",
+      "u_a ≥ 0 for a=(g,g')∈A: tons of grade g upgraded to grade g' per month, namely u_{(6,8)} and u_{(8,10)}",
+      "y_{g,p} ≥ 0: tons of final quality grade g allocated to product p per month",
+      "q_p ≥ 0: tons of product p produced and sold per month"
+    ],
+    "objective": [
+      "Maximize monthly profit = ∑_{p∈P} s_p q_p − ∑_{m∈M} c_m x_m − ∑_{a∈A} r_a u_a."
+    ],
+    "constraints": [
+      "Grade-6 balance: ∑_{m∈M} α_{m,6} x_m = y_{6,Premium}+y_{6,Standard}+u_{(6,8)}.",
+      "Grade-8 balance: ∑_{m∈M} α_{m,8} x_m + u_{(6,8)} = y_{8,Premium}+y_{8,Standard}+u_{(8,10)}.",
+      "Grade-10 balance: ∑_{m∈M} α_{m,10} x_m + u_{(8,10)} = y_{10,Premium}+y_{10,Standard}.",
+      "Product output: q_p = ∑_{g∈G} y_{g,p} for each p∈P.",
+      "Premium average quality: ∑_{g∈G} g y_{g,Premium} ≥ 9 q_Premium.",
+      "Standard average quality: ∑_{g∈G} g y_{g,Standard} ≥ 7 q_Standard.",
+      "Demand limits: q_Premium ≤ 2500 and q_Standard ≤ 800 tons/month.",
+      "Nonnegativity and continuous domains: x_m≥0, u_a≥0, y_{g,p}≥0, q_p≥0.",
+      "No raw recycled-paper availability constraint is specified; none is added."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "m in M = {NUM,NUM,NUM}: recycled-paper processing methods g in G = {NUM,NUM,NUM}: quality-score grades p in P = {Premium, Standard}: product types a = (g,g') in A = {(NUM,NUM),(NUM,NUM)}: permitted one-step quality upgrades",
+    "parameters": "α_{m,g}: tons of grade g yielded per ton of recycled paper processed by method m; α values for g=NUM,NUM,NUM are (NUM,NUM,NUM), (NUM,NUM,NUM), (NUM,NUM,NUM) for m=NUM,NUM,NUM respectively c_m: processing cost per ton of recycled paper by method m; c_1=NUM, c_2=NUM, c_3=NUM $/ton r_a: upgrade cost per ton on arc a; r_{(NUM,NUM)}=NUM, r_{(NUM,NUM)}=NUM $/ton s_p: selling price per ton of product p; s_Premium=NUM, s_Standard=NUM $/ton Q_p: minimum average quality score; Q_Premium=NUM, Q_Standard=NUM D_p: maximum monthly demand; D_Premium=NUM, D_Standard=NUM tons/month g: numerical quality score value NUM, NUM, or NUM; no raw recycled-paper availability limit is specified in the data",
+    "variables": "x_m >= 0: tons of recycled paper processed by method m per month u_a >= 0 for a=(g,g') in A: tons of grade g upgraded to grade g' per month, namely u_{(NUM,NUM)} and u_{(NUM,NUM)} y_{g,p} >= 0: tons of final quality grade g allocated to product p per month q_p >= 0: tons of product p produced and sold per month",
+    "objective": "Maximize monthly profit = ∑_{p in P} s_p q_p - ∑_{m in M} c_m x_m - ∑_{a in A} r_a u_a.",
+    "constraints": "Grade-NUM balance: ∑_{m in M} α_{m,NUM} x_m = y_{NUM,Premium}+y_{NUM,Standard}+u_{(NUM,NUM)}. Grade-NUM balance: ∑_{m in M} α_{m,NUM} x_m + u_{(NUM,NUM)} = y_{NUM,Premium}+y_{NUM,Standard}+u_{(NUM,NUM)}. Grade-NUM balance: ∑_{m in M} α_{m,NUM} x_m + u_{(NUM,NUM)} = y_{NUM,Premium}+y_{NUM,Standard}. Product output: q_p = ∑_{g in G} y_{g,p} for each p in P. Premium average quality: ∑_{g in G} g y_{g,Premium} >= NUM q_Premium. Standard average quality: ∑_{g in G} g y_{g,Standard} >= NUM q_Standard. Demand limits: q_Premium <= NUM and q_Standard <= NUM tons/month. Nonnegativity and continuous domains: x_m>=0, u_a>=0, y_{g,p}>=0, q_p>=0. No raw recycled-paper availability constraint is specified; none is added."
+  }
+}

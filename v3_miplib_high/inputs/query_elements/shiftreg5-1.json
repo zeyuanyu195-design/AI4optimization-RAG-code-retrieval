@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "E: employees available for assignment.\nT={0,...,95}: 15-minute time slots in the day.\nA={a1,a2,a3,a4,a5}: service-line activity codes.\nD ⊆ T×A: open (time slot, service line) demand pairs with targets and penalties.\nQ: states in the time-layered rulebook graph.\nL={off,short_break,meal_break}∪A: labels/statuses.\nE_t ⊆ Q×Q×L: allowed rulebook transitions at time slot t from the rulebook edges table.",
+    "parameters": "r_{t,a}: target active headcount for open pair (t,a)∈D.\nu_{t,a}, v_{t,a}: per-person-slot understaffing and overstaffing penalty rates for (t,a)∈D.\nc_{e,t,a}: labor cost when employee e actively works activity a at slot t where defined.\n[l_start,l_end]: inclusive label time window for each label l.\nmin_work=12, max_work=32, short_max=23, long_min=24, short_break_short=1, short_break_long=2, meal_long=4: shift-policy constants.\nq0: initial rulebook state before time slot 0.",
+    "variables": "z_e ∈ {0,1}: 1 if employee e is assigned a shift, 0 if completely unassigned.\nα_e, β_e ∈ {0,1}: shift-type indicators, α_e=1 short shift and β_e=1 long shift for assigned e; z_e=α_e+β_e.\np_{e,t,q,q',l} ∈ {0,1}: 1 if assigned employee e uses allowed rulebook edge (q,q',l) at slot t; only defined for (t,q,q',l)∈E_t.\nw_{e,t,a} ∈ {0,1}: 1 if employee e actively works activity a in slot t.\nsb_{e,t}, mb_{e,t} ∈ {0,1}: 1 if employee e is on short break or meal break in slot t.\nU_{t,a} ≥ 0: understaffing person-slots for open pair (t,a)∈D.\nO_{t,a} ≥ 0: overstaffing person-slots for open pair (t,a)∈D.",
+    "objective": "minimize Σ_{e,t,a} c_{e,t,a} w_{e,t,a} + Σ_{(t,a)∈D} (u_{t,a} U_{t,a} + v_{t,a} O_{t,a}), i.e. labor cost for active work plus penalty cost for understaffing and overstaffing.",
+    "constraints": "For each e,t: Σ_{(q,q',l)∈E_t} p_{e,t,q,q',l}=z_e; so an assigned employee follows exactly one rulebook transition per slot and an unassigned employee follows none.\nInitial flow: for each e, Σ_{(q0,q',l)∈E_0} p_{e,0,q0,q',l}=z_e.\nState continuity: for each e, t=1..95, and q∈Q, Σ_{(q',q,l)∈E_{t-1}} p_{e,t-1,q',q,l}=Σ_{(q,q',l)∈E_t} p_{e,t,q,q',l}.\nRulebook/label windows: p_{e,t,q,q',l}=0 if (t,q,q',l)∉E_t or t∉[l_start,l_end].\nWork/break links: w_{e,t,a}=Σ_{(q,q')∈E_t: label=a} p_{e,t,q,q',a}; sb_{e,t}=Σ_{(q,q')∈E_t: label=short_break} p; mb_{e,t}=Σ_{(q,q')∈E_t: label=meal_break} p.\nShift-type assignment: z_e=α_e+β_e for all e.\nWorking-slot bounds: W_e=Σ_{t,a} w_{e,t,a}; 12 z_e ≤ W_e ≤ 32 z_e; W_e ≤ 23 α_e + 32 β_e; W_e ≥ 12 α_e + 24 β_e.\nBreak counts: Σ_t sb_{e,t}=1·α_e+2·β_e; Σ_t mb_{e,t}=4·β_e; consecutive meal-break duration is enforced by meal-break state transitions in E_t.\nStaffing balance for each open pair (t,a)∈D: Σ_e w_{e,t,a}+U_{t,a}-O_{t,a}=r_{t,a}.\nIntegrality and signs: z_e,α_e,β_e,p,w,sb,mb binary; U_{t,a},O_{t,a}≥0."
+  },
+  "families": {
+    "sets": [
+      "E: employees available for assignment.",
+      "T={0,...,95}: 15-minute time slots in the day.",
+      "A={a1,a2,a3,a4,a5}: service-line activity codes.",
+      "D ⊆ T×A: open (time slot, service line) demand pairs with targets and penalties.",
+      "Q: states in the time-layered rulebook graph.",
+      "L={off,short_break,meal_break}∪A: labels/statuses.",
+      "E_t ⊆ Q×Q×L: allowed rulebook transitions at time slot t from the rulebook edges table."
+    ],
+    "parameters": [
+      "r_{t,a}: target active headcount for open pair (t,a)∈D.",
+      "u_{t,a}, v_{t,a}: per-person-slot understaffing and overstaffing penalty rates for (t,a)∈D.",
+      "c_{e,t,a}: labor cost when employee e actively works activity a at slot t where defined.",
+      "[l_start,l_end]: inclusive label time window for each label l.",
+      "min_work=12, max_work=32, short_max=23, long_min=24, short_break_short=1, short_break_long=2, meal_long=4: shift-policy constants.",
+      "q0: initial rulebook state before time slot 0."
+    ],
+    "variables": [
+      "z_e ∈ {0,1}: 1 if employee e is assigned a shift, 0 if completely unassigned.",
+      "α_e, β_e ∈ {0,1}: shift-type indicators, α_e=1 short shift and β_e=1 long shift for assigned e; z_e=α_e+β_e.",
+      "p_{e,t,q,q',l} ∈ {0,1}: 1 if assigned employee e uses allowed rulebook edge (q,q',l) at slot t; only defined for (t,q,q',l)∈E_t.",
+      "w_{e,t,a} ∈ {0,1}: 1 if employee e actively works activity a in slot t.",
+      "sb_{e,t}, mb_{e,t} ∈ {0,1}: 1 if employee e is on short break or meal break in slot t.",
+      "U_{t,a} ≥ 0: understaffing person-slots for open pair (t,a)∈D.",
+      "O_{t,a} ≥ 0: overstaffing person-slots for open pair (t,a)∈D."
+    ],
+    "objective": [
+      "minimize Σ_{e,t,a} c_{e,t,a} w_{e,t,a} + Σ_{(t,a)∈D} (u_{t,a} U_{t,a} + v_{t,a} O_{t,a}), i.e. labor cost for active work plus penalty cost for understaffing and overstaffing."
+    ],
+    "constraints": [
+      "For each e,t: Σ_{(q,q',l)∈E_t} p_{e,t,q,q',l}=z_e; so an assigned employee follows exactly one rulebook transition per slot and an unassigned employee follows none.",
+      "Initial flow: for each e, Σ_{(q0,q',l)∈E_0} p_{e,0,q0,q',l}=z_e.",
+      "State continuity: for each e, t=1..95, and q∈Q, Σ_{(q',q,l)∈E_{t-1}} p_{e,t-1,q',q,l}=Σ_{(q,q',l)∈E_t} p_{e,t,q,q',l}.",
+      "Rulebook/label windows: p_{e,t,q,q',l}=0 if (t,q,q',l)∉E_t or t∉[l_start,l_end].",
+      "Work/break links: w_{e,t,a}=Σ_{(q,q')∈E_t: label=a} p_{e,t,q,q',a}; sb_{e,t}=Σ_{(q,q')∈E_t: label=short_break} p; mb_{e,t}=Σ_{(q,q')∈E_t: label=meal_break} p.",
+      "Shift-type assignment: z_e=α_e+β_e for all e.",
+      "Working-slot bounds: W_e=Σ_{t,a} w_{e,t,a}; 12 z_e ≤ W_e ≤ 32 z_e; W_e ≤ 23 α_e + 32 β_e; W_e ≥ 12 α_e + 24 β_e.",
+      "Break counts: Σ_t sb_{e,t}=1·α_e+2·β_e; Σ_t mb_{e,t}=4·β_e; consecutive meal-break duration is enforced by meal-break state transitions in E_t.",
+      "Staffing balance for each open pair (t,a)∈D: Σ_e w_{e,t,a}+U_{t,a}-O_{t,a}=r_{t,a}.",
+      "Integrality and signs: z_e,α_e,β_e,p,w,sb,mb binary; U_{t,a},O_{t,a}≥0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

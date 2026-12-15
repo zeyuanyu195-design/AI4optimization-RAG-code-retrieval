@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "T = {t0, t0+1, ..., T}: time periods, with t0=6 and T=16 as given.\nK = {1, ..., K}: probability buckets, with K=3 as given.\nS = T: possible order arrival periods/cohorts (pool initially empty).\nL_t = {s ∈ S : 0 ≤ t - s ≤ L}: arrival cohorts that may still have orders in the pool in period t.",
+    "parameters": "I_t: forecast total order arrivals in period t, in orders.\nα_k = arrival_shares[k]: forecast fraction of arrivals in bucket k, dimensionless, with Σ_k α_k = 1.\np_k: multiorder probability/weight of bucket k, used as the probability weight in the objective.\nε_{t,s,k}: forecast number of bucket-k orders that arrived in period s and are cleared as multiorder hits in period t, in orders, given for 0 ≤ t-s ≤ L.\nC_t: maximum pool size at the end of period t, in orders.\nFbar_t: release capacity in period t, in orders/units.\ncF_t: per-unit penalty for releases above Fbar_t in period t, already probability-weighted and in objective units.\nL: maximum number of days an order may stay in the pool.\nO_{t,s,k}: auxiliary forecast present in the input file; its business meaning is not specified in the question and it is not used in the stated optimization.",
+    "variables": "x_{t,s,k} ≥ 0: number of bucket-k orders from arrival period s remaining in the pool at the end of period t (carried-forward inventory).\nr_{t,s,k} ≥ 0: number of bucket-k orders from arrival period s released in period t in addition to forecast multiorder hits.\nz_t ≥ 0: amount by which total releases in period t exceed Fbar_t (over-cap release).",
+    "objective": "Maximize Σ_{t∈T} Σ_{s∈L_t} Σ_{k∈K} p_k x_{t,s,k} − Σ_{t∈T} cF_t z_t: maximize probability-weighted inventory carried forward minus the penalty for release overage.",
+    "constraints": "For each t,s,k with s≤t and, where applicable, t-s≤L: x_{t,s,k} = x_{t-1,s,k} + [t=s] I_s α_k − ε_{t,s,k} − r_{t,s,k}, with terms outside the feasible age window treated as zero; this balances arrivals, hit clearings, additional releases, and carried inventory.\nInitial empty pool: x_{s-1,s,k}=0 for all s,k, equivalently no inventory before the first period.\nTerminal empty pool: x_{T,s,k}=0 for all s,k.\nMaximum stay: x_{t,s,k}=0 whenever t-s ≥ L; orders cannot remain in the pool longer than L days, with forced clearing at t-s=L captured by ε and r.\nPool capacity: Σ_{s∈L_t} Σ_{k∈K} x_{t,s,k} ≤ C_t for all t∈T.\nRelease cap with overage: Σ_{s∈L_t} Σ_{k∈K} (ε_{t,s,k} + r_{t,s,k}) ≤ Fbar_t + z_t for all t∈T.\nNonnegativity: x_{t,s,k} ≥ 0, r_{t,s,k} ≥ 0, z_t ≥ 0; continuous quantities are used, or require integrality if orders must be discrete."
+  },
+  "families": {
+    "sets": [
+      "𝒯 = {t0, t0+1, ..., T}: time periods, with t0=6 and T=16 as given.",
+      "𝒦 = {1, ..., K}: probability buckets, with K=3 as given.",
+      "𝒮 = 𝒯: possible order arrival periods/cohorts (pool initially empty).",
+      "ℒ_t = {s ∈ 𝒮 : 0 ≤ t - s ≤ L}: arrival cohorts that may still have orders in the pool in period t."
+    ],
+    "parameters": [
+      "I_t: forecast total order arrivals in period t, in orders.",
+      "α_k = arrival_shares[k]: forecast fraction of arrivals in bucket k, dimensionless, with Σ_k α_k = 1.",
+      "p_k: multiorder probability/weight of bucket k, used as the probability weight in the objective.",
+      "ε_{t,s,k}: forecast number of bucket-k orders that arrived in period s and are cleared as multiorder hits in period t, in orders, given for 0 ≤ t-s ≤ L.",
+      "C_t: maximum pool size at the end of period t, in orders.",
+      "Fbar_t: release capacity in period t, in orders/units.",
+      "cF_t: per-unit penalty for releases above Fbar_t in period t, already probability-weighted and in objective units.",
+      "L: maximum number of days an order may stay in the pool.",
+      "O_{t,s,k}: auxiliary forecast present in the input file; its business meaning is not specified in the question and it is not used in the stated optimization."
+    ],
+    "variables": [
+      "x_{t,s,k} ≥ 0: number of bucket-k orders from arrival period s remaining in the pool at the end of period t (carried-forward inventory).",
+      "r_{t,s,k} ≥ 0: number of bucket-k orders from arrival period s released in period t in addition to forecast multiorder hits.",
+      "z_t ≥ 0: amount by which total releases in period t exceed Fbar_t (over-cap release)."
+    ],
+    "objective": [
+      "Maximize Σ_{t∈𝒯} Σ_{s∈ℒ_t} Σ_{k∈𝒦} p_k x_{t,s,k} − Σ_{t∈𝒯} cF_t z_t: maximize probability-weighted inventory carried forward minus the penalty for release overage."
+    ],
+    "constraints": [
+      "For each t,s,k with s≤t and, where applicable, t-s≤L: x_{t,s,k} = x_{t-1,s,k} + [t=s] I_s α_k − ε_{t,s,k} − r_{t,s,k}, with terms outside the feasible age window treated as zero; this balances arrivals, hit clearings, additional releases, and carried inventory.",
+      "Initial empty pool: x_{s-1,s,k}=0 for all s,k, equivalently no inventory before the first period.",
+      "Terminal empty pool: x_{T,s,k}=0 for all s,k.",
+      "Maximum stay: x_{t,s,k}=0 whenever t-s ≥ L; orders cannot remain in the pool longer than L days, with forced clearing at t-s=L captured by ε and r.",
+      "Pool capacity: Σ_{s∈ℒ_t} Σ_{k∈𝒦} x_{t,s,k} ≤ C_t for all t∈𝒯.",
+      "Release cap with overage: Σ_{s∈ℒ_t} Σ_{k∈𝒦} (ε_{t,s,k} + r_{t,s,k}) ≤ Fbar_t + z_t for all t∈𝒯.",
+      "Nonnegativity: x_{t,s,k} ≥ 0, r_{t,s,k} ≥ 0, z_t ≥ 0; continuous quantities are used, or require integrality if orders must be discrete."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {t0, t0+NUM, ..., T}: time periods, with t0=NUM and T=NUM as given. K = {NUM, ..., K}: probability buckets, with K=NUM as given. S = T: possible order arrival periods/cohorts (pool initially empty). L_t = {s in S : NUM <= t - s <= L}: arrival cohorts that may still have orders in the pool in period t.",
+    "parameters": "I_t: forecast total order arrivals in period t, in orders. α_k = arrival_shares[k]: forecast fraction of arrivals in bucket k, dimensionless, with Σ_k α_k = NUM. p_k: multiorder probability/weight of bucket k, used as the probability weight in the objective. ε_{t,s,k}: forecast number of bucket-k orders that arrived in period s and are cleared as multiorder hits in period t, in orders, given for NUM <= t-s <= L. C_t: maximum pool size at the end of period t, in orders. Fbar_t: release capacity in period t, in orders/units. cF_t: per-unit penalty for releases above Fbar_t in period t, already probability-weighted and in objective units. L: maximum number of days an order may stay in the pool. O_{t,s,k}: auxiliary forecast present in the input file; its business meaning is not specified in the question and it is not used in the stated optimization.",
+    "variables": "x_{t,s,k} >= 0: number of bucket-k orders from arrival period s remaining in the pool at the end of period t (carried-forward inventory). r_{t,s,k} >= 0: number of bucket-k orders from arrival period s released in period t in addition to forecast multiorder hits. z_t >= 0: amount by which total releases in period t exceed Fbar_t (over-cap release).",
+    "objective": "Maximize Σ_{t in T} Σ_{s in L_t} Σ_{k in K} p_k x_{t,s,k} - Σ_{t in T} cF_t z_t: maximize probability-weighted inventory carried forward minus the penalty for release overage.",
+    "constraints": "For each t,s,k with s<=t and, where applicable, t-s<=L: x_{t,s,k} = x_{t-1,s,k} + [t=s] I_s α_k - ε_{t,s,k} - r_{t,s,k}, with terms outside the feasible age window treated as zero; this balances arrivals, hit clearings, additional releases, and carried inventory. Initial empty pool: x_{s-1,s,k}=0 for all s,k, equivalently no inventory before the first period. Terminal empty pool: x_{T,s,k}=0 for all s,k. Maximum stay: x_{t,s,k}=0 whenever t-s >= L; orders cannot remain in the pool longer than L days, with forced clearing at t-s=L captured by ε and r. Pool capacity: Σ_{s in L_t} Σ_{k in K} x_{t,s,k} <= C_t for all t in T. Release cap with overage: Σ_{s in L_t} Σ_{k in K} (ε_{t,s,k} + r_{t,s,k}) <= Fbar_t + z_t for all t in T. Nonnegativity: x_{t,s,k} >= 0, r_{t,s,k} >= 0, z_t >= 0; continuous quantities are used, or require integrality if orders must be discrete."
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "elements": {
+    "sets": "I = {0,1,...,n-1}: data traffic zones and candidate caching-node locations; n=200.\nC_i = {j : (i,j,order) appears in chains.csv}: ordered candidate service chain for zone i, ordered by order.",
+    "parameters": "n = 200: number of zones/candidate nodes.\np = 5: exact number of caching nodes to activate.\nc_{ij}: zero-based order/rank of candidate node j in zone i's chain C_i, read from chains.csv; lower rank is preferred.",
+    "variables": "x_j ∈ {0,1}, j∈I: 1 if zone j is selected as an active caching node.\nz_{ij} ∈ {0,1}, i∈I, j∈C_i: 1 if zone i is assigned to active node j; at optimum this is the first active node in C_i.",
+    "objective": "minimize ∑_{i∈I} ∑_{j∈C_i} c_{ij} z_{ij}: total efficiency penalty, i.e. sum over zones of the order rank of the first active node in each zone's chain.",
+    "constraints": "∑_{j∈I} x_j = p: activate exactly 5 caching nodes.\n∑_{j∈C_i} z_{ij} = 1, ∀i∈I: each zone is served by one active node in its chain.\nz_{ij} ≤ x_j, ∀i∈I, j∈C_i: a zone can be assigned only to an activated node.\nx_j ∈ {0,1} ∀j∈I; z_{ij} ∈ {0,1} ∀i∈I, j∈C_i: binary domains."
+  },
+  "families": {
+    "sets": [
+      "I = {0,1,...,n-1}: data traffic zones and candidate caching-node locations; n=200.",
+      "C_i = {j : (i,j,order) appears in chains.csv}: ordered candidate service chain for zone i, ordered by order."
+    ],
+    "parameters": [
+      "n = 200: number of zones/candidate nodes.",
+      "p = 5: exact number of caching nodes to activate.",
+      "c_{ij}: zero-based order/rank of candidate node j in zone i's chain C_i, read from chains.csv; lower rank is preferred."
+    ],
+    "variables": [
+      "x_j ∈ {0,1}, j∈I: 1 if zone j is selected as an active caching node.",
+      "z_{ij} ∈ {0,1}, i∈I, j∈C_i: 1 if zone i is assigned to active node j; at optimum this is the first active node in C_i."
+    ],
+    "objective": [
+      "minimize ∑_{i∈I} ∑_{j∈C_i} c_{ij} z_{ij}: total efficiency penalty, i.e. sum over zones of the order rank of the first active node in each zone's chain."
+    ],
+    "constraints": [
+      "∑_{j∈I} x_j = p: activate exactly 5 caching nodes.",
+      "∑_{j∈C_i} z_{ij} = 1, ∀i∈I: each zone is served by one active node in its chain.",
+      "z_{ij} ≤ x_j, ∀i∈I, j∈C_i: a zone can be assigned only to an activated node.",
+      "x_j ∈ {0,1} ∀j∈I; z_{ij} ∈ {0,1} ∀i∈I, j∈C_i: binary domains."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "N={0}∪C: depot 0 plus customer sites C={1,...,15}\nK={1,...,4}: available garbage trucks",
+    "parameters": "Depot coordinates (x_0,y_0)=(0,0); customer coordinates (x_i,y_i) are the 15 coordinate pairs listed in the question\nGarbage amount d_i for i∈C are the 15 values listed in the question (total demand 317)\nVehicle capacity Q=100 per truck\nMaximum driving distance L=45 per truck\nDistance c_ij = sqrt((x_i-x_j)^2+(y_i-y_j)^2), i,j∈N, i≠j",
+    "variables": "x_{ijk} ∈ {0,1}: 1 if truck k travels directly from node i to node j, i,j∈N, i≠j, k∈K; self-arcs satisfy x_{iik}=0\nv_{ik} ∈ {0,1}: 1 if truck k visits customer i, i∈C, k∈K\nu_{ik} ≥ 0: accumulated garbage load on truck k after leaving customer i, i∈C, k∈K",
+    "objective": "Minimize total driving distance Z = ∑_{k∈K}∑_{i∈N}∑_{j∈N, j≠i} c_ij x_{ijk}, the sum of Euclidean route lengths of all dispatched trucks starting and ending at the depot.",
+    "constraints": "Flow conservation: ∑_{j∈N, j≠i} x_{ijk} = ∑_{j∈N, j≠i} x_{jik}, ∀i∈N, k∈K.\nVehicle depot use: ∑_{j∈C} x_{0jk} ≤ 1, ∀k∈K (up to four trucks may be used; if all four must be dispatched this should be equality, but this is not specified).\nVisit definition: v_{ik} = ∑_{j∈N, j≠i} x_{ijk}, ∀i∈C, k∈K.\nEach collection point visited exactly once: ∑_{k∈K} v_{ik} = 1, ∀i∈C.\nLoad bounds: d_i v_{ik} ≤ u_{ik} ≤ Q v_{ik}, ∀i∈C, k∈K.\nLoad propagation and subtour elimination: u_{jk} ≥ u_{ik} + d_j - (Q + d_j)(1 - x_{ijk}), ∀i,j∈C, i≠j, k∈K.\nMaximum route length: ∑_{i∈N}∑_{j∈N, j≠i} c_ij x_{ijk} ≤ L=45, ∀k∈K.\nDomains: x_{ijk},v_{ik}∈{0,1}; u_{ik}≥0 continuous; x_{iik}=0."
+  },
+  "families": {
+    "sets": [
+      "N={0}∪C: depot 0 plus customer sites C={1,...,15}",
+      "K={1,...,4}: available garbage trucks"
+    ],
+    "parameters": [
+      "Depot coordinates (x_0,y_0)=(0,0); customer coordinates (x_i,y_i) are the 15 coordinate pairs listed in the question",
+      "Garbage amount d_i for i∈C are the 15 values listed in the question (total demand 317)",
+      "Vehicle capacity Q=100 per truck",
+      "Maximum driving distance L=45 per truck",
+      "Distance c_ij = sqrt((x_i-x_j)^2+(y_i-y_j)^2), i,j∈N, i≠j"
+    ],
+    "variables": [
+      "x_{ijk} ∈ {0,1}: 1 if truck k travels directly from node i to node j, i,j∈N, i≠j, k∈K; self-arcs satisfy x_{iik}=0",
+      "v_{ik} ∈ {0,1}: 1 if truck k visits customer i, i∈C, k∈K",
+      "u_{ik} ≥ 0: accumulated garbage load on truck k after leaving customer i, i∈C, k∈K"
+    ],
+    "objective": [
+      "Minimize total driving distance Z = ∑_{k∈K}∑_{i∈N}∑_{j∈N, j≠i} c_ij x_{ijk}, the sum of Euclidean route lengths of all dispatched trucks starting and ending at the depot."
+    ],
+    "constraints": [
+      "Flow conservation: ∑_{j∈N, j≠i} x_{ijk} = ∑_{j∈N, j≠i} x_{jik}, ∀i∈N, k∈K.",
+      "Vehicle depot use: ∑_{j∈C} x_{0jk} ≤ 1, ∀k∈K (up to four trucks may be used; if all four must be dispatched this should be equality, but this is not specified).",
+      "Visit definition: v_{ik} = ∑_{j∈N, j≠i} x_{ijk}, ∀i∈C, k∈K.",
+      "Each collection point visited exactly once: ∑_{k∈K} v_{ik} = 1, ∀i∈C.",
+      "Load bounds: d_i v_{ik} ≤ u_{ik} ≤ Q v_{ik}, ∀i∈C, k∈K.",
+      "Load propagation and subtour elimination: u_{jk} ≥ u_{ik} + d_j - (Q + d_j)(1 - x_{ijk}), ∀i,j∈C, i≠j, k∈K.",
+      "Maximum route length: ∑_{i∈N}∑_{j∈N, j≠i} c_ij x_{ijk} ≤ L=45, ∀k∈K.",
+      "Domains: x_{ijk},v_{ik}∈{0,1}; u_{ik}≥0 continuous; x_{iik}=0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N={NUM}∪C: depot NUM plus customer sites C={NUM,...,NUM} K={NUM,...,NUM}: available garbage trucks",
+    "parameters": "Depot coordinates (x_0,y_0)=(NUM,NUM); customer coordinates (x_i,y_i) are the NUM coordinate pairs listed in the question Garbage amount d_i for i in C are the NUM values listed in the question (total demand NUM) Vehicle capacity Q=NUM per truck Maximum driving distance L=NUM per truck Distance c_ij = sqrt((x_i-x_j)^NUM+(y_i-y_j)^NUM), i,j in N, i≠j",
+    "variables": "x_{ijk} in BINARY_DOMAIN : 1 if truck k travels directly from node i to node j, i,j in N, i≠j, k in K; self-arcs satisfy x_{iik}=0 v_{ik} in BINARY_DOMAIN : 1 if truck k visits customer i, i in C, k in K u_{ik} >= 0: accumulated garbage load on truck k after leaving customer i, i in C, k in K",
+    "objective": "Minimize total driving distance Z = ∑_{k in K}∑_{i in N}∑_{j in N, j≠i} c_ij x_{ijk}, the sum of Euclidean route lengths of all dispatched trucks starting and ending at the depot.",
+    "constraints": "Flow conservation: ∑_{j in N, j≠i} x_{ijk} = ∑_{j in N, j≠i} x_{jik}, ∀i in N, k in K. Vehicle depot use: ∑_{j in C} x_{0jk} <= 1, ∀k in K (up to four trucks may be used; if all four must be dispatched this should be equality, but this is not specified). Visit definition: v_{ik} = ∑_{j in N, j≠i} x_{ijk}, ∀i in C, k in K. Each collection point visited exactly once: ∑_{k in K} v_{ik} = 1, ∀i in C. Load bounds: d_i v_{ik} <= u_{ik} <= Q v_{ik}, ∀i in C, k in K. Load propagation and subtour elimination: u_{jk} >= u_{ik} + d_j - (Q + d_j)(1 - x_{ijk}), ∀i,j in C, i≠j, k in K. Maximum route length: ∑_{i in N}∑_{j in N, j≠i} c_ij x_{ijk} <= L=NUM, ∀k in K. Domains: x_{ijk},v_{ik} in BINARY_DOMAIN ; u_{ik}>=0 continuous; x_{iik}=0."
+  }
+}

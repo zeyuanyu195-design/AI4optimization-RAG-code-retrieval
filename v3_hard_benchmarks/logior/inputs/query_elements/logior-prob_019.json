@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "N = {1,...,12}: supermarkets; V = N ∪ {0}: nodes, where 0 is the distribution center; K = {1,...,5}: identical refrigerated trucks.",
+    "parameters": "For i∈N: (X_i,Y_i), q_i, [a_i,b_i], and s_i are respectively coordinates, demand (kg), receiving time window (minutes after 6:30), and unloading time (min), as in the supplied table.\nDepot: (X_0,Y_0)=(0,0), q_0=0, s_0=0, a_0=0 (6:30), latest return b_0=330 min (12:00).\nQ=3000 kg per truck; v=40 km/h; |K|=5.\nd_ij = sqrt((X_i-X_j)^2+(Y_i-Y_j)^2) km for i,j∈V; τ_ij = 60 d_ij/v = 1.5 d_ij minutes.\nM is a sufficiently large positive constant for disjunctive time constraints.",
+    "variables": "x_ijk ∈ {0,1}: 1 if truck k travels directly from node i to node j (i≠j), 0 otherwise.\nz_ik ∈ {0,1}: 1 if truck k serves supermarket i, for i∈N, k∈K.\nT_ik ≥ 0: service start time at supermarket i by truck k, in minutes after 6:30, for i∈N.\nT_0k ∈ [0,330]: departure time of truck k from the depot, in minutes after 6:30.",
+    "objective": "Minimize ∑_{k∈K} ∑_{i∈V} ∑_{j∈V, i≠j} d_ij x_ijk, the total travel distance in km including all depot legs.",
+    "constraints": "∑_{k∈K} z_ik = 1, ∀i∈N (each supermarket is served exactly once).\n∑_{j∈V, j≠i} x_ijk = z_ik and ∑_{j∈V, j≠i} x_jik = z_ik, ∀i∈N, k∈K (flow conservation for served supermarkets).\n∑_{j∈N} x_0jk = ∑_{i∈N} x_i0k ≤ 1, ∀k∈K (each truck makes at most one depot-to-depot route).\n∑_{i∈N} q_i z_ik ≤ Q, ∀k∈K (vehicle load capacity).\na_i z_ik ≤ T_ik ≤ b_i z_ik, ∀i∈N, k∈K (service starts within the supermarket time window; T_ik=0 if not served).\nT_jk ≥ T_ik + s_i + τ_ij - M(1 - x_ijk), ∀i,j∈N, i≠j, k∈K (arrival/start time propagation between customers).\nT_jk ≥ T_0k + τ_0j - M(1 - x_0jk), ∀j∈N, k∈K (departure from depot followed by travel).\nT_ik + s_i + τ_i0 ≤ 330 + M(1 - x_i0k), ∀i∈N, k∈K (last customer leg returns to depot by 12:00).\nT_0k ≥ 0, ∀k∈K (trucks may leave only after 6:30)."
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,12}: supermarkets; V = N ∪ {0}: nodes, where 0 is the distribution center; K = {1,...,5}: identical refrigerated trucks."
+    ],
+    "parameters": [
+      "For i∈N: (X_i,Y_i), q_i, [a_i,b_i], and s_i are respectively coordinates, demand (kg), receiving time window (minutes after 6:30), and unloading time (min), as in the supplied table.",
+      "Depot: (X_0,Y_0)=(0,0), q_0=0, s_0=0, a_0=0 (6:30), latest return b_0=330 min (12:00).",
+      "Q=3000 kg per truck; v=40 km/h; |K|=5.",
+      "d_ij = sqrt((X_i-X_j)^2+(Y_i-Y_j)^2) km for i,j∈V; τ_ij = 60 d_ij/v = 1.5 d_ij minutes.",
+      "M is a sufficiently large positive constant for disjunctive time constraints."
+    ],
+    "variables": [
+      "x_ijk ∈ {0,1}: 1 if truck k travels directly from node i to node j (i≠j), 0 otherwise.",
+      "z_ik ∈ {0,1}: 1 if truck k serves supermarket i, for i∈N, k∈K.",
+      "T_ik ≥ 0: service start time at supermarket i by truck k, in minutes after 6:30, for i∈N.",
+      "T_0k ∈ [0,330]: departure time of truck k from the depot, in minutes after 6:30."
+    ],
+    "objective": [
+      "Minimize ∑_{k∈K} ∑_{i∈V} ∑_{j∈V, i≠j} d_ij x_ijk, the total travel distance in km including all depot legs."
+    ],
+    "constraints": [
+      "∑_{k∈K} z_ik = 1, ∀i∈N (each supermarket is served exactly once).",
+      "∑_{j∈V, j≠i} x_ijk = z_ik and ∑_{j∈V, j≠i} x_jik = z_ik, ∀i∈N, k∈K (flow conservation for served supermarkets).",
+      "∑_{j∈N} x_0jk = ∑_{i∈N} x_i0k ≤ 1, ∀k∈K (each truck makes at most one depot-to-depot route).",
+      "∑_{i∈N} q_i z_ik ≤ Q, ∀k∈K (vehicle load capacity).",
+      "a_i z_ik ≤ T_ik ≤ b_i z_ik, ∀i∈N, k∈K (service starts within the supermarket time window; T_ik=0 if not served).",
+      "T_jk ≥ T_ik + s_i + τ_ij - M(1 - x_ijk), ∀i,j∈N, i≠j, k∈K (arrival/start time propagation between customers).",
+      "T_jk ≥ T_0k + τ_0j - M(1 - x_0jk), ∀j∈N, k∈K (departure from depot followed by travel).",
+      "T_ik + s_i + τ_i0 ≤ 330 + M(1 - x_i0k), ∀i∈N, k∈K (last customer leg returns to depot by 12:00).",
+      "T_0k ≥ 0, ∀k∈K (trucks may leave only after 6:30)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,...,NUM}: supermarkets; V = N ∪ {NUM}: nodes, where NUM is the distribution center; K = {NUM,...,NUM}: identical refrigerated trucks.",
+    "parameters": "For i in N: (X_i,Y_i), q_i, [a_i,b_i], and s_i are respectively coordinates, demand (kg), receiving time window (minutes after NUM:NUM), and unloading time (min), as in the supplied table. Depot: (X_0,Y_0)=(NUM,NUM), q_0=NUM, s_0=NUM, a_0=NUM (NUM:NUM), latest return b_0=NUM min (NUM:NUM). Q=NUM kg per truck; v=NUM km/h; |K|=NUM. d_ij = sqrt((X_i-X_j)^NUM+(Y_i-Y_j)^NUM) km for i,j in V; τ_ij = NUM d_ij/v = NUM d_ij minutes. M is a sufficiently large positive constant for disjunctive time constraints.",
+    "variables": "x_ijk in BINARY_DOMAIN : 1 if truck k travels directly from node i to node j (i≠j), 0 otherwise. z_ik in BINARY_DOMAIN : 1 if truck k serves supermarket i, for i in N, k in K. T_ik >= 0: service start time at supermarket i by truck k, in minutes after NUM:NUM, for i in N. T_0k in [NUM]: departure time of truck k from the depot, in minutes after NUM:NUM.",
+    "objective": "Minimize ∑_{k in K} ∑_{i in V} ∑_{j in V, i≠j} d_ij x_ijk, the total travel distance in km including all depot legs.",
+    "constraints": "∑_{k in K} z_ik = 1, ∀i in N (each supermarket is served exactly once). ∑_{j in V, j≠i} x_ijk = z_ik and ∑_{j in V, j≠i} x_jik = z_ik, ∀i in N, k in K (flow conservation for served supermarkets). ∑_{j in N} x_0jk = ∑_{i in N} x_i0k <= 1, ∀k in K (each truck makes at most one depot-to-depot route). ∑_{i in N} q_i z_ik <= Q, ∀k in K (vehicle load capacity). a_i z_ik <= T_ik <= b_i z_ik, ∀i in N, k in K (service starts within the supermarket time window; T_ik=0 if not served). T_jk >= T_ik + s_i + τ_ij - M(1 - x_ijk), ∀i,j in N, i≠j, k in K (arrival/start time propagation between customers). T_jk >= T_0k + τ_0j - M(1 - x_0jk), ∀j in N, k in K (departure from depot followed by travel). T_ik + s_i + τ_i0 <= NUM + M(1 - x_i0k), ∀i in N, k in K (last customer leg returns to depot by NUM:NUM). T_0k >= 0, ∀k in K (trucks may leave only after NUM:NUM)."
+  }
+}

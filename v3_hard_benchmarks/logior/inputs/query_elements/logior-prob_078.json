@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "I = {1,2,3,4,5,6}: index set of the six directed shipping routes (Route1-Route6).",
+    "parameters": "N = 12: total cargo ships available; at least R_min = 2 must remain in reserve.\nQ = 8000 TEUs: capacity per ship.\nL = 5600 TEUs: minimum load required for any ship assigned to a route (70% of Q).\nd_i: route distance in nautical miles, indexed by i in I; d = [instance values].\nD_i: container demand in TEUs on route i; D = [instance values].\nR_i: revenue in USD per TEU on route i; R = [instance values].\nFuel burn = 200 tons per 1000 nautical miles; fuel price = 600 USD per ton, so fuel cost per assigned ship on route i is c_i = d_i * (200/1000) * 600 = 120 d_i USD.\nceil(D_i/Q) = [instance values]: maximum ships allowed on each route under the stated rule.",
+    "variables": "x_i: number of ships assigned to route i per day; domain x_i in {0,1} (integer, with x_i <= ceil(D_i/Q)=1).\ny_i: TEUs transported on route i per day; domain y_i >= 0 (TEU; fixed to D_i by demand satisfaction).",
+    "objective": "Maximize net daily profit Z = sum_{i in I} R_i y_i - sum_{i in I} c_i x_i, where c_i = 120 d_i USD per ship; this is revenue from transported TEUs minus fuel cost for assigned ships.",
+    "constraints": "Demand satisfaction: y_i = D_i for all i in I; all container demand is fully met.\nCapacity link: y_i <= Q x_i for all i in I; ships assigned to a route provide sufficient capacity, and no cargo is carried without a ship.\nMinimum-load link: y_i >= L x_i for all i in I; each assigned ship must carry at least 5600 TEUs (exact here because x_i is binary).\nRoute ship-count cap: x_i <= ceil(D_i/Q) for all i in I; number of ships assigned to route i cannot exceed the ceiling of demand divided by capacity.\nFleet/reserve: sum_{i in I} x_i <= N - R_min = 10; at least 2 of the 12 ships remain unassigned in reserve, and assigned counts use distinct ships so each assigned ship serves only one route per day.\nDomains: x_i in {0,1} for all i in I; y_i >= 0 for all i in I.\nFeasibility note under the stated min-load rule: D_3=4800<5600 and D_6=3900<5600, while positive demand requires x_i>=1 by capacity and y_i=D_i; together with y_i>=5600 x_i this makes the model infeasible unless the per-ship minimum-load rule is relaxed or those demands are handled differently."
+  },
+  "families": {
+    "sets": [
+      "I = {1,2,3,4,5,6}: index set of the six directed shipping routes (Route1-Route6)."
+    ],
+    "parameters": [
+      "N = 12: total cargo ships available; at least R_min = 2 must remain in reserve.",
+      "Q = 8000 TEUs: capacity per ship.",
+      "L = 5600 TEUs: minimum load required for any ship assigned to a route (70% of Q).",
+      "d_i: route distance in nautical miles, indexed by i in I; d = [1200,1800,900,1200,1800,900].",
+      "D_i: container demand in TEUs on route i; D = [6500,7200,4800,5100,6200,3900].",
+      "R_i: revenue in USD per TEU on route i; R = [120,150,90,110,140,80].",
+      "Fuel burn = 200 tons per 1000 nautical miles; fuel price = 600 USD per ton, so fuel cost per assigned ship on route i is c_i = d_i * (200/1000) * 600 = 120 d_i USD.",
+      "ceil(D_i/Q) = [1,1,1,1,1,1]: maximum ships allowed on each route under the stated rule."
+    ],
+    "variables": [
+      "x_i: number of ships assigned to route i per day; domain x_i in {0,1} (integer, with x_i <= ceil(D_i/Q)=1).",
+      "y_i: TEUs transported on route i per day; domain y_i >= 0 (TEU; fixed to D_i by demand satisfaction)."
+    ],
+    "objective": [
+      "Maximize net daily profit Z = sum_{i in I} R_i y_i - sum_{i in I} c_i x_i, where c_i = 120 d_i USD per ship; this is revenue from transported TEUs minus fuel cost for assigned ships."
+    ],
+    "constraints": [
+      "Demand satisfaction: y_i = D_i for all i in I; all container demand is fully met.",
+      "Capacity link: y_i <= Q x_i for all i in I; ships assigned to a route provide sufficient capacity, and no cargo is carried without a ship.",
+      "Minimum-load link: y_i >= L x_i for all i in I; each assigned ship must carry at least 5600 TEUs (exact here because x_i is binary).",
+      "Route ship-count cap: x_i <= ceil(D_i/Q) for all i in I; number of ships assigned to route i cannot exceed the ceiling of demand divided by capacity.",
+      "Fleet/reserve: sum_{i in I} x_i <= N - R_min = 10; at least 2 of the 12 ships remain unassigned in reserve, and assigned counts use distinct ships so each assigned ship serves only one route per day.",
+      "Domains: x_i in {0,1} for all i in I; y_i >= 0 for all i in I.",
+      "Feasibility note under the stated min-load rule: D_3=4800<5600 and D_6=3900<5600, while positive demand requires x_i>=1 by capacity and y_i=D_i; together with y_i>=5600 x_i this makes the model infeasible unless the per-ship minimum-load rule is relaxed or those demands are handled differently."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {NUM,NUM,NUM,NUM,NUM,NUM}: index set of the six directed shipping routes (Route1-Route6).",
+    "parameters": "N = NUM: total cargo ships available; at least R_min = NUM must remain in reserve. Q = NUM TEUs: capacity per ship. L = NUM TEUs: minimum load required for any ship assigned to a route (NUM% of Q). d_i: route distance in nautical miles, indexed by i in I; d = [instance values]. D_i: container demand in TEUs on route i; D = [instance values]. R_i: revenue in USD per TEU on route i; R = [instance values]. Fuel burn = NUM tons per NUM nautical miles; fuel price = NUM USD per ton, so fuel cost per assigned ship on route i is c_i = d_i * (NUM) * NUM = NUM d_i USD. ceil(D_i/Q) = [instance values]: maximum ships allowed on each route under the stated rule.",
+    "variables": "x_i: number of ships assigned to route i per day; domain x_i in BINARY_DOMAIN (integer, with x_i <= ceil(D_i/Q)=1). y_i: TEUs transported on route i per day; domain y_i >= 0 (TEU; fixed to D_i by demand satisfaction).",
+    "objective": "Maximize net daily profit Z = sum_{i in I} R_i y_i - sum_{i in I} c_i x_i, where c_i = NUM d_i USD per ship; this is revenue from transported TEUs minus fuel cost for assigned ships.",
+    "constraints": "Demand satisfaction: y_i = D_i for all i in I; all container demand is fully met. Capacity link: y_i <= Q x_i for all i in I; ships assigned to a route provide sufficient capacity, and no cargo is carried without a ship. Minimum-load link: y_i >= L x_i for all i in I; each assigned ship must carry at least COUNT TEUs (exact here because x_i is binary). Route ship-count cap: x_i <= ceil(D_i/Q) for all i in I; number of ships assigned to route i cannot exceed the ceiling of demand divided by capacity. Fleet/reserve: sum_{i in I} x_i <= N - R_min = NUM; at least COUNT of the NUM ships remain unassigned in reserve, and assigned counts use distinct ships so each assigned ship serves only one route per day. Domains: x_i in BINARY_DOMAIN for all i in I; y_i >= 0 for all i in I. Feasibility note under the stated min-load rule: D_3=NUM<NUM and D_6=NUM<NUM, while positive demand requires x_i>=1 by capacity and y_i=D_i; together with y_i>=NUM x_i this makes the model infeasible unless the per-ship minimum-load rule is relaxed or those demands are handled differently."
+  }
+}

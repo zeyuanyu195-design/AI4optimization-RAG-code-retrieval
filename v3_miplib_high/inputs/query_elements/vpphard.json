@@ -1,0 +1,56 @@
+{
+  "elements": {
+    "sets": "L: locations, indexed by l (data/locations.csv).\nT: dispatch waves, indexed by t; |T|=5 (data/waves.csv).\nU: individual vehicles/units, indexed by u (data/units.csv).\nO: pre-approved relocation options, indexed by o (data/relocation_options.csv).\nP: quota pools, indexed by p (data/quota_pools.csv).\nR: exchange-only balance rules, indexed by r=(l,t), rule_kind=EXCHANGE_ONLY (data/balance_rules.csv).\nK: operation windows, indexed by k (data/operation_windows.csv).\nS: operational steps, indexed by s; S_k={s: window(s)=k} (data/steps.csv).",
+    "parameters": "start_u in L: starting location of unit u (data/units.csv).\ndest_o in L, wave_o in T, unit_o in U: destination location, execution wave, and vehicle for relocation option o (data/relocation_options.csv).\nreq_l >= 0: required number of vehicles ending at location l by morning (data/targets.csv).\npool(o) in P: unique enforceable quota-pool membership from data/option_quota_pools.csv; data/pool_assignment_secondary.csv is audit-only and ignored.\npool_size_p: exact number of selected options required from quota pool p (data/quota_pools.csv).\nbase_k >= 0 and cost_k >= 0: baseline step capacity and cost to open one additional capacity unit for operation window k (data/operation_windows.csv).\nb_{o,s} in {0,1}: 1 if option o requires operational step s (data/option_steps.csv), with step-to-window mapping from data/steps.csv.\nEXCHANGE_ONLY rules (l,t): location-wave pairs requiring arrival/departure balance (data/balance_rules.csv); ledger audit tables are not used.\nConstants: |T|=5, |L|=160, |U|=160, num_resource_types=5; quota_batch_size is not used because pool_size is the enforceable quota specification.",
+    "variables": "x_o in {0,1}: 1 if relocation option o is selected, 0 otherwise.\ny_k in {0,1}: 1 if one additional capacity unit of operation window k is opened at cost cost_k, 0 otherwise.",
+    "objective": "Minimize total opening cost: min sum_{k in K} cost_k y_k; business meaning: least-cost activation of extra operation-window capacity needed for the chosen relocation options.",
+    "constraints": "For each u in U: sum_{o in O: unit_o=u} x_o = 1 (each vehicle selects exactly one relocation option).\nFor each l in L: sum_{o in O: dest_o=l} x_o = req_l (morning placement requirement by destination location; req_l=0 if no target row).\nFor each p in P: sum_{o in O: pool(o)=p} x_o = pool_size_p (exact selection count for each enforceable quota pool).\nFor each EXCHANGE_ONLY rule (l,t): sum_{o: dest_o=l, wave_o=t} x_o = sum_{o: start_{unit_o}=l, wave_o=t} x_o (wave-level arrivals equal departures at exchange-only hubs).\nFor each k in K: sum_{o in O} sum_{s in S_k} b_{o,s} x_o <= base_k + y_k (step demand in operation window k cannot exceed baseline plus opened extra capacity)."
+  },
+  "families": {
+    "sets": [
+      "L: locations, indexed by l (data/locations.csv).",
+      "T: dispatch waves, indexed by t; |T|=5 (data/waves.csv).",
+      "U: individual vehicles/units, indexed by u (data/units.csv).",
+      "O: pre-approved relocation options, indexed by o (data/relocation_options.csv).",
+      "P: quota pools, indexed by p (data/quota_pools.csv).",
+      "R: exchange-only balance rules, indexed by r=(l,t), rule_kind=EXCHANGE_ONLY (data/balance_rules.csv).",
+      "K: operation windows, indexed by k (data/operation_windows.csv).",
+      "S: operational steps, indexed by s; S_k={s: window(s)=k} (data/steps.csv)."
+    ],
+    "parameters": [
+      "start_u in L: starting location of unit u (data/units.csv).",
+      "dest_o in L, wave_o in T, unit_o in U: destination location, execution wave, and vehicle for relocation option o (data/relocation_options.csv).",
+      "req_l >= 0: required number of vehicles ending at location l by morning (data/targets.csv).",
+      "pool(o) in P: unique enforceable quota-pool membership from data/option_quota_pools.csv; data/pool_assignment_secondary.csv is audit-only and ignored.",
+      "pool_size_p: exact number of selected options required from quota pool p (data/quota_pools.csv).",
+      "base_k >= 0 and cost_k >= 0: baseline step capacity and cost to open one additional capacity unit for operation window k (data/operation_windows.csv).",
+      "b_{o,s} in {0,1}: 1 if option o requires operational step s (data/option_steps.csv), with step-to-window mapping from data/steps.csv.",
+      "EXCHANGE_ONLY rules (l,t): location-wave pairs requiring arrival/departure balance (data/balance_rules.csv); ledger audit tables are not used.",
+      "Constants: |T|=5, |L|=160, |U|=160, num_resource_types=5; quota_batch_size is not used because pool_size is the enforceable quota specification."
+    ],
+    "variables": [
+      "x_o in {0,1}: 1 if relocation option o is selected, 0 otherwise.",
+      "y_k in {0,1}: 1 if one additional capacity unit of operation window k is opened at cost cost_k, 0 otherwise."
+    ],
+    "objective": [
+      "Minimize total opening cost: min sum_{k in K} cost_k y_k; business meaning: least-cost activation of extra operation-window capacity needed for the chosen relocation options."
+    ],
+    "constraints": [
+      "For each u in U: sum_{o in O: unit_o=u} x_o = 1 (each vehicle selects exactly one relocation option).",
+      "For each l in L: sum_{o in O: dest_o=l} x_o = req_l (morning placement requirement by destination location; req_l=0 if no target row).",
+      "For each p in P: sum_{o in O: pool(o)=p} x_o = pool_size_p (exact selection count for each enforceable quota pool).",
+      "For each EXCHANGE_ONLY rule (l,t): sum_{o: dest_o=l, wave_o=t} x_o = sum_{o: start_{unit_o}=l, wave_o=t} x_o (wave-level arrivals equal departures at exchange-only hubs).",
+      "For each k in K: sum_{o in O} sum_{s in S_k} b_{o,s} x_o <= base_k + y_k (step demand in operation window k cannot exceed baseline plus opened extra capacity)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

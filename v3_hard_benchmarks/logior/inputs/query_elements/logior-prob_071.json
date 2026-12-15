@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "Suppliers S={S1,S2,S3}.\nCross-docking warehouses W={W1,W2}.\nCustomers C={C1,C2,C3,C4}.",
+    "parameters": "Supplier weekly capacities Cap_s: Cap_S1=120, Cap_S2=150, Cap_S3=90 units/week.\nCustomer weekly demands D_c: D_C1=80, D_C2=60, D_C3=70, D_C4=90 units/week.\nDirect unit shipping cost c^D_{s,c}: rows S1,S2,S3 over C1..C4 are [instance values], [instance values], [instance values] $/unit.\nFirst-leg unit cost c^1_{s,w}: rows S1,S2,S3 over W1,W2 are [4,5], [6,3], [5,4] $/unit.\nSecond-leg unit cost c^2_{w,c}: rows W1,W2 over C1..C4 are [instance values], [instance values] $/unit.\nWarehouse handling cost h_w=2 $/unit at each warehouse w∈W.\nWarehouse throughput limits U_w: U_W1=200, U_W2=180 units/week.",
+    "variables": "d_{s,c} ≥ 0: units shipped directly from supplier s to customer c; continuous unless integer units are required.\na_{s,w} ≥ 0: units shipped from supplier s to warehouse w on the first cross-docking leg.\nb_{w,c} ≥ 0: units shipped from warehouse w to customer c on the second cross-docking leg.\nT_w ≥ 0: total units processed through warehouse w (warehouse throughput).",
+    "objective": "Minimize ∑_{s∈S}∑_{c∈C} c^D_{s,c} d_{s,c} + ∑_{s∈S}∑_{w∈W} c^1_{s,w} a_{s,w} + ∑_{w∈W}∑_{c∈C} c^2_{w,c} b_{w,c} + ∑_{w∈W} h_w T_w, the total weekly logistics cost including direct shipping, first-leg transport, second-leg transport, and warehouse handling.",
+    "constraints": "Supplier capacity: ∑_{c∈C} d_{s,c} + ∑_{w∈W} a_{s,w} ≤ Cap_s for all s∈S.\nCustomer demand satisfaction: ∑_{s∈S} d_{s,c} + ∑_{w∈W} b_{w,c} = D_c for all c∈C.\nWarehouse flow conservation: T_w = ∑_{s∈S} a_{s,w} and T_w = ∑_{c∈C} b_{w,c} for all w∈W.\nWarehouse throughput limit: T_w ≤ U_w for all w∈W.\nNonnegativity: d_{s,c}, a_{s,w}, b_{w,c}, T_w ≥ 0 for all valid indices; integrality is not specified."
+  },
+  "families": {
+    "sets": [
+      "Suppliers S={S1,S2,S3}.",
+      "Cross-docking warehouses W={W1,W2}.",
+      "Customers C={C1,C2,C3,C4}."
+    ],
+    "parameters": [
+      "Supplier weekly capacities Cap_s: Cap_S1=120, Cap_S2=150, Cap_S3=90 units/week.",
+      "Customer weekly demands D_c: D_C1=80, D_C2=60, D_C3=70, D_C4=90 units/week.",
+      "Direct unit shipping cost c^D_{s,c}: rows S1,S2,S3 over C1..C4 are [8,10,12,14], [9,7,11,13], [11,9,8,10] $/unit.",
+      "First-leg unit cost c^1_{s,w}: rows S1,S2,S3 over W1,W2 are [4,5], [6,3], [5,4] $/unit.",
+      "Second-leg unit cost c^2_{w,c}: rows W1,W2 over C1..C4 are [6,5,7,9], [7,6,5,8] $/unit.",
+      "Warehouse handling cost h_w=2 $/unit at each warehouse w∈W.",
+      "Warehouse throughput limits U_w: U_W1=200, U_W2=180 units/week."
+    ],
+    "variables": [
+      "d_{s,c} ≥ 0: units shipped directly from supplier s to customer c; continuous unless integer units are required.",
+      "a_{s,w} ≥ 0: units shipped from supplier s to warehouse w on the first cross-docking leg.",
+      "b_{w,c} ≥ 0: units shipped from warehouse w to customer c on the second cross-docking leg.",
+      "T_w ≥ 0: total units processed through warehouse w (warehouse throughput)."
+    ],
+    "objective": [
+      "Minimize ∑_{s∈S}∑_{c∈C} c^D_{s,c} d_{s,c} + ∑_{s∈S}∑_{w∈W} c^1_{s,w} a_{s,w} + ∑_{w∈W}∑_{c∈C} c^2_{w,c} b_{w,c} + ∑_{w∈W} h_w T_w, the total weekly logistics cost including direct shipping, first-leg transport, second-leg transport, and warehouse handling."
+    ],
+    "constraints": [
+      "Supplier capacity: ∑_{c∈C} d_{s,c} + ∑_{w∈W} a_{s,w} ≤ Cap_s for all s∈S.",
+      "Customer demand satisfaction: ∑_{s∈S} d_{s,c} + ∑_{w∈W} b_{w,c} = D_c for all c∈C.",
+      "Warehouse flow conservation: T_w = ∑_{s∈S} a_{s,w} and T_w = ∑_{c∈C} b_{w,c} for all w∈W.",
+      "Warehouse throughput limit: T_w ≤ U_w for all w∈W.",
+      "Nonnegativity: d_{s,c}, a_{s,w}, b_{w,c}, T_w ≥ 0 for all valid indices; integrality is not specified."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Suppliers S={S1,S2,S3}. Cross-docking warehouses W={W1,W2}. Customers C={C1,C2,C3,C4}.",
+    "parameters": "Supplier weekly capacities Cap_s: Cap_S1=NUM, Cap_S2=NUM, Cap_S3=NUM units/week. Customer weekly demands D_c: D_C1=NUM, D_C2=NUM, D_C3=NUM, D_C4=NUM units/week. Direct unit shipping cost c^D_{s,c}: rows S1,S2,S3 over C1..C4 are [instance values], [instance values], [instance values] $/unit. First-leg unit cost c^1_{s,w}: rows S1,S2,S3 over W1,W2 are [NUM,NUM], [NUM,NUM], [NUM,NUM] $/unit. Second-leg unit cost c^2_{w,c}: rows W1,W2 over C1..C4 are [instance values], [instance values] $/unit. Warehouse handling cost h_w=NUM $/unit at each warehouse w in W. Warehouse throughput limits U_w: U_W1=NUM, U_W2=NUM units/week.",
+    "variables": "d_{s,c} >= 0: units shipped directly from supplier s to customer c; continuous unless integer units are required. a_{s,w} >= 0: units shipped from supplier s to warehouse w on the first cross-docking leg. b_{w,c} >= 0: units shipped from warehouse w to customer c on the second cross-docking leg. T_w >= 0: total units processed through warehouse w (warehouse throughput).",
+    "objective": "Minimize ∑_{s in S}∑_{c in C} c^D_{s,c} d_{s,c} + ∑_{s in S}∑_{w in W} c^1_{s,w} a_{s,w} + ∑_{w in W}∑_{c in C} c^2_{w,c} b_{w,c} + ∑_{w in W} h_w T_w, the total weekly logistics cost including direct shipping, first-leg transport, second-leg transport, and warehouse handling.",
+    "constraints": "Supplier capacity: ∑_{c in C} d_{s,c} + ∑_{w in W} a_{s,w} <= Cap_s for all s in S. Customer demand satisfaction: ∑_{s in S} d_{s,c} + ∑_{w in W} b_{w,c} = D_c for all c in C. Warehouse flow conservation: T_w = ∑_{s in S} a_{s,w} and T_w = ∑_{c in C} b_{w,c} for all w in W. Warehouse throughput limit: T_w <= U_w for all w in W. Nonnegativity: d_{s,c}, a_{s,w}, b_{w,c}, T_w >= 0 for all valid indices; integrality is not specified."
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "O = {1,...,359}: production operations\nS = {1,...,12}: workstation options\nV = {1,...,4}: board variants\nK = {1,...,17}: internal checkpoints\nR ⊆ O×S: allowed routing pairs listed in routing.csv\nR^0 = {(o,s)∈R: assignment_type_id=0}: all-or-nothing/discrete choices\nR^1 = {(o,s)∈R: assignment_type_id=1}: splittable choices\nR^P = {(o,s)∈R: priority_eligible=1 and discrete}: priority-token-eligible choices\nP = ∅: internal policy checks (num_policy_checks=0)",
+    "parameters": "w_{o,s}: workload_units for allowed pair (o,s)∈R\nscore_{o,s}: discrete routing score for (o,s)∈R^0\nbase_s, crew_per_s: fixed base capacity and incremental capacity per crew unit for station s∈S\nd_{v,k}, rhs1_{v,k}, sense1_{v,k}: family-1 denominator, RHS and inequality direction (0 <=, 1 >=) for v∈V,k∈K\na1_{v,k,o,s}: family-1 contribution coefficient for (o,s)∈R in (v,k)\nb_{v,k}, rhs2_{v,k}, sense2_{v,k}: family-2 budget coefficient, RHS and inequality direction for v∈V,k∈K\na2_{v,k,o,s}: family-2 contribution coefficient for (o,s)∈R in (v,k)\nweight_k: checkpoint weight from checkpoint_weights.csv\nU=0.15: checkpoint indicator upper bound; B=8: priority-token budget\nObjective weights: 32.9412 staffing, 20 minimum-checkpoint, 1000 aggregate-1, 500 aggregate-2, 0.0679348 discrete routing score",
+    "variables": "x_{o,s} for (o,s)∈R: workload share of operation o assigned to station s; x∈{0,1} if (o,s)∈R^0, x∈[0,1] if (o,s)∈R^1\nC ≥ 0: staffing proxy (crew units) controlling flexible station capacity\nI_{v,k} ∈ (-∞, U]: checkpoint indicator for variant v and checkpoint k (not required nonnegative)\np_{o,s} ∈ {0,1} for (o,s)∈R^P: whether a priority token is applied to routed eligible discrete choice\nM, A1, A2: auxiliary checkpoint-summary incentive variables used by the original objective (exact aggregation not fully specified in the prompt)",
+    "objective": "minimize 32.9412 C + 20 M + 1000 A1 + 500 A2 - 0.0679348 ∑_{(o,s)∈R^0} score_{o,s} x_{o,s} (checkpoint summary terms are penalties: lower/better summary outcomes reduce cost; higher routing score lowers cost)",
+    "constraints": "Workload allocation: ∑_{s:(o,s)∈R} x_{o,s} = 1 for all o∈O\nPriority eligibility/linking: p_{o,s} ≤ x_{o,s} for all (o,s)∈R^P\nPriority budget: ∑_{(o,s)∈R^P} p_{o,s} ≤ 8\nStation capacity: ∑_{o:(o,s)∈R} w_{o,s} x_{o,s} ≤ base_s + crew_per_s C for all s∈S\nCheckpoint bound: I_{v,k} ≤ 0.15 for all v∈V,k∈K; no lower bound is imposed\nFamily 1: ∑_{(o,s)∈R} a1_{v,k,o,s} x_{o,s} - d_{v,k} I_{v,k} (sense1_{v,k}) rhs1_{v,k} for all v,k\nFamily 2: b_{v,k} I_{v,k} + ∑_{(o,s)∈R} a2_{v,k,o,s} x_{o,s} - ∑_{(o,s)∈R^P} a2_{v,k,o,s} p_{o,s} (sense2_{v,k}) rhs2_{v,k} for all v,k\nPolicy checks: none (P=∅)\nSummary-variable links: M,A1,A2 must be linked to I_{v,k} by the original checkpoint aggregation/incentive definitions; these definitions are not fully given in the prompt and are not arbitrarily invented here"
+  },
+  "families": {
+    "sets": [
+      "O = {1,...,359}: production operations",
+      "S = {1,...,12}: workstation options",
+      "V = {1,...,4}: board variants",
+      "K = {1,...,17}: internal checkpoints",
+      "R ⊆ O×S: allowed routing pairs listed in routing.csv",
+      "R^0 = {(o,s)∈R: assignment_type_id=0}: all-or-nothing/discrete choices",
+      "R^1 = {(o,s)∈R: assignment_type_id=1}: splittable choices",
+      "R^P = {(o,s)∈R: priority_eligible=1 and discrete}: priority-token-eligible choices",
+      "P = ∅: internal policy checks (num_policy_checks=0)"
+    ],
+    "parameters": [
+      "w_{o,s}: workload_units for allowed pair (o,s)∈R",
+      "score_{o,s}: discrete routing score for (o,s)∈R^0",
+      "base_s, crew_per_s: fixed base capacity and incremental capacity per crew unit for station s∈S",
+      "d_{v,k}, rhs1_{v,k}, sense1_{v,k}: family-1 denominator, RHS and inequality direction (0 <=, 1 >=) for v∈V,k∈K",
+      "a1_{v,k,o,s}: family-1 contribution coefficient for (o,s)∈R in (v,k)",
+      "b_{v,k}, rhs2_{v,k}, sense2_{v,k}: family-2 budget coefficient, RHS and inequality direction for v∈V,k∈K",
+      "a2_{v,k,o,s}: family-2 contribution coefficient for (o,s)∈R in (v,k)",
+      "weight_k: checkpoint weight from checkpoint_weights.csv",
+      "U=0.15: checkpoint indicator upper bound; B=8: priority-token budget",
+      "Objective weights: 32.9412 staffing, 20 minimum-checkpoint, 1000 aggregate-1, 500 aggregate-2, 0.0679348 discrete routing score"
+    ],
+    "variables": [
+      "x_{o,s} for (o,s)∈R: workload share of operation o assigned to station s; x∈{0,1} if (o,s)∈R^0, x∈[0,1] if (o,s)∈R^1",
+      "C ≥ 0: staffing proxy (crew units) controlling flexible station capacity",
+      "I_{v,k} ∈ (-∞, U]: checkpoint indicator for variant v and checkpoint k (not required nonnegative)",
+      "p_{o,s} ∈ {0,1} for (o,s)∈R^P: whether a priority token is applied to routed eligible discrete choice",
+      "M, A1, A2: auxiliary checkpoint-summary incentive variables used by the original objective (exact aggregation not fully specified in the prompt)"
+    ],
+    "objective": [
+      "minimize 32.9412 C + 20 M + 1000 A1 + 500 A2 - 0.0679348 ∑_{(o,s)∈R^0} score_{o,s} x_{o,s} (checkpoint summary terms are penalties: lower/better summary outcomes reduce cost; higher routing score lowers cost)"
+    ],
+    "constraints": [
+      "Workload allocation: ∑_{s:(o,s)∈R} x_{o,s} = 1 for all o∈O",
+      "Priority eligibility/linking: p_{o,s} ≤ x_{o,s} for all (o,s)∈R^P",
+      "Priority budget: ∑_{(o,s)∈R^P} p_{o,s} ≤ 8",
+      "Station capacity: ∑_{o:(o,s)∈R} w_{o,s} x_{o,s} ≤ base_s + crew_per_s C for all s∈S",
+      "Checkpoint bound: I_{v,k} ≤ 0.15 for all v∈V,k∈K; no lower bound is imposed",
+      "Family 1: ∑_{(o,s)∈R} a1_{v,k,o,s} x_{o,s} - d_{v,k} I_{v,k} (sense1_{v,k}) rhs1_{v,k} for all v,k",
+      "Family 2: b_{v,k} I_{v,k} + ∑_{(o,s)∈R} a2_{v,k,o,s} x_{o,s} - ∑_{(o,s)∈R^P} a2_{v,k,o,s} p_{o,s} (sense2_{v,k}) rhs2_{v,k} for all v,k",
+      "Policy checks: none (P=∅)",
+      "Summary-variable links: M,A1,A2 must be linked to I_{v,k} by the original checkpoint aggregation/incentive definitions; these definitions are not fully given in the prompt and are not arbitrarily invented here"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

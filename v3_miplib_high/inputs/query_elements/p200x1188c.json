@@ -1,0 +1,47 @@
+{
+  "elements": {
+    "sets": "N = {0,...,199}: all control points/nodes; n=200.\nS = {i ∈ N : b_i > 0}: primary injection sites; |S|=6.\nD = {i ∈ N : b_i < 0}: terminal aggregation hub(s); exactly 1 sink node.\nR = {i ∈ N : b_i = 0}: transit manifolds with net-zero accumulation; |R|=193.\nA = {(u,v)}: candidate unidirectional pipeline links; |A|=1188, with endpoints and costs given in edges.csv.",
+    "parameters": "b_i: net inventory at node i from nodes.csv; positive supply, negative demand, zero transit.\nc_e: construction CAPEX cost for directed link e=(u,v) from edges.csv.\nB = ∑_{i∈S} b_i = -∑_{i∈D} b_i: total system supply/demand, used as a flow upper bound M=B.\nn=200, m=1188, |S|=6, |D|=1, |R|=193.\nr=0.065: annual OPEX rate as a fraction of total CAPEX; not included in the minimum initial construction CAPEX objective.",
+    "variables": "y_e ∈ {0,1}: 1 if directed pipeline e is selected/built, 0 otherwise.\nf_e ≥ 0: continuous flow on directed pipeline e under infinite-capacity operation.",
+    "objective": "Minimize ∑_{e∈A} c_e y_e: minimum total initial construction CAPEX of selected directed pipelines.",
+    "constraints": "∑_{e∈δ^+(i)} f_e - ∑_{e∈δ^-(i)} f_e = b_i for all i∈N: flow conservation; sources supply b_i>0, the hub absorbs b_i<0, and transit nodes have b_i=0.\nf_e ≤ B y_e for all e∈A: flow can be positive only on selected links; B is the total supply/demand and capacities are otherwise infinite.\ny_e ∈ {0,1} and f_e ≥ 0 for all e∈A: binary selection and nonnegative flow domains."
+  },
+  "families": {
+    "sets": [
+      "N = {0,...,199}: all control points/nodes; n=200.",
+      "S = {i ∈ N : b_i > 0}: primary injection sites; |S|=6.",
+      "D = {i ∈ N : b_i < 0}: terminal aggregation hub(s); exactly 1 sink node.",
+      "R = {i ∈ N : b_i = 0}: transit manifolds with net-zero accumulation; |R|=193.",
+      "A = {(u,v)}: candidate unidirectional pipeline links; |A|=1188, with endpoints and costs given in edges.csv."
+    ],
+    "parameters": [
+      "b_i: net inventory at node i from nodes.csv; positive supply, negative demand, zero transit.",
+      "c_e: construction CAPEX cost for directed link e=(u,v) from edges.csv.",
+      "B = ∑_{i∈S} b_i = -∑_{i∈D} b_i: total system supply/demand, used as a flow upper bound M=B.",
+      "n=200, m=1188, |S|=6, |D|=1, |R|=193.",
+      "r=0.065: annual OPEX rate as a fraction of total CAPEX; not included in the minimum initial construction CAPEX objective."
+    ],
+    "variables": [
+      "y_e ∈ {0,1}: 1 if directed pipeline e is selected/built, 0 otherwise.",
+      "f_e ≥ 0: continuous flow on directed pipeline e under infinite-capacity operation."
+    ],
+    "objective": [
+      "Minimize ∑_{e∈A} c_e y_e: minimum total initial construction CAPEX of selected directed pipelines."
+    ],
+    "constraints": [
+      "∑_{e∈δ^+(i)} f_e - ∑_{e∈δ^-(i)} f_e = b_i for all i∈N: flow conservation; sources supply b_i>0, the hub absorbs b_i<0, and transit nodes have b_i=0.",
+      "f_e ≤ B y_e for all e∈A: flow can be positive only on selected links; B is the total supply/demand and capacities are otherwise infinite.",
+      "y_e ∈ {0,1} and f_e ≥ 0 for all e∈A: binary selection and nonnegative flow domains."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

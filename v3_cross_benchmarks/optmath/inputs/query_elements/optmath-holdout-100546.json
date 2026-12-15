@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "P = {0,1,2}: product types.\nT = {0,1,2,3,4,5}: planning periods.\nM = {grinder, drill, borer}: machine types.",
+    "parameters": "r_p: unit sales profit; r_0=234, r_1=176, r_2=205 ($/unit).\nh=15: inventory holding cost per unit per period ($/unit/period).\na_{m,p}: machine hours per unit produced; a_{grinder,p}=(1,1,2), a_{drill,p}=(1,1,2), a_{borer,p}=(1,2,1) for p=0,1,2.\nC_{m,t}: machine capacity in hours per period; C_{grinder,t}=240 for t=0..4 and C_{grinder,5}=120; C_{drill,t}=120 for all t; C_{borer,0}=0 and C_{borer,t}=120 for t=1..5.\nD_{p,t}: sales caps by product and period as supplied in the table; D_{0,t}=(45,20,47,24,35,50), D_{1,t}=(42,41,27,26,46,32), D_{2,t}=(47,50,24,39,44,31).\nI_max=80: maximum ending inventory per product per period (units).\nI_target=16: required ending inventory per product at t=5 (units).\nI_{p,-1}=0: initial inventory before period 0 (units).",
+    "variables": "x_{p,t}: units of product p produced in period t; nonnegative continuous, since integrality is not explicitly required.\ni_{p,t}: units of product p held in ending inventory after period t; nonnegative continuous.\ns_{p,t}: units of product p sold in period t; nonnegative continuous.",
+    "objective": "Maximize total profit Z = sum_{p in P} sum_{t in T} r_p s_{p,t} - h sum_{p in P} sum_{t in T} i_{p,t}; this is sales revenue minus inventory holding cost.",
+    "constraints": "Inventory balance for all p,t: i_{p,t-1}+x_{p,t}=s_{p,t}+i_{p,t}, with i_{p,-1}=0; for t=0 this enforces x_{p,0}=s_{p,0}+i_{p,0}.\nMachine capacity for all m,t: sum_{p in P} a_{m,p} x_{p,t} <= C_{m,t}; total hours used of each machine type in each period cannot exceed available capacity.\nInventory capacity for all p,t: i_{p,t} <= I_max = 80.\nSales limits for all p,t: s_{p,t} <= D_{p,t}.\nFinal target inventory for all p: i_{p,5}=I_target=16.\nNonnegativity for all p,t: x_{p,t} >= 0, i_{p,t} >= 0, s_{p,t} >= 0."
+  },
+  "families": {
+    "sets": [
+      "P = {0,1,2}: product types.",
+      "T = {0,1,2,3,4,5}: planning periods.",
+      "M = {grinder, drill, borer}: machine types."
+    ],
+    "parameters": [
+      "r_p: unit sales profit; r_0=234, r_1=176, r_2=205 ($/unit).",
+      "h=15: inventory holding cost per unit per period ($/unit/period).",
+      "a_{m,p}: machine hours per unit produced; a_{grinder,p}=(1,1,2), a_{drill,p}=(1,1,2), a_{borer,p}=(1,2,1) for p=0,1,2.",
+      "C_{m,t}: machine capacity in hours per period; C_{grinder,t}=240 for t=0..4 and C_{grinder,5}=120; C_{drill,t}=120 for all t; C_{borer,0}=0 and C_{borer,t}=120 for t=1..5.",
+      "D_{p,t}: sales caps by product and period as supplied in the table; D_{0,t}=(45,20,47,24,35,50), D_{1,t}=(42,41,27,26,46,32), D_{2,t}=(47,50,24,39,44,31).",
+      "I_max=80: maximum ending inventory per product per period (units).",
+      "I_target=16: required ending inventory per product at t=5 (units).",
+      "I_{p,-1}=0: initial inventory before period 0 (units)."
+    ],
+    "variables": [
+      "x_{p,t}: units of product p produced in period t; nonnegative continuous, since integrality is not explicitly required.",
+      "i_{p,t}: units of product p held in ending inventory after period t; nonnegative continuous.",
+      "s_{p,t}: units of product p sold in period t; nonnegative continuous."
+    ],
+    "objective": [
+      "Maximize total profit Z = sum_{p in P} sum_{t in T} r_p s_{p,t} - h sum_{p in P} sum_{t in T} i_{p,t}; this is sales revenue minus inventory holding cost."
+    ],
+    "constraints": [
+      "Inventory balance for all p,t: i_{p,t-1}+x_{p,t}=s_{p,t}+i_{p,t}, with i_{p,-1}=0; for t=0 this enforces x_{p,0}=s_{p,0}+i_{p,0}.",
+      "Machine capacity for all m,t: sum_{p in P} a_{m,p} x_{p,t} <= C_{m,t}; total hours used of each machine type in each period cannot exceed available capacity.",
+      "Inventory capacity for all p,t: i_{p,t} <= I_max = 80.",
+      "Sales limits for all p,t: s_{p,t} <= D_{p,t}.",
+      "Final target inventory for all p: i_{p,5}=I_target=16.",
+      "Nonnegativity for all p,t: x_{p,t} >= 0, i_{p,t} >= 0, s_{p,t} >= 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {NUM,NUM,NUM}: product types. T = {NUM,NUM,NUM,NUM,NUM,NUM}: planning periods. M = {grinder, drill, borer}: machine types.",
+    "parameters": "r_p: unit sales profit; r_0=NUM, r_1=NUM, r_2=NUM ($/unit). h=NUM: inventory holding cost per unit per period ($/unit/period). a_{m,p}: machine hours per unit produced; a_{grinder,p}=(NUM,NUM,NUM), a_{drill,p}=(NUM,NUM,NUM), a_{borer,p}=(NUM,NUM,NUM) for p=NUM,NUM,NUM. C_{m,t}: machine capacity in hours per period; C_{grinder,t}=NUM for t=NUM..NUM and C_{grinder,NUM}=NUM; C_{drill,t}=NUM for all t; C_{borer,NUM}=NUM and C_{borer,t}=NUM for t=NUM..NUM. D_{p,t}: sales caps by product and period as supplied in the table; D_{NUM,t}=(NUM,NUM,NUM,NUM,NUM,NUM), D_{NUM,t}=(NUM,NUM,NUM,NUM,NUM,NUM), D_{NUM,t}=(NUM,NUM,NUM,NUM,NUM,NUM). I_max=NUM: maximum ending inventory per product per period (units). I_target=NUM: required ending inventory per product at t=NUM (units). I_{p,-NUM}=NUM: initial inventory before period NUM (units).",
+    "variables": "x_{p,t}: units of product p produced in period t; nonnegative continuous, since integrality is not explicitly required. i_{p,t}: units of product p held in ending inventory after period t; nonnegative continuous. s_{p,t}: units of product p sold in period t; nonnegative continuous.",
+    "objective": "Maximize total profit Z = sum_{p in P} sum_{t in T} r_p s_{p,t} - h sum_{p in P} sum_{t in T} i_{p,t}; this is sales revenue minus inventory holding cost.",
+    "constraints": "Inventory balance for all p,t: i_{p,t-1}+x_{p,t}=s_{p,t}+i_{p,t}, with i_{p,-1}=0; for t=0 this enforces x_{p,0}=s_{p,0}+i_{p,0}. Machine capacity for all m,t: sum_{p in P} a_{m,p} x_{p,t} <= C_{m,t}; total hours used of each machine type in each period cannot exceed available capacity. Inventory capacity for all p,t: i_{p,t} <= I_max = NUM. Sales limits for all p,t: s_{p,t} <= D_{p,t}. Final target inventory for all p: i_{p,NUM}=I_target=NUM. Nonnegativity for all p,t: x_{p,t} >= 0, i_{p,t} >= 0, s_{p,t} >= 0."
+  }
+}

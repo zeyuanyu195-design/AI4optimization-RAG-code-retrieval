@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "Server clusters V; facilities that can be split into thermal zones.\nCoolant circulation pipes E; undirected links from network_topology.csv and possible firewall interception pipes.\nThermal Firewall types T = {Active, Passive}; safety installations with equal contribution.",
+    "parameters": "n = number of server clusters.\nm = number of coolant circulation pipes.\nUndirected pipe endpoint relation (i,j) in E from the topology CSV columns id1 and id2.\nCluster architecture label: odd identifiers are GPU-heavy nodes and even identifiers are CPU-centric nodes.\nw_t = 1 for each firewall type; Active and Passive contribute equally to the safety score.\nBase installation cost c_base = 50,000 credits per firewall.\nVariable maintenance fee based on pipe depth.",
+    "variables": "x_k in {0,1}: deploy Thermal Firewall k in the simultaneous set.\np_{v,k} in {0,1}: assign cluster v to Zone Hot or Zone Cold under firewall k.\nq_{e,k} in {0,1}: pipe e is used/intercepted by firewall k.",
+    "objective": "Maximize the total number of simultaneously deployed distinct Thermal Firewalls: max sum_k x_k, with equal coefficient for Active and Passive types.",
+    "constraints": "For each selected firewall k, every cluster is assigned to exactly one of two zones and both zones are nonempty: x_k implies both p-values occur.\nFor selected firewall k, every pipe crossing its zone partition is shut off and counted as used by k: q_{e,k}=1 iff x_k=1 and p_{u,k} != p_{v,k} for e=(u,v).\nEach pipe e can be used by at most one selected firewall: sum_k q_{e,k} <= 1.\nDeployment count is not limited by budget or valve-assembly inventory."
+  },
+  "families": {
+    "sets": [
+      "Server clusters V; facilities that can be split into thermal zones.",
+      "Coolant circulation pipes E; undirected links from network_topology.csv and possible firewall interception pipes.",
+      "Thermal Firewall types T = {Active, Passive}; safety installations with equal contribution."
+    ],
+    "parameters": [
+      "n = number of server clusters.",
+      "m = number of coolant circulation pipes.",
+      "Undirected pipe endpoint relation (i,j) in E from the topology CSV columns id1 and id2.",
+      "Cluster architecture label: odd identifiers are GPU-heavy nodes and even identifiers are CPU-centric nodes.",
+      "w_t = 1 for each firewall type; Active and Passive contribute equally to the safety score.",
+      "Base installation cost c_base = 50,000 credits per firewall.",
+      "Variable maintenance fee based on pipe depth."
+    ],
+    "variables": [
+      "x_k in {0,1}: deploy Thermal Firewall k in the simultaneous set.",
+      "p_{v,k} in {0,1}: assign cluster v to Zone Hot or Zone Cold under firewall k.",
+      "q_{e,k} in {0,1}: pipe e is used/intercepted by firewall k."
+    ],
+    "objective": [
+      "Maximize the total number of simultaneously deployed distinct Thermal Firewalls: max sum_k x_k, with equal coefficient for Active and Passive types."
+    ],
+    "constraints": [
+      "For each selected firewall k, every cluster is assigned to exactly one of two zones and both zones are nonempty: x_k implies both p-values occur.",
+      "For selected firewall k, every pipe crossing its zone partition is shut off and counted as used by k: q_{e,k}=1 iff x_k=1 and p_{u,k} != p_{v,k} for e=(u,v).",
+      "Each pipe e can be used by at most one selected firewall: sum_k q_{e,k} <= 1.",
+      "Deployment count is not limited by budget or valve-assembly inventory."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

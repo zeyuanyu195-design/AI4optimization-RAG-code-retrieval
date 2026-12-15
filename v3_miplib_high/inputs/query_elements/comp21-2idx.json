@@ -1,0 +1,69 @@
+{
+  "elements": {
+    "sets": "Courses, indexed by course_id.\nTeaching days in the academic week.\nTeaching periods within each day.\nTime slots labeled by day and period.\nCurricula or study tracks, indexed by curriculum_id.\nAvailable classrooms, indexed by room_id.\nCurriculum-course membership relation.\nCourse pairs that cannot be scheduled in the same time slot.\nCourse-slot blackout relation of forbidden meetings.\nSeating-capacity thresholds used for room suitability and shortfall penalties.",
+    "parameters": "L_c: required number of weekly lectures for course c.\nm_c: minimum number of distinct teaching days required for course c.\nw_days_below = 5: penalty weight per missing required distinct day.\nw_isolated = 2: penalty weight per isolated curriculum occurrence.\nRmax = 18: maximum number of simultaneous classes or rooms per time slot.\ncap_r: seating capacity of room r.\np_{c,k}: penalty weight per lecture when course c cannot use a room meeting capacity threshold k; absent course-threshold weights are zero.\nN_k: number of rooms whose capacity is at least threshold k.",
+    "variables": "x_{c,t} in {0,1}: whether course c has a meeting scheduled in time slot t.\na_{c,t,r} in {0,1}: whether scheduled course c in slot t is assigned to room r.\ns_{c,t,k} in {0,1}: whether course c scheduled in slot t lacks an assigned room meeting capacity threshold k.\nd_{c,d} in {0,1}: whether course c has at least one meeting on teaching day d.\nu_c nonnegative integer: number of required distinct days short for course c.\nh_{q,d,p} in {0,1}: whether curriculum q has any scheduled meeting in period p of day d.\niso_{q,d,p} in {0,1}: whether curriculum q has an isolated meeting in period p of day d.",
+    "objective": "Minimize w_days_below*sum_c u_c + w_isolated*sum_{q,d,p} iso_{q,d,p} + sum_{c,t,k} p_{c,k}*s_{c,t,k}, the total penalty from insufficient day spreading, curriculum isolation, and capacity shortfalls.",
+    "constraints": "For each course c, schedule exactly L_c meetings over all time slots: sum_{t in T} x_{c,t} = L_c.\nFor each conflicting course pair (c,c') and time slot t, not both courses may meet in t: x_{c,t} + x_{c',t} <= 1.\nFor each forbidden course-slot pair (c,t), the course cannot be scheduled in that slot: x_{c,t} = 0.\nFor each time slot t, at most Rmax scheduled classes use the room pool: sum_c x_{c,t} <= Rmax.\nEach scheduled course meeting is assigned exactly one room, and unscheduled meetings receive none: sum_r a_{c,t,r} = x_{c,t} for all c,t.\nEach room r can host at most one class in each time slot t: sum_c a_{c,t,r} <= 1.\nFor each time slot t and capacity threshold k, classes assigned to rooms with capacity at least k cannot exceed N_k: sum_c sum_{r: cap_r >= k} a_{c,t,r} <= N_k.\nFor each course c, time slot t, and threshold k, if c is scheduled in t without an assigned room meeting k, the shortfall indicator is forced on: s_{c,t,k} >= x_{c,t} - sum_{r: cap_r >= k} a_{c,t,r}.\nFor each course c and day d, d_{c,d}=1 iff course c has at least one meeting in a slot on day d: d_{c,d} >= x_{c,t} for t on d and d_{c,d} <= sum_{t on d} x_{c,t}.\nFor each course c, missing required days are counted as u_c >= m_c - sum_d d_{c,d}, with u_c >= 0; minimizing penalizes only positive missing-day shortfall.\nFor each curriculum q, day d, and period p, h_{q,d,p}=1 iff any member course of q is scheduled in that slot: h_{q,d,p} >= x_{c,t} for member courses and h_{q,d,p} <= sum_{c in q} x_{c,t}.\nFor each curriculum q, day d, and period p, an isolated occurrence is forced when the curriculum meets in p and no adjacent period on the same day has a curriculum meeting: iso_{q,d,p} >= h_{q,d,p} - sum_{p' adjacent} h_{q,d,p'}, using only the single adjacent period at day boundaries."
+  },
+  "families": {
+    "sets": [
+      "Courses, indexed by course_id.",
+      "Teaching days in the academic week.",
+      "Teaching periods within each day.",
+      "Time slots labeled by day and period.",
+      "Curricula or study tracks, indexed by curriculum_id.",
+      "Available classrooms, indexed by room_id.",
+      "Curriculum-course membership relation.",
+      "Course pairs that cannot be scheduled in the same time slot.",
+      "Course-slot blackout relation of forbidden meetings.",
+      "Seating-capacity thresholds used for room suitability and shortfall penalties."
+    ],
+    "parameters": [
+      "L_c: required number of weekly lectures for course c.",
+      "m_c: minimum number of distinct teaching days required for course c.",
+      "w_days_below = 5: penalty weight per missing required distinct day.",
+      "w_isolated = 2: penalty weight per isolated curriculum occurrence.",
+      "Rmax = 18: maximum number of simultaneous classes or rooms per time slot.",
+      "cap_r: seating capacity of room r.",
+      "p_{c,k}: penalty weight per lecture when course c cannot use a room meeting capacity threshold k; absent course-threshold weights are zero.",
+      "N_k: number of rooms whose capacity is at least threshold k."
+    ],
+    "variables": [
+      "x_{c,t} in {0,1}: whether course c has a meeting scheduled in time slot t.",
+      "a_{c,t,r} in {0,1}: whether scheduled course c in slot t is assigned to room r.",
+      "s_{c,t,k} in {0,1}: whether course c scheduled in slot t lacks an assigned room meeting capacity threshold k.",
+      "d_{c,d} in {0,1}: whether course c has at least one meeting on teaching day d.",
+      "u_c nonnegative integer: number of required distinct days short for course c.",
+      "h_{q,d,p} in {0,1}: whether curriculum q has any scheduled meeting in period p of day d.",
+      "iso_{q,d,p} in {0,1}: whether curriculum q has an isolated meeting in period p of day d."
+    ],
+    "objective": [
+      "Minimize w_days_below*sum_c u_c + w_isolated*sum_{q,d,p} iso_{q,d,p} + sum_{c,t,k} p_{c,k}*s_{c,t,k}, the total penalty from insufficient day spreading, curriculum isolation, and capacity shortfalls."
+    ],
+    "constraints": [
+      "For each course c, schedule exactly L_c meetings over all time slots: sum_{t in T} x_{c,t} = L_c.",
+      "For each conflicting course pair (c,c') and time slot t, not both courses may meet in t: x_{c,t} + x_{c',t} <= 1.",
+      "For each forbidden course-slot pair (c,t), the course cannot be scheduled in that slot: x_{c,t} = 0.",
+      "For each time slot t, at most Rmax scheduled classes use the room pool: sum_c x_{c,t} <= Rmax.",
+      "Each scheduled course meeting is assigned exactly one room, and unscheduled meetings receive none: sum_r a_{c,t,r} = x_{c,t} for all c,t.",
+      "Each room r can host at most one class in each time slot t: sum_c a_{c,t,r} <= 1.",
+      "For each time slot t and capacity threshold k, classes assigned to rooms with capacity at least k cannot exceed N_k: sum_c sum_{r: cap_r >= k} a_{c,t,r} <= N_k.",
+      "For each course c, time slot t, and threshold k, if c is scheduled in t without an assigned room meeting k, the shortfall indicator is forced on: s_{c,t,k} >= x_{c,t} - sum_{r: cap_r >= k} a_{c,t,r}.",
+      "For each course c and day d, d_{c,d}=1 iff course c has at least one meeting in a slot on day d: d_{c,d} >= x_{c,t} for t on d and d_{c,d} <= sum_{t on d} x_{c,t}.",
+      "For each course c, missing required days are counted as u_c >= m_c - sum_d d_{c,d}, with u_c >= 0; minimizing penalizes only positive missing-day shortfall.",
+      "For each curriculum q, day d, and period p, h_{q,d,p}=1 iff any member course of q is scheduled in that slot: h_{q,d,p} >= x_{c,t} for member courses and h_{q,d,p} <= sum_{c in q} x_{c,t}.",
+      "For each curriculum q, day d, and period p, an isolated occurrence is forced when the curriculum meets in p and no adjacent period on the same day has a curriculum meeting: iso_{q,d,p} >= h_{q,d,p} - sum_{p' adjacent} h_{q,d,p'}, using only the single adjacent period at day boundaries."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

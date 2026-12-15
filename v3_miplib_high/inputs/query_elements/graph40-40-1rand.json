@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "Observation outposts/stations in the seismic monitoring network.\nHigh-fidelity data transmission cables, modeled as undirected links between outposts.\nIndex set of Tectonic Stress Isolation Protocol instances considered for activation.\nTwo zone labels, Zone Alpha and Zone Beta, used for each protocol's outpost bipartition.\nIncidence relation mapping each cable to its two endpoint outposts in the undirected network topology.",
+    "parameters": "n, number of observation outposts.\nm, number of transmission cables in the existing network.\nr_i, outpost processing throughput rate: 1.5 for odd-ID master nodes and 1 for even-ID slave nodes.\nalpha, annual maintenance fee fraction equal to 12% of each active cable's initial installation cost.\nc_e, initial installation cost of cable e; these costs are treated as sunk.",
+    "variables": "q_{k,i} binary: 1 if outpost i is assigned to Zone Alpha in protocol k, 0 if assigned to Zone Beta.\ny_k binary: 1 if protocol instance k is active, 0 otherwise.\nu_{k,e} binary: 1 if cable e is used by protocol k as an inter-zone interference cable, 0 otherwise.",
+    "objective": "Maximize the number of simultaneously active independent protocols, equivalently maximize sum_{k in K} y_k.",
+    "constraints": "For each active protocol, all outposts are partitioned into exactly two zones, with both Zone Alpha and Zone Beta nonempty.\nFor an active protocol, cable e=(i,j) is used if and only if its endpoint outposts lie in different zones: u_{k,e}=1 iff q_{k,i} != q_{k,j}.\nOnly active protocols may consume cables: u_{k,e} <= y_k for every protocol k and cable e.\nEach cable can be used by at most one protocol: sum_{k in K} u_{k,e} <= 1 for every cable e."
+  },
+  "families": {
+    "sets": [
+      "Observation outposts/stations in the seismic monitoring network.",
+      "High-fidelity data transmission cables, modeled as undirected links between outposts.",
+      "Index set of Tectonic Stress Isolation Protocol instances considered for activation.",
+      "Two zone labels, Zone Alpha and Zone Beta, used for each protocol's outpost bipartition.",
+      "Incidence relation mapping each cable to its two endpoint outposts in the undirected network topology."
+    ],
+    "parameters": [
+      "n, number of observation outposts.",
+      "m, number of transmission cables in the existing network.",
+      "r_i, outpost processing throughput rate: 1.5 for odd-ID master nodes and 1 for even-ID slave nodes.",
+      "alpha, annual maintenance fee fraction equal to 12% of each active cable's initial installation cost.",
+      "c_e, initial installation cost of cable e; these costs are treated as sunk."
+    ],
+    "variables": [
+      "q_{k,i} binary: 1 if outpost i is assigned to Zone Alpha in protocol k, 0 if assigned to Zone Beta.",
+      "y_k binary: 1 if protocol instance k is active, 0 otherwise.",
+      "u_{k,e} binary: 1 if cable e is used by protocol k as an inter-zone interference cable, 0 otherwise."
+    ],
+    "objective": [
+      "Maximize the number of simultaneously active independent protocols, equivalently maximize sum_{k in K} y_k."
+    ],
+    "constraints": [
+      "For each active protocol, all outposts are partitioned into exactly two zones, with both Zone Alpha and Zone Beta nonempty.",
+      "For an active protocol, cable e=(i,j) is used if and only if its endpoint outposts lie in different zones: u_{k,e}=1 iff q_{k,i} != q_{k,j}.",
+      "Only active protocols may consume cables: u_{k,e} <= y_k for every protocol k and cable e.",
+      "Each cable can be used by at most one protocol: sum_{k in K} u_{k,e} <= 1 for every cable e."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

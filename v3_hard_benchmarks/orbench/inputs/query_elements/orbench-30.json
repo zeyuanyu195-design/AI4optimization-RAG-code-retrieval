@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "Q = {1,2,3,4}: quarters in chronological order (1=Winter, 2=Spring, 3=Summer, 4=Autumn).",
+    "parameters": "p_i: purchase price in quarter i, in 10,000 yuan per 10,000 m^3; p = [instance values] for i=1..4.\nr_i: sale price in quarter i, in 10,000 yuan per 10,000 m^3; r = [instance values] for i=1..4.\nD_i: maximum estimated sales volume in quarter i, in 10,000 m^3; D = [instance values] for i=1..4.\nC = 20: warehouse storage capacity in 10,000 m^3 (200,000 m^3).\na = 70, b = 100: storage-cost parameters; storage for u quarters costs a + b u yuan/m^3, i.e. objective coefficient a + b u (10,000 yuan per 10,000 m^3) for q_ij with u = j-i > 0.",
+    "variables": "q_ij: amount of timber purchased at beginning of quarter i and sold in quarter j, in 10,000 m^3; domain q_ij ≥ 0 for i,j ∈ Q with i ≤ j.",
+    "objective": "Maximize annual profit = ∑_{j∈Q} r_j ∑_{i≤j} q_ij − ∑_{i∈Q} p_i ∑_{j≥i} q_ij − ∑_{i<j} [a + b(j−i)] q_ij, in 10,000 yuan; same-quarter sales i=j incur no storage charge.",
+    "constraints": "Sales capacity: ∑_{i≤j} q_ij ≤ D_j for all j∈Q (sales in quarter j cannot exceed maximum estimated sales).\nWarehouse capacity for stored timber: ∑_{i≤t} ∑_{j>t} q_ij ≤ C = 20 for all t=1,2,3 (carried inventory between quarters t and t+1 cannot exceed capacity).\nFinal inventory after autumn: s_4 = 0, where s_t = ∑_{i≤t} ∑_{j>t} q_ij (all inventory sold by end of autumn).\nNonnegativity and timing: q_ij ≥ 0 for i≤j; q_ij = 0 for i>j."
+  },
+  "families": {
+    "sets": [
+      "Q = {1,2,3,4}: quarters in chronological order (1=Winter, 2=Spring, 3=Summer, 4=Autumn)."
+    ],
+    "parameters": [
+      "p_i: purchase price in quarter i, in 10,000 yuan per 10,000 m^3; p = [410, 430, 460, 450] for i=1..4.",
+      "r_i: sale price in quarter i, in 10,000 yuan per 10,000 m^3; r = [425, 440, 465, 455] for i=1..4.",
+      "D_i: maximum estimated sales volume in quarter i, in 10,000 m^3; D = [100, 140, 200, 160] for i=1..4.",
+      "C = 20: warehouse storage capacity in 10,000 m^3 (200,000 m^3).",
+      "a = 70, b = 100: storage-cost parameters; storage for u quarters costs a + b u yuan/m^3, i.e. objective coefficient a + b u (10,000 yuan per 10,000 m^3) for q_ij with u = j-i > 0."
+    ],
+    "variables": [
+      "q_ij: amount of timber purchased at beginning of quarter i and sold in quarter j, in 10,000 m^3; domain q_ij ≥ 0 for i,j ∈ Q with i ≤ j."
+    ],
+    "objective": [
+      "Maximize annual profit = ∑_{j∈Q} r_j ∑_{i≤j} q_ij − ∑_{i∈Q} p_i ∑_{j≥i} q_ij − ∑_{i<j} [a + b(j−i)] q_ij, in 10,000 yuan; same-quarter sales i=j incur no storage charge."
+    ],
+    "constraints": [
+      "Sales capacity: ∑_{i≤j} q_ij ≤ D_j for all j∈Q (sales in quarter j cannot exceed maximum estimated sales).",
+      "Warehouse capacity for stored timber: ∑_{i≤t} ∑_{j>t} q_ij ≤ C = 20 for all t=1,2,3 (carried inventory between quarters t and t+1 cannot exceed capacity).",
+      "Final inventory after autumn: s_4 = 0, where s_t = ∑_{i≤t} ∑_{j>t} q_ij (all inventory sold by end of autumn).",
+      "Nonnegativity and timing: q_ij ≥ 0 for i≤j; q_ij = 0 for i>j."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Q = {NUM,NUM,NUM,NUM}: quarters in chronological order (NUM=Winter, NUM=Spring, NUM=Summer, NUM=Autumn).",
+    "parameters": "p_i: purchase price in quarter i, in NUM yuan per NUM m^NUM; p = [instance values] for i=NUM..NUM. r_i: sale price in quarter i, in NUM yuan per NUM m^NUM; r = [instance values] for i=NUM..NUM. D_i: maximum estimated sales volume in quarter i, in NUM m^NUM; D = [instance values] for i=NUM..NUM. C = NUM: warehouse storage capacity in NUM m^NUM (NUM m^NUM). a = NUM, b = NUM: storage-cost parameters; storage for u quarters costs a + b u yuan/m^NUM, i.e. objective coefficient a + b u (NUM yuan per NUM m^NUM) for q_ij with u = j-i > NUM.",
+    "variables": "q_ij: amount of timber purchased at beginning of quarter i and sold in quarter j, in NUM m^NUM; domain q_ij >= 0 for i,j in Q with i <= j.",
+    "objective": "Maximize annual profit = ∑_{j in Q} r_j ∑_{i<=j} q_ij - ∑_{i in Q} p_i ∑_{j>=i} q_ij - ∑_{i<j} [a + b(j-i)] q_ij, in NUM yuan; same-quarter sales i=j incur no storage charge.",
+    "constraints": "Sales capacity: ∑_{i<=j} q_ij <= D_j for all j in Q (sales in quarter j cannot exceed maximum estimated sales). Warehouse capacity for stored timber: ∑_{i<=t} ∑_{j>t} q_ij <= C = NUM for all t=1,NUM,NUM (carried inventory between quarters t and t+1 cannot exceed capacity). Final inventory after autumn: s_4 = 0, where s_t = ∑_{i<=t} ∑_{j>t} q_ij (all inventory sold by end of autumn). Nonnegativity and timing: q_ij >= 0 for i<=j; q_ij = 0 for i>j."
+  }
+}

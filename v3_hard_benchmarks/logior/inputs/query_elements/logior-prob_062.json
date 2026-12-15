@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "V={0,1,2,3,4,5,6,7,8}: central warehouse 0 plus retail stores 1-8.\nS={1,2,3,4,5,6,7,8}: retail stores to be served.\nE={{0,1},{0,2},{1,2},{1,3},{2,4},{3,4},{3,5},{4,6},{5,6},{5,7},{6,8},{7,8}}: available undirected road links.\nA={(i,j): {i,j}∈E}: directed orientations of road links used to represent the depot-rooted delivery tree.",
+    "parameters": "c_ij=c_ji: road distance in km for {i,j}∈E; values are c_01=12, c_02=8, c_12=5, c_13=9, c_24=7, c_34=6, c_35=11, c_46=10, c_56=4, c_57=8, c_68=7, c_78=6.\nQ=3: maximum number of stores that may be served in a truck subtree.\nw_j=1 for j∈S and w_0=0: store demand/count used in the subtree flow.",
+    "variables": "y_ij∈{0,1} for (i,j)∈A: 1 if j is directly connected to its parent i in the rooted delivery tree from depot 0; 0 otherwise.\nf_ij∈integer_+ for (i,j)∈A: number of stores in the subtree rooted at j on selected parent arc (i,j), including j and its descendants; f_ij=0 when y_ij=0.",
+    "objective": "Minimize Σ_{(i,j)∈A} c_ij y_ij: total road distance of the selected connected acyclic delivery network.",
+    "constraints": "∑_{i:(i,j)∈A} y_ij = 1, ∀j∈S, and ∑_{i:(i,0)∈A} y_i0 = 0: every store has exactly one parent and the depot has none.\n∑_{k:(0,k)∈A} f_0k = |S| = 8: all store deliveries originate at the depot.\n∑_{i:(i,j)∈A} f_ij − ∑_{k:(j,k)∈A} f_jk = 1, ∀j∈S: subtree counts satisfy one unit for store j plus the counts of its child subtrees.\nf_ij ≤ Q y_ij, ∀(i,j)∈A, with Q=3: flow is allowed only on selected tree arcs, and no truck subtree serves more than 3 stores.\ny_ij + y_ji ≤ 1, ∀{i,j}∈E: no selected road is used in both directions/cycles are precluded.\nf_ij ≥ 0, y_ij∈{0,1}: domain restrictions; the parent equations and positive depot-to-store flow jointly enforce a single connected tree without cycles."
+  },
+  "families": {
+    "sets": [
+      "V={0,1,2,3,4,5,6,7,8}: central warehouse 0 plus retail stores 1-8.",
+      "S={1,2,3,4,5,6,7,8}: retail stores to be served.",
+      "E={{0,1},{0,2},{1,2},{1,3},{2,4},{3,4},{3,5},{4,6},{5,6},{5,7},{6,8},{7,8}}: available undirected road links.",
+      "A={(i,j): {i,j}∈E}: directed orientations of road links used to represent the depot-rooted delivery tree."
+    ],
+    "parameters": [
+      "c_ij=c_ji: road distance in km for {i,j}∈E; values are c_01=12, c_02=8, c_12=5, c_13=9, c_24=7, c_34=6, c_35=11, c_46=10, c_56=4, c_57=8, c_68=7, c_78=6.",
+      "Q=3: maximum number of stores that may be served in a truck subtree.",
+      "w_j=1 for j∈S and w_0=0: store demand/count used in the subtree flow."
+    ],
+    "variables": [
+      "y_ij∈{0,1} for (i,j)∈A: 1 if j is directly connected to its parent i in the rooted delivery tree from depot 0; 0 otherwise.",
+      "f_ij∈ℤ_+ for (i,j)∈A: number of stores in the subtree rooted at j on selected parent arc (i,j), including j and its descendants; f_ij=0 when y_ij=0."
+    ],
+    "objective": [
+      "Minimize Σ_{(i,j)∈A} c_ij y_ij: total road distance of the selected connected acyclic delivery network."
+    ],
+    "constraints": [
+      "∑_{i:(i,j)∈A} y_ij = 1, ∀j∈S, and ∑_{i:(i,0)∈A} y_i0 = 0: every store has exactly one parent and the depot has none.",
+      "∑_{k:(0,k)∈A} f_0k = |S| = 8: all store deliveries originate at the depot.",
+      "∑_{i:(i,j)∈A} f_ij − ∑_{k:(j,k)∈A} f_jk = 1, ∀j∈S: subtree counts satisfy one unit for store j plus the counts of its child subtrees.",
+      "f_ij ≤ Q y_ij, ∀(i,j)∈A, with Q=3: flow is allowed only on selected tree arcs, and no truck subtree serves more than 3 stores.",
+      "y_ij + y_ji ≤ 1, ∀{i,j}∈E: no selected road is used in both directions/cycles are precluded.",
+      "f_ij ≥ 0, y_ij∈{0,1}: domain restrictions; the parent equations and positive depot-to-store flow jointly enforce a single connected tree without cycles."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "V={NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM}: central warehouse NUM plus retail stores NUM-NUM. S={NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM}: retail stores to be served. E={ BINARY_DOMAIN ,{NUM,NUM},{NUM,NUM},{NUM,NUM},{NUM,NUM},{NUM,NUM},{NUM,NUM},{NUM,NUM},{NUM,NUM},{NUM,NUM},{NUM,NUM},{NUM,NUM}}: available undirected road links. A={(i,j): {i,j} in E}: directed orientations of road links used to represent the depot-rooted delivery tree.",
+    "parameters": "c_ij=c_ji: road distance in km for {i,j} in E; values are c_01=NUM, c_02=NUM, c_12=NUM, c_13=NUM, c_24=NUM, c_34=NUM, c_35=NUM, c_46=NUM, c_56=NUM, c_57=NUM, c_68=NUM, c_78=NUM. Q=NUM: maximum number of stores that may be served in a truck subtree. w_j=NUM for j in S and w_0=NUM: store demand/count used in the subtree flow.",
+    "variables": "y_ij in BINARY_DOMAIN for (i,j) in A: 1 if j is directly connected to its parent i in the rooted delivery tree from depot 0; 0 otherwise. f_ij in integer_+ for (i,j) in A: number of stores in the subtree rooted at j on selected parent arc (i,j), including j and its descendants; f_ij=0 when y_ij=0.",
+    "objective": "Minimize Σ_{(i,j) in A} c_ij y_ij: total road distance of the selected connected acyclic delivery network.",
+    "constraints": "∑_{i:(i,j) in A} y_ij = 1, ∀j in S, and ∑_{i:(i,0) in A} y_i0 = 0: every store has exactly one parent and the depot has none. ∑_{k:(0,k) in A} f_0k = |S| = NUM: all store deliveries originate at the depot. ∑_{i:(i,j) in A} f_ij - ∑_{k:(j,k) in A} f_jk = 1, ∀j in S: subtree counts satisfy one unit for store j plus the counts of its child subtrees. f_ij <= Q y_ij, ∀(i,j) in A, with Q=NUM: flow is allowed only on selected tree arcs, and no truck subtree serves more than NUM stores. y_ij + y_ji <= 1, ∀{i,j} in E: no selected road is used in both directions/cycles are precluded. f_ij >= 0, y_ij in BINARY_DOMAIN : domain restrictions; the parent equations and positive depot-to-store flow jointly enforce a single connected tree without cycles."
+  }
+}

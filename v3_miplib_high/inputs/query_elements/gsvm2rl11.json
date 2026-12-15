@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "Participant/patient index set for the clinical trial; indexes triage and diagnosis decisions.\nBiomarker/transcriptomic feature index set for markers with coefficients in the linear model.\nDerivation-cohort participant subset (IDs 1 through 250).\nValidation-cohort participant subset (remaining participant IDs).\nDiagnosis class label set with positive and negative classes.",
+    "parameters": "Number of participants N.\nNumber of transcriptomic features J.\nPositive and negative class counts n_pos, n_neg used for risk-parity weights.\nGlobal class-weight numerator C_global.\nClass-specific weight w_c = C_global / n_c, indexed by diagnosis class, for risk parity.\nAdministrative-cost multiplier r_admin = 2.0 applied to a participant's class weight.\nFlagging relaxation/capacity parameter M = 100.0 for margin violation.\nWet-lab PCR validation cost per selected biomarker = 150 currency units.\nManual Expert Review maximum throughput = 50 cases per week.\nParticipant diagnosis labels y_i in {+1,-1} from the labels input.\nParticipant-by-gene expression matrix X_{i,j} from the expressions input; feature indexing schema is noted separately.\nSafety-margin threshold tau for hinge-loss violation; numeric value not stated.",
+    "variables": "Coefficient vector u over biomarkers defining the linear decision boundary; real-valued, with sparsity induced by L1 penalty.\nIntercept b of the linear decision boundary.\nBinary flag z_i = 1 if participant i is flagged for Manual Expert Review, else automated diagnosis.\nPer-participant nonnegative margin-violation magnitude used to express hinge loss.",
+    "objective": "Minimize total structural risk = L1 norm of u plus automated-diagnosis hinge penalties for unflagged cases plus administrative costs for flagged cases plus critical-failure surplus for flagged violations beyond capacity M.",
+    "constraints": "Decision score for participant i is linear: s_i = u^T x_i + b.\nEach participant is assigned either automated diagnosis or manual review via binary flag z_i (automated when z_i=0, flagged when z_i=1).\nFor automated diagnoses, safety-margin violations incur a hinge-loss penalty proportional to violation magnitude.\nFlagging a case relaxes the safety-margin allowance by capacity M=100.0.\nFor flagged cases, any margin violation beyond M adds the surplus violation as a critical-failure penalty to the loss.\nFlagged case i incurs administrative cost equal to cost ratio 2.0 times its class weight w_{y_i}, replacing standard error penalty.\nParticipant class weight is C_global divided by the count of its positive/negative class.\nFit and triage optimization is performed jointly over the full participant dataset, not separately by cohort.\nManual Expert Review throughput is limited to 50 flagged cases per week; exact aggregation over the dataset/time horizon is not specified."
+  },
+  "families": {
+    "sets": [
+      "Participant/patient index set for the clinical trial; indexes triage and diagnosis decisions.",
+      "Biomarker/transcriptomic feature index set for markers with coefficients in the linear model.",
+      "Derivation-cohort participant subset (IDs 1 through 250).",
+      "Validation-cohort participant subset (remaining participant IDs).",
+      "Diagnosis class label set with positive and negative classes."
+    ],
+    "parameters": [
+      "Number of participants N.",
+      "Number of transcriptomic features J.",
+      "Positive and negative class counts n_pos, n_neg used for risk-parity weights.",
+      "Global class-weight numerator C_global.",
+      "Class-specific weight w_c = C_global / n_c, indexed by diagnosis class, for risk parity.",
+      "Administrative-cost multiplier r_admin = 2.0 applied to a participant's class weight.",
+      "Flagging relaxation/capacity parameter M = 100.0 for margin violation.",
+      "Wet-lab PCR validation cost per selected biomarker = 150 currency units.",
+      "Manual Expert Review maximum throughput = 50 cases per week.",
+      "Participant diagnosis labels y_i in {+1,-1} from the labels input.",
+      "Participant-by-gene expression matrix X_{i,j} from the expressions input; feature indexing schema is noted separately.",
+      "Safety-margin threshold tau for hinge-loss violation; numeric value not stated."
+    ],
+    "variables": [
+      "Coefficient vector u over biomarkers defining the linear decision boundary; real-valued, with sparsity induced by L1 penalty.",
+      "Intercept b of the linear decision boundary.",
+      "Binary flag z_i = 1 if participant i is flagged for Manual Expert Review, else automated diagnosis.",
+      "Per-participant nonnegative margin-violation magnitude used to express hinge loss."
+    ],
+    "objective": [
+      "Minimize total structural risk = L1 norm of u plus automated-diagnosis hinge penalties for unflagged cases plus administrative costs for flagged cases plus critical-failure surplus for flagged violations beyond capacity M."
+    ],
+    "constraints": [
+      "Decision score for participant i is linear: s_i = u^T x_i + b.",
+      "Each participant is assigned either automated diagnosis or manual review via binary flag z_i (automated when z_i=0, flagged when z_i=1).",
+      "For automated diagnoses, safety-margin violations incur a hinge-loss penalty proportional to violation magnitude.",
+      "Flagging a case relaxes the safety-margin allowance by capacity M=100.0.",
+      "For flagged cases, any margin violation beyond M adds the surplus violation as a critical-failure penalty to the loss.",
+      "Flagged case i incurs administrative cost equal to cost ratio 2.0 times its class weight w_{y_i}, replacing standard error penalty.",
+      "Participant class weight is C_global divided by the count of its positive/negative class.",
+      "Fit and triage optimization is performed jointly over the full participant dataset, not separately by cohort.",
+      "Manual Expert Review throughput is limited to 50 flagged cases per week; exact aggregation over the dataset/time horizon is not specified."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

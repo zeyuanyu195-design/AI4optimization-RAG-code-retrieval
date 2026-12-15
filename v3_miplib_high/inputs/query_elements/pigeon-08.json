@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "I = candidate shipment boxes (item_id in items.csv), with N = 8 items.\nO_i = allowed axis-aligned orientation options for box i (rows in orientations.csv).\nK = {1,2,3} = container axes: length, width, height.\nC = single container.",
+    "parameters": "D_k = inner usable container extent along axis k from container.csv: (D_1,D_2,D_3) = (length,width,height); read from data.\np_i = nonnegative business value/profit earned if box i is loaded; read from items.csv.\nd_{i,k,o} = extent of box i along axis k when orientation o ∈ O_i is chosen; read from orientations.csv.\nM = sufficiently large positive constant for disjunctive/non-overlap constraints.\nA = 3 perpendicular loading dimensions.",
+    "variables": "y_i ∈ {0,1}: 1 if box i is selected and loaded, 0 otherwise.\nz_{i,o} ∈ {0,1}: 1 if loaded box i uses allowed orientation o ∈ O_i.\nx_{i,k} ≥ 0: coordinate of box i along axis k for its lower/left/front corner.\ns^+_{i,j,k} ∈ {0,1}: for i<j, indicates box i is separated before box j along axis k.\ns^-_{i,j,k} ∈ {0,1}: for i<j, indicates box j is separated before box i along axis k.",
+    "objective": "Maximize ∑_{i∈I} p_i y_i, the total business value/profit of all loaded boxes.",
+    "constraints": "Orientation selection: ∑_{o∈O_i} z_{i,o} = y_i for all i∈I; exactly one allowed orientation is chosen iff the box is loaded.\nContainer containment: x_{i,k} + ∑_{o∈O_i} d_{i,k,o} z_{i,o} ≤ D_k for all i∈I, k∈K; and x_{i,k} ≥ 0.\nNon-overlap activation: for all i<j, ∑_{k∈K}(s^+_{i,j,k}+s^-_{i,j,k}) ≥ y_i + y_j - 1; if both boxes are loaded, at least one axis separates them.\nSeparation along length/width/height: for all i<j and k∈K, x_{i,k}+∑_{o∈O_i} d_{i,k,o} z_{i,o} ≤ x_{j,k} + M(1-s^+_{i,j,k}) + M(2-y_i-y_j), and x_{j,k}+∑_{o∈O_j} d_{j,k,o} z_{j,o} ≤ x_{i,k} + M(1-s^-_{i,j,k}) + M(2-y_i-y_j); each chosen separation direction prevents overlap on axis k.\nAll placement coordinates are axis-aligned and boxes are not tilted; orientation extents are taken from O_i only."
+  },
+  "families": {
+    "sets": [
+      "I = candidate shipment boxes (item_id in items.csv), with N = 8 items.",
+      "O_i = allowed axis-aligned orientation options for box i (rows in orientations.csv).",
+      "K = {1,2,3} = container axes: length, width, height.",
+      "C = single container."
+    ],
+    "parameters": [
+      "D_k = inner usable container extent along axis k from container.csv: (D_1,D_2,D_3) = (length,width,height); read from data.",
+      "p_i = nonnegative business value/profit earned if box i is loaded; read from items.csv.",
+      "d_{i,k,o} = extent of box i along axis k when orientation o ∈ O_i is chosen; read from orientations.csv.",
+      "M = sufficiently large positive constant for disjunctive/non-overlap constraints.",
+      "A = 3 perpendicular loading dimensions."
+    ],
+    "variables": [
+      "y_i ∈ {0,1}: 1 if box i is selected and loaded, 0 otherwise.",
+      "z_{i,o} ∈ {0,1}: 1 if loaded box i uses allowed orientation o ∈ O_i.",
+      "x_{i,k} ≥ 0: coordinate of box i along axis k for its lower/left/front corner.",
+      "s^+_{i,j,k} ∈ {0,1}: for i<j, indicates box i is separated before box j along axis k.",
+      "s^-_{i,j,k} ∈ {0,1}: for i<j, indicates box j is separated before box i along axis k."
+    ],
+    "objective": [
+      "Maximize ∑_{i∈I} p_i y_i, the total business value/profit of all loaded boxes."
+    ],
+    "constraints": [
+      "Orientation selection: ∑_{o∈O_i} z_{i,o} = y_i for all i∈I; exactly one allowed orientation is chosen iff the box is loaded.",
+      "Container containment: x_{i,k} + ∑_{o∈O_i} d_{i,k,o} z_{i,o} ≤ D_k for all i∈I, k∈K; and x_{i,k} ≥ 0.",
+      "Non-overlap activation: for all i<j, ∑_{k∈K}(s^+_{i,j,k}+s^-_{i,j,k}) ≥ y_i + y_j - 1; if both boxes are loaded, at least one axis separates them.",
+      "Separation along length/width/height: for all i<j and k∈K, x_{i,k}+∑_{o∈O_i} d_{i,k,o} z_{i,o} ≤ x_{j,k} + M(1-s^+_{i,j,k}) + M(2-y_i-y_j), and x_{j,k}+∑_{o∈O_j} d_{j,k,o} z_{j,o} ≤ x_{i,k} + M(1-s^-_{i,j,k}) + M(2-y_i-y_j); each chosen separation direction prevents overlap on axis k.",
+      "All placement coordinates are axis-aligned and boxes are not tilted; orientation extents are taken from O_i only."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "I = {0,1}: products (Product 0 and Product 1).\nT = {0,1,2,3}: planning periods.\nM = {Grinder, Drill, Borer}: machine types.",
+    "parameters": "r_i: profit contribution per unit sold; r_0 = 186, r_1 = 159 ($/unit).\nh: inventory holding cost; h = 10 ($/unit/period).\na_{m,i}: machine hours required per unit of product i on machine m; a_{Grinder,0}=2, a_{Grinder,1}=1; a_{Drill,0}=1, a_{Drill,1}=1; a_{Borer,0}=2, a_{Borer,1}=1.\nC_m: available machine hours per period; C_Grinder = 360, C_Drill = 120, C_Borer = 120 (hours/period).\nU: inventory storage limit per product per period; U = 50 units.\nS_{i,t}: sales limits; S_{0,t} = (28,34,46,27) and S_{1,t} = (31,30,37,46) for t = 0,1,2,3.\nI_target: required inventory at end of period 3; I_target = 10 units for each product.\nNo initial inventory is specified; the Period 0 balance is imposed directly.",
+    "variables": "x_{i,t}: integer production quantity of product i in period t (units), x_{i,t} in Z_+ .\ny_{i,t}: integer sales quantity of product i in period t (units), y_{i,t} in Z_+ .\nz_{i,t}: integer ending inventory of product i after period t (units), z_{i,t} in Z_+ .",
+    "objective": "Maximize total profit: sum_{i in I} sum_{t in T} (r_i * y_{i,t} - h * z_{i,t}), meaning sales profit contribution minus inventory holding cost over all products and periods.",
+    "constraints": "Initial balance for each i: x_{i,0} = y_{i,0} + z_{i,0}.\nInventory balance for each i and t = 1,2,3: z_{i,t-1} + x_{i,t} = y_{i,t} + z_{i,t}.\nMachine capacity for each m in M and t in T: sum_{i in I} a_{m,i} * x_{i,t} <= C_m.\nInventory storage limit for each i and t in T: z_{i,t} <= U, with U = 50.\nSales limits for each i and t in T: y_{i,t} <= S_{i,t}.\nTerminal inventory target for each i: z_{i,3} = I_target, with I_target = 10."
+  },
+  "families": {
+    "sets": [
+      "I = {0,1}: products (Product 0 and Product 1).",
+      "T = {0,1,2,3}: planning periods.",
+      "M = {Grinder, Drill, Borer}: machine types."
+    ],
+    "parameters": [
+      "r_i: profit contribution per unit sold; r_0 = 186, r_1 = 159 ($/unit).",
+      "h: inventory holding cost; h = 10 ($/unit/period).",
+      "a_{m,i}: machine hours required per unit of product i on machine m; a_{Grinder,0}=2, a_{Grinder,1}=1; a_{Drill,0}=1, a_{Drill,1}=1; a_{Borer,0}=2, a_{Borer,1}=1.",
+      "C_m: available machine hours per period; C_Grinder = 360, C_Drill = 120, C_Borer = 120 (hours/period).",
+      "U: inventory storage limit per product per period; U = 50 units.",
+      "S_{i,t}: sales limits; S_{0,t} = (28,34,46,27) and S_{1,t} = (31,30,37,46) for t = 0,1,2,3.",
+      "I_target: required inventory at end of period 3; I_target = 10 units for each product.",
+      "No initial inventory is specified; the Period 0 balance is imposed directly."
+    ],
+    "variables": [
+      "x_{i,t}: integer production quantity of product i in period t (units), x_{i,t} in Z_+ .",
+      "y_{i,t}: integer sales quantity of product i in period t (units), y_{i,t} in Z_+ .",
+      "z_{i,t}: integer ending inventory of product i after period t (units), z_{i,t} in Z_+ ."
+    ],
+    "objective": [
+      "Maximize total profit: sum_{i in I} sum_{t in T} (r_i * y_{i,t} - h * z_{i,t}), meaning sales profit contribution minus inventory holding cost over all products and periods."
+    ],
+    "constraints": [
+      "Initial balance for each i: x_{i,0} = y_{i,0} + z_{i,0}.",
+      "Inventory balance for each i and t = 1,2,3: z_{i,t-1} + x_{i,t} = y_{i,t} + z_{i,t}.",
+      "Machine capacity for each m in M and t in T: sum_{i in I} a_{m,i} * x_{i,t} <= C_m.",
+      "Inventory storage limit for each i and t in T: z_{i,t} <= U, with U = 50.",
+      "Sales limits for each i and t in T: y_{i,t} <= S_{i,t}.",
+      "Terminal inventory target for each i: z_{i,3} = I_target, with I_target = 10."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = BINARY_DOMAIN : products (Product NUM and Product NUM). T = {NUM,NUM,NUM,NUM}: planning periods. M = {Grinder, Drill, Borer}: machine types.",
+    "parameters": "r_i: profit contribution per unit sold; r_0 = NUM, r_1 = NUM ($/unit). h: inventory holding cost; h = NUM ($/unit/period). a_{m,i}: machine hours required per unit of product i on machine m; a_{Grinder,NUM}=NUM, a_{Grinder,NUM}=NUM; a_{Drill,NUM}=NUM, a_{Drill,NUM}=NUM; a_{Borer,NUM}=NUM, a_{Borer,NUM}=NUM. C_m: available machine hours per period; C_Grinder = NUM, C_Drill = NUM, C_Borer = NUM (hours/period). U: inventory storage limit per product per period; U = NUM units. S_{i,t}: sales limits; S_{NUM,t} = (NUM,NUM,NUM,NUM) and S_{NUM,t} = (NUM,NUM,NUM,NUM) for t = NUM,NUM,NUM,NUM. I_target: required inventory at end of period NUM; I_target = NUM units for each product. No initial inventory is specified; the Period NUM balance is imposed directly.",
+    "variables": "x_{i,t}: integer production quantity of product i in period t (units), x_{i,t} in Z_+ . y_{i,t}: integer sales quantity of product i in period t (units), y_{i,t} in Z_+ . z_{i,t}: integer ending inventory of product i after period t (units), z_{i,t} in Z_+ .",
+    "objective": "Maximize total profit: sum_{i in I} sum_{t in T} (r_i * y_{i,t} - h * z_{i,t}), meaning sales profit contribution minus inventory holding cost over all products and periods.",
+    "constraints": "Initial balance for each i: x_{i,0} = y_{i,0} + z_{i,0}. Inventory balance for each i and t = 1,NUM,NUM: z_{i,t-1} + x_{i,t} = y_{i,t} + z_{i,t}. Machine capacity for each m in M and t in T: sum_{i in I} a_{m,i} * x_{i,t} <= C_m. Inventory storage limit for each i and t in T: z_{i,t} <= U, with U = NUM. Sales limits for each i and t in T: y_{i,t} <= S_{i,t}. Terminal inventory target for each i: z_{i,NUM} = I_target, with I_target = NUM."
+  }
+}

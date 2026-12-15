@@ -1,0 +1,49 @@
+{
+  "elements": {
+    "sets": "I = rows {1,...,M}\nJ = columns {1,...,N}\nB = intensity levels {1,...,max_intensity}\nA = all binary M×N aperture shapes whose exposed cells in each row form a single (possibly empty) contiguous interval",
+    "parameters": "M = 18, N = 18, max_intensity = 12, total_intensity = 1985\nI_{i,j} = required radiation dose for cell (i,j), read from data/intensity.csv, in dose units\nU = max_intensity = 12; valid upper bound on multiplicity of one aperture at one level because every level delivers at least 1 unit and no cell exceeds max_intensity",
+    "variables": "y_{b,a} ∈ Z_+, 0 ≤ y_{b,a} ≤ U: number of segments at intensity level b that use aperture a ∈ A\nu_{b,a} ∈ {0,1}: 1 if aperture a is used at least once at intensity level b, 0 otherwise\nn_b ∈ Z_+: number of segments deployed at intensity level b\nz_{b,i,j} ∈ {0,1}: 1 if cell (i,j) is covered by at least one segment at intensity level b",
+    "objective": "Lexicographically minimize first total treatment time T = ∑_{b∈B} b n_b, then total distinct segments S = ∑_{b∈B} n_b after T is minimal.",
+    "constraints": "n_b = ∑_{a∈A} y_{b,a} for all b∈B.\ny_{b,a} ≥ u_{b,a} and y_{b,a} ≤ U u_{b,a} for all b∈B, a∈A.\n∑_{b∈B} b ∑_{a∈A: (i,j)∈a} y_{b,a} = I_{i,j} for all i∈I, j∈J.\nCombined coverage OR: for all b∈B, i∈I, j∈J, z_{b,i,j} ≥ u_{b,a} for each a∈A with (i,j)∈a, and z_{b,i,j} ≤ ∑_{a∈A: (i,j)∈a} u_{b,a}.\nSingle-interval combined coverage: for all b∈B, i∈I and 1≤j<k<l≤N, z_{b,i,j} + z_{b,i,l} ≤ 1 + z_{b,i,k}.\nDomains: y_{b,a} integer ≥0, u_{b,a} and z_{b,i,j} binary; n_b integer ≥0."
+  },
+  "families": {
+    "sets": [
+      "I = rows {1,...,M}",
+      "J = columns {1,...,N}",
+      "B = intensity levels {1,...,max_intensity}",
+      "A = all binary M×N aperture shapes whose exposed cells in each row form a single (possibly empty) contiguous interval"
+    ],
+    "parameters": [
+      "M = 18, N = 18, max_intensity = 12, total_intensity = 1985",
+      "I_{i,j} = required radiation dose for cell (i,j), read from data/intensity.csv, in dose units",
+      "U = max_intensity = 12; valid upper bound on multiplicity of one aperture at one level because every level delivers at least 1 unit and no cell exceeds max_intensity"
+    ],
+    "variables": [
+      "y_{b,a} ∈ Z_+, 0 ≤ y_{b,a} ≤ U: number of segments at intensity level b that use aperture a ∈ A",
+      "u_{b,a} ∈ {0,1}: 1 if aperture a is used at least once at intensity level b, 0 otherwise",
+      "n_b ∈ Z_+: number of segments deployed at intensity level b",
+      "z_{b,i,j} ∈ {0,1}: 1 if cell (i,j) is covered by at least one segment at intensity level b"
+    ],
+    "objective": [
+      "Lexicographically minimize first total treatment time T = ∑_{b∈B} b n_b, then total distinct segments S = ∑_{b∈B} n_b after T is minimal."
+    ],
+    "constraints": [
+      "n_b = ∑_{a∈A} y_{b,a} for all b∈B.",
+      "y_{b,a} ≥ u_{b,a} and y_{b,a} ≤ U u_{b,a} for all b∈B, a∈A.",
+      "∑_{b∈B} b ∑_{a∈A: (i,j)∈a} y_{b,a} = I_{i,j} for all i∈I, j∈J.",
+      "Combined coverage OR: for all b∈B, i∈I, j∈J, z_{b,i,j} ≥ u_{b,a} for each a∈A with (i,j)∈a, and z_{b,i,j} ≤ ∑_{a∈A: (i,j)∈a} u_{b,a}.",
+      "Single-interval combined coverage: for all b∈B, i∈I and 1≤j<k<l≤N, z_{b,i,j} + z_{b,i,l} ≤ 1 + z_{b,i,k}.",
+      "Domains: y_{b,a} integer ≥0, u_{b,a} and z_{b,i,j} binary; n_b integer ≥0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

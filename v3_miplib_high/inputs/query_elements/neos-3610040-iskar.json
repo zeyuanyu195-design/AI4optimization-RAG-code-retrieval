@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Set of network nodes i; each node carries pressure and participates in pipeline segments and pressure limits.\nSet of pipeline segments s connecting upstream/downstream nodes; each segment has pressure-drop dynamics and a possible compressor control.\nSet of compressor binary controls k associated with specific segments; activation choices and activation costs are defined per compressor.\nSet of distinct pipeline sections; sections are linked by continuity rules in Table C4.\nRelation of linked section pairs from Table C4: previous section end node and next section start node, with continuity/precedence between them.",
+    "parameters": "C_fixed: fixed base operational cost incurred independently of compressor activation decisions.\nN_nodes: number of network nodes; scalar instance size parameter.\nN_segments: number of pipeline segments; scalar instance size parameter.\nPmax_i: maximum allowable pressure at each node i from Table C1; pressure units unspecified.\nu_s and v_s: upstream and downstream node identifiers for each segment s, defining the indexed pressure-drop orientation.\nk_s: compressor binary variable identifier associated with segment s, linking segment dynamics to compressor activation status.\nB_s: Boost_Coeff for segment s, the gain multiplying compressor status in the pressure-drop constraint.\nD_s: Baseline_Limit for segment s, the baseline pressure-drop allowance in the segment inequality.\nc_k: activation cost for compressor k from Table C3; added to total operational cost when activated.",
+    "variables": "P_i: maintained pressure at each node i; continuous nonnegative physical pressure level.\nz_k: binary compressor activation decision for each compressor k; 1 if activated, 0 otherwise.\nq_s: signed gas flow on each segment s, allowed to vary in direction relative to the indexed upstream-downstream orientation.",
+    "objective": "Minimize total operational cost: fixed base cost C_fixed plus sum over compressors of activation cost c_k times binary activation z_k.",
+    "constraints": "For each node i, pressure P_i must not exceed its Table C1 maximum allowable pressure Pmax_i: P_i <= Pmax_i.\nFor each segment s with upstream u_s and downstream v_s, pressure drop satisfies P_vs - P_us <= D_s + B_s z_ks, where z_ks is the associated compressor status.\nFor each linked section pair in Table C4, enforce the stated continuity/precedence relation Next_Start <= Prev_End between the next section start and previous section end."
+  },
+  "families": {
+    "sets": [
+      "Set of network nodes i; each node carries pressure and participates in pipeline segments and pressure limits.",
+      "Set of pipeline segments s connecting upstream/downstream nodes; each segment has pressure-drop dynamics and a possible compressor control.",
+      "Set of compressor binary controls k associated with specific segments; activation choices and activation costs are defined per compressor.",
+      "Set of distinct pipeline sections; sections are linked by continuity rules in Table C4.",
+      "Relation of linked section pairs from Table C4: previous section end node and next section start node, with continuity/precedence between them."
+    ],
+    "parameters": [
+      "C_fixed: fixed base operational cost incurred independently of compressor activation decisions.",
+      "N_nodes: number of network nodes; scalar instance size parameter.",
+      "N_segments: number of pipeline segments; scalar instance size parameter.",
+      "Pmax_i: maximum allowable pressure at each node i from Table C1; pressure units unspecified.",
+      "u_s and v_s: upstream and downstream node identifiers for each segment s, defining the indexed pressure-drop orientation.",
+      "k_s: compressor binary variable identifier associated with segment s, linking segment dynamics to compressor activation status.",
+      "B_s: Boost_Coeff for segment s, the gain multiplying compressor status in the pressure-drop constraint.",
+      "D_s: Baseline_Limit for segment s, the baseline pressure-drop allowance in the segment inequality.",
+      "c_k: activation cost for compressor k from Table C3; added to total operational cost when activated."
+    ],
+    "variables": [
+      "P_i: maintained pressure at each node i; continuous nonnegative physical pressure level.",
+      "z_k: binary compressor activation decision for each compressor k; 1 if activated, 0 otherwise.",
+      "q_s: signed gas flow on each segment s, allowed to vary in direction relative to the indexed upstream-downstream orientation."
+    ],
+    "objective": [
+      "Minimize total operational cost: fixed base cost C_fixed plus sum over compressors of activation cost c_k times binary activation z_k."
+    ],
+    "constraints": [
+      "For each node i, pressure P_i must not exceed its Table C1 maximum allowable pressure Pmax_i: P_i <= Pmax_i.",
+      "For each segment s with upstream u_s and downstream v_s, pressure drop satisfies P_vs - P_us <= D_s + B_s z_ks, where z_ks is the associated compressor status.",
+      "For each linked section pair in Table C4, enforce the stated continuity/precedence relation Next_Start <= Prev_End between the next section start and previous section end."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

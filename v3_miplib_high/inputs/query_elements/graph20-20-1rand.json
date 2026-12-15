@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "Outposts V; business entity set of observation outposts.\nTrails E; undirected logistical trail set connecting outposts.\nCandidate barrier layers L; index set used to represent distinct simultaneously active isolation-barrier layers.\nHigh-priority data hubs H; outposts with even indices, responsible for aggregating sensor metrics.\nTransmission relays R; odd-indexed outposts serving as data relays.",
+    "parameters": "Number of outposts n=20; units: outposts.\nNumber of trails m=37; units: trails.\nTrail incidence/adjacency family A_{uv} indicating whether outpost pair u,v is connected by an undirected trail, read from the network topology.\nSupply voltage 220V AC for the trail power grid.\nTrail power-grid current limit 15A.\nCurrent draw per active bio-scanner approximately 14.5A.\nFederal subsidy rate 15 percent for eligible barriers.\nNumber of first barriers eligible for subsidy: 3.\nSubsidy amortization period of one decade.",
+    "variables": "y_l binary; whether candidate barrier layer l is active.\nx_{v,l} binary; zone assignment of outpost v in barrier layer l, representing the global two-zone partition.\nw_{e,l} binary; whether trail e is fitted with a bio-scanner for barrier layer l.",
+    "objective": "Maximize the number of simultaneously active distinct barrier layers, max sum_l y_l.",
+    "constraints": "If barrier layer l is active, its two zones must both be nonempty: sum_v x_{v,l} >= y_l and sum_v x_{v,l} <= n - y_l.\nFor each trail e=(u,v) and layer l, a scanner is present exactly when the layer is active and the endpoints lie in different zones; enforce XOR-style relations between w_{e,l}, x_{u,l}, x_{v,l}, and w_{e,l} <= y_l.\nEach trail can carry hardware for at most one barrier layer: sum_l w_{e,l} <= 1 for every trail e.\nScanner power load on each trail cannot exceed the 15A grid limit: 14.5 * sum_l w_{e,l} <= 15."
+  },
+  "families": {
+    "sets": [
+      "Outposts V; business entity set of observation outposts.",
+      "Trails E; undirected logistical trail set connecting outposts.",
+      "Candidate barrier layers L; index set used to represent distinct simultaneously active isolation-barrier layers.",
+      "High-priority data hubs H; outposts with even indices, responsible for aggregating sensor metrics.",
+      "Transmission relays R; odd-indexed outposts serving as data relays."
+    ],
+    "parameters": [
+      "Number of outposts n=20; units: outposts.",
+      "Number of trails m=37; units: trails.",
+      "Trail incidence/adjacency family A_{uv} indicating whether outpost pair u,v is connected by an undirected trail, read from the network topology.",
+      "Supply voltage 220V AC for the trail power grid.",
+      "Trail power-grid current limit 15A.",
+      "Current draw per active bio-scanner approximately 14.5A.",
+      "Federal subsidy rate 15 percent for eligible barriers.",
+      "Number of first barriers eligible for subsidy: 3.",
+      "Subsidy amortization period of one decade."
+    ],
+    "variables": [
+      "y_l binary; whether candidate barrier layer l is active.",
+      "x_{v,l} binary; zone assignment of outpost v in barrier layer l, representing the global two-zone partition.",
+      "w_{e,l} binary; whether trail e is fitted with a bio-scanner for barrier layer l."
+    ],
+    "objective": [
+      "Maximize the number of simultaneously active distinct barrier layers, max sum_l y_l."
+    ],
+    "constraints": [
+      "If barrier layer l is active, its two zones must both be nonempty: sum_v x_{v,l} >= y_l and sum_v x_{v,l} <= n - y_l.",
+      "For each trail e=(u,v) and layer l, a scanner is present exactly when the layer is active and the endpoints lie in different zones; enforce XOR-style relations between w_{e,l}, x_{u,l}, x_{v,l}, and w_{e,l} <= y_l.",
+      "Each trail can carry hardware for at most one barrier layer: sum_l w_{e,l} <= 1 for every trail e.",
+      "Scanner power load on each trail cannot exceed the 15A grid limit: 14.5 * sum_l w_{e,l} <= 15."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

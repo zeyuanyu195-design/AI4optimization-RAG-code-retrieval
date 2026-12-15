@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "P = {0,1}: products\nM = {0,1}: machines\nT = {0,1,2}: time periods",
+    "parameters": "S = 159.90: setup cost per production run\nG = 123.65: startup cost per machine startup\nh_p: inventory holding cost per unit per period, with h_0=1.20 and h_1=1.85\nb_p: backlog cost per unit per period, with b_0=9.63 and b_1=9.86\nD_{p,t}: demand of product p in period t (units), from the given demand data\nC_{p,m,t}: base production capacity of product p on machine m in period t before startup-time loss (units), from the given capacity data\nL_{p,m,t}: capacity loss for product p on machine m in period t if machine m starts up in that period (units), from the given startup-time data\nInitial inventory and backlog: I_{p,-1}=0 and B_{p,-1}=0 for all p",
+    "variables": "x_{p,m,t} >= 0 continuous: production quantity of product p on machine m in period t (units)\ny_{p,m,t} in {0,1}: 1 if product p is produced on machine m in period t (a production run), 0 otherwise\nz_{m,t} in {0,1}: 1 if machine m starts up in period t, 0 otherwise\nI_{p,t} >= 0 continuous: inventory of product p at end of period t (units)\nB_{p,t} >= 0 continuous: backlog of product p at end of period t (units)",
+    "objective": "Minimize S * sum_{p in P, m in M, t in T} y_{p,m,t} + G * sum_{m in M, t in T} z_{m,t} + sum_{p in P, t in T} (h_p I_{p,t} + b_p B_{p,t}), i.e., minimize total setup, startup, holding, and backlog costs.",
+    "constraints": "Inventory/backlog balance: I_{p,t} - B_{p,t} = I_{p,t-1} - B_{p,t-1} + sum_{m in M} x_{p,m,t} - D_{p,t} for all p in P, t in T, with I_{p,-1}=B_{p,-1}=0.\nProduction-run capacity linkage: x_{p,m,t} <= C_{p,m,t} y_{p,m,t} for all p in P, m in M, t in T.\nStartup capacity loss: x_{p,m,t} <= L_{p,m,t} + (C_{p,m,t} - L_{p,m,t}) y_{p,m,t} - L_{p,m,t} z_{m,t} for all p in P, m in M, t in T.\nOne product per machine per period: sum_{p in P} y_{p,m,t} <= 1 for all m in M, t in T.\nStartup linking: z_{m,t} >= sum_{p in P} y_{p,m,t} - sum_{p in P} y_{p,m,t-1} for all m in M, t in T, with y_{p,m,-1}=0.\nDomains: x_{p,m,t} >= 0, I_{p,t} >= 0, B_{p,t} >= 0; y_{p,m,t} in {0,1}; z_{m,t} in {0,1}."
+  },
+  "families": {
+    "sets": [
+      "P = {0,1}: products",
+      "M = {0,1}: machines",
+      "T = {0,1,2}: time periods"
+    ],
+    "parameters": [
+      "S = 159.90: setup cost per production run",
+      "G = 123.65: startup cost per machine startup",
+      "h_p: inventory holding cost per unit per period, with h_0=1.20 and h_1=1.85",
+      "b_p: backlog cost per unit per period, with b_0=9.63 and b_1=9.86",
+      "D_{p,t}: demand of product p in period t (units), from the given demand data",
+      "C_{p,m,t}: base production capacity of product p on machine m in period t before startup-time loss (units), from the given capacity data",
+      "L_{p,m,t}: capacity loss for product p on machine m in period t if machine m starts up in that period (units), from the given startup-time data",
+      "Initial inventory and backlog: I_{p,-1}=0 and B_{p,-1}=0 for all p"
+    ],
+    "variables": [
+      "x_{p,m,t} >= 0 continuous: production quantity of product p on machine m in period t (units)",
+      "y_{p,m,t} in {0,1}: 1 if product p is produced on machine m in period t (a production run), 0 otherwise",
+      "z_{m,t} in {0,1}: 1 if machine m starts up in period t, 0 otherwise",
+      "I_{p,t} >= 0 continuous: inventory of product p at end of period t (units)",
+      "B_{p,t} >= 0 continuous: backlog of product p at end of period t (units)"
+    ],
+    "objective": [
+      "Minimize S * sum_{p in P, m in M, t in T} y_{p,m,t} + G * sum_{m in M, t in T} z_{m,t} + sum_{p in P, t in T} (h_p I_{p,t} + b_p B_{p,t}), i.e., minimize total setup, startup, holding, and backlog costs."
+    ],
+    "constraints": [
+      "Inventory/backlog balance: I_{p,t} - B_{p,t} = I_{p,t-1} - B_{p,t-1} + sum_{m in M} x_{p,m,t} - D_{p,t} for all p in P, t in T, with I_{p,-1}=B_{p,-1}=0.",
+      "Production-run capacity linkage: x_{p,m,t} <= C_{p,m,t} y_{p,m,t} for all p in P, m in M, t in T.",
+      "Startup capacity loss: x_{p,m,t} <= L_{p,m,t} + (C_{p,m,t} - L_{p,m,t}) y_{p,m,t} - L_{p,m,t} z_{m,t} for all p in P, m in M, t in T.",
+      "One product per machine per period: sum_{p in P} y_{p,m,t} <= 1 for all m in M, t in T.",
+      "Startup linking: z_{m,t} >= sum_{p in P} y_{p,m,t} - sum_{p in P} y_{p,m,t-1} for all m in M, t in T, with y_{p,m,-1}=0.",
+      "Domains: x_{p,m,t} >= 0, I_{p,t} >= 0, B_{p,t} >= 0; y_{p,m,t} in {0,1}; z_{m,t} in {0,1}."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = BINARY_DOMAIN : products M = BINARY_DOMAIN : machines T = {NUM,NUM,NUM}: time periods",
+    "parameters": "S = NUM: setup cost per production run G = NUM: startup cost per machine startup h_p: inventory holding cost per unit per period, with h_0=NUM and h_1=NUM b_p: backlog cost per unit per period, with b_0=NUM and b_1=NUM D_{p,t}: demand of product p in period t (units), from the given demand data C_{p,m,t}: base production capacity of product p on machine m in period t before startup-time loss (units), from the given capacity data L_{p,m,t}: capacity loss for product p on machine m in period t if machine m starts up in that period (units), from the given startup-time data Initial inventory and backlog: I_{p,-NUM}=NUM and B_{p,-NUM}=NUM for all p",
+    "variables": "x_{p,m,t} >= 0 continuous: production quantity of product p on machine m in period t (units) y_{p,m,t} in BINARY_DOMAIN : 1 if product p is produced on machine m in period t (a production run), 0 otherwise z_{m,t} in BINARY_DOMAIN : 1 if machine m starts up in period t, 0 otherwise I_{p,t} >= 0 continuous: inventory of product p at end of period t (units) B_{p,t} >= 0 continuous: backlog of product p at end of period t (units)",
+    "objective": "Minimize S * sum_{p in P, m in M, t in T} y_{p,m,t} + G * sum_{m in M, t in T} z_{m,t} + sum_{p in P, t in T} (h_p I_{p,t} + b_p B_{p,t}), i.e., minimize total setup, startup, holding, and backlog costs.",
+    "constraints": "Inventory/backlog balance: I_{p,t} - B_{p,t} = I_{p,t-1} - B_{p,t-1} + sum_{m in M} x_{p,m,t} - D_{p,t} for all p in P, t in T, with I_{p,-1}=B_{p,-1}=0. Production-run capacity linkage: x_{p,m,t} <= C_{p,m,t} y_{p,m,t} for all p in P, m in M, t in T. Startup capacity loss: x_{p,m,t} <= L_{p,m,t} + (C_{p,m,t} - L_{p,m,t}) y_{p,m,t} - L_{p,m,t} z_{m,t} for all p in P, m in M, t in T. One product per machine per period: sum_{p in P} y_{p,m,t} <= 1 for all m in M, t in T. Startup linking: z_{m,t} >= sum_{p in P} y_{p,m,t} - sum_{p in P} y_{p,m,t-1} for all m in M, t in T, with y_{p,m,-1}=0. Domains: x_{p,m,t} >= 0, I_{p,t} >= 0, B_{p,t} >= 0; y_{p,m,t} in BINARY_DOMAIN ; z_{m,t} in BINARY_DOMAIN ."
+  }
+}

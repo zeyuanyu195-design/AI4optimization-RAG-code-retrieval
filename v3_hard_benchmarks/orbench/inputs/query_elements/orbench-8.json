@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "P = {I, II, III}: product types.\nE_A: A-stage equipment types; use the A-equipment rows in 43.csv (snippet shows A1,A2,A3; text says A1,A2, so resolve by 43.csv).\nE_B: B-stage equipment types; use the B-equipment rows in 43.csv (text lists B1,B2,B3).\nP_A(e) = {p ∈ P : equipment e can process product p in stage A}; derived from nonzero processing times and stated restrictions.\nP_B(e) = {p ∈ P : equipment e can process product p in stage B}; derived from nonzero processing times and stated restrictions.\nE_A(p) = {e ∈ E_A : p ∈ P_A(e)}; E_B(p) = {e ∈ E_B : p ∈ P_B(e)}.",
+    "parameters": "t_{e,p}: processing time per unit of product p on equipment e (hours/unit), given in 43.csv.\nT_e: available operating time of equipment e (hours), given in 43.csv.\nC_e: equipment cost at full load (yuan) for equipment e, given in 43.csv.\nc_e = C_e / T_e: operating cost per hour of equipment e (yuan/hour).\nr_p: raw material cost per unit of product p (yuan/unit), from 43.csv.\ns_p: selling price per unit of product p (yuan/unit), from 43.csv.\na_{e,p} ∈ {0,1}: eligibility indicator (1 if e can process p, 0 otherwise); blank t_{e,p} in 43.csv means 0; stated restrictions: product II B-stage only on B1, product III only on A2 and B2 per text (if 43.csv shows A3 for III, use 43.csv as data source).",
+    "variables": "x_{e,p} ≥ 0: quantity of product p processed on A-equipment e (units), for e ∈ E_A(p).\ny_{e,p} ≥ 0: quantity of product p processed on B-equipment e (units), for e ∈ E_B(p).\nQ_p ≥ 0: total production quantity of product p (units).",
+    "objective": "Maximize total profit = ∑_{p∈P} (s_p - r_p) Q_p - ∑_{e∈E_A} c_e ∑_{p∈P_A(e)} t_{e,p} x_{e,p} - ∑_{e∈E_B} c_e ∑_{p∈P_B(e)} t_{e,p} y_{e,p}.\nThis equals sales revenue minus raw material cost minus equipment operating cost.",
+    "constraints": "For each p∈P: ∑_{e∈E_A(p)} x_{e,p} = Q_p and ∑_{e∈E_B(p)} y_{e,p} = Q_p (A-stage and B-stage throughput balance with total production).\nFor each e∈E_A: ∑_{p∈P_A(e)} t_{e,p} x_{e,p} ≤ T_e (A-equipment capacity).\nFor each e∈E_B: ∑_{p∈P_B(e)} t_{e,p} y_{e,p} ≤ T_e (B-equipment capacity).\nEligibility: x_{e,p}=0 if e∉E_A(p); y_{e,p}=0 if e∉E_B(p).\nNonnegativity: x_{e,p} ≥ 0, y_{e,p} ≥ 0, Q_p ≥ 0 for all valid indices."
+  },
+  "families": {
+    "sets": [
+      "P = {I, II, III}: product types.",
+      "E_A: A-stage equipment types; use the A-equipment rows in 43.csv (snippet shows A1,A2,A3; text says A1,A2, so resolve by 43.csv).",
+      "E_B: B-stage equipment types; use the B-equipment rows in 43.csv (text lists B1,B2,B3).",
+      "P_A(e) = {p ∈ P : equipment e can process product p in stage A}; derived from nonzero processing times and stated restrictions.",
+      "P_B(e) = {p ∈ P : equipment e can process product p in stage B}; derived from nonzero processing times and stated restrictions.",
+      "E_A(p) = {e ∈ E_A : p ∈ P_A(e)}; E_B(p) = {e ∈ E_B : p ∈ P_B(e)}."
+    ],
+    "parameters": [
+      "t_{e,p}: processing time per unit of product p on equipment e (hours/unit), given in 43.csv.",
+      "T_e: available operating time of equipment e (hours), given in 43.csv.",
+      "C_e: equipment cost at full load (yuan) for equipment e, given in 43.csv.",
+      "c_e = C_e / T_e: operating cost per hour of equipment e (yuan/hour).",
+      "r_p: raw material cost per unit of product p (yuan/unit), from 43.csv.",
+      "s_p: selling price per unit of product p (yuan/unit), from 43.csv.",
+      "a_{e,p} ∈ {0,1}: eligibility indicator (1 if e can process p, 0 otherwise); blank t_{e,p} in 43.csv means 0; stated restrictions: product II B-stage only on B1, product III only on A2 and B2 per text (if 43.csv shows A3 for III, use 43.csv as data source)."
+    ],
+    "variables": [
+      "x_{e,p} ≥ 0: quantity of product p processed on A-equipment e (units), for e ∈ E_A(p).",
+      "y_{e,p} ≥ 0: quantity of product p processed on B-equipment e (units), for e ∈ E_B(p).",
+      "Q_p ≥ 0: total production quantity of product p (units)."
+    ],
+    "objective": [
+      "Maximize total profit = ∑_{p∈P} (s_p - r_p) Q_p - ∑_{e∈E_A} c_e ∑_{p∈P_A(e)} t_{e,p} x_{e,p} - ∑_{e∈E_B} c_e ∑_{p∈P_B(e)} t_{e,p} y_{e,p}.",
+      "This equals sales revenue minus raw material cost minus equipment operating cost."
+    ],
+    "constraints": [
+      "For each p∈P: ∑_{e∈E_A(p)} x_{e,p} = Q_p and ∑_{e∈E_B(p)} y_{e,p} = Q_p (A-stage and B-stage throughput balance with total production).",
+      "For each e∈E_A: ∑_{p∈P_A(e)} t_{e,p} x_{e,p} ≤ T_e (A-equipment capacity).",
+      "For each e∈E_B: ∑_{p∈P_B(e)} t_{e,p} y_{e,p} ≤ T_e (B-equipment capacity).",
+      "Eligibility: x_{e,p}=0 if e∉E_A(p); y_{e,p}=0 if e∉E_B(p).",
+      "Nonnegativity: x_{e,p} ≥ 0, y_{e,p} ≥ 0, Q_p ≥ 0 for all valid indices."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {I, II, III}: product types. E_A: A-stage equipment types; use the A-equipment rows in NUM.csv (snippet shows A1,A2,A3; text says A1,A2, so resolve by NUM.csv). E_B: B-stage equipment types; use the B-equipment rows in NUM.csv (text lists B1,B2,B3). P_A(e) = {p in P : equipment e can process product p in stage A}; derived from nonzero processing times and stated restrictions. P_B(e) = {p in P : equipment e can process product p in stage B}; derived from nonzero processing times and stated restrictions. E_A(p) = {e in E_A : p in P_A(e)}; E_B(p) = {e in E_B : p in P_B(e)}.",
+    "parameters": "t_{e,p}: processing time per unit of product p on equipment e (hours/unit), given in NUM.csv. T_e: available operating time of equipment e (hours), given in NUM.csv. C_e: equipment cost at full load (yuan) for equipment e, given in NUM.csv. c_e = C_e / T_e: operating cost per hour of equipment e (yuan/hour). r_p: raw material cost per unit of product p (yuan/unit), from NUM.csv. s_p: selling price per unit of product p (yuan/unit), from NUM.csv. a_{e,p} in BINARY_DOMAIN : eligibility indicator (NUM if e can process p, NUM otherwise); blank t_{e,p} in NUM.csv means NUM; stated restrictions: product II B-stage only on B1, product III only on A2 and B2 per text (if NUM.csv shows A3 for III, use NUM.csv as data source).",
+    "variables": "x_{e,p} >= 0: quantity of product p processed on A-equipment e (units), for e in E_A(p). y_{e,p} >= 0: quantity of product p processed on B-equipment e (units), for e in E_B(p). Q_p >= 0: total production quantity of product p (units).",
+    "objective": "Maximize total profit = ∑_{p in P} (s_p - r_p) Q_p - ∑_{e in E_A} c_e ∑_{p in P_A(e)} t_{e,p} x_{e,p} - ∑_{e in E_B} c_e ∑_{p in P_B(e)} t_{e,p} y_{e,p}. This equals sales revenue minus raw material cost minus equipment operating cost.",
+    "constraints": "For each p in P: ∑_{e in E_A(p)} x_{e,p} = Q_p and ∑_{e in E_B(p)} y_{e,p} = Q_p (A-stage and B-stage throughput balance with total production). For each e in E_A: ∑_{p in P_A(e)} t_{e,p} x_{e,p} <= T_e (A-equipment capacity). For each e in E_B: ∑_{p in P_B(e)} t_{e,p} y_{e,p} <= T_e (B-equipment capacity). Eligibility: x_{e,p}=0 if e∉E_A(p); y_{e,p}=0 if e∉E_B(p). Nonnegativity: x_{e,p} >= 0, y_{e,p} >= 0, Q_p >= 0 for all valid indices."
+  }
+}

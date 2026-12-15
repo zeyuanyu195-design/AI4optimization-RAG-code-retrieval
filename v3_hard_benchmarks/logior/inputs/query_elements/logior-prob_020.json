@@ -1,0 +1,66 @@
+{
+  "elements": {
+    "sets": "N = {1,...,10}: customer orders.\nK = {1,2,3}: identical trucks.\nP_i and D_i: pickup and delivery nodes for order i.\nR = {P_i,D_i | i∈N}: all pickup and delivery nodes.\nV = {0} ∪ R ∪ {0'}: depot start 0, customer nodes, depot return 0'.\nA = {(0,j): j∈R∪{0'}} ∪ {(i,j): i,j∈R, i≠j} ∪ {(i,0'): i∈R∪{0}}: allowed directed arcs.",
+    "parameters": "q_i = delivery weight of order i in kg; values from the table.\n(x_i^P,y_i^P), (x_i^D,y_i^D): pickup and delivery coordinates from the table; depot at (0,0).\n[a_i^P,b_i^P], [a_i^D,b_i^D]: pickup and delivery time windows from the table; times in minutes after 08:00.\nQ = 1000 kg: truck load limit.\nv = 30 km/h; d_ij = Euclidean distance between locations i and j; travel time τ_ij = d_ij/v, expressed in minutes if d_ij is in km and v is converted to km/min.\nM: sufficiently large constant for big-M constraints.\nδ_j = q_i if j=P_i, δ_j = -q_i if j=D_i, δ_0=δ_0'=0: load change at node j.",
+    "variables": "x_{kij} ∈ {0,1}: truck k traverses arc (i,j)∈A.\ny_{ki} ∈ {0,1}: truck k serves order i, i.e., both P_i and D_i.\nt_{ki} ≥ 0: service start time at node i for truck k; t_{k0} is depot departure and t_{k0'} is depot return.\nl_{ki} ≥ 0: load in kg on truck k after service at node i; l_{k0}=l_{k0'}=0.",
+    "objective": "Minimize ∑_{k∈K} ∑_{(i,j)∈A} d_{ij} x_{kij}: total Euclidean distance traveled by all trucks.",
+    "constraints": "∑_{k∈K} y_{ki}=1 ∀i∈N: each order is served exactly once.\n∑_{j:(0,j)∈A} x_{k,0,j}=1 and ∑_{i:(i,0')∈A} x_{k,i,0'}=1 ∀k∈K: each truck starts and ends at the depot; direct 0→0' represents an unused truck.\n∑_{i:(i,h)∈A} x_{kih}=∑_{j:(h,j)∈A} x_{khj} ∀k∈K,h∈R: flow conservation at customer nodes.\n∑_{j:(P_i,j)∈A} x_{k,P_i,j}=∑_{j:(D_i,j)∈A} x_{k,D_i,j}=y_{ki} ∀k∈K,i∈N: pickup and delivery of an order are on the same truck.\nt_{kj} ≥ t_{ki}+τ_{ij}-M(1-x_{kij}) ∀k∈K,(i,j)∈A: time propagation along used arcs; no service time is specified, so service duration is zero.\na_i^P - M(1-y_{ki}) ≤ t_{k,P_i} ≤ b_i^P + M(1-y_{ki}) and a_i^D - M(1-y_{ki}) ≤ t_{k,D_i} ≤ b_i^D + M(1-y_{ki}) ∀k∈K,i∈N: time-window compliance when truck k serves order i.\nt_{k,D_i} ≥ t_{k,P_i}+τ_{P_i,D_i}-M(1-y_{ki}) ∀k∈K,i∈N: delivery cannot precede its pickup on the same truck.\nl_{k0}=0, l_{k0'}=0, 0≤l_{ki}≤Q ∀k∈K,i∈R: truck load starts and ends empty and respects capacity.\nl_{kj} ≥ l_{ki}+δ_j-Q(1-x_{kij}) ∀k∈K,(i,j)∈A: load changes by +q_i at pickup and -q_i at delivery along used arcs.\nt_{k0}≥0 ∀k∈K: time origin is 08:00; the depot departure time is not otherwise fixed in the data, so it is a decision variable."
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,10}: customer orders.",
+      "K = {1,2,3}: identical trucks.",
+      "P_i and D_i: pickup and delivery nodes for order i.",
+      "R = {P_i,D_i | i∈N}: all pickup and delivery nodes.",
+      "V = {0} ∪ R ∪ {0'}: depot start 0, customer nodes, depot return 0'.",
+      "A = {(0,j): j∈R∪{0'}} ∪ {(i,j): i,j∈R, i≠j} ∪ {(i,0'): i∈R∪{0}}: allowed directed arcs."
+    ],
+    "parameters": [
+      "q_i = delivery weight of order i in kg; values from the table.",
+      "(x_i^P,y_i^P), (x_i^D,y_i^D): pickup and delivery coordinates from the table; depot at (0,0).",
+      "[a_i^P,b_i^P], [a_i^D,b_i^D]: pickup and delivery time windows from the table; times in minutes after 08:00.",
+      "Q = 1000 kg: truck load limit.",
+      "v = 30 km/h; d_ij = Euclidean distance between locations i and j; travel time τ_ij = d_ij/v, expressed in minutes if d_ij is in km and v is converted to km/min.",
+      "M: sufficiently large constant for big-M constraints.",
+      "δ_j = q_i if j=P_i, δ_j = -q_i if j=D_i, δ_0=δ_0'=0: load change at node j."
+    ],
+    "variables": [
+      "x_{kij} ∈ {0,1}: truck k traverses arc (i,j)∈A.",
+      "y_{ki} ∈ {0,1}: truck k serves order i, i.e., both P_i and D_i.",
+      "t_{ki} ≥ 0: service start time at node i for truck k; t_{k0} is depot departure and t_{k0'} is depot return.",
+      "l_{ki} ≥ 0: load in kg on truck k after service at node i; l_{k0}=l_{k0'}=0."
+    ],
+    "objective": [
+      "Minimize ∑_{k∈K} ∑_{(i,j)∈A} d_{ij} x_{kij}: total Euclidean distance traveled by all trucks."
+    ],
+    "constraints": [
+      "∑_{k∈K} y_{ki}=1 ∀i∈N: each order is served exactly once.",
+      "∑_{j:(0,j)∈A} x_{k,0,j}=1 and ∑_{i:(i,0')∈A} x_{k,i,0'}=1 ∀k∈K: each truck starts and ends at the depot; direct 0→0' represents an unused truck.",
+      "∑_{i:(i,h)∈A} x_{kih}=∑_{j:(h,j)∈A} x_{khj} ∀k∈K,h∈R: flow conservation at customer nodes.",
+      "∑_{j:(P_i,j)∈A} x_{k,P_i,j}=∑_{j:(D_i,j)∈A} x_{k,D_i,j}=y_{ki} ∀k∈K,i∈N: pickup and delivery of an order are on the same truck.",
+      "t_{kj} ≥ t_{ki}+τ_{ij}-M(1-x_{kij}) ∀k∈K,(i,j)∈A: time propagation along used arcs; no service time is specified, so service duration is zero.",
+      "a_i^P - M(1-y_{ki}) ≤ t_{k,P_i} ≤ b_i^P + M(1-y_{ki}) and a_i^D - M(1-y_{ki}) ≤ t_{k,D_i} ≤ b_i^D + M(1-y_{ki}) ∀k∈K,i∈N: time-window compliance when truck k serves order i.",
+      "t_{k,D_i} ≥ t_{k,P_i}+τ_{P_i,D_i}-M(1-y_{ki}) ∀k∈K,i∈N: delivery cannot precede its pickup on the same truck.",
+      "l_{k0}=0, l_{k0'}=0, 0≤l_{ki}≤Q ∀k∈K,i∈R: truck load starts and ends empty and respects capacity.",
+      "l_{kj} ≥ l_{ki}+δ_j-Q(1-x_{kij}) ∀k∈K,(i,j)∈A: load changes by +q_i at pickup and -q_i at delivery along used arcs.",
+      "t_{k0}≥0 ∀k∈K: time origin is 08:00; the depot departure time is not otherwise fixed in the data, so it is a decision variable."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,...,NUM}: customer orders. K = {NUM,NUM,NUM}: identical trucks. P_i and D_i: pickup and delivery nodes for order i. R = {P_i,D_i | i in N}: all pickup and delivery nodes. V = {NUM} ∪ R ∪ {NUM'}: depot start NUM, customer nodes, depot return NUM'. A = {(NUM,j): j in R∪{NUM'}} ∪ {(i,j): i,j in R, i≠j} ∪ {(i,NUM'): i in R∪{NUM}}: allowed directed arcs.",
+    "parameters": "q_i = delivery weight of order i in kg; values from the table. (x_i^P,y_i^P), (x_i^D,y_i^D): pickup and delivery coordinates from the table; depot at (NUM,NUM). [a_i^P,b_i^P], [a_i^D,b_i^D]: pickup and delivery time windows from the table; times in minutes after NUM:NUM. Q = NUM kg: truck load limit. v = NUM km/h; d_ij = Euclidean distance between locations i and j; travel time τ_ij = d_ij/v, expressed in minutes if d_ij is in km and v is converted to km/min. M: sufficiently large constant for big-M constraints. δ_j = q_i if j=P_i, δ_j = -q_i if j=D_i, δ_0=δ_0'=NUM: load change at node j.",
+    "variables": "x_{kij} in BINARY_DOMAIN : truck k traverses arc (i,j) in A. y_{ki} in BINARY_DOMAIN : truck k serves order i, i.e., both P_i and D_i. t_{ki} >= 0: service start time at node i for truck k; t_{k0} is depot departure and t_{k0'} is depot return. l_{ki} >= 0: load in kg on truck k after service at node i; l_{k0}=l_{k0'}=0.",
+    "objective": "Minimize ∑_{k in K} ∑_{(i,j) in A} d_{ij} x_{kij}: total Euclidean distance traveled by all trucks.",
+    "constraints": "∑_{k in K} y_{ki}=1 ∀i in N: each order is served exactly once. ∑_{j:(0,j) in A} x_{k,0,j}=1 and ∑_{i:(i,0') in A} x_{k,i,0'}=1 ∀k in K: each truck starts and ends at the depot; direct 0→0' represents an unused truck. ∑_{i:(i,h) in A} x_{kih}=∑_{j:(h,j) in A} x_{khj} ∀k in K,h in R: flow conservation at customer nodes. ∑_{j:(P_i,j) in A} x_{k,P_i,j}=∑_{j:(D_i,j) in A} x_{k,D_i,j}=y_{ki} ∀k in K,i in N: pickup and delivery of an order are on the same truck. t_{kj} >= t_{ki}+τ_{ij}-M(1-x_{kij}) ∀k in K,(i,j) in A: time propagation along used arcs; no service time is specified, so service duration is zero. a_i^P - M(1-y_{ki}) <= t_{k,P_i} <= b_i^P + M(1-y_{ki}) and a_i^D - M(1-y_{ki}) <= t_{k,D_i} <= b_i^D + M(1-y_{ki}) ∀k in K,i in N: time-window compliance when truck k serves order i. t_{k,D_i} >= t_{k,P_i}+τ_{P_i,D_i}-M(1-y_{ki}) ∀k in K,i in N: delivery cannot precede its pickup on the same truck. l_{k0}=0, l_{k0'}=0, 0<=l_{ki}<=Q ∀k in K,i in R: truck load starts and ends empty and respects capacity. l_{kj} >= l_{ki}+δ_j-Q(1-x_{kij}) ∀k in K,(i,j) in A: load changes by +q_i at pickup and -q_i at delivery along used arcs. t_{k0}>=0 ∀k in K: time origin is NUM:NUM; the depot departure time is not otherwise fixed in the data, so it is a decision variable."
+  }
+}

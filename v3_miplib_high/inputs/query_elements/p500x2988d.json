@@ -1,0 +1,47 @@
+{
+  "elements": {
+    "sets": "N = {0,...,499}: all server clusters\nE = {0,...,2927}: candidate directed fiber links (source_node -> target_node)\nS = {i∈N: b_i>0}: Master Data Origins (|S|=1)\nT = {i∈N: b_i<0}: Archival Sinks (|T|=6)\nR = {i∈N: b_i=0}: passive relay switches (|R|=493)",
+    "parameters": "n=500, m=2928, |S|=1, |T|=6, |R|=493\nb_i: net data output at node i from nodes.csv; positive=supply, negative=demand, zero=transshipment (PB)\nc_e: flow_cost per PB on candidate link e, from edges.csv\nf_e: fixed_cost to activate candidate link e, from edges.csv\nU = ∑_{i∈N: b_i>0} b_i: finite upper bound on any arc flow (total positive supply) for activation linking",
+    "variables": "x_e ≥ 0: data flow on link e∈E (PB)\ny_e ∈ {0,1}: 1 if link e is activated and fixed cost paid, 0 otherwise",
+    "objective": "Minimize ∑_{e∈E} f_e y_e + ∑_{e∈E} c_e x_e: total immediate capital expenditure (link activation fees plus current-load transmission costs).",
+    "constraints": "Flow conservation: for each i∈N, ∑_{e:source(e)=i} x_e − ∑_{e:target(e)=i} x_e = b_i.\nActivation linking: for each e∈E, 0 ≤ x_e ≤ U y_e (no flow unless activated; effective infinite capacity represented by U).\nBinary activation: y_e∈{0,1} for all e∈E."
+  },
+  "families": {
+    "sets": [
+      "N = {0,...,499}: all server clusters",
+      "E = {0,...,2927}: candidate directed fiber links (source_node -> target_node)",
+      "S = {i∈N: b_i>0}: Master Data Origins (|S|=1)",
+      "T = {i∈N: b_i<0}: Archival Sinks (|T|=6)",
+      "R = {i∈N: b_i=0}: passive relay switches (|R|=493)"
+    ],
+    "parameters": [
+      "n=500, m=2928, |S|=1, |T|=6, |R|=493",
+      "b_i: net data output at node i from nodes.csv; positive=supply, negative=demand, zero=transshipment (PB)",
+      "c_e: flow_cost per PB on candidate link e, from edges.csv",
+      "f_e: fixed_cost to activate candidate link e, from edges.csv",
+      "U = ∑_{i∈N: b_i>0} b_i: finite upper bound on any arc flow (total positive supply) for activation linking"
+    ],
+    "variables": [
+      "x_e ≥ 0: data flow on link e∈E (PB)",
+      "y_e ∈ {0,1}: 1 if link e is activated and fixed cost paid, 0 otherwise"
+    ],
+    "objective": [
+      "Minimize ∑_{e∈E} f_e y_e + ∑_{e∈E} c_e x_e: total immediate capital expenditure (link activation fees plus current-load transmission costs)."
+    ],
+    "constraints": [
+      "Flow conservation: for each i∈N, ∑_{e:source(e)=i} x_e − ∑_{e:target(e)=i} x_e = b_i.",
+      "Activation linking: for each e∈E, 0 ≤ x_e ≤ U y_e (no flow unless activated; effective infinite capacity represented by U).",
+      "Binary activation: y_e∈{0,1} for all e∈E."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

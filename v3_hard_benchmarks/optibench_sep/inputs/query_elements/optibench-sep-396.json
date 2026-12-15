@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "I = {Shirt, Shorts, Pants}: clothing types indexed by i.",
+    "parameters": "p_i: unit sales price (currency/unit); from financials.csv: Shirt 12, Shorts 8, Pants 15.\nv_i: unit variable production cost excluding fixed rental (currency/unit); from financials.csv: Shirt 6, Shorts 4, Pants 8.\nl_i: labor hours required per unit (hours/unit); from resources.csv: Shirt 3, Shorts 2, Pants 6.\nc_i: cloth required per unit (sq yd/unit); from resources.csv: Shirt 4, Shorts 3, Pants 4.\nf_i: weekly fixed machinery rental cost if produced (currency/week); from resources.csv: Shirt 200, Shorts 150, Pants 100.\nL: total weekly labor hours available; from resources.csv TOTAL_AVAILABILITY row (value not shown in supplied excerpt).\nC: total weekly cloth available (sq yd); from resources.csv TOTAL_AVAILABILITY row (value not shown in supplied excerpt).",
+    "variables": "x_i ≥ 0: production quantity of clothing type i (units), continuous.\ny_i ∈ {0,1}: 1 if machinery for clothing type i is rented/produced, 0 otherwise.",
+    "objective": "Maximize Σ_i (p_i - v_i)x_i - Σ_i f_i y_i, the total weekly revenue minus variable production costs minus fixed machinery rental costs (currency/week).",
+    "constraints": "Σ_i l_i x_i ≤ L: weekly labor-hour capacity.\nΣ_i c_i x_i ≤ C: weekly cloth-material capacity.\nx_i ≤ U_i y_i, ∀i∈I, where U_i = min(L/l_i, C/c_i) or any valid upper bound: fixed-charge linking so production implies machinery rental; y_i=0 forces x_i=0.\nx_i ≥ 0, y_i ∈ {0,1}, ∀i∈I: variable domains."
+  },
+  "families": {
+    "sets": [
+      "I = {Shirt, Shorts, Pants}: clothing types indexed by i."
+    ],
+    "parameters": [
+      "p_i: unit sales price (currency/unit); from financials.csv: Shirt 12, Shorts 8, Pants 15.",
+      "v_i: unit variable production cost excluding fixed rental (currency/unit); from financials.csv: Shirt 6, Shorts 4, Pants 8.",
+      "l_i: labor hours required per unit (hours/unit); from resources.csv: Shirt 3, Shorts 2, Pants 6.",
+      "c_i: cloth required per unit (sq yd/unit); from resources.csv: Shirt 4, Shorts 3, Pants 4.",
+      "f_i: weekly fixed machinery rental cost if produced (currency/week); from resources.csv: Shirt 200, Shorts 150, Pants 100.",
+      "L: total weekly labor hours available; from resources.csv TOTAL_AVAILABILITY row (value not shown in supplied excerpt).",
+      "C: total weekly cloth available (sq yd); from resources.csv TOTAL_AVAILABILITY row (value not shown in supplied excerpt)."
+    ],
+    "variables": [
+      "x_i ≥ 0: production quantity of clothing type i (units), continuous.",
+      "y_i ∈ {0,1}: 1 if machinery for clothing type i is rented/produced, 0 otherwise."
+    ],
+    "objective": [
+      "Maximize Σ_i (p_i - v_i)x_i - Σ_i f_i y_i, the total weekly revenue minus variable production costs minus fixed machinery rental costs (currency/week)."
+    ],
+    "constraints": [
+      "Σ_i l_i x_i ≤ L: weekly labor-hour capacity.",
+      "Σ_i c_i x_i ≤ C: weekly cloth-material capacity.",
+      "x_i ≤ U_i y_i, ∀i∈I, where U_i = min(L/l_i, C/c_i) or any valid upper bound: fixed-charge linking so production implies machinery rental; y_i=0 forces x_i=0.",
+      "x_i ≥ 0, y_i ∈ {0,1}, ∀i∈I: variable domains."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {Shirt, Shorts, Pants}: clothing types indexed by i.",
+    "parameters": "p_i: unit sales price (currency/unit); from financials.csv: Shirt NUM, Shorts NUM, Pants NUM. v_i: unit variable production cost excluding fixed rental (currency/unit); from financials.csv: Shirt NUM, Shorts NUM, Pants NUM. l_i: labor hours required per unit (hours/unit); from resources.csv: Shirt NUM, Shorts NUM, Pants NUM. c_i: cloth required per unit (sq yd/unit); from resources.csv: Shirt NUM, Shorts NUM, Pants NUM. f_i: weekly fixed machinery rental cost if produced (currency/week); from resources.csv: Shirt NUM, Shorts NUM, Pants NUM. L: total weekly labor hours available; from resources.csv TOTAL_AVAILABILITY row (value not shown in supplied excerpt). C: total weekly cloth available (sq yd); from resources.csv TOTAL_AVAILABILITY row (value not shown in supplied excerpt).",
+    "variables": "x_i >= 0: production quantity of clothing type i (units), continuous. y_i in BINARY_DOMAIN : 1 if machinery for clothing type i is rented/produced, 0 otherwise.",
+    "objective": "Maximize Σ_i (p_i - v_i)x_i - Σ_i f_i y_i, the total weekly revenue minus variable production costs minus fixed machinery rental costs (currency/week).",
+    "constraints": "Σ_i l_i x_i <= L: weekly labor-hour capacity. Σ_i c_i x_i <= C: weekly cloth-material capacity. x_i <= U_i y_i, ∀i in I, where U_i = min(L/l_i, C/c_i) or any valid upper bound: fixed-charge linking so production implies machinery rental; y_i=0 forces x_i=0. x_i >= 0, y_i in BINARY_DOMAIN , ∀i in I: variable domains."
+  }
+}

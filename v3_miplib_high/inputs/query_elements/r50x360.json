@@ -1,0 +1,46 @@
+{
+  "elements": {
+    "sets": "N = {1,...,50}: logistical nodes/RDCs.\nE = {1,...,180}: candidate undirected transit corridors, each given by an ordered source-target pair in edges.csv.\nA = directed arcs from E: for each corridor (s,t), include (s,t) with fwd costs and (t,s) with bwd costs; the two directions are independent.",
+    "parameters": "b_i: net commodity requirement at node i from nodes.csv; positive = demand, negative = supply; data satisfies sum_i b_i = 0.\nc_{ij}: volumetric tariff per unit flow on directed arc (i,j), from edges.csv var_cost_fwd/var_cost_bwd; cost per SCU.\nF_{ij}: strategic activation fee for directed arc (i,j), from edges.csv fixed_cost_fwd/fixed_cost_bwd; cost.\nU = 100.0: maximum throughput on any activated directed arc, SCU.\nn = 50, m = 180: number of nodes and candidate corridors.",
+    "variables": "x_{ij} in {0,1}: 1 if directed arc (i,j) is activated, 0 otherwise.\nf_{ij} >= 0: flow quantity on directed arc (i,j), SCU; continuous and zero when x_{ij}=0 via the capacity link.",
+    "objective": "Minimize sum_{(i,j) in A} (F_{ij} x_{ij} + c_{ij} f_{ij}): total current-quarter implementation outlay, equal to incurred strategic activation fees plus total volumetric tariffs.",
+    "constraints": "Flow conservation: sum_{j:(i,j) in A} f_{ij} - sum_{j:(j,i) in A} f_{ji} = -b_i for all i in N, equivalently inflow - outflow = b_i, satisfying each node's net requirement.\nCapacity/activation link: f_{ij} <= U x_{ij} for all (i,j) in A.\nDomain restrictions: x_{ij} in {0,1} and f_{ij} >= 0 for all (i,j) in A.\nThe 15% legacy maintenance fee starts in the subsequent fiscal year and the smart-road study is future work, so neither enters the current-quarter objective or feasibility."
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,50}: logistical nodes/RDCs.",
+      "E = {1,...,180}: candidate undirected transit corridors, each given by an ordered source-target pair in edges.csv.",
+      "A = directed arcs from E: for each corridor (s,t), include (s,t) with fwd costs and (t,s) with bwd costs; the two directions are independent."
+    ],
+    "parameters": [
+      "b_i: net commodity requirement at node i from nodes.csv; positive = demand, negative = supply; data satisfies sum_i b_i = 0.",
+      "c_{ij}: volumetric tariff per unit flow on directed arc (i,j), from edges.csv var_cost_fwd/var_cost_bwd; cost per SCU.",
+      "F_{ij}: strategic activation fee for directed arc (i,j), from edges.csv fixed_cost_fwd/fixed_cost_bwd; cost.",
+      "U = 100.0: maximum throughput on any activated directed arc, SCU.",
+      "n = 50, m = 180: number of nodes and candidate corridors."
+    ],
+    "variables": [
+      "x_{ij} in {0,1}: 1 if directed arc (i,j) is activated, 0 otherwise.",
+      "f_{ij} >= 0: flow quantity on directed arc (i,j), SCU; continuous and zero when x_{ij}=0 via the capacity link."
+    ],
+    "objective": [
+      "Minimize sum_{(i,j) in A} (F_{ij} x_{ij} + c_{ij} f_{ij}): total current-quarter implementation outlay, equal to incurred strategic activation fees plus total volumetric tariffs."
+    ],
+    "constraints": [
+      "Flow conservation: sum_{j:(i,j) in A} f_{ij} - sum_{j:(j,i) in A} f_{ji} = -b_i for all i in N, equivalently inflow - outflow = b_i, satisfying each node's net requirement.",
+      "Capacity/activation link: f_{ij} <= U x_{ij} for all (i,j) in A.",
+      "Domain restrictions: x_{ij} in {0,1} and f_{ij} >= 0 for all (i,j) in A.",
+      "The 15% legacy maintenance fee starts in the subsequent fiscal year and the smart-road study is future work, so neither enters the current-quarter objective or feasibility."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

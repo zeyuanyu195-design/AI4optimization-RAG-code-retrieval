@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "Transport orders O, each requiring exactly one chassis pairing\nAvailable chassis C, each to be used exactly once\nEvent timestamp identifiers T for key visits or handoffs\nSingle aggregate order group G subset of O referenced by shared-facility/group rules; it may cover only a subset of orders\nAllowed order-chassis pairing relation O×C, with every order-chassis combination permitted\nExplicit non-baseline cost entry relation A_exp subset of O×C; unlisted pairings use baseline 0\nPair-time-link rule records K_pt, each linking one order, one alternative chassis, and two event timestamps for timing-shift rules\nChassis-time aggregate rule records K_ct, each indexed by a chassis and an event timestamp and using the aggregate order group",
+    "parameters": "Explicit assignment cost c_{o,c} for order o paired with chassis c; units are cost\nBaseline assignment cost b=0 for pairings without an explicit cost entry\nDesignated primary chassis p_o for order o, equal to the chassis with the same zero-based identifier\nAllowed lower and upper bounds L_t, U_t for each event timestamp t\nRight-hand-side value r_k for each pair-time-link rule k\nFixed choice coefficient a_k in each pair-time-link rule k\nShared large adjustment constant M=60000 used by timing-shift rules\nUniform comparison direction code G for timing-shift and group-aggregation rules\nAssignment coefficient alpha_{c,t} for each chassis-time aggregate rule (c,t)\nUniform right-hand-side threshold 0 for chassis-time aggregate rules",
+    "variables": "Binary one-to-one pairing decision x_{o,c}: 1 if order o is paired with chassis c, 0 otherwise\nReal-valued event timestamp tau_t for each event identifier t, within allowed time ranges",
+    "objective": "Minimize total assignment cost over selected pairings: min sum_{o,c} cost(o,c) x_{o,c}, where cost(o,c) is the explicit c_{o,c} if listed and baseline 0 otherwise",
+    "constraints": "Each order o is assigned to exactly one chassis: sum_c x_{o,c}=1 for all o in O\nEach chassis c is used exactly once: sum_o x_{o,c}=1 for all c in C\nEach event timestamp lies within its allowed lower and upper bound: L_t <= tau_t <= U_t for all t in T\nPair-time-link rule k for order o and alternative chassis c_alt: (tau_to - tau_from) + a_k x_{o,p_o} - M x_{o,c_alt} (G) r_k, with p_o=o and uniform G direction\nChassis-time aggregate rule (c,t): tau_t + alpha_{c,t} sum_{o in G} x_{o,c} (G) 0 for every rule record, using uniform G direction and threshold 0"
+  },
+  "families": {
+    "sets": [
+      "Transport orders O, each requiring exactly one chassis pairing",
+      "Available chassis C, each to be used exactly once",
+      "Event timestamp identifiers T for key visits or handoffs",
+      "Single aggregate order group G subset of O referenced by shared-facility/group rules; it may cover only a subset of orders",
+      "Allowed order-chassis pairing relation O×C, with every order-chassis combination permitted",
+      "Explicit non-baseline cost entry relation A_exp subset of O×C; unlisted pairings use baseline 0",
+      "Pair-time-link rule records K_pt, each linking one order, one alternative chassis, and two event timestamps for timing-shift rules",
+      "Chassis-time aggregate rule records K_ct, each indexed by a chassis and an event timestamp and using the aggregate order group"
+    ],
+    "parameters": [
+      "Explicit assignment cost c_{o,c} for order o paired with chassis c; units are cost",
+      "Baseline assignment cost b=0 for pairings without an explicit cost entry",
+      "Designated primary chassis p_o for order o, equal to the chassis with the same zero-based identifier",
+      "Allowed lower and upper bounds L_t, U_t for each event timestamp t",
+      "Right-hand-side value r_k for each pair-time-link rule k",
+      "Fixed choice coefficient a_k in each pair-time-link rule k",
+      "Shared large adjustment constant M=60000 used by timing-shift rules",
+      "Uniform comparison direction code G for timing-shift and group-aggregation rules",
+      "Assignment coefficient alpha_{c,t} for each chassis-time aggregate rule (c,t)",
+      "Uniform right-hand-side threshold 0 for chassis-time aggregate rules"
+    ],
+    "variables": [
+      "Binary one-to-one pairing decision x_{o,c}: 1 if order o is paired with chassis c, 0 otherwise",
+      "Real-valued event timestamp tau_t for each event identifier t, within allowed time ranges"
+    ],
+    "objective": [
+      "Minimize total assignment cost over selected pairings: min sum_{o,c} cost(o,c) x_{o,c}, where cost(o,c) is the explicit c_{o,c} if listed and baseline 0 otherwise"
+    ],
+    "constraints": [
+      "Each order o is assigned to exactly one chassis: sum_c x_{o,c}=1 for all o in O",
+      "Each chassis c is used exactly once: sum_o x_{o,c}=1 for all c in C",
+      "Each event timestamp lies within its allowed lower and upper bound: L_t <= tau_t <= U_t for all t in T",
+      "Pair-time-link rule k for order o and alternative chassis c_alt: (tau_to - tau_from) + a_k x_{o,p_o} - M x_{o,c_alt} (G) r_k, with p_o=o and uniform G direction",
+      "Chassis-time aggregate rule (c,t): tau_t + alpha_{c,t} sum_{o in G} x_{o,c} (G) 0 for every rule record, using uniform G direction and threshold 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

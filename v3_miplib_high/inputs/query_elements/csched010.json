@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Work orders/tasks J to be launched on the shared facility.\nDiscrete calendar ticks T used for start choices, processing occupancy, and capacity checks.",
+    "parameters": "n: number of independent work orders.\nC: shared facility capacity available per calendar tick, in capacity units.\nCalendar tick bounds 0 through 200 (horizon 201 ticks).\np_j: fixed processing duration of order j in consecutive ticks.\nr_j: fixed shared-facility capacity consumed by order j while processing, in capacity units per tick.\na_j: ready/release time of order j, the earliest permitted start tick.\nl_j: last allowed start tick of order j.\ng_j: preferred/target launch tick of order j, used to measure service delay.",
+    "variables": "s_j: chosen integer start tick for order j within the discrete calendar and allowed start window.\ny_{j,t}: binary indicator equal to 1 if order j starts at tick t, 0 otherwise.\nd_j: nonnegative service delay of order j in ticks, equal to max(0, s_j - g_j).",
+    "objective": "Minimize total service delay across all orders: minimize Σ_j d_j, equivalently Σ_j max(0, s_j - g_j).",
+    "constraints": "Each order must choose exactly one start tick: Σ_{t∈T} y_{j,t} = 1 for every order j.\nThe chosen start tick and start indicators must agree: s_j = Σ_{t∈T} t y_{j,t} for every order j.\nOrder starts must lie in the allowed window: a_j ≤ s_j ≤ l_j, so y_{j,t}=0 outside [a_j,l_j].\nStart choices and processing occupancy are on calendar ticks T = {0,...,200}; no start outside the stated calendar.\nIf order j starts at s_j, it occupies consecutive ticks s_j,...,s_j+p_j-1 with no pausing.\nAt every tick t∈T, total demand of active orders must not exceed shared capacity: Σ_j r_j · 1_{s_j ≤ t < s_j+p_j} ≤ C.\nService delay is the nonnegative excess start over target: d_j ≥ s_j - g_j and d_j ≥ 0 (equivalently d_j = max(0,s_j-g_j))."
+  },
+  "families": {
+    "sets": [
+      "Work orders/tasks J to be launched on the shared facility.",
+      "Discrete calendar ticks T used for start choices, processing occupancy, and capacity checks."
+    ],
+    "parameters": [
+      "n: number of independent work orders.",
+      "C: shared facility capacity available per calendar tick, in capacity units.",
+      "Calendar tick bounds 0 through 200 (horizon 201 ticks).",
+      "p_j: fixed processing duration of order j in consecutive ticks.",
+      "r_j: fixed shared-facility capacity consumed by order j while processing, in capacity units per tick.",
+      "a_j: ready/release time of order j, the earliest permitted start tick.",
+      "l_j: last allowed start tick of order j.",
+      "g_j: preferred/target launch tick of order j, used to measure service delay."
+    ],
+    "variables": [
+      "s_j: chosen integer start tick for order j within the discrete calendar and allowed start window.",
+      "y_{j,t}: binary indicator equal to 1 if order j starts at tick t, 0 otherwise.",
+      "d_j: nonnegative service delay of order j in ticks, equal to max(0, s_j - g_j)."
+    ],
+    "objective": [
+      "Minimize total service delay across all orders: minimize Σ_j d_j, equivalently Σ_j max(0, s_j - g_j)."
+    ],
+    "constraints": [
+      "Each order must choose exactly one start tick: Σ_{t∈T} y_{j,t} = 1 for every order j.",
+      "The chosen start tick and start indicators must agree: s_j = Σ_{t∈T} t y_{j,t} for every order j.",
+      "Order starts must lie in the allowed window: a_j ≤ s_j ≤ l_j, so y_{j,t}=0 outside [a_j,l_j].",
+      "Start choices and processing occupancy are on calendar ticks T = {0,...,200}; no start outside the stated calendar.",
+      "If order j starts at s_j, it occupies consecutive ticks s_j,...,s_j+p_j-1 with no pausing.",
+      "At every tick t∈T, total demand of active orders must not exceed shared capacity: Σ_j r_j · 1_{s_j ≤ t < s_j+p_j} ≤ C.",
+      "Service delay is the nonnegative excess start over target: d_j ≥ s_j - g_j and d_j ≥ 0 (equivalently d_j = max(0,s_j-g_j))."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

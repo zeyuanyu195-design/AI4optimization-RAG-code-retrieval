@@ -1,0 +1,48 @@
+{
+  "elements": {
+    "sets": "Set of pressure states/time steps i in the process sequence, indexed by state IDs; role: indexes pressure decisions and safety bounds.\nSet of consecutive transition steps i (Step_ID source-to-target) between adjacent pressure states; role: indexes natural drift limits and intervention choices.\nSet of intervention-config entries j associated with transitions and binary variables; role: indexes yes/no intervention decisions and relaxation factors.\nRelation of stage-link pairs (Source_State_ID, Target_State_ID); role: defines connectivity links between states.",
+    "parameters": "N1 = total number of time steps in the process sequence.\nN2 = secondary instance parameter; its business meaning is not specified in the question.\nFor each consecutive transition i, Max_Natural_Increase U_i and Max_Natural_Decrease L_i define the natural pressure-change bounds from Table D1.\nFor each intervention-config entry j/transition i, Relaxation_Factor R_i gives the drift-limit relaxation associated with an intervention.\nFor each state i, LowerBound_i and UpperBound_i define the time-varying safety corridor from Table D5.\nBase_Offset B is the objective-constant value from Table D4.",
+    "variables": "Pressure level p_i for each state/time step i; feasible interval is constrained by Table D5 safety bounds.\nBinary intervention indicator z_j in {0,1} for each intervention-config entry j; 1 means an external intervention is applied.",
+    "objective": "Minimize total number of interventions: minimize the count/sum of active binary intervention choices; Base_Offset is a stated objective constant.",
+    "constraints": "For every state i, pressure p_i must satisfy LowerBound_i <= p_i <= UpperBound_i from Table D5.\nFor each consecutive transition i with no intervention active, the pressure change p_{i+1}-p_i must lie within the natural drift limits from Table D1.\nWhen an intervention is active on transition i, the natural drift limits are relaxed by Relaxation_Factor R_i so pressure may jump beyond the normal range; exact algebraic relaxation form is not explicitly stated.\nConnectivity constraints must hold for each Source_State_ID–Target_State_ID pair in Table D3; exact mathematical relation between linked states is not specified."
+  },
+  "families": {
+    "sets": [
+      "Set of pressure states/time steps i in the process sequence, indexed by state IDs; role: indexes pressure decisions and safety bounds.",
+      "Set of consecutive transition steps i (Step_ID source-to-target) between adjacent pressure states; role: indexes natural drift limits and intervention choices.",
+      "Set of intervention-config entries j associated with transitions and binary variables; role: indexes yes/no intervention decisions and relaxation factors.",
+      "Relation of stage-link pairs (Source_State_ID, Target_State_ID); role: defines connectivity links between states."
+    ],
+    "parameters": [
+      "N1 = total number of time steps in the process sequence.",
+      "N2 = secondary instance parameter; its business meaning is not specified in the question.",
+      "For each consecutive transition i, Max_Natural_Increase U_i and Max_Natural_Decrease L_i define the natural pressure-change bounds from Table D1.",
+      "For each intervention-config entry j/transition i, Relaxation_Factor R_i gives the drift-limit relaxation associated with an intervention.",
+      "For each state i, LowerBound_i and UpperBound_i define the time-varying safety corridor from Table D5.",
+      "Base_Offset B is the objective-constant value from Table D4."
+    ],
+    "variables": [
+      "Pressure level p_i for each state/time step i; feasible interval is constrained by Table D5 safety bounds.",
+      "Binary intervention indicator z_j in {0,1} for each intervention-config entry j; 1 means an external intervention is applied."
+    ],
+    "objective": [
+      "Minimize total number of interventions: minimize the count/sum of active binary intervention choices; Base_Offset is a stated objective constant."
+    ],
+    "constraints": [
+      "For every state i, pressure p_i must satisfy LowerBound_i <= p_i <= UpperBound_i from Table D5.",
+      "For each consecutive transition i with no intervention active, the pressure change p_{i+1}-p_i must lie within the natural drift limits from Table D1.",
+      "When an intervention is active on transition i, the natural drift limits are relaxed by Relaxation_Factor R_i so pressure may jump beyond the normal range; exact algebraic relaxation form is not explicitly stated.",
+      "Connectivity constraints must hold for each Source_State_ID–Target_State_ID pair in Table D3; exact mathematical relation between linked states is not specified."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

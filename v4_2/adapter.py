@@ -78,13 +78,11 @@ class HTTPProvider:
 
     def call_api(self, wire: dict, key: str) -> dict:
         opener = request.build_opener(NoRedirect)
-        req = request.Request(
-            self.url,
-            data=json.dumps(wire, ensure_ascii=False).encode("utf-8"),
-            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-        )
+        body = json.dumps(wire, ensure_ascii=False).encode("utf-8")
+        headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
         for n in range(self.max_attempts):
             self._pace()
+            req = request.Request(self.url, data=body, headers=dict(headers))
             retry_after = 0
             try:
                 with opener.open(req, timeout=90) as stream:
@@ -253,6 +251,8 @@ def evaluate(
         raise ValueError("Invalid question ID")
     if solver_limit <= 0 or build_limit <= 0:
         raise ValueError("Timeouts must be positive")
+    from .data import ensure_public_inputs
+    ensure_public_inputs(work)
     inputs = Path(work) / "inputs"
     records = [item for item in _rt.read(inputs / "test_set.json") if item["id"] == qid]
     if len(records) != 1:

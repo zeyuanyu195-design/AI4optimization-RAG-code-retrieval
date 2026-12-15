@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "E = {0,...,11}: employees.\nT = {0,...,95}: 15-minute time slots.\nW = {32,...,67}: open service slots.\nL = {off, work, short_break, meal_break}: status labels.\nFor each t, Q_t: time-layered rulebook states; A_t = {(s,s',label)}: allowed transitions at time t from rulebook_edges.csv.",
+    "parameters": "required_staff_t, under_penalty_t, over_penalty_t for t in W: target headcount and per-person-slot under/over penalties from demand.csv.\nwork_cost_{e,t} for e in E, t in W: per-slot labor cost from work_cost.csv.\nRulebook transition availability A_t from rulebook_edges.csv; label_time_windows.csv is pre-applied in these transitions.\nmin_work_slots=12, max_work_slots=32, short_shift_max_work_slots=23, long_shift_min_work_slots=24.\nshort_break_slots_short_shift=1, short_break_slots_long_shift=2, meal_break_slots_long_shift=4.",
+    "variables": "y_e in {0,1}: employee e is assigned a shift.\nf_{e,t,s,s',l} in {0,1}: employee e takes rulebook transition (s,s',l) at time t, only if listed in A_t.\nw_{e,t} in {0,1}: employee e works in slot t.\nb^{sb}_{e,t}, b^{mb}_{e,t} in {0,1}: short-break and meal-break labels in slot t for employee e.\nshort_e, long_e in {0,1}: assigned employee e is a short or long shift.\nr_{e,t} in {0,1}: employee e starts a 4-slot meal break at slot t.\nunder_t, over_t >= 0: understaffing and overstaffing person-slots in open slot t.",
+    "objective": "Minimize sum_{e in E,t in W} work_cost_{e,t} w_{e,t} + sum_{t in W} (under_penalty_t under_t + over_penalty_t over_t), i.e. total labor cost plus under/overstaffing penalties.",
+    "constraints": "For each e: sum_{(q0,s',l) in A_0} f_{e,0,q0,s',l} = y_e and sum_{(s,s',l) in A_0, s != q0} f_{e,0,s,s',l} = 0: an assigned employee starts in q0 and an unassigned employee has no path.\nFor each e, t=1..95, and state s: sum_{(s0,s,l) in A_{t-1}} f_{e,t-1,s0,s,l} = sum_{(s,s',l) in A_t} f_{e,t,s,s',l}: rulebook flow conservation.\nFor each e,t: w_{e,t} = sum_{(s,s',work) in A_t} f_{e,t,s,s',work}; b^{sb}_{e,t} = sum_{(s,s',short_break) in A_t} f_{e,t,s,s',short_break}; b^{mb}_{e,t} = sum_{(s,s',meal_break) in A_t} f_{e,t,s,s',meal_break}: status labels follow the selected rulebook path.\nFor each e: short_e + long_e = y_e; sum_t w_{e,t} >= 12 short_e + 24 long_e; sum_t w_{e,t} <= 23 short_e + 32 long_e: assigned employees have 12-32 work slots and are classified as short (12-23) or long (24-32).\nFor each e: sum_t b^{sb}_{e,t} = short_e + 2 long_e: exactly 1 short-break slot for a short shift and 2 short-break slots for a long shift.\nFor each e: sum_t r_{e,t} = long_e; for each t, b^{mb}_{e,t} = sum_{k=0}^{3} r_{e,t-k} with valid indices: a long shift has exactly one 4-consecutive-slot meal break and no other meal-break slots.\nFor each t in W: sum_e w_{e,t} - required_staff_t = over_t - under_t: staffing deviations measure shortfall or surplus versus target.\nBinary and nonnegativity domains as stated; transitions f are allowed only when listed in A_t, so unassigned employees y_e=0 have zero work, break, and meal activity."
+  },
+  "families": {
+    "sets": [
+      "E = {0,...,11}: employees.",
+      "T = {0,...,95}: 15-minute time slots.",
+      "W = {32,...,67}: open service slots.",
+      "L = {off, work, short_break, meal_break}: status labels.",
+      "For each t, Q_t: time-layered rulebook states; A_t = {(s,s',label)}: allowed transitions at time t from rulebook_edges.csv."
+    ],
+    "parameters": [
+      "required_staff_t, under_penalty_t, over_penalty_t for t in W: target headcount and per-person-slot under/over penalties from demand.csv.",
+      "work_cost_{e,t} for e in E, t in W: per-slot labor cost from work_cost.csv.",
+      "Rulebook transition availability A_t from rulebook_edges.csv; label_time_windows.csv is pre-applied in these transitions.",
+      "min_work_slots=12, max_work_slots=32, short_shift_max_work_slots=23, long_shift_min_work_slots=24.",
+      "short_break_slots_short_shift=1, short_break_slots_long_shift=2, meal_break_slots_long_shift=4."
+    ],
+    "variables": [
+      "y_e in {0,1}: employee e is assigned a shift.",
+      "f_{e,t,s,s',l} in {0,1}: employee e takes rulebook transition (s,s',l) at time t, only if listed in A_t.",
+      "w_{e,t} in {0,1}: employee e works in slot t.",
+      "b^{sb}_{e,t}, b^{mb}_{e,t} in {0,1}: short-break and meal-break labels in slot t for employee e.",
+      "short_e, long_e in {0,1}: assigned employee e is a short or long shift.",
+      "r_{e,t} in {0,1}: employee e starts a 4-slot meal break at slot t.",
+      "under_t, over_t >= 0: understaffing and overstaffing person-slots in open slot t."
+    ],
+    "objective": [
+      "Minimize sum_{e in E,t in W} work_cost_{e,t} w_{e,t} + sum_{t in W} (under_penalty_t under_t + over_penalty_t over_t), i.e. total labor cost plus under/overstaffing penalties."
+    ],
+    "constraints": [
+      "For each e: sum_{(q0,s',l) in A_0} f_{e,0,q0,s',l} = y_e and sum_{(s,s',l) in A_0, s != q0} f_{e,0,s,s',l} = 0: an assigned employee starts in q0 and an unassigned employee has no path.",
+      "For each e, t=1..95, and state s: sum_{(s0,s,l) in A_{t-1}} f_{e,t-1,s0,s,l} = sum_{(s,s',l) in A_t} f_{e,t,s,s',l}: rulebook flow conservation.",
+      "For each e,t: w_{e,t} = sum_{(s,s',work) in A_t} f_{e,t,s,s',work}; b^{sb}_{e,t} = sum_{(s,s',short_break) in A_t} f_{e,t,s,s',short_break}; b^{mb}_{e,t} = sum_{(s,s',meal_break) in A_t} f_{e,t,s,s',meal_break}: status labels follow the selected rulebook path.",
+      "For each e: short_e + long_e = y_e; sum_t w_{e,t} >= 12 short_e + 24 long_e; sum_t w_{e,t} <= 23 short_e + 32 long_e: assigned employees have 12-32 work slots and are classified as short (12-23) or long (24-32).",
+      "For each e: sum_t b^{sb}_{e,t} = short_e + 2 long_e: exactly 1 short-break slot for a short shift and 2 short-break slots for a long shift.",
+      "For each e: sum_t r_{e,t} = long_e; for each t, b^{mb}_{e,t} = sum_{k=0}^{3} r_{e,t-k} with valid indices: a long shift has exactly one 4-consecutive-slot meal break and no other meal-break slots.",
+      "For each t in W: sum_e w_{e,t} - required_staff_t = over_t - under_t: staffing deviations measure shortfall or surplus versus target.",
+      "Binary and nonnegativity domains as stated; transitions f are allowed only when listed in A_t, so unassigned employees y_e=0 have zero work, break, and meal activity."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

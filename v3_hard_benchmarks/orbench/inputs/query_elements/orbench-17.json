@@ -1,0 +1,68 @@
+{
+  "elements": {
+    "sets": "W = {1,...,8}: planning weeks\nP = {I,II}: food products\nT = {1,...,7}: possible two-week training start weeks that can finish by the end of week 8",
+    "parameters": "H = 50: initial skilled workers\nR = 50: new workers to be trained by the end of week 8\na_I = 10 kg/h, a_II = 6 kg/h: output per skilled-equivalent worker-hour\nNormal workweek = 40 h; overtime workweek = 60 h\nm = 3: maximum trainees per skilled trainer over a two-week training cohort\nw_S = 360 yuan per skilled-worker-week; w_R = 120 yuan per trainee-week; w_F = 240 yuan per trained-new-worker-week; w_O = 540 yuan per overtime-skilled-worker-week (overtime premium 180 over w_S)\nc_I = 0.5, c_II = 0.6 yuan per kg per week late\nd_{p,t}: weekly booked demand for product p in week t, given in Table 1-11\nTraining duration = 2 weeks",
+    "variables": "s_t >= 0 integer, t in W: initial skilled workers assigned to normal 40 h production in week t\no_t >= 0 integer, t in W: initial skilled workers assigned to 60 h overtime production in week t\nr_t >= 0 integer, t in T: initial skilled trainers for the cohort starting in week t; they are occupied in weeks t and t+1, with r_0 = r_8 = 0\nz_t >= 0 integer, t in T: new trainees starting a two-week training in week t; z_0 = z_8 = 0\nf_t >= 0 integer, t in W: trained new workers available for normal production in week t\nx_{p,t} >= 0, p in P, t in W: kg of product p produced in week t\nn_{p,t} free, p in P, t in W: net inventory at the end of week t, positive stock and negative backlog; n_{p,0} = 0\nb_{p,t} >= 0, p in P, t in W: backlog kg of product p at the end of week t",
+    "objective": "Minimize total cost = sum_{t in W} [360H + 180 o_t + 120(z_t + z_{t-1}) + 240 f_t] + sum_{p in P} sum_{t in W} c_p b_{p,t}, with z_0 = z_8 = 0. This includes fixed skilled wages, overtime premium, trainee and post-training wages, and weekly compensation for late deliveries.",
+    "constraints": "Workforce availability: s_t + o_t + r_t + r_{t-1} <= H, for all t in W, with r_0 = r_8 = 0; idle skilled workers are allowed.\nTraining capacity: z_t <= m r_t = 3 r_t, for all t in T.\nTraining requirement: sum_{t in T} z_t = R = 50.\nTrained-worker availability: f_t = sum_{tau in T, tau <= t-2} z_tau, for all t in W, with empty sum equal to 0.\nProduction capacity: x_{I,t}/10 + x_{II,t}/6 <= 40 s_t + 60 o_t + 40 f_t, for all t in W. Newly trained workers are modeled only as normal 40 h production workers; their possible use as trainers or overtime workers is not specified.\nInventory balance: n_{p,t} = n_{p,t-1} + x_{p,t} - d_{p,t}, for all p in P and t in W, with n_{p,0} = 0.\nBacklog definition: b_{p,t} >= -n_{p,t} and b_{p,t} >= 0, for all p in P and t in W; minimization gives b_{p,t} = max(0, -n_{p,t}).\nTerminal delivery: n_{p,8} >= 0 for all p in P if all booked demand must be delivered by the end of week 8; if post-week-8 late delivery is allowed, this must be replaced by a specified terminal backlog or continuation cost, which the problem leaves unspecified.\nDomains: s_t, o_t, r_t, z_t, f_t are nonnegative integers; x_{p,t}, b_{p,t} >= 0; n_{p,t} free."
+  },
+  "families": {
+    "sets": [
+      "W = {1,...,8}: planning weeks",
+      "P = {I,II}: food products",
+      "T = {1,...,7}: possible two-week training start weeks that can finish by the end of week 8"
+    ],
+    "parameters": [
+      "H = 50: initial skilled workers",
+      "R = 50: new workers to be trained by the end of week 8",
+      "a_I = 10 kg/h, a_II = 6 kg/h: output per skilled-equivalent worker-hour",
+      "Normal workweek = 40 h; overtime workweek = 60 h",
+      "m = 3: maximum trainees per skilled trainer over a two-week training cohort",
+      "w_S = 360 yuan per skilled-worker-week; w_R = 120 yuan per trainee-week; w_F = 240 yuan per trained-new-worker-week; w_O = 540 yuan per overtime-skilled-worker-week (overtime premium 180 over w_S)",
+      "c_I = 0.5, c_II = 0.6 yuan per kg per week late",
+      "d_{p,t}: weekly booked demand for product p in week t, given in Table 1-11",
+      "Training duration = 2 weeks"
+    ],
+    "variables": [
+      "s_t >= 0 integer, t in W: initial skilled workers assigned to normal 40 h production in week t",
+      "o_t >= 0 integer, t in W: initial skilled workers assigned to 60 h overtime production in week t",
+      "r_t >= 0 integer, t in T: initial skilled trainers for the cohort starting in week t; they are occupied in weeks t and t+1, with r_0 = r_8 = 0",
+      "z_t >= 0 integer, t in T: new trainees starting a two-week training in week t; z_0 = z_8 = 0",
+      "f_t >= 0 integer, t in W: trained new workers available for normal production in week t",
+      "x_{p,t} >= 0, p in P, t in W: kg of product p produced in week t",
+      "n_{p,t} free, p in P, t in W: net inventory at the end of week t, positive stock and negative backlog; n_{p,0} = 0",
+      "b_{p,t} >= 0, p in P, t in W: backlog kg of product p at the end of week t"
+    ],
+    "objective": [
+      "Minimize total cost = sum_{t in W} [360H + 180 o_t + 120(z_t + z_{t-1}) + 240 f_t] + sum_{p in P} sum_{t in W} c_p b_{p,t}, with z_0 = z_8 = 0. This includes fixed skilled wages, overtime premium, trainee and post-training wages, and weekly compensation for late deliveries."
+    ],
+    "constraints": [
+      "Workforce availability: s_t + o_t + r_t + r_{t-1} <= H, for all t in W, with r_0 = r_8 = 0; idle skilled workers are allowed.",
+      "Training capacity: z_t <= m r_t = 3 r_t, for all t in T.",
+      "Training requirement: sum_{t in T} z_t = R = 50.",
+      "Trained-worker availability: f_t = sum_{tau in T, tau <= t-2} z_tau, for all t in W, with empty sum equal to 0.",
+      "Production capacity: x_{I,t}/10 + x_{II,t}/6 <= 40 s_t + 60 o_t + 40 f_t, for all t in W. Newly trained workers are modeled only as normal 40 h production workers; their possible use as trainers or overtime workers is not specified.",
+      "Inventory balance: n_{p,t} = n_{p,t-1} + x_{p,t} - d_{p,t}, for all p in P and t in W, with n_{p,0} = 0.",
+      "Backlog definition: b_{p,t} >= -n_{p,t} and b_{p,t} >= 0, for all p in P and t in W; minimization gives b_{p,t} = max(0, -n_{p,t}).",
+      "Terminal delivery: n_{p,8} >= 0 for all p in P if all booked demand must be delivered by the end of week 8; if post-week-8 late delivery is allowed, this must be replaced by a specified terminal backlog or continuation cost, which the problem leaves unspecified.",
+      "Domains: s_t, o_t, r_t, z_t, f_t are nonnegative integers; x_{p,t}, b_{p,t} >= 0; n_{p,t} free."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "W = {NUM,...,NUM}: planning weeks P = {I,II}: food products T = {NUM,...,NUM}: possible two-week training start weeks that can finish by the end of week NUM",
+    "parameters": "H = NUM: initial skilled workers R = NUM: new workers to be trained by the end of week NUM a_I = NUM kg/h, a_II = NUM kg/h: output per skilled-equivalent worker-hour Normal workweek = NUM h; overtime workweek = NUM h m = NUM: maximum trainees per skilled trainer over a two-week training cohort w_S = NUM yuan per skilled-worker-week; w_R = NUM yuan per trainee-week; w_F = NUM yuan per trained-new-worker-week; w_O = NUM yuan per overtime-skilled-worker-week (overtime premium NUM over w_S) c_I = NUM, c_II = NUM yuan per kg per week late d_{p,t}: weekly booked demand for product p in week t, given in Table NUM-NUM Training duration = NUM weeks",
+    "variables": "s_t >= 0 integer, t in W: initial skilled workers assigned to normal NUM h production in week t o_t >= 0 integer, t in W: initial skilled workers assigned to NUM h overtime production in week t r_t >= 0 integer, t in T: initial skilled trainers for the cohort starting in week t; they are occupied in weeks t and t+1, with r_0 = r_8 = 0 z_t >= 0 integer, t in T: new trainees starting a two-week training in week t; z_0 = z_8 = 0 f_t >= 0 integer, t in W: trained new workers available for normal production in week t x_{p,t} >= 0, p in P, t in W: kg of product p produced in week t n_{p,t} free, p in P, t in W: net inventory at the end of week t, positive stock and negative backlog; n_{p,0} = 0 b_{p,t} >= 0, p in P, t in W: backlog kg of product p at the end of week t",
+    "objective": "Minimize total cost = sum_{t in W} [360H + NUM o_t + NUM(z_t + z_{t-NUM}) + NUM f_t] + sum_{p in P} sum_{t in W} c_p b_{p,t}, with z_0 = z_8 = NUM. This includes fixed skilled wages, overtime premium, trainee and post-training wages, and weekly compensation for late deliveries.",
+    "constraints": "Workforce availability: s_t + o_t + r_t + r_{t-1} <= H, for all t in W, with r_0 = r_8 = 0; idle skilled workers are allowed. Training capacity: z_t <= m r_t = NUM r_t, for all t in T. Training requirement: sum_{t in T} z_t = R = NUM. Trained-worker availability: f_t = sum_{tau in T, tau <= t-NUM} z_tau, for all t in W, with empty sum equal to 0. Production capacity: x_{I,t}/NUM + x_{II,t}/NUM <= NUM s_t + NUM o_t + NUM f_t, for all t in W. Newly trained workers are modeled only as normal NUM h production workers; their possible use as trainers or overtime workers is not specified. Inventory balance: n_{p,t} = n_{p,t-1} + x_{p,t} - d_{p,t}, for all p in P and t in W, with n_{p,0} = 0. Backlog definition: b_{p,t} >= -n_{p,t} and b_{p,t} >= 0, for all p in P and t in W; minimization gives b_{p,t} = max(0, -n_{p,t}). Terminal delivery: n_{p,NUM} >= 0 for all p in P if all booked demand must be delivered by the end of week NUM; if post-week-NUM late delivery is allowed, this must be replaced by a specified terminal backlog or continuation cost, which the problem leaves unspecified. Domains: s_t, o_t, r_t, z_t, f_t are nonnegative integers; x_{p,t}, b_{p,t} >= 0; n_{p,t} free."
+  }
+}

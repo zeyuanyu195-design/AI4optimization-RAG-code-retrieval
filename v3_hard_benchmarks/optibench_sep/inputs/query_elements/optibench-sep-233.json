@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "P = {gas_1, gas_2}: gasoline products.\nO = {1, 2}: crude oil types.\nT = {1, 2, 3}: sequential additional Oil Type 1 purchase tiers.",
+    "parameters": "r_p: minimum Oil Type 1 proportion in product p (r_gas1=0.50, r_gas2=0.60).\ns_p: selling price per gallon of product p (s_gas1=12, s_gas2=14).\nI_1: free initial Oil Type 1 inventory, 500 gallons (common value listed in product_specs; duplicate rows agree).\nI_2: free initial Oil Type 2 inventory, 1000 gallons (common value listed in product_specs; duplicate rows agree).\nU_t: maximum gallons purchasable in tier t (U_1=U_2=U_3=500).\nc_t: unit purchase cost of additional Oil Type 1 in tier t (c_1=25, c_2=20, c_3=15).",
+    "variables": "q_p >= 0: gallons of gasoline product p produced/sold.\nx_{p,o} >= 0: gallons of oil type o allocated to product p.\ny_t >= 0: gallons of additional Oil Type 1 purchased in tier t.\nw_t ∈ {0,1} for t=1,...,T-1: indicator that tier t is fully used, allowing purchase from tier t+1.",
+    "objective": "Maximize total profit = Σ_{p∈P} s_p q_p − Σ_{t∈T} c_t y_t (gasoline sales revenue minus tiered cost of purchased Oil Type 1).",
+    "constraints": "q_p = x_{p,1} + x_{p,2} for all p∈P (blend composition equals product quantity).\nx_{p,1} >= r_p q_p for all p∈P (minimum Oil Type 1 blend ratio).\nΣ_{p∈P} x_{p,1} <= I_1 + Σ_{t∈T} y_t (Oil Type 1 availability including purchases).\nΣ_{p∈P} x_{p,2} <= I_2 (Oil Type 2 availability).\n0 <= y_t <= U_t for all t∈T (tier capacity).\ny_t >= U_t w_t for t=1,...,T-1 (if w_t=1, tier t must be full).\ny_t <= U_t w_{t-1} for t=2,...,T (tier t can be used only after previous tier is full).\nw_t ∈ {0,1} for t=1,...,T-1.\nNo demand upper-bound data are supplied; production is limited only by oil availability and blend requirements."
+  },
+  "families": {
+    "sets": [
+      "P = {gas_1, gas_2}: gasoline products.",
+      "O = {1, 2}: crude oil types.",
+      "T = {1, 2, 3}: sequential additional Oil Type 1 purchase tiers."
+    ],
+    "parameters": [
+      "r_p: minimum Oil Type 1 proportion in product p (r_gas1=0.50, r_gas2=0.60).",
+      "s_p: selling price per gallon of product p (s_gas1=12, s_gas2=14).",
+      "I_1: free initial Oil Type 1 inventory, 500 gallons (common value listed in product_specs; duplicate rows agree).",
+      "I_2: free initial Oil Type 2 inventory, 1000 gallons (common value listed in product_specs; duplicate rows agree).",
+      "U_t: maximum gallons purchasable in tier t (U_1=U_2=U_3=500).",
+      "c_t: unit purchase cost of additional Oil Type 1 in tier t (c_1=25, c_2=20, c_3=15)."
+    ],
+    "variables": [
+      "q_p >= 0: gallons of gasoline product p produced/sold.",
+      "x_{p,o} >= 0: gallons of oil type o allocated to product p.",
+      "y_t >= 0: gallons of additional Oil Type 1 purchased in tier t.",
+      "w_t ∈ {0,1} for t=1,...,T-1: indicator that tier t is fully used, allowing purchase from tier t+1."
+    ],
+    "objective": [
+      "Maximize total profit = Σ_{p∈P} s_p q_p − Σ_{t∈T} c_t y_t (gasoline sales revenue minus tiered cost of purchased Oil Type 1)."
+    ],
+    "constraints": [
+      "q_p = x_{p,1} + x_{p,2} for all p∈P (blend composition equals product quantity).",
+      "x_{p,1} >= r_p q_p for all p∈P (minimum Oil Type 1 blend ratio).",
+      "Σ_{p∈P} x_{p,1} <= I_1 + Σ_{t∈T} y_t (Oil Type 1 availability including purchases).",
+      "Σ_{p∈P} x_{p,2} <= I_2 (Oil Type 2 availability).",
+      "0 <= y_t <= U_t for all t∈T (tier capacity).",
+      "y_t >= U_t w_t for t=1,...,T-1 (if w_t=1, tier t must be full).",
+      "y_t <= U_t w_{t-1} for t=2,...,T (tier t can be used only after previous tier is full).",
+      "w_t ∈ {0,1} for t=1,...,T-1.",
+      "No demand upper-bound data are supplied; production is limited only by oil availability and blend requirements."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {gas_1, gas_2}: gasoline products. O = {NUM, NUM}: crude oil types. T = {NUM, NUM, NUM}: sequential additional Oil Type NUM purchase tiers.",
+    "parameters": "r_p: minimum Oil Type NUM proportion in product p (r_gas1=NUM, r_gas2=NUM). s_p: selling price per gallon of product p (s_gas1=NUM, s_gas2=NUM). I_1: free initial Oil Type NUM inventory, NUM gallons (common value listed in product_specs; duplicate rows agree). I_2: free initial Oil Type NUM inventory, NUM gallons (common value listed in product_specs; duplicate rows agree). U_t: maximum gallons purchasable in tier t (U_1=U_2=U_3=NUM). c_t: unit purchase cost of additional Oil Type NUM in tier t (c_1=NUM, c_2=NUM, c_3=NUM).",
+    "variables": "q_p >= 0: gallons of gasoline product p produced/sold. x_{p,o} >= 0: gallons of oil type o allocated to product p. y_t >= 0: gallons of additional Oil Type 1 purchased in tier t. w_t in BINARY_DOMAIN for t=1,...,T-1: indicator that tier t is fully used, allowing purchase from tier t+1.",
+    "objective": "Maximize total profit = Σ_{p in P} s_p q_p - Σ_{t in T} c_t y_t (gasoline sales revenue minus tiered cost of purchased Oil Type NUM).",
+    "constraints": "q_p = x_{p,1} + x_{p,NUM} for all p in P (blend composition equals product quantity). x_{p,1} >= r_p q_p for all p in P (minimum Oil Type 1 blend ratio). Σ_{p in P} x_{p,1} <= I_1 + Σ_{t in T} y_t (Oil Type 1 availability including purchases). Σ_{p in P} x_{p,NUM} <= I_2 (Oil Type NUM availability). 0 <= y_t <= U_t for all t in T (tier capacity). y_t >= U_t w_t for t=1,...,T-1 (if w_t=1, tier t must be full). y_t <= U_t w_{t-1} for t=NUM,...,T (tier t can be used only after previous tier is full). w_t in BINARY_DOMAIN for t=1,...,T-1. No demand upper-bound data are supplied; production is limited only by oil availability and blend requirements."
+  }
+}

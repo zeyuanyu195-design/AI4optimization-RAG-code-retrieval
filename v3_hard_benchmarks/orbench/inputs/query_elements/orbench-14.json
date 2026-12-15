@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "A = set of airports {A, B, C}.\nL = candidate flight legs (OD pair, departure time) listed in the question; |L| = 19.\nP = fare products {Eco_flexi, Eco_lite}.\nF = candidate flight-product choices (l,p) with l in L and p available in flight.csv; |F| = 38.\nD = OD pairs in od_demand.csv (e.g., A-B, A-C, B-A, C-A).\nW = time windows {12pm~6pm, 6pm~10pm, 10pm~8am, 8am~12pm}.\nF_d = product choices for OD d.\nP_l = products available on flight leg l.",
+    "parameters": "Q_d = Avg Pax demand for OD d from od_demand.csv (passengers).\nFor i=(l,p) in F: r_i = Avg Price from flight.csv (currency per ticket); o_l, dest_l = origin and destination airports of leg l; d_i = OD pair; w_i = time window of departure time l.\nCapacity coefficient c_p: c_Eco_flexi = 1.9, c_Eco_lite = 1.0 (capacity units per ticket).\nAttraction a_{d,p,w} = v1 value for OD d, product p, time window w (v1.csv).\nShadow attraction ratio s_{d,p,w} = v2 value for OD d, product p, time window w (v2.csv).\nShadow-adjusted attraction A_i = a_{d_i,p_i,w_i} * s_{d_i,p_i,w_i} for product i in F.\nNo-purchase shadow-adjusted attraction A0_d = v1_{d,no_purchase} * v2_{d,no_purchase} (v1 no_purchase is 1).\nN_select = 8 (number of flight legs to recommend).\nK_l = available seat capacity of selected flight leg l; not specified in the supplied files and must be supplied if capacity limits are binding.",
+    "variables": "x_l in {0,1}: 1 if flight leg l is selected/offered, 0 otherwise.\ny_i >= 0 continuous: expected tickets sold for product i in F (SBLP uses continuous expected sales; use integers only if whole tickets are explicitly required).",
+    "objective": "Maximize total ticket sale revenue: max sum_{i in F} r_i y_i.",
+    "constraints": "Exactly eight flight legs are selected: sum_{l in L} x_l = 8.\nAirport flow conservation for selected flights: for each a in A, sum_{l:o_l=a} x_l = sum_{l:dest_l=a} x_l.\nSales only on selected legs: for each i in F, y_i <= Q_{d_i} x_{l(i)} (or y_i <= M x_{l(i)} with M >= Q_{d_i}).\nSBLP attraction-based demand allocation: for each d in D and each i in F_d, A0_d y_i + A_i sum_{j in F_d} y_j <= Q_d A_i.\nFlight capacity: for each l in L, sum_{p in P_l} c_p y_{(l,p)} <= K_l x_l, with c_Eco_flexi = 1.9 and c_Eco_lite = 1.0; K_l is not supplied in the given files.\nNonnegativity and binary restrictions: y_i >= 0 for all i in F; x_l in {0,1} for all l in L."
+  },
+  "families": {
+    "sets": [
+      "A = set of airports {A, B, C}.",
+      "L = candidate flight legs (OD pair, departure time) listed in the question; |L| = 19.",
+      "P = fare products {Eco_flexi, Eco_lite}.",
+      "F = candidate flight-product choices (l,p) with l in L and p available in flight.csv; |F| = 38.",
+      "D = OD pairs in od_demand.csv (e.g., A-B, A-C, B-A, C-A).",
+      "W = time windows {12pm~6pm, 6pm~10pm, 10pm~8am, 8am~12pm}.",
+      "F_d = product choices for OD d.",
+      "P_l = products available on flight leg l."
+    ],
+    "parameters": [
+      "Q_d = Avg Pax demand for OD d from od_demand.csv (passengers).",
+      "For i=(l,p) in F: r_i = Avg Price from flight.csv (currency per ticket); o_l, dest_l = origin and destination airports of leg l; d_i = OD pair; w_i = time window of departure time l.",
+      "Capacity coefficient c_p: c_Eco_flexi = 1.9, c_Eco_lite = 1.0 (capacity units per ticket).",
+      "Attraction a_{d,p,w} = v1 value for OD d, product p, time window w (v1.csv).",
+      "Shadow attraction ratio s_{d,p,w} = v2 value for OD d, product p, time window w (v2.csv).",
+      "Shadow-adjusted attraction A_i = a_{d_i,p_i,w_i} * s_{d_i,p_i,w_i} for product i in F.",
+      "No-purchase shadow-adjusted attraction A0_d = v1_{d,no_purchase} * v2_{d,no_purchase} (v1 no_purchase is 1).",
+      "N_select = 8 (number of flight legs to recommend).",
+      "K_l = available seat capacity of selected flight leg l; not specified in the supplied files and must be supplied if capacity limits are binding."
+    ],
+    "variables": [
+      "x_l in {0,1}: 1 if flight leg l is selected/offered, 0 otherwise.",
+      "y_i >= 0 continuous: expected tickets sold for product i in F (SBLP uses continuous expected sales; use integers only if whole tickets are explicitly required)."
+    ],
+    "objective": [
+      "Maximize total ticket sale revenue: max sum_{i in F} r_i y_i."
+    ],
+    "constraints": [
+      "Exactly eight flight legs are selected: sum_{l in L} x_l = 8.",
+      "Airport flow conservation for selected flights: for each a in A, sum_{l:o_l=a} x_l = sum_{l:dest_l=a} x_l.",
+      "Sales only on selected legs: for each i in F, y_i <= Q_{d_i} x_{l(i)} (or y_i <= M x_{l(i)} with M >= Q_{d_i}).",
+      "SBLP attraction-based demand allocation: for each d in D and each i in F_d, A0_d y_i + A_i sum_{j in F_d} y_j <= Q_d A_i.",
+      "Flight capacity: for each l in L, sum_{p in P_l} c_p y_{(l,p)} <= K_l x_l, with c_Eco_flexi = 1.9 and c_Eco_lite = 1.0; K_l is not supplied in the given files.",
+      "Nonnegativity and binary restrictions: y_i >= 0 for all i in F; x_l in {0,1} for all l in L."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "A = set of airports {A, B, C}. L = candidate flight legs (OD pair, departure time) listed in the question; |L| = NUM. P = fare products {Eco_flexi, Eco_lite}. F = candidate flight-product choices (l,p) with l in L and p available in flight.csv; |F| = NUM. D = OD pairs in od_demand.csv (e.g., A-B, A-C, B-A, C-A). W = time windows {12pm~6pm, 6pm~10pm, 10pm~8am, 8am~12pm}. F_d = product choices for OD d. P_l = products available on flight leg l.",
+    "parameters": "Q_d = Avg Pax demand for OD d from od_demand.csv (passengers). For i=(l,p) in F: r_i = Avg Price from flight.csv (currency per ticket); o_l, dest_l = origin and destination airports of leg l; d_i = OD pair; w_i = time window of departure time l. Capacity coefficient c_p: c_Eco_flexi = NUM, c_Eco_lite = NUM (capacity units per ticket). Attraction a_{d,p,w} = v1 value for OD d, product p, time window w (v1.csv). Shadow attraction ratio s_{d,p,w} = v2 value for OD d, product p, time window w (v2.csv). Shadow-adjusted attraction A_i = a_{d_i,p_i,w_i} * s_{d_i,p_i,w_i} for product i in F. No-purchase shadow-adjusted attraction A0_d = v1_{d,no_purchase} * v2_{d,no_purchase} (v1 no_purchase is NUM). N_select = NUM (number of flight legs to recommend). K_l = available seat capacity of selected flight leg l; not specified in the supplied files and must be supplied if capacity limits are binding.",
+    "variables": "x_l in BINARY_DOMAIN : 1 if flight leg l is selected/offered, 0 otherwise. y_i >= 0 continuous: expected tickets sold for product i in F (SBLP uses continuous expected sales; use integers only if whole tickets are explicitly required).",
+    "objective": "Maximize total ticket sale revenue: max sum_{i in F} r_i y_i.",
+    "constraints": "Exactly eight flight legs are selected: sum_{l in L} x_l = NUM. Airport flow conservation for selected flights: for each a in A, sum_{l:o_l=a} x_l = sum_{l:dest_l=a} x_l. Sales only on selected legs: for each i in F, y_i <= Q_{d_i} x_{l(i)} (or y_i <= M x_{l(i)} with M >= Q_{d_i}). SBLP attraction-based demand allocation: for each d in D and each i in F_d, A0_d y_i + A_i sum_{j in F_d} y_j <= Q_d A_i. Flight capacity: for each l in L, sum_{p in P_l} c_p y_{(l,p)} <= K_l x_l, with c_Eco_flexi = NUM and c_Eco_lite = NUM; K_l is not supplied in the given files. Nonnegativity and binary restrictions: y_i >= 0 for all i in F; x_l in BINARY_DOMAIN for all l in L."
+  }
+}

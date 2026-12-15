@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "O = {('A','B'), ('A','C'), ('B','A'), ('C','A')}: origin-destination markets.\nF: the 19 listed flight departures (OD, departure time); F_i ⊆ F are departures serving OD i.\nP = {Eco_flexi, Eco_lite}: fare products; P_f ⊆ P are products sold on flight f.\nJ_i = {(f,p): f∈F_i, p∈P_f}: all product departures available to OD i; index j=(f,p).\nB = {8am–12pm, 12pm–6pm, 6pm–10pm, 10pm–8am}: departure-time buckets; b(f) maps flight departure f to its bucket.\n0: no-purchase alternative for each OD market.",
+    "parameters": "D_i: Avg Pax (potential demand) for OD i from od_demand.csv.\nr_{f,p}: Avg Price for product p on flight f from flight.csv.\nw_p: flight capacity consumption per ticket, w_Eco_flexi=2.6 and w_Eco_lite=1.\nv1_{i,p,b}: attraction value for OD i, product p, time bucket b from v1.csv; v1_{i,0}=1 for no-purchase.\nv2_{i,p,b}: shadow attraction value ratio for OD i, product p, time bucket b from v2.csv; v2_{i,0} is the no-purchase ratio.\na_{i,f,p} = v1_{i,p,b(f)} v2_{i,p,b(f)} / (v1_{i,0} v2_{i,0}) = v1_{i,p,b(f)} v2_{i,p,b(f)} / v2_{i,0}: effective attraction ratio used in selection constraints.\nC_f: capacity of flight f; numeric values are not supplied in the given files, so capacity bounds are symbolic if used.",
+    "variables": "x_{f,p} ≥ 0: number of tickets sold for product p on flight f.\nx_{i,0} ≥ 0: number of potential passengers in OD i who do not purchase.",
+    "objective": "Maximize total ticket revenue: max ∑_{i∈O} ∑_{f∈F_i} ∑_{p∈P_f} r_{f,p} x_{f,p}.",
+    "constraints": "Demand balance: ∑_{f∈F_i} ∑_{p∈P_f} x_{f,p} + x_{i,0} = D_i, ∀i∈O.\nSelection/attraction consistency: x_{f,p} ≤ a_{i,f,p} x_{i,0}, ∀i∈O, ∀f∈F_i, ∀p∈P_f, where a_{i,f,p} is the effective attraction ratio defined above.\nFlight capacity scale/usage: ∑_{p∈P_f} w_p x_{f,p} ≤ C_f, ∀f∈F (C_f unspecified in the supplied data; if no capacity bound is provided, treat this as the capacity usage expression).\nNonnegativity: x_{f,p} ≥ 0 ∀f,p and x_{i,0} ≥ 0 ∀i."
+  },
+  "families": {
+    "sets": [
+      "O = {('A','B'), ('A','C'), ('B','A'), ('C','A')}: origin-destination markets.",
+      "F: the 19 listed flight departures (OD, departure time); F_i ⊆ F are departures serving OD i.",
+      "P = {Eco_flexi, Eco_lite}: fare products; P_f ⊆ P are products sold on flight f.",
+      "J_i = {(f,p): f∈F_i, p∈P_f}: all product departures available to OD i; index j=(f,p).",
+      "B = {8am–12pm, 12pm–6pm, 6pm–10pm, 10pm–8am}: departure-time buckets; b(f) maps flight departure f to its bucket.",
+      "0: no-purchase alternative for each OD market."
+    ],
+    "parameters": [
+      "D_i: Avg Pax (potential demand) for OD i from od_demand.csv.",
+      "r_{f,p}: Avg Price for product p on flight f from flight.csv.",
+      "w_p: flight capacity consumption per ticket, w_Eco_flexi=2.6 and w_Eco_lite=1.",
+      "v1_{i,p,b}: attraction value for OD i, product p, time bucket b from v1.csv; v1_{i,0}=1 for no-purchase.",
+      "v2_{i,p,b}: shadow attraction value ratio for OD i, product p, time bucket b from v2.csv; v2_{i,0} is the no-purchase ratio.",
+      "a_{i,f,p} = v1_{i,p,b(f)} v2_{i,p,b(f)} / (v1_{i,0} v2_{i,0}) = v1_{i,p,b(f)} v2_{i,p,b(f)} / v2_{i,0}: effective attraction ratio used in selection constraints.",
+      "C_f: capacity of flight f; numeric values are not supplied in the given files, so capacity bounds are symbolic if used."
+    ],
+    "variables": [
+      "x_{f,p} ≥ 0: number of tickets sold for product p on flight f.",
+      "x_{i,0} ≥ 0: number of potential passengers in OD i who do not purchase."
+    ],
+    "objective": [
+      "Maximize total ticket revenue: max ∑_{i∈O} ∑_{f∈F_i} ∑_{p∈P_f} r_{f,p} x_{f,p}."
+    ],
+    "constraints": [
+      "Demand balance: ∑_{f∈F_i} ∑_{p∈P_f} x_{f,p} + x_{i,0} = D_i, ∀i∈O.",
+      "Selection/attraction consistency: x_{f,p} ≤ a_{i,f,p} x_{i,0}, ∀i∈O, ∀f∈F_i, ∀p∈P_f, where a_{i,f,p} is the effective attraction ratio defined above.",
+      "Flight capacity scale/usage: ∑_{p∈P_f} w_p x_{f,p} ≤ C_f, ∀f∈F (C_f unspecified in the supplied data; if no capacity bound is provided, treat this as the capacity usage expression).",
+      "Nonnegativity: x_{f,p} ≥ 0 ∀f,p and x_{i,0} ≥ 0 ∀i."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "O = {('A','B'), ('A','C'), ('B','A'), ('C','A')}: origin-destination markets. F: the NUM listed flight departures (OD, departure time); F_i ⊆ F are departures serving OD i. P = {Eco_flexi, Eco_lite}: fare products; P_f ⊆ P are products sold on flight f. J_i = {(f,p): f in F_i, p in P_f}: all product departures available to OD i; index j=(f,p). B = {8am–12pm, 12pm–6pm, 6pm–10pm, 10pm–8am}: departure-time buckets; b(f) maps flight departure f to its bucket. NUM: no-purchase alternative for each OD market.",
+    "parameters": "D_i: Avg Pax (potential demand) for OD i from od_demand.csv. r_{f,p}: Avg Price for product p on flight f from flight.csv. w_p: flight capacity consumption per ticket, w_Eco_flexi=NUM and w_Eco_lite=NUM. v1_{i,p,b}: attraction value for OD i, product p, time bucket b from v1.csv; v1_{i,NUM}=NUM for no-purchase. v2_{i,p,b}: shadow attraction value ratio for OD i, product p, time bucket b from v2.csv; v2_{i,NUM} is the no-purchase ratio. a_{i,f,p} = v1_{i,p,b(f)} v2_{i,p,b(f)} / (v1_{i,NUM} v2_{i,NUM}) = v1_{i,p,b(f)} v2_{i,p,b(f)} / v2_{i,NUM}: effective attraction ratio used in selection constraints. C_f: capacity of flight f; numeric values are not supplied in the given files, so capacity bounds are symbolic if used.",
+    "variables": "x_{f,p} >= 0: number of tickets sold for product p on flight f. x_{i,0} >= 0: number of potential passengers in OD i who do not purchase.",
+    "objective": "Maximize total ticket revenue: max ∑_{i in O} ∑_{f in F_i} ∑_{p in P_f} r_{f,p} x_{f,p}.",
+    "constraints": "Demand balance: ∑_{f in F_i} ∑_{p in P_f} x_{f,p} + x_{i,0} = D_i, ∀i in O. Selection/attraction consistency: x_{f,p} <= a_{i,f,p} x_{i,0}, ∀i in O, ∀f in F_i, ∀p in P_f, where a_{i,f,p} is the effective attraction ratio defined above. Flight capacity scale/usage: ∑_{p in P_f} w_p x_{f,p} <= C_f, ∀f in F (C_f unspecified in the supplied data; if no capacity bound is provided, treat this as the capacity usage expression). Nonnegativity: x_{f,p} >= 0 ∀f,p and x_{i,0} >= 0 ∀i."
+  }
+}

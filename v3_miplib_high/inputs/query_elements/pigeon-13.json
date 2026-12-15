@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "I = {0,...,12}: candidate shipment boxes (N=13).\nO_i: allowed axis-aligned orientations for box i, indexed by o.\nC = {0}: single rectangular container.\nA = {L,W,H}: the three container axes (A=3).\nS = {1,...,6}: pairwise separation choices (i before j or j before i along each axis).",
+    "parameters": "L, W, H: inner container length, width, height from container.csv.\np_i >= 0: business value/profit of loading box i from items.csv.\na_{io}, b_{io}, c_{io}: box i extents along length, width, height under allowed orientation o from orientations.csv.\nM: sufficiently large big-M constant for disjunctive non-overlap constraints; modeling constant, not data.\nN=13, A=3: instance sizes.",
+    "variables": "x_i in {0,1}: 1 if box i is loaded, 0 otherwise.\ny_{io} in {0,1}: 1 if loaded box i uses allowed orientation o.\nX_i, Y_i, Z_i >= 0: position coordinates of box i along container length, width, height; continuous because position integrality is not specified.\nu_{ijs} in {0,1}: for i<j and s in S, 1 if separation direction s is used between boxes i and j.",
+    "objective": "Maximize sum_{i in I} p_i x_i: total loaded business value.",
+    "constraints": "Orientation selection: sum_{o in O_i} y_{io} = x_i for all i in I; exactly one allowed orientation is chosen iff box i is loaded.\nContainer bounds: X_i + sum_{o in O_i} a_{io} y_{io} <= L, Y_i + sum_{o in O_i} b_{io} y_{io} <= W, Z_i + sum_{o in O_i} c_{io} y_{io} <= H for all i in I.\nPairwise non-overlap activation: sum_{s in S} u_{ijs} >= x_i + x_j - 1 for all i<j; if both boxes are loaded, at least one separating direction is active.\nBig-M separation constraints for each i<j and s in S: X_i + sum_o a_{io}y_{io} <= X_j + M(1-u_{ij1}) + M(2-x_i-x_j); X_j + sum_o a_{jo}y_{jo} <= X_i + M(1-u_{ij2}) + M(2-x_i-x_j); and analogously for width using Y,b with u_{ij3},u_{ij4} and height using Z,c with u_{ij5},u_{ij6}.\nVariable domains: x_i, y_{io}, u_{ijs} binary; X_i,Y_i,Z_i >= 0."
+  },
+  "families": {
+    "sets": [
+      "I = {0,...,12}: candidate shipment boxes (N=13).",
+      "O_i: allowed axis-aligned orientations for box i, indexed by o.",
+      "C = {0}: single rectangular container.",
+      "A = {L,W,H}: the three container axes (A=3).",
+      "S = {1,...,6}: pairwise separation choices (i before j or j before i along each axis)."
+    ],
+    "parameters": [
+      "L, W, H: inner container length, width, height from container.csv.",
+      "p_i >= 0: business value/profit of loading box i from items.csv.",
+      "a_{io}, b_{io}, c_{io}: box i extents along length, width, height under allowed orientation o from orientations.csv.",
+      "M: sufficiently large big-M constant for disjunctive non-overlap constraints; modeling constant, not data.",
+      "N=13, A=3: instance sizes."
+    ],
+    "variables": [
+      "x_i in {0,1}: 1 if box i is loaded, 0 otherwise.",
+      "y_{io} in {0,1}: 1 if loaded box i uses allowed orientation o.",
+      "X_i, Y_i, Z_i >= 0: position coordinates of box i along container length, width, height; continuous because position integrality is not specified.",
+      "u_{ijs} in {0,1}: for i<j and s in S, 1 if separation direction s is used between boxes i and j."
+    ],
+    "objective": [
+      "Maximize sum_{i in I} p_i x_i: total loaded business value."
+    ],
+    "constraints": [
+      "Orientation selection: sum_{o in O_i} y_{io} = x_i for all i in I; exactly one allowed orientation is chosen iff box i is loaded.",
+      "Container bounds: X_i + sum_{o in O_i} a_{io} y_{io} <= L, Y_i + sum_{o in O_i} b_{io} y_{io} <= W, Z_i + sum_{o in O_i} c_{io} y_{io} <= H for all i in I.",
+      "Pairwise non-overlap activation: sum_{s in S} u_{ijs} >= x_i + x_j - 1 for all i<j; if both boxes are loaded, at least one separating direction is active.",
+      "Big-M separation constraints for each i<j and s in S: X_i + sum_o a_{io}y_{io} <= X_j + M(1-u_{ij1}) + M(2-x_i-x_j); X_j + sum_o a_{jo}y_{jo} <= X_i + M(1-u_{ij2}) + M(2-x_i-x_j); and analogously for width using Y,b with u_{ij3},u_{ij4} and height using Z,c with u_{ij5},u_{ij6}.",
+      "Variable domains: x_i, y_{io}, u_{ijs} binary; X_i,Y_i,Z_i >= 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

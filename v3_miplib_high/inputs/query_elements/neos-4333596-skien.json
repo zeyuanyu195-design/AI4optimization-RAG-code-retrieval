@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "F: flow paths / continuous flow variables, identified from T1 Type=Continuous; |F|=N_flow=545\nJ: control facilities / binary activation variables, identified from T1 Type=Binary; |J|=N_fac=460\nV=F∪J: all decision variables in T1\nR: flow-conservation balance rows in T2\nL: linking pairs (flow i, facility j) listed in T3\nG: aggregate shared-capacity groups in T4\nD: fixed-demand constraints in T5",
+    "parameters": "C_v: objective coefficient for v∈V from T1 (unit cost/revenue or activation cost, $/unit or $)\nL_v,U_v: physical lower and upper bounds for v∈V from T1 (separate from logical capacity)\na_{ri}: conservation coefficient of flow i∈F in balance row r∈R from T2\nK_max=1000.0: big-M maximum flow allowed on a path when its facility is active; T3 facility coefficient is typically K_max\na_{gv}: coefficient of variable v∈V in aggregate-capacity group g∈G from T4; no separate RHS column in supplied T4 header, capacity encoded by listed coefficients/facility variables\na_{dv}, b_d: coefficient of variable v∈V and required RHS for demand constraint d∈D from T5\nN_flow=545, N_fac=460: nominal numbers of flow paths and facilities",
+    "variables": "x_i: continuous flow volume on flow path i∈F, bounded by L_i≤x_i≤U_i from T1\ny_j: binary activation decision for facility j∈J, y_j∈{0,1}\nz_v: unified notation, z_v=x_i for i∈F and z_v=y_j for j∈J, used for T4/T5 constraints and objective",
+    "objective": "Minimize net cost: min Σ_{v∈V} C_v z_v = Σ_{i∈F} C_i x_i + Σ_{j∈J} C_j y_j; coefficients may be costs or revenues (negative revenue), giving net operating/activation cost.",
+    "constraints": "Flow conservation: for each r∈R, Σ_{i∈F} a_{ri} x_i = 0.\nLinking/capacity: for each (i,j)∈L, x_i ≤ K_max y_j (equivalently x_i - K_max y_j ≤ 0); flow i can be positive only if facility j is activated.\nAggregate capacity: for each g∈G, Σ_{v∈V} a_{gv} z_v ≥ 0 (shared resource relation encoded by T4 coefficients; no separate RHS column is present in the supplied T4 header).\nFixed demand: for each d∈D, Σ_{v∈V} a_{dv} z_v = b_d; demands must be met exactly.\nBounds and integrality: L_i≤x_i≤U_i for i∈F; y_j∈{0,1} for j∈J."
+  },
+  "families": {
+    "sets": [
+      "F: flow paths / continuous flow variables, identified from T1 Type=Continuous; |F|=N_flow=545",
+      "J: control facilities / binary activation variables, identified from T1 Type=Binary; |J|=N_fac=460",
+      "V=F∪J: all decision variables in T1",
+      "R: flow-conservation balance rows in T2",
+      "L: linking pairs (flow i, facility j) listed in T3",
+      "G: aggregate shared-capacity groups in T4",
+      "D: fixed-demand constraints in T5"
+    ],
+    "parameters": [
+      "C_v: objective coefficient for v∈V from T1 (unit cost/revenue or activation cost, $/unit or $)",
+      "L_v,U_v: physical lower and upper bounds for v∈V from T1 (separate from logical capacity)",
+      "a_{ri}: conservation coefficient of flow i∈F in balance row r∈R from T2",
+      "K_max=1000.0: big-M maximum flow allowed on a path when its facility is active; T3 facility coefficient is typically K_max",
+      "a_{gv}: coefficient of variable v∈V in aggregate-capacity group g∈G from T4; no separate RHS column in supplied T4 header, capacity encoded by listed coefficients/facility variables",
+      "a_{dv}, b_d: coefficient of variable v∈V and required RHS for demand constraint d∈D from T5",
+      "N_flow=545, N_fac=460: nominal numbers of flow paths and facilities"
+    ],
+    "variables": [
+      "x_i: continuous flow volume on flow path i∈F, bounded by L_i≤x_i≤U_i from T1",
+      "y_j: binary activation decision for facility j∈J, y_j∈{0,1}",
+      "z_v: unified notation, z_v=x_i for i∈F and z_v=y_j for j∈J, used for T4/T5 constraints and objective"
+    ],
+    "objective": [
+      "Minimize net cost: min Σ_{v∈V} C_v z_v = Σ_{i∈F} C_i x_i + Σ_{j∈J} C_j y_j; coefficients may be costs or revenues (negative revenue), giving net operating/activation cost."
+    ],
+    "constraints": [
+      "Flow conservation: for each r∈R, Σ_{i∈F} a_{ri} x_i = 0.",
+      "Linking/capacity: for each (i,j)∈L, x_i ≤ K_max y_j (equivalently x_i - K_max y_j ≤ 0); flow i can be positive only if facility j is activated.",
+      "Aggregate capacity: for each g∈G, Σ_{v∈V} a_{gv} z_v ≥ 0 (shared resource relation encoded by T4 coefficients; no separate RHS column is present in the supplied T4 header).",
+      "Fixed demand: for each d∈D, Σ_{v∈V} a_{dv} z_v = b_d; demands must be met exactly.",
+      "Bounds and integrality: L_i≤x_i≤U_i for i∈F; y_j∈{0,1} for j∈J."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

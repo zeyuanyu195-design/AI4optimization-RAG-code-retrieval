@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "U: generation units u.\nM_u: operating modes m available to unit u.\nT: planning intervals t=1..T, mapped from 0-based system_requirements time_id by rule time t = req time + 1.\nR: policy rules r, with rule families and term coefficients given in policy_rules and policy_rule_terms.\nK^S_u, K^E_u: startup and shutdown trajectory stage indices for unit u, from START_STAGE and STOP_STAGE terms.",
+    "parameters": "Pmin(u,m), Pmax(u,m): minimum and maximum output of unit u in mode m (MW), from mode_specs.\ncvar(u,m), cfixed(u,m): marginal cost ($/MW) and hourly fixed cost ($/h) of unit u in mode m, from mode_costs.\nD(t), R(t): system demand and spinning reserve requirement at interval t (MW), from system_requirements.\npi = 2.0: unserved-energy penalty ($/MW).\ncS(u,t), cE(u,t): START and STOP event surcharge costs ($/event) when t lies in a window in start_stop_event_cost_windows; outside windows these are zero or absent.\nPolicy rule data: for each r in R, family, unit, time, sense, rhs, and coefficients for GEN, ONLINE, START, STOP, START_STAGE, STOP_STAGE, STARTUP_COST, and UNSERVED terms from policy_rules and policy_rule_terms.\nAvailability data: mode (u,m) is unavailable during windows in mode_unavailability_windows.\nInitial online, output, startup/shutdown, and stage states are given by INITIAL_STATE_PATCH rules where present.",
+    "variables": "x(u,m,t) >= 0: power output of unit u in mode m at interval t (MW).\ny(u,m,t) in {0,1}: activation/commitment indicator for unit u in mode m at interval t.\no(u,t) in {0,1}: online status of unit u at interval t.\ns(u,t), e(u,t) in {0,1}: startup and shutdown event indicators for unit u at interval t.\na(u,t) >= 0: accumulated startup or activation surcharge cost for unit u at interval t ($).\nzS(u,k,t), zE(u,k,t) in {0,1}: startup and shutdown trajectory stage indicators for stage k of unit u at interval t.\nl(t) >= 0: unserved energy or load curtailment at interval t (MW).",
+    "objective": "Minimize total operation and activation cost: sum over t,u,m of cvar(u,m)*x(u,m,t) + cfixed(u,m)*y(u,m,t), plus sum over t,u of a(u,t), plus STOP event surcharge sum over t,u of cE(u,t)*e(u,t), plus pi*sum over t of l(t).",
+    "constraints": "Demand balance for each t: sum over u,m of x(u,m,t) + l(t) = D(t), as specified by GRID_STABILITY_CONSTRAINT rules.\nSpinning reserve for each t: sum over u,m of (Pmax(u,m)*y(u,m,t) - x(u,m,t)) >= R(t), as specified by RELIABILITY_MARGIN_REQ rules.\nOutput bounds and mode exclusivity for each u,m,t: Pmin(u,m)*y(u,m,t) <= x(u,m,t) <= Pmax(u,m)*y(u,m,t); sum over m of y(u,m,t) <= 1; o(u,t) = sum over m of y(u,m,t); y(u,m,t)=0 and x(u,m,t)=0 when mode (u,m) is unavailable at t.\nStatus dynamics for each u,t: o(u,t) - o(u,t-1) = s(u,t) - e(u,t), with initial o(u,0) and related initial states given by INITIAL_STATE_PATCH rules.\nMinimum up-time and minimum down-time for each u,t: linear inequalities in ONLINE, START, and STOP with coefficients and RHS from THERMAL_STRESS_LIMIT_TYPE_A and THERMAL_STRESS_LIMIT_TYPE_B rules.\nActivation surcharge for each u,t and each ACTIVATION_SURCHARGE_LOGIC rule: a(u,t) >= rule-specific linear expression in START, START_STAGE, and other listed terms using policy coefficients and RHS; a(u,t) >= 0.\nStartup and shutdown trajectory and stage links for each u,t: s(u,t)=sum over k of zS(u,k,t), e(u,t)=sum over k of zE(u,k,t), and START_STAGE_LINK, STOP_STAGE_LINK, STARTUP_TRAJECTORY_BOUND, SHUTDOWN_TRAJECTORY_BOUND linear inequalities apply with policy coefficients and RHS.\nInitial-state patch for each applicable u,t=1: initial ONLINE, START, STOP, output, and stage variables are fixed or bounded exactly by INITIAL_STATE_PATCH rules."
+  },
+  "families": {
+    "sets": [
+      "U: generation units u.",
+      "M_u: operating modes m available to unit u.",
+      "T: planning intervals t=1..T, mapped from 0-based system_requirements time_id by rule time t = req time + 1.",
+      "R: policy rules r, with rule families and term coefficients given in policy_rules and policy_rule_terms.",
+      "K^S_u, K^E_u: startup and shutdown trajectory stage indices for unit u, from START_STAGE and STOP_STAGE terms."
+    ],
+    "parameters": [
+      "Pmin(u,m), Pmax(u,m): minimum and maximum output of unit u in mode m (MW), from mode_specs.",
+      "cvar(u,m), cfixed(u,m): marginal cost ($/MW) and hourly fixed cost ($/h) of unit u in mode m, from mode_costs.",
+      "D(t), R(t): system demand and spinning reserve requirement at interval t (MW), from system_requirements.",
+      "pi = 2.0: unserved-energy penalty ($/MW).",
+      "cS(u,t), cE(u,t): START and STOP event surcharge costs ($/event) when t lies in a window in start_stop_event_cost_windows; outside windows these are zero or absent.",
+      "Policy rule data: for each r in R, family, unit, time, sense, rhs, and coefficients for GEN, ONLINE, START, STOP, START_STAGE, STOP_STAGE, STARTUP_COST, and UNSERVED terms from policy_rules and policy_rule_terms.",
+      "Availability data: mode (u,m) is unavailable during windows in mode_unavailability_windows.",
+      "Initial online, output, startup/shutdown, and stage states are given by INITIAL_STATE_PATCH rules where present."
+    ],
+    "variables": [
+      "x(u,m,t) >= 0: power output of unit u in mode m at interval t (MW).",
+      "y(u,m,t) in {0,1}: activation/commitment indicator for unit u in mode m at interval t.",
+      "o(u,t) in {0,1}: online status of unit u at interval t.",
+      "s(u,t), e(u,t) in {0,1}: startup and shutdown event indicators for unit u at interval t.",
+      "a(u,t) >= 0: accumulated startup or activation surcharge cost for unit u at interval t ($).",
+      "zS(u,k,t), zE(u,k,t) in {0,1}: startup and shutdown trajectory stage indicators for stage k of unit u at interval t.",
+      "l(t) >= 0: unserved energy or load curtailment at interval t (MW)."
+    ],
+    "objective": [
+      "Minimize total operation and activation cost: sum over t,u,m of cvar(u,m)*x(u,m,t) + cfixed(u,m)*y(u,m,t), plus sum over t,u of a(u,t), plus STOP event surcharge sum over t,u of cE(u,t)*e(u,t), plus pi*sum over t of l(t)."
+    ],
+    "constraints": [
+      "Demand balance for each t: sum over u,m of x(u,m,t) + l(t) = D(t), as specified by GRID_STABILITY_CONSTRAINT rules.",
+      "Spinning reserve for each t: sum over u,m of (Pmax(u,m)*y(u,m,t) - x(u,m,t)) >= R(t), as specified by RELIABILITY_MARGIN_REQ rules.",
+      "Output bounds and mode exclusivity for each u,m,t: Pmin(u,m)*y(u,m,t) <= x(u,m,t) <= Pmax(u,m)*y(u,m,t); sum over m of y(u,m,t) <= 1; o(u,t) = sum over m of y(u,m,t); y(u,m,t)=0 and x(u,m,t)=0 when mode (u,m) is unavailable at t.",
+      "Status dynamics for each u,t: o(u,t) - o(u,t-1) = s(u,t) - e(u,t), with initial o(u,0) and related initial states given by INITIAL_STATE_PATCH rules.",
+      "Minimum up-time and minimum down-time for each u,t: linear inequalities in ONLINE, START, and STOP with coefficients and RHS from THERMAL_STRESS_LIMIT_TYPE_A and THERMAL_STRESS_LIMIT_TYPE_B rules.",
+      "Activation surcharge for each u,t and each ACTIVATION_SURCHARGE_LOGIC rule: a(u,t) >= rule-specific linear expression in START, START_STAGE, and other listed terms using policy coefficients and RHS; a(u,t) >= 0.",
+      "Startup and shutdown trajectory and stage links for each u,t: s(u,t)=sum over k of zS(u,k,t), e(u,t)=sum over k of zE(u,k,t), and START_STAGE_LINK, STOP_STAGE_LINK, STARTUP_TRAJECTORY_BOUND, SHUTDOWN_TRAJECTORY_BOUND linear inequalities apply with policy coefficients and RHS.",
+      "Initial-state patch for each applicable u,t=1: initial ONLINE, START, STOP, output, and stage variables are fixed or bounded exactly by INITIAL_STATE_PATCH rules."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

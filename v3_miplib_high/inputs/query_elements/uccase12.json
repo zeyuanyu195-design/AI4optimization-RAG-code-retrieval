@@ -1,0 +1,72 @@
+{
+  "elements": {
+    "sets": "T = {1,...,168}: consecutive dispatch intervals over the planning week.\nI: set of DER units from units.csv.\nM_i: set of operating modes available to unit i from mode_specs.csv.\nS_{i,m,t}: set of piecewise-linear production-cost segments for unit i, mode m, time t from der_production_costs.csv.\nR: set of policy rules from policy_rules.csv; R_f denotes rules of family f.\nK: set of start/stop stage indices appearing in policy_rule_terms.csv.\nE = {START, STOP}: start/stop event types in start_stop_event_cost_windows.csv.\nW_unavail: mode-unavailability tuples (i,m,t) from mode_unavailability_windows.csv.\nW_event: start/stop event-cost tuples (i,e,t) from start_stop_event_cost_windows.csv.",
+    "parameters": "D_t: system demand in interval t, MW, from system_requirements.csv.\nR_t: islanding/spinning reserve requirement in interval t, MW, from system_requirements.csv.\nPmin_{i,m}, Pmax_{i,m}: minimum and maximum output of unit i in mode m, MW, from mode_specs.csv.\nRU_{i,m}, RD_{i,m}: ramp-up and ramp-down rates of unit i in mode m, MW/min, from mode_specs.csv; interval length Δ converts to per-interval limits.\nslope_{i,m,t,s}, intercept_{i,m,t,s}: piecewise-linear production cost coefficients, $/MW and $/h, from der_production_costs.csv.\nmode_costs marginal_cost and fixed_cost: placeholder mode economic parameters, given as zero in mode_costs.csv.\nπ_unserved = 15.0: penalty per MW of unserved energy.\nevent_cost_{i,e,t}: start or stop event surcharge, $, from start_stop_event_cost_windows.csv when (i,e,t) is in the window.\nPolicy-rule data: rule_family, sense, rhs, gen_scope, gen_coef, online_capacity_source; rule-term coefficients and term types from policy_rules.csv and policy_rule_terms.csv.\nInitial states, minimum up/down durations, stage parameters, and other rule constants are implied by INITIAL_STATE_PATCH, BATTERY_CYCLE_LIMIT_UP, BATTERY_CYCLE_LIMIT_DOWN, START_STAGE_LINK, and STOP_STAGE_LINK rules.",
+    "variables": "g_{i,m,t} ≥ 0: dispatch/generation of unit i in mode m during interval t, MW.\ny_{i,m,t} ∈ {0,1}: binary indicating mode m of unit i is active in interval t.\nu_{i,t} ∈ {0,1}: binary indicating unit i is online in interval t.\nstart_{i,t} ∈ {0,1}: startup event of unit i at interval t.\nstop_{i,t} ∈ {0,1}: shutdown event of unit i at interval t.\ns_t ≥ 0: unserved energy/load shedding in interval t, MW.\nCprod_{i,m,t} ≥ 0: epigraph production-cost variable for unit i, mode m, interval t, $/h.\nCstart_{i,t} ≥ 0: startup/inverter-synchronization cost variable for unit i at interval t, $/h, when used by STARTUP_COST terms.\nstart_stage_{i,k,t}, stop_stage_{i,k,t} ∈ {0,1}: stage binaries for start/stop logic as required by START_STAGE_LINK and STOP_STAGE_LINK terms.",
+    "objective": "minimize total operating cost: Σ_t [ Σ_{i,m} Cprod_{i,m,t} + Σ_i Cstart_{i,t} + start/stop event surcharge terms from start_stop_event_cost_windows + π_unserved · s_t ], where Cprod is constrained by the piecewise-linear production-cost segments and start/stop surcharges apply to activation/deactivation events in their cost windows.",
+    "constraints": "Power balance for each t: Σ_{i,m} g_{i,m,t} + s_t = D_t, with any additional UNSERVED or rule-term coefficients applied as specified by MICROGRID_POWER_BALANCE rule terms.\nIslanding reserve for each t: Σ_{i,m} Pmax_{i,m} · y_{i,m,t} - Σ_{i,m} g_{i,m,t} ≥ R_t, using MAX_MODE_OUTPUT online capacity as indicated by ISLANDING_RESERVE_REQ.\nProduction-cost epigraph for each i,m,t,s: Cprod_{i,m,t} ≥ slope_{i,m,t,s} · g_{i,m,t} + intercept_{i,m,t,s} · y_{i,m,t}; Cprod_{i,m,t} ≥ 0.\nMode output bounds for each i,m,t: Pmin_{i,m} · y_{i,m,t} ≤ g_{i,m,t} ≤ Pmax_{i,m} · y_{i,m,t}.\nExclusivity and status link for each i,t: Σ_{m∈M_i} y_{i,m,t} = u_{i,t} and Σ_{m∈M_i} y_{i,m,t} ≤ 1, as implied by EXCLUSIVITY and DER_STATUS_LINK rules.\nStart/stop definition for each i,t>1: start_{i,t} - stop_{i,t} = u_{i,t} - u_{i,t-1}; interval-1 status is fixed or constrained by INITIAL_STATE_PATCH.\nMinimum uptime/downtime constraints for each i,t: start_{i,t} ≤ u_{i,τ} for τ in the required uptime window and stop_{i,t} ≤ 1 - u_{i,τ} for τ in the required downtime window, with durations from BATTERY_CYCLE_LIMIT_UP and BATTERY_CYCLE_LIMIT_DOWN rules.\nConnection/disconnection ramp constraints for each i,m,t: changes in g_{i,m,t} are bounded by RU_{i,m}·Δ and RD_{i,m}·Δ with mode/start/stop/stage activation terms from CONNECTION_RAMP and DISCONNECTION_RAMP rules.\nMode unavailability for each (i,m,t) in W_unavail: y_{i,m,t} = 0.\nStart/stop stage-link constraints for each i,k,t: start_stage_{i,k,t} and stop_stage_{i,k,t} are linked to start_{i,t}, stop_{i,t}, u_{i,t}, and mode/status variables by START_STAGE_LINK and STOP_STAGE_LINK rule terms.\nStartup/inverter-synchronization cost constraints: Cstart_{i,t} and any event-cost variables satisfy the STARTUP_COST and INVERTER_SYNC_COST rule terms and the applicable event_cost_{i,e,t} values in W_event.\nInitial-state patch constraints fix or bound u_{i,0}, y_{i,m,0}, g_{i,m,0}, and relevant stage/status variables according to INITIAL_STATE_PATCH rule terms."
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,168}: consecutive dispatch intervals over the planning week.",
+      "I: set of DER units from units.csv.",
+      "M_i: set of operating modes available to unit i from mode_specs.csv.",
+      "S_{i,m,t}: set of piecewise-linear production-cost segments for unit i, mode m, time t from der_production_costs.csv.",
+      "R: set of policy rules from policy_rules.csv; R_f denotes rules of family f.",
+      "K: set of start/stop stage indices appearing in policy_rule_terms.csv.",
+      "E = {START, STOP}: start/stop event types in start_stop_event_cost_windows.csv.",
+      "W_unavail: mode-unavailability tuples (i,m,t) from mode_unavailability_windows.csv.",
+      "W_event: start/stop event-cost tuples (i,e,t) from start_stop_event_cost_windows.csv."
+    ],
+    "parameters": [
+      "D_t: system demand in interval t, MW, from system_requirements.csv.",
+      "R_t: islanding/spinning reserve requirement in interval t, MW, from system_requirements.csv.",
+      "Pmin_{i,m}, Pmax_{i,m}: minimum and maximum output of unit i in mode m, MW, from mode_specs.csv.",
+      "RU_{i,m}, RD_{i,m}: ramp-up and ramp-down rates of unit i in mode m, MW/min, from mode_specs.csv; interval length Δ converts to per-interval limits.",
+      "slope_{i,m,t,s}, intercept_{i,m,t,s}: piecewise-linear production cost coefficients, $/MW and $/h, from der_production_costs.csv.",
+      "mode_costs marginal_cost and fixed_cost: placeholder mode economic parameters, given as zero in mode_costs.csv.",
+      "π_unserved = 15.0: penalty per MW of unserved energy.",
+      "event_cost_{i,e,t}: start or stop event surcharge, $, from start_stop_event_cost_windows.csv when (i,e,t) is in the window.",
+      "Policy-rule data: rule_family, sense, rhs, gen_scope, gen_coef, online_capacity_source; rule-term coefficients and term types from policy_rules.csv and policy_rule_terms.csv.",
+      "Initial states, minimum up/down durations, stage parameters, and other rule constants are implied by INITIAL_STATE_PATCH, BATTERY_CYCLE_LIMIT_UP, BATTERY_CYCLE_LIMIT_DOWN, START_STAGE_LINK, and STOP_STAGE_LINK rules."
+    ],
+    "variables": [
+      "g_{i,m,t} ≥ 0: dispatch/generation of unit i in mode m during interval t, MW.",
+      "y_{i,m,t} ∈ {0,1}: binary indicating mode m of unit i is active in interval t.",
+      "u_{i,t} ∈ {0,1}: binary indicating unit i is online in interval t.",
+      "start_{i,t} ∈ {0,1}: startup event of unit i at interval t.",
+      "stop_{i,t} ∈ {0,1}: shutdown event of unit i at interval t.",
+      "s_t ≥ 0: unserved energy/load shedding in interval t, MW.",
+      "Cprod_{i,m,t} ≥ 0: epigraph production-cost variable for unit i, mode m, interval t, $/h.",
+      "Cstart_{i,t} ≥ 0: startup/inverter-synchronization cost variable for unit i at interval t, $/h, when used by STARTUP_COST terms.",
+      "start_stage_{i,k,t}, stop_stage_{i,k,t} ∈ {0,1}: stage binaries for start/stop logic as required by START_STAGE_LINK and STOP_STAGE_LINK terms."
+    ],
+    "objective": [
+      "minimize total operating cost: Σ_t [ Σ_{i,m} Cprod_{i,m,t} + Σ_i Cstart_{i,t} + start/stop event surcharge terms from start_stop_event_cost_windows + π_unserved · s_t ], where Cprod is constrained by the piecewise-linear production-cost segments and start/stop surcharges apply to activation/deactivation events in their cost windows."
+    ],
+    "constraints": [
+      "Power balance for each t: Σ_{i,m} g_{i,m,t} + s_t = D_t, with any additional UNSERVED or rule-term coefficients applied as specified by MICROGRID_POWER_BALANCE rule terms.",
+      "Islanding reserve for each t: Σ_{i,m} Pmax_{i,m} · y_{i,m,t} - Σ_{i,m} g_{i,m,t} ≥ R_t, using MAX_MODE_OUTPUT online capacity as indicated by ISLANDING_RESERVE_REQ.",
+      "Production-cost epigraph for each i,m,t,s: Cprod_{i,m,t} ≥ slope_{i,m,t,s} · g_{i,m,t} + intercept_{i,m,t,s} · y_{i,m,t}; Cprod_{i,m,t} ≥ 0.",
+      "Mode output bounds for each i,m,t: Pmin_{i,m} · y_{i,m,t} ≤ g_{i,m,t} ≤ Pmax_{i,m} · y_{i,m,t}.",
+      "Exclusivity and status link for each i,t: Σ_{m∈M_i} y_{i,m,t} = u_{i,t} and Σ_{m∈M_i} y_{i,m,t} ≤ 1, as implied by EXCLUSIVITY and DER_STATUS_LINK rules.",
+      "Start/stop definition for each i,t>1: start_{i,t} - stop_{i,t} = u_{i,t} - u_{i,t-1}; interval-1 status is fixed or constrained by INITIAL_STATE_PATCH.",
+      "Minimum uptime/downtime constraints for each i,t: start_{i,t} ≤ u_{i,τ} for τ in the required uptime window and stop_{i,t} ≤ 1 - u_{i,τ} for τ in the required downtime window, with durations from BATTERY_CYCLE_LIMIT_UP and BATTERY_CYCLE_LIMIT_DOWN rules.",
+      "Connection/disconnection ramp constraints for each i,m,t: changes in g_{i,m,t} are bounded by RU_{i,m}·Δ and RD_{i,m}·Δ with mode/start/stop/stage activation terms from CONNECTION_RAMP and DISCONNECTION_RAMP rules.",
+      "Mode unavailability for each (i,m,t) in W_unavail: y_{i,m,t} = 0.",
+      "Start/stop stage-link constraints for each i,k,t: start_stage_{i,k,t} and stop_stage_{i,k,t} are linked to start_{i,t}, stop_{i,t}, u_{i,t}, and mode/status variables by START_STAGE_LINK and STOP_STAGE_LINK rule terms.",
+      "Startup/inverter-synchronization cost constraints: Cstart_{i,t} and any event-cost variables satisfy the STARTUP_COST and INVERTER_SYNC_COST rule terms and the applicable event_cost_{i,e,t} values in W_event.",
+      "Initial-state patch constraints fix or bound u_{i,0}, y_{i,m,0}, g_{i,m,0}, and relevant stage/status variables according to INITIAL_STATE_PATCH rule terms."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

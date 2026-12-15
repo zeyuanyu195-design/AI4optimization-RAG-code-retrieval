@@ -1,0 +1,43 @@
+{
+  "elements": {
+    "sets": "I = set of availability zones (origin and potential anchor), |I|=n=200.\nK_i = set of ordered positions k in the chain of origin i, with k=0,...,|K_i|-1 and lower k earlier.",
+    "parameters": "n = 200 zones; p = 10 anchors to select.\na_{i,k} = service zone id at ordered position k in origin i's chain (from chains.csv; order k is 0-indexed recovery latency).",
+    "variables": "y_j ∈ {0,1}: 1 if zone j is selected as a Master Recovery Anchor.\nz_{i,k} ∈ {0,1}: 1 if the first selected anchor in origin i's chain is at ordered position k.",
+    "objective": "Minimize Σ_{i∈I} Σ_{k∈K_i} k z_{i,k}, the sum over origin zones of the 0-indexed position of the first active anchor in its chain (total recovery latency).",
+    "constraints": "Σ_{j∈I} y_j = p: exactly 10 anchors are selected.\nΣ_{k∈K_i} z_{i,k} = 1 ∀i∈I: each origin's chain has one designated first active anchor (assumes at least one selected anchor appears in the chain; no no-anchor penalty is specified).\nz_{i,k} ≤ y_{a_{i,k}} ∀i∈I, k∈K_i: the designated first position must be an opened anchor.\nz_{i,k} + y_{a_{i,l}} ≤ 1 ∀i∈I, k∈K_i, l∈K_i with l<k: no opened anchor can occur earlier than the designated first position.\ny_j∈{0,1} ∀j∈I; z_{i,k}∈{0,1} ∀i∈I,k∈K_i: binary decisions."
+  },
+  "families": {
+    "sets": [
+      "I = set of availability zones (origin and potential anchor), |I|=n=200.",
+      "K_i = set of ordered positions k in the chain of origin i, with k=0,...,|K_i|-1 and lower k earlier."
+    ],
+    "parameters": [
+      "n = 200 zones; p = 10 anchors to select.",
+      "a_{i,k} = service zone id at ordered position k in origin i's chain (from chains.csv; order k is 0-indexed recovery latency)."
+    ],
+    "variables": [
+      "y_j ∈ {0,1}: 1 if zone j is selected as a Master Recovery Anchor.",
+      "z_{i,k} ∈ {0,1}: 1 if the first selected anchor in origin i's chain is at ordered position k."
+    ],
+    "objective": [
+      "Minimize Σ_{i∈I} Σ_{k∈K_i} k z_{i,k}, the sum over origin zones of the 0-indexed position of the first active anchor in its chain (total recovery latency)."
+    ],
+    "constraints": [
+      "Σ_{j∈I} y_j = p: exactly 10 anchors are selected.",
+      "Σ_{k∈K_i} z_{i,k} = 1 ∀i∈I: each origin's chain has one designated first active anchor (assumes at least one selected anchor appears in the chain; no no-anchor penalty is specified).",
+      "z_{i,k} ≤ y_{a_{i,k}} ∀i∈I, k∈K_i: the designated first position must be an opened anchor.",
+      "z_{i,k} + y_{a_{i,l}} ≤ 1 ∀i∈I, k∈K_i, l∈K_i with l<k: no opened anchor can occur earlier than the designated first position.",
+      "y_j∈{0,1} ∀j∈I; z_{i,k}∈{0,1} ∀i∈I,k∈K_i: binary decisions."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

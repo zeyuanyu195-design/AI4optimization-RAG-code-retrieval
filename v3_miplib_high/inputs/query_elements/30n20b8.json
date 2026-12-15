@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "Operations/jobs J: the 30 distinct retrofitting tasks to schedule and staff.\nIntensity modes M = {1,2,3}: alternative execution modes using 1, 2, or 3 specialists.\nSpecialist types R = {Mechaniker, Techniker}: personnel categories that can be hired and assigned.\nPrecedence relation P ⊆ J×J: directed predecessor–successor pairs requiring sequential execution.\nAvailable job–mode relation A ⊆ J×M: modes that are not empty/unavailable for a job.\nCycle phase offsets O within each 25-unit Tidal Cycle, used for safe-entry windows.\nPost-project audit category K = {Deck odd-numbered tasks, Hull even-numbered tasks}.",
+    "parameters": "n = 30: number of operations/jobs.\nT = 212: project delivery deadline in time units.\nL = 25: length of a Tidal Cycle in time units.\nc_r: hiring cost per standing specialist, c_Mechaniker=100 and c_Techniker=51.\nd_{j,m}: duration of job j when executed in mode m; empty entries mean mode unavailable.\nq_m = m: number of specialists required by intensity mode m (1, 2, or 3).\nw_{j,m}: maximum allowed start-time offset modulo 25 for job j in mode m.\nr_j ∈ R: required specialist type for job j.\nf_k: separate Deck/Hull post-project audit filing fees (values unspecified; not part of the stated personnel acquisition budget).",
+    "variables": "H_r ≥ 0 integer: standing headcount of specialist type r hired at project onset and available throughout.\nS_j: start time of job j in the 212-unit timeline (time units).\nX_{j,m} ∈ {0,1}: binary selection of mode m for job j.",
+    "objective": "Minimize total personnel acquisition budget: min Σ_{r∈R} c_r H_r, with c_Mechaniker=100 and c_Techniker=51; separate per-cycle logistical subsistence charges are excluded.",
+    "constraints": "Each job is assigned exactly one available intensity mode: Σ_{m∈A_j} X_{j,m}=1 for all j∈J.\nForbidden mode choices: X_{j,m}=0 whenever (j,m)∉A (duration entry empty/unavailable).\nPrecedence coupling: for each (i,j)∈P, successor start S_j ≥ S_i + Σ_m d_{i,m} X_{i,m}; predecessor must finish before successor starts.\nSafe-entry window: if job j uses mode m, its start offset modulo 25 is at most w_{j,m}: X_{j,m}=1 ⇒ (S_j mod 25) ≤ w_{j,m}.\nProject completion by 212 time units: S_j + Σ_m d_{j,m} X_{j,m} ≤ 212 for every job j.\nStanding headcount capacity over time: for each specialist type r and any time t, the total specialists of type r occupied by active jobs (Σ_{j:r_j=r} Σ_m q_m X_{j,m} 1{S_j ≤ t < S_j+d_{j,m}}) ≤ H_r."
+  },
+  "families": {
+    "sets": [
+      "Operations/jobs J: the 30 distinct retrofitting tasks to schedule and staff.",
+      "Intensity modes M = {1,2,3}: alternative execution modes using 1, 2, or 3 specialists.",
+      "Specialist types R = {Mechaniker, Techniker}: personnel categories that can be hired and assigned.",
+      "Precedence relation P ⊆ J×J: directed predecessor–successor pairs requiring sequential execution.",
+      "Available job–mode relation A ⊆ J×M: modes that are not empty/unavailable for a job.",
+      "Cycle phase offsets O within each 25-unit Tidal Cycle, used for safe-entry windows.",
+      "Post-project audit category K = {Deck odd-numbered tasks, Hull even-numbered tasks}."
+    ],
+    "parameters": [
+      "n = 30: number of operations/jobs.",
+      "T = 212: project delivery deadline in time units.",
+      "L = 25: length of a Tidal Cycle in time units.",
+      "c_r: hiring cost per standing specialist, c_Mechaniker=100 and c_Techniker=51.",
+      "d_{j,m}: duration of job j when executed in mode m; empty entries mean mode unavailable.",
+      "q_m = m: number of specialists required by intensity mode m (1, 2, or 3).",
+      "w_{j,m}: maximum allowed start-time offset modulo 25 for job j in mode m.",
+      "r_j ∈ R: required specialist type for job j.",
+      "f_k: separate Deck/Hull post-project audit filing fees (values unspecified; not part of the stated personnel acquisition budget)."
+    ],
+    "variables": [
+      "H_r ≥ 0 integer: standing headcount of specialist type r hired at project onset and available throughout.",
+      "S_j: start time of job j in the 212-unit timeline (time units).",
+      "X_{j,m} ∈ {0,1}: binary selection of mode m for job j."
+    ],
+    "objective": [
+      "Minimize total personnel acquisition budget: min Σ_{r∈R} c_r H_r, with c_Mechaniker=100 and c_Techniker=51; separate per-cycle logistical subsistence charges are excluded."
+    ],
+    "constraints": [
+      "Each job is assigned exactly one available intensity mode: Σ_{m∈A_j} X_{j,m}=1 for all j∈J.",
+      "Forbidden mode choices: X_{j,m}=0 whenever (j,m)∉A (duration entry empty/unavailable).",
+      "Precedence coupling: for each (i,j)∈P, successor start S_j ≥ S_i + Σ_m d_{i,m} X_{i,m}; predecessor must finish before successor starts.",
+      "Safe-entry window: if job j uses mode m, its start offset modulo 25 is at most w_{j,m}: X_{j,m}=1 ⇒ (S_j mod 25) ≤ w_{j,m}.",
+      "Project completion by 212 time units: S_j + Σ_m d_{j,m} X_{j,m} ≤ 212 for every job j.",
+      "Standing headcount capacity over time: for each specialist type r and any time t, the total specialists of type r occupied by active jobs (Σ_{j:r_j=r} Σ_m q_m X_{j,m} 1{S_j ≤ t < S_j+d_{j,m}}) ≤ H_r."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

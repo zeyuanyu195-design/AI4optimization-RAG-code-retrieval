@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "I: candidate boxes i=1..N\nO_i: allowed orientation options o for box i\nK: container axes {1=length,2=width,3=height}, |K|=A=3",
+    "parameters": "N: number of candidate boxes (given N=20)\nA: number of orthogonal axes (given A=3)\nC_k: inner container dimension along axis k, from container table\np_i: business value/profit earned if box i is loaded\nd_{iok}: extent of box i under orientation o along axis k, from orientations table\nM: sufficiently large Big-M constant for separation constraints, derived from container dimensions",
+    "variables": "x_i ∈ {0,1}: 1 if box i is selected/loaded, 0 otherwise\ny_{io} ∈ {0,1}: 1 if box i is loaded using orientation o\ns_{ik} ≥ 0: lower coordinate of box i along axis k if loaded\nb^+_{ijk}, b^-_{ijk} ∈ {0,1}: for pair i<j and axis k, indicate i separated before j or j separated before i along axis k",
+    "objective": "Maximize total loaded business value: max Σ_i p_i x_i",
+    "constraints": "Orientation selection: Σ_{o∈O_i} y_{io} = x_i for each box i; exactly one allowed orientation is used if loaded and none if not loaded\nPlacement within container: 0 ≤ s_{ik} and s_{ik} + Σ_{o∈O_i} d_{iok} y_{io} ≤ C_k for every box i and axis k\nPairwise non-overlap: for each i<j and axis k, b^+_{ijk}=1 implies s_{ik}+Σ_o d_{iok}y_{io} ≤ s_{jk}+M(1-b^+_{ijk}), and b^-_{ijk}=1 implies s_{jk}+Σ_o d_{jok}y_{jo} ≤ s_{ik}+M(1-b^-_{ijk})\nAt least one separating axis for each loaded pair: Σ_k (b^+_{ijk}+b^-_{ijk}) ≥ x_i+x_j-1 for all i<j\nSeparation indicators are only active for loaded boxes: b^+_{ijk} ≤ x_i, b^+_{ijk} ≤ x_j, b^-_{ijk} ≤ x_i, b^-_{ijk} ≤ x_j\nBinary domains: x_i, y_{io}, b^+_{ijk}, b^-_{ijk} ∈ {0,1}; coordinate domains: s_{ik} ≥ 0"
+  },
+  "families": {
+    "sets": [
+      "I: candidate boxes i=1..N",
+      "O_i: allowed orientation options o for box i",
+      "K: container axes {1=length,2=width,3=height}, |K|=A=3"
+    ],
+    "parameters": [
+      "N: number of candidate boxes (given N=20)",
+      "A: number of orthogonal axes (given A=3)",
+      "C_k: inner container dimension along axis k, from container table",
+      "p_i: business value/profit earned if box i is loaded",
+      "d_{iok}: extent of box i under orientation o along axis k, from orientations table",
+      "M: sufficiently large Big-M constant for separation constraints, derived from container dimensions"
+    ],
+    "variables": [
+      "x_i ∈ {0,1}: 1 if box i is selected/loaded, 0 otherwise",
+      "y_{io} ∈ {0,1}: 1 if box i is loaded using orientation o",
+      "s_{ik} ≥ 0: lower coordinate of box i along axis k if loaded",
+      "b^+_{ijk}, b^-_{ijk} ∈ {0,1}: for pair i<j and axis k, indicate i separated before j or j separated before i along axis k"
+    ],
+    "objective": [
+      "Maximize total loaded business value: max Σ_i p_i x_i"
+    ],
+    "constraints": [
+      "Orientation selection: Σ_{o∈O_i} y_{io} = x_i for each box i; exactly one allowed orientation is used if loaded and none if not loaded",
+      "Placement within container: 0 ≤ s_{ik} and s_{ik} + Σ_{o∈O_i} d_{iok} y_{io} ≤ C_k for every box i and axis k",
+      "Pairwise non-overlap: for each i<j and axis k, b^+_{ijk}=1 implies s_{ik}+Σ_o d_{iok}y_{io} ≤ s_{jk}+M(1-b^+_{ijk}), and b^-_{ijk}=1 implies s_{jk}+Σ_o d_{jok}y_{jo} ≤ s_{ik}+M(1-b^-_{ijk})",
+      "At least one separating axis for each loaded pair: Σ_k (b^+_{ijk}+b^-_{ijk}) ≥ x_i+x_j-1 for all i<j",
+      "Separation indicators are only active for loaded boxes: b^+_{ijk} ≤ x_i, b^+_{ijk} ≤ x_j, b^-_{ijk} ≤ x_i, b^-_{ijk} ≤ x_j",
+      "Binary domains: x_i, y_{io}, b^+_{ijk}, b^-_{ijk} ∈ {0,1}; coordinate domains: s_{ik} ≥ 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

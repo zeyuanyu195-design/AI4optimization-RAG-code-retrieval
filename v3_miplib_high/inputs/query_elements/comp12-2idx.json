@@ -1,0 +1,70 @@
+{
+  "elements": {
+    "sets": "Course set C of 88 courses requiring weekly meetings.\nTeaching-day index set D of 6 days.\nTeaching-period index set P of 6 periods per day.\nTime-slot set S of 36 day-period slots labeled D<day>P<period>.\nCourse conflict-pair relation CP of 519 pairs that cannot share a time slot.\nCurriculum set Q of 146 study tracks.\nCurriculum-course membership relation linking each curriculum to its constituent courses.\nCourse-slot blackout relation listing course-time pairs that are unavailable.\nClassroom set R of available rooms with seating capacities.\nCapacity-threshold set K from the seating thresholds used in capacity penalties.",
+    "parameters": "lectures(c): required weekly meeting count for course c, in meetings per week.\nmin_days(c): required minimum number of distinct teaching days for course c, in days.\nw_days_below = 5: penalty weight per missing distinct teaching day for a course.\nw_isolated = 2: penalty weight per isolated curriculum occurrence.\nmax_rooms_per_slot = 11: maximum simultaneous classes/rooms per time slot.\ncap(r): seating capacity of room r, in seats.\nw(c,k): nonnegative penalty weight per lecture when course c is scheduled without a room meeting capacity threshold k; default zero if not listed.\nStated range for specified capacity penalty weights: 1 to 65.\nN(k): number of rooms with capacity at least threshold k, derived from the classroom inventory.",
+    "variables": "x(c,s) in {0,1}: 1 if course c has a scheduled meeting in time slot s.\ny(c,s,r) in {0,1}: 1 if scheduled course meeting (c,s) is assigned to room r.\nu(c,s,k) in {0,1}: 1 if scheduled meeting (c,s) lacks an assigned room with capacity at least threshold k.\nz(c,d) in {0,1}: 1 if course c has at least one meeting on teaching day d.\nm(c) integer >= 0: number of missing distinct teaching days below min_days(c) for course c.\na(q,s) in {0,1}: 1 if curriculum q has any scheduled meeting in time slot s.\ni(q,s) in {0,1}: 1 if curriculum q's meeting in slot s is isolated from adjacent periods of the same day.",
+    "objective": "Minimize total penalty = sum over c,s,k of w(c,k)*u(c,s,k) plus w_days_below*sum_c m(c) plus w_isolated*sum_q,s i(q,s), using stated weights 5 for missing days and 2 for isolation.",
+    "constraints": "Each course c must receive exactly lectures(c) scheduled meetings: sum over slots s of x(c,s) = lectures(c).\nConflicting course pairs (c,c') in CP cannot occupy the same slot: x(c,s) + x(c',s) <= 1 for all slots s.\nCourse c cannot be scheduled in a blackout slot s: x(c,s) = 0 for listed course-slot pairs.\nAt most max_rooms_per_slot classes can be scheduled in any slot: sum over courses c of x(c,s) <= max_rooms_per_slot.\nEvery scheduled meeting uses exactly one room, and unscheduled meetings use none: sum over rooms r of y(c,s,r) = x(c,s).\nA room hosts at most one class per time slot: sum over courses c of y(c,s,r) <= 1 for each room r and slot s.\nFor each capacity threshold k and slot s, classes assigned to rooms with capacity at least k cannot exceed N(k): sum over c and rooms r with cap(r) >= k of y(c,s,r) <= N(k).\nCapacity shortfall is active when a scheduled meeting has no assigned room meeting threshold k: u(c,s,k) >= x(c,s) - sum over rooms r with cap(r) >= k of y(c,s,r), and u(c,s,k) <= x(c,s).\nDay-used indicators reflect any scheduled meeting on that day: z(c,d) >= x(c,s) for slots s on day d, and z(c,d) <= sum over slots s on day d of x(c,s).\nMissing-day count is at least the required minimum minus used days: m(c) >= min_days(c) - sum over days d of z(c,d).\nCurriculum-slot activity reflects whether any course in curriculum q meets in slot s: a(q,s) >= x(c,s) for c in q, and a(q,s) <= sum over courses c in q of x(c,s).\nIsolation indicator is active when curriculum activity exists at slot s=(d,p) but none in adjacent periods of the same day: i(q,s) >= a(q,s) - sum over p' in N(p) of a(q,d,p'), and i(q,s) <= a(q,s), where N(p) includes only existing adjacent periods, with one adjacent period at the first and last period of a day."
+  },
+  "families": {
+    "sets": [
+      "Course set C of 88 courses requiring weekly meetings.",
+      "Teaching-day index set D of 6 days.",
+      "Teaching-period index set P of 6 periods per day.",
+      "Time-slot set S of 36 day-period slots labeled D<day>P<period>.",
+      "Course conflict-pair relation CP of 519 pairs that cannot share a time slot.",
+      "Curriculum set Q of 146 study tracks.",
+      "Curriculum-course membership relation linking each curriculum to its constituent courses.",
+      "Course-slot blackout relation listing course-time pairs that are unavailable.",
+      "Classroom set R of available rooms with seating capacities.",
+      "Capacity-threshold set K from the seating thresholds used in capacity penalties."
+    ],
+    "parameters": [
+      "lectures(c): required weekly meeting count for course c, in meetings per week.",
+      "min_days(c): required minimum number of distinct teaching days for course c, in days.",
+      "w_days_below = 5: penalty weight per missing distinct teaching day for a course.",
+      "w_isolated = 2: penalty weight per isolated curriculum occurrence.",
+      "max_rooms_per_slot = 11: maximum simultaneous classes/rooms per time slot.",
+      "cap(r): seating capacity of room r, in seats.",
+      "w(c,k): nonnegative penalty weight per lecture when course c is scheduled without a room meeting capacity threshold k; default zero if not listed.",
+      "Stated range for specified capacity penalty weights: 1 to 65.",
+      "N(k): number of rooms with capacity at least threshold k, derived from the classroom inventory."
+    ],
+    "variables": [
+      "x(c,s) in {0,1}: 1 if course c has a scheduled meeting in time slot s.",
+      "y(c,s,r) in {0,1}: 1 if scheduled course meeting (c,s) is assigned to room r.",
+      "u(c,s,k) in {0,1}: 1 if scheduled meeting (c,s) lacks an assigned room with capacity at least threshold k.",
+      "z(c,d) in {0,1}: 1 if course c has at least one meeting on teaching day d.",
+      "m(c) integer >= 0: number of missing distinct teaching days below min_days(c) for course c.",
+      "a(q,s) in {0,1}: 1 if curriculum q has any scheduled meeting in time slot s.",
+      "i(q,s) in {0,1}: 1 if curriculum q's meeting in slot s is isolated from adjacent periods of the same day."
+    ],
+    "objective": [
+      "Minimize total penalty = sum over c,s,k of w(c,k)*u(c,s,k) plus w_days_below*sum_c m(c) plus w_isolated*sum_q,s i(q,s), using stated weights 5 for missing days and 2 for isolation."
+    ],
+    "constraints": [
+      "Each course c must receive exactly lectures(c) scheduled meetings: sum over slots s of x(c,s) = lectures(c).",
+      "Conflicting course pairs (c,c') in CP cannot occupy the same slot: x(c,s) + x(c',s) <= 1 for all slots s.",
+      "Course c cannot be scheduled in a blackout slot s: x(c,s) = 0 for listed course-slot pairs.",
+      "At most max_rooms_per_slot classes can be scheduled in any slot: sum over courses c of x(c,s) <= max_rooms_per_slot.",
+      "Every scheduled meeting uses exactly one room, and unscheduled meetings use none: sum over rooms r of y(c,s,r) = x(c,s).",
+      "A room hosts at most one class per time slot: sum over courses c of y(c,s,r) <= 1 for each room r and slot s.",
+      "For each capacity threshold k and slot s, classes assigned to rooms with capacity at least k cannot exceed N(k): sum over c and rooms r with cap(r) >= k of y(c,s,r) <= N(k).",
+      "Capacity shortfall is active when a scheduled meeting has no assigned room meeting threshold k: u(c,s,k) >= x(c,s) - sum over rooms r with cap(r) >= k of y(c,s,r), and u(c,s,k) <= x(c,s).",
+      "Day-used indicators reflect any scheduled meeting on that day: z(c,d) >= x(c,s) for slots s on day d, and z(c,d) <= sum over slots s on day d of x(c,s).",
+      "Missing-day count is at least the required minimum minus used days: m(c) >= min_days(c) - sum over days d of z(c,d).",
+      "Curriculum-slot activity reflects whether any course in curriculum q meets in slot s: a(q,s) >= x(c,s) for c in q, and a(q,s) <= sum over courses c in q of x(c,s).",
+      "Isolation indicator is active when curriculum activity exists at slot s=(d,p) but none in adjacent periods of the same day: i(q,s) >= a(q,s) - sum over p' in N(p) of a(q,d,p'), and i(q,s) <= a(q,s), where N(p) includes only existing adjacent periods, with one adjacent period at the first and last period of a day."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,44 @@
+{
+  "elements": {
+    "sets": "S: atomic transport segments (flights), |S|=823; the resources that must be partitioned across selected bundles.\nP: candidate routing bundles/pairings, |P|=8904, each a feasible sequence executable by one logistic unit and a candidate selection unit.\nR ⊆ P×S: bundle-segment incidence relation, where (p,s)∈R if segment s belongs to bundle p; defines each bundle's segment set S_p.\nH ⊆ P: high-altitude routing bundles whose numeric bundle index is divisible by 7; separately monitored for equipment fatigue.\nC_top ⊆ P: candidate bundles whose operational expenditure lies in the top 10 percent of the cost distribution; used for post-schedule safety-audit flagging.",
+    "parameters": "c_p: operational expenditure value for selecting candidate bundle p∈P, in cost/currency units.\nN_segments=823: total number of atomic transport segments.\nM_bundles=8904: total number of candidate routing bundles.",
+    "variables": "x_p ∈ {0,1}: binary inclusion decision for candidate bundle p∈P; x_p=1 if bundle p is selected in the master schedule.",
+    "objective": "Minimize total operational expenditure of selected routing bundles: min ∑_{p∈P} c_p x_p.",
+    "constraints": "Set-partition exact coverage: every atomic segment s∈S must appear in exactly one selected bundle, ∑_{p∈P:(p,s)∈R} x_p = 1 for all s∈S.\nPairwise conflict exclusion: if two distinct selected bundles share any segment (S_p∩S_q≠∅), they cannot both be selected, x_p+x_q≤1.\nPost-schedule audit flag: for p∈C_top, if x_p=1 then bundle p is flagged for secondary safety audit; this flag does not restrict feasibility or objective value."
+  },
+  "families": {
+    "sets": [
+      "S: atomic transport segments (flights), |S|=823; the resources that must be partitioned across selected bundles.",
+      "P: candidate routing bundles/pairings, |P|=8904, each a feasible sequence executable by one logistic unit and a candidate selection unit.",
+      "R ⊆ P×S: bundle-segment incidence relation, where (p,s)∈R if segment s belongs to bundle p; defines each bundle's segment set S_p.",
+      "H ⊆ P: high-altitude routing bundles whose numeric bundle index is divisible by 7; separately monitored for equipment fatigue.",
+      "C_top ⊆ P: candidate bundles whose operational expenditure lies in the top 10 percent of the cost distribution; used for post-schedule safety-audit flagging."
+    ],
+    "parameters": [
+      "c_p: operational expenditure value for selecting candidate bundle p∈P, in cost/currency units.",
+      "N_segments=823: total number of atomic transport segments.",
+      "M_bundles=8904: total number of candidate routing bundles."
+    ],
+    "variables": [
+      "x_p ∈ {0,1}: binary inclusion decision for candidate bundle p∈P; x_p=1 if bundle p is selected in the master schedule."
+    ],
+    "objective": [
+      "Minimize total operational expenditure of selected routing bundles: min ∑_{p∈P} c_p x_p."
+    ],
+    "constraints": [
+      "Set-partition exact coverage: every atomic segment s∈S must appear in exactly one selected bundle, ∑_{p∈P:(p,s)∈R} x_p = 1 for all s∈S.",
+      "Pairwise conflict exclusion: if two distinct selected bundles share any segment (S_p∩S_q≠∅), they cannot both be selected, x_p+x_q≤1.",
+      "Post-schedule audit flag: for p∈C_top, if x_p=1 then bundle p is flagged for secondary safety audit; this flag does not restrict feasibility or objective value."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

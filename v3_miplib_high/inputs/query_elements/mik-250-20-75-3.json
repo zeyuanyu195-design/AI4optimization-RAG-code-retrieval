@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "Processing nodes/stations in the trading grid; index i for node-local bot deployment and FPGA card decisions.\nHigh-frequency arbitrage strategies; index j for global execution-volume decisions.\nNetwork firmware overhaul types; index k for global capacity-expansion investment decisions.\nNode-strategy incidence relation A of pairs (i,j) with capacity-load data from production_consumption.",
+    "parameters": "lab_value_i: projected revenue from deploying the node-local Market Maker Bot at node i; monetary units.\nlab_load_i: fixed throughput capacity permanently occupied by a deployed bot at node i; capacity units.\nbase_capacity_i: baseline throughput capacity of node i; capacity units.\nunit_value_j: revenue/profit per integer unit or batch of strategy j; monetary units.\nmax_batches_j: strict global volume cap for strategy j; strategy units.\nload_{ij}: capacity consumed on node i by one integer unit/batch of strategy j for each node-strategy pair.\ncost_k: per-unit-level capital expenditure of firmware overhaul type k; monetary units per capacity unit.\nmax_level_k: upper bound on authorized investment/unit levels for overhaul type k.\ngenerator_capacity: throughput capacity boost per leased FPGA accelerator card; capacity units per card.\ngenerator_cost: leasing cost per FPGA accelerator card; monetary units per card.\nmax_generators: physical limit on FPGA accelerator cards leased per node.",
+    "variables": "y_i ∈ {0,1}: deploy a Market Maker Bot at node i (1) or not (0).\nx_j ∈ Z_{\\ge 0}: integer execution volume of arbitrage strategy j.\nz_k ≥ 0 continuous: non-negative investment amount or unit levels authorized for firmware overhaul type k.\ng_i ∈ Z_{\\ge 0}: number of FPGA accelerator cards leased at node i.",
+    "objective": "Maximize Net Operational Margin = Σ_i lab_value_i y_i + Σ_j unit_value_j x_j − Σ_k cost_k z_k − generator_cost Σ_i g_i.",
+    "constraints": "For each node i: lab_load_i y_i + Σ_{j:(i,j)∈A} load_{ij} x_j ≤ base_capacity_i + Σ_k z_k + generator_capacity g_i; bot load, strategy ledger load, overhaul expansion and card boost share node throughput capacity.\nFor each strategy j: x_j ≤ max_batches_j; global liquidity volume cap.\nFor each node i: g_i ≤ max_generators; per-node physical FPGA accelerator card limit.\nFor each overhaul type k: z_k ≤ max_level_k; upper bound on authorized overhaul unit levels/investment."
+  },
+  "families": {
+    "sets": [
+      "Processing nodes/stations in the trading grid; index i for node-local bot deployment and FPGA card decisions.",
+      "High-frequency arbitrage strategies; index j for global execution-volume decisions.",
+      "Network firmware overhaul types; index k for global capacity-expansion investment decisions.",
+      "Node-strategy incidence relation A of pairs (i,j) with capacity-load data from production_consumption."
+    ],
+    "parameters": [
+      "lab_value_i: projected revenue from deploying the node-local Market Maker Bot at node i; monetary units.",
+      "lab_load_i: fixed throughput capacity permanently occupied by a deployed bot at node i; capacity units.",
+      "base_capacity_i: baseline throughput capacity of node i; capacity units.",
+      "unit_value_j: revenue/profit per integer unit or batch of strategy j; monetary units.",
+      "max_batches_j: strict global volume cap for strategy j; strategy units.",
+      "load_{ij}: capacity consumed on node i by one integer unit/batch of strategy j for each node-strategy pair.",
+      "cost_k: per-unit-level capital expenditure of firmware overhaul type k; monetary units per capacity unit.",
+      "max_level_k: upper bound on authorized investment/unit levels for overhaul type k.",
+      "generator_capacity: throughput capacity boost per leased FPGA accelerator card; capacity units per card.",
+      "generator_cost: leasing cost per FPGA accelerator card; monetary units per card.",
+      "max_generators: physical limit on FPGA accelerator cards leased per node."
+    ],
+    "variables": [
+      "y_i ∈ {0,1}: deploy a Market Maker Bot at node i (1) or not (0).",
+      "x_j ∈ Z_{\\ge 0}: integer execution volume of arbitrage strategy j.",
+      "z_k ≥ 0 continuous: non-negative investment amount or unit levels authorized for firmware overhaul type k.",
+      "g_i ∈ Z_{\\ge 0}: number of FPGA accelerator cards leased at node i."
+    ],
+    "objective": [
+      "Maximize Net Operational Margin = Σ_i lab_value_i y_i + Σ_j unit_value_j x_j − Σ_k cost_k z_k − generator_cost Σ_i g_i."
+    ],
+    "constraints": [
+      "For each node i: lab_load_i y_i + Σ_{j:(i,j)∈A} load_{ij} x_j ≤ base_capacity_i + Σ_k z_k + generator_capacity g_i; bot load, strategy ledger load, overhaul expansion and card boost share node throughput capacity.",
+      "For each strategy j: x_j ≤ max_batches_j; global liquidity volume cap.",
+      "For each node i: g_i ≤ max_generators; per-node physical FPGA accelerator card limit.",
+      "For each overhaul type k: z_k ≤ max_level_k; upper bound on authorized overhaul unit levels/investment."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

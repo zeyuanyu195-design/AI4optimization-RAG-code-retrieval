@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "Transport orders O, each requiring one chassis assignment.\nAvailable chassis C, each to be used exactly once.\nEvent timestamps T for key visits or handoffs.\nReferenced order subset G used by aggregate chassis-time rules.\nAllowed order-chassis assignment pairs A subset of O times C; all pairs are permitted.\nTiming-shift rule records R linking an order, an alternative chassis, and two timestamps.\nAggregate chassis-time rule records S linking a chassis and an event timestamp over the referenced order group.",
+    "parameters": "N, number of transport orders.\nM, number of available chassis.\nNumber of event timestamps.\nAssignment cost c_{o,c} for pairing order o with chassis c; explicit entries are given and unlisted pairs use baseline cost 0.\nBaseline assignment cost 0 for unlisted order-chassis pairs.\nLower bound L_t on event timestamp t.\nUpper bound U_t on event timestamp t.\nPrimary chassis option p_o for order o is the chassis with the same identifier, p_o=o.\nRight-hand-side value b_r for timing-shift rule r.\nFixed-choice coefficient a_r for timing-shift rule r, controlling the required gap shift when the alternative chassis is chosen.\nLarge adjustment constant M=60000 used in timing-shift rules.\nUniform comparison direction G for timing-shift rules.\nAssignment coefficient q_s for aggregate chassis-time rule s.\nUniform aggregate-rule threshold default RHS 0.\nUniform comparison direction G for group-aggregation rules.",
+    "variables": "Binary decision x_{o,c}=1 if order o is paired with chassis c, 0 otherwise.\nEvent timestamp variable tau_t for each timestamp t.",
+    "objective": "Minimize total assignment cost sum_{o in O} sum_{c in C} c_{o,c} x_{o,c}, using baseline 0 for unlisted pairs.",
+    "constraints": "Each order is assigned exactly one chassis: sum_{c in C} x_{o,c}=1 for every order o.\nEach chassis is used exactly once: sum_{o in O} x_{o,c}=1 for every chassis c.\nEvent timestamps satisfy L_t <= tau_t <= U_t for every timestamp t.\nFor each timing-shift rule r=(o,c,t_from,t_to,b,a), if x_{o,c}=1 then tau_to - tau_from >= b+a; otherwise the rule is relaxed by M=60000, under uniform G comparison.\nFor each aggregate rule s=(k,t,q), a G comparison with default RHS 0 relates the weighted chassis-use count q sum_{o in G} x_{o,k} to timestamp tau_t; the exact side of tau_t is not explicitly stated in the question."
+  },
+  "families": {
+    "sets": [
+      "Transport orders O, each requiring one chassis assignment.",
+      "Available chassis C, each to be used exactly once.",
+      "Event timestamps T for key visits or handoffs.",
+      "Referenced order subset G used by aggregate chassis-time rules.",
+      "Allowed order-chassis assignment pairs A subset of O times C; all pairs are permitted.",
+      "Timing-shift rule records R linking an order, an alternative chassis, and two timestamps.",
+      "Aggregate chassis-time rule records S linking a chassis and an event timestamp over the referenced order group."
+    ],
+    "parameters": [
+      "N, number of transport orders.",
+      "M, number of available chassis.",
+      "Number of event timestamps.",
+      "Assignment cost c_{o,c} for pairing order o with chassis c; explicit entries are given and unlisted pairs use baseline cost 0.",
+      "Baseline assignment cost 0 for unlisted order-chassis pairs.",
+      "Lower bound L_t on event timestamp t.",
+      "Upper bound U_t on event timestamp t.",
+      "Primary chassis option p_o for order o is the chassis with the same identifier, p_o=o.",
+      "Right-hand-side value b_r for timing-shift rule r.",
+      "Fixed-choice coefficient a_r for timing-shift rule r, controlling the required gap shift when the alternative chassis is chosen.",
+      "Large adjustment constant M=60000 used in timing-shift rules.",
+      "Uniform comparison direction G for timing-shift rules.",
+      "Assignment coefficient q_s for aggregate chassis-time rule s.",
+      "Uniform aggregate-rule threshold default RHS 0.",
+      "Uniform comparison direction G for group-aggregation rules."
+    ],
+    "variables": [
+      "Binary decision x_{o,c}=1 if order o is paired with chassis c, 0 otherwise.",
+      "Event timestamp variable tau_t for each timestamp t."
+    ],
+    "objective": [
+      "Minimize total assignment cost sum_{o in O} sum_{c in C} c_{o,c} x_{o,c}, using baseline 0 for unlisted pairs."
+    ],
+    "constraints": [
+      "Each order is assigned exactly one chassis: sum_{c in C} x_{o,c}=1 for every order o.",
+      "Each chassis is used exactly once: sum_{o in O} x_{o,c}=1 for every chassis c.",
+      "Event timestamps satisfy L_t <= tau_t <= U_t for every timestamp t.",
+      "For each timing-shift rule r=(o,c,t_from,t_to,b,a), if x_{o,c}=1 then tau_to - tau_from >= b+a; otherwise the rule is relaxed by M=60000, under uniform G comparison.",
+      "For each aggregate rule s=(k,t,q), a G comparison with default RHS 0 relates the weighted chassis-use count q sum_{o in G} x_{o,k} to timestamp tau_t; the exact side of tau_t is not explicitly stated in the question."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

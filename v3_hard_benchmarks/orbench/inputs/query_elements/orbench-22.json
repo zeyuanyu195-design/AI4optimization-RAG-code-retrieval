@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "P = {I, II, III}: product types.\nM_A = {A1, A2}: machines for process A.\nM_B = {B1, B2, B3}: machines for process B.\nE^A subset of M_A × P: eligible A pairs (I on A1,A2; II on A1,A2; III on A2).\nE^B subset of M_B × P: eligible B pairs (I on B1,B2,B3; II on B1; III on B2).",
+    "parameters": "t^A(i,p) = unit processing time of product p on A-machine i, hours/unit, defined for (i,p) in E^A: A1-I 5, A1-II 10, A2-I 7, A2-II 9, A2-III 12.\nt^B(k,p) = unit processing time of product p on B-machine k, hours/unit, defined for (k,p) in E^B: B1-I 6, B1-II 8, B2-I 4, B2-III 11, B3-I 7.\nH_m = effective machine hours: H_A1=6000, H_A2=10000, H_B1=4000, H_B2=7000, H_B3=4000, machine-hours.\nF_m = operating cost at full capacity: F_A1=300, F_A2=321, F_B1=250, F_B2=783, F_B3=200, yuan; hourly operating rate is F_m/H_m under proportional utilization, since no fixed activation cost is specified.\nr_p = raw-material cost: r_I=0.25, r_II=0.35, r_III=0.50, yuan/unit.\ns_p = sale price: s_I=1.25, s_II=2.00, s_III=2.80, yuan/unit.",
+    "variables": "x(i,p) >= 0: quantity of product p processed in process A on machine i, for (i,p) in E^A, units.\ny(k,p) >= 0: quantity of product p processed in process B on machine k, for (k,p) in E^B, units.\nz_p >= 0: total production quantity of product p, units; continuous unless indivisible product units are separately required.",
+    "objective": "Maximize profit = sum_p (s_p - r_p) z_p - sum_{i in M_A} (F_i/H_i) sum_{p:(i,p) in E^A} t^A(i,p) x(i,p) - sum_{k in M_B} (F_k/H_k) sum_{p:(k,p) in E^B} t^B(k,p) y(k,p); i.e., sales revenue minus raw-material cost minus operating cost proportional to machine hours used.",
+    "constraints": "sum_{i:(i,p) in E^A} x(i,p) = z_p for all p in P: A-process throughput equals planned production of each product.\nsum_{k:(k,p) in E^B} y(k,p) = z_p for all p in P: B-process throughput equals planned production of each product.\nsum_{p:(i,p) in E^A} t^A(i,p) x(i,p) <= H_i for all i in M_A: A-machine effective-hour capacity.\nsum_{p:(k,p) in E^B} t^B(k,p) y(k,p) <= H_k for all k in M_B: B-machine effective-hour capacity.\nx(i,p)=0 for (i,p) not in E^A and y(k,p)=0 for (k,p) not in E^B: machine-product eligibility restrictions.\nx(i,p) >= 0, y(k,p) >= 0, z_p >= 0 for all defined indices: nonnegativity and continuous production quantities."
+  },
+  "families": {
+    "sets": [
+      "P = {I, II, III}: product types.",
+      "M_A = {A1, A2}: machines for process A.",
+      "M_B = {B1, B2, B3}: machines for process B.",
+      "E^A subset of M_A × P: eligible A pairs (I on A1,A2; II on A1,A2; III on A2).",
+      "E^B subset of M_B × P: eligible B pairs (I on B1,B2,B3; II on B1; III on B2)."
+    ],
+    "parameters": [
+      "t^A(i,p) = unit processing time of product p on A-machine i, hours/unit, defined for (i,p) in E^A: A1-I 5, A1-II 10, A2-I 7, A2-II 9, A2-III 12.",
+      "t^B(k,p) = unit processing time of product p on B-machine k, hours/unit, defined for (k,p) in E^B: B1-I 6, B1-II 8, B2-I 4, B2-III 11, B3-I 7.",
+      "H_m = effective machine hours: H_A1=6000, H_A2=10000, H_B1=4000, H_B2=7000, H_B3=4000, machine-hours.",
+      "F_m = operating cost at full capacity: F_A1=300, F_A2=321, F_B1=250, F_B2=783, F_B3=200, yuan; hourly operating rate is F_m/H_m under proportional utilization, since no fixed activation cost is specified.",
+      "r_p = raw-material cost: r_I=0.25, r_II=0.35, r_III=0.50, yuan/unit.",
+      "s_p = sale price: s_I=1.25, s_II=2.00, s_III=2.80, yuan/unit."
+    ],
+    "variables": [
+      "x(i,p) >= 0: quantity of product p processed in process A on machine i, for (i,p) in E^A, units.",
+      "y(k,p) >= 0: quantity of product p processed in process B on machine k, for (k,p) in E^B, units.",
+      "z_p >= 0: total production quantity of product p, units; continuous unless indivisible product units are separately required."
+    ],
+    "objective": [
+      "Maximize profit = sum_p (s_p - r_p) z_p - sum_{i in M_A} (F_i/H_i) sum_{p:(i,p) in E^A} t^A(i,p) x(i,p) - sum_{k in M_B} (F_k/H_k) sum_{p:(k,p) in E^B} t^B(k,p) y(k,p); i.e., sales revenue minus raw-material cost minus operating cost proportional to machine hours used."
+    ],
+    "constraints": [
+      "sum_{i:(i,p) in E^A} x(i,p) = z_p for all p in P: A-process throughput equals planned production of each product.",
+      "sum_{k:(k,p) in E^B} y(k,p) = z_p for all p in P: B-process throughput equals planned production of each product.",
+      "sum_{p:(i,p) in E^A} t^A(i,p) x(i,p) <= H_i for all i in M_A: A-machine effective-hour capacity.",
+      "sum_{p:(k,p) in E^B} t^B(k,p) y(k,p) <= H_k for all k in M_B: B-machine effective-hour capacity.",
+      "x(i,p)=0 for (i,p) not in E^A and y(k,p)=0 for (k,p) not in E^B: machine-product eligibility restrictions.",
+      "x(i,p) >= 0, y(k,p) >= 0, z_p >= 0 for all defined indices: nonnegativity and continuous production quantities."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {I, II, III}: product types. M_A = {A1, A2}: machines for process A. M_B = {B1, B2, B3}: machines for process B. E^A subset of M_A × P: eligible A pairs (I on A1,A2; II on A1,A2; III on A2). E^B subset of M_B × P: eligible B pairs (I on B1,B2,B3; II on B1; III on B2).",
+    "parameters": "t^A(i,p) = unit processing time of product p on A-machine i, hours/unit, defined for (i,p) in E^A: A1-I NUM, A1-II NUM, A2-I NUM, A2-II NUM, A2-III NUM. t^B(k,p) = unit processing time of product p on B-machine k, hours/unit, defined for (k,p) in E^B: B1-I NUM, B1-II NUM, B2-I NUM, B2-III NUM, B3-I NUM. H_m = effective machine hours: H_A1=NUM, H_A2=NUM, H_B1=NUM, H_B2=NUM, H_B3=NUM, machine-hours. F_m = operating cost at full capacity: F_A1=NUM, F_A2=NUM, F_B1=NUM, F_B2=NUM, F_B3=NUM, yuan; hourly operating rate is F_m/H_m under proportional utilization, since no fixed activation cost is specified. r_p = raw-material cost: r_I=NUM, r_II=NUM, r_III=NUM, yuan/unit. s_p = sale price: s_I=NUM, s_II=NUM, s_III=NUM, yuan/unit.",
+    "variables": "x(i,p) >= 0: quantity of product p processed in process A on machine i, for (i,p) in E^A, units. y(k,p) >= 0: quantity of product p processed in process B on machine k, for (k,p) in E^B, units. z_p >= 0: total production quantity of product p, units; continuous unless indivisible product units are separately required.",
+    "objective": "Maximize profit = sum_p (s_p - r_p) z_p - sum_{i in M_A} (F_i/H_i) sum_{p:(i,p) in E^A} t^A(i,p) x(i,p) - sum_{k in M_B} (F_k/H_k) sum_{p:(k,p) in E^B} t^B(k,p) y(k,p); i.e., sales revenue minus raw-material cost minus operating cost proportional to machine hours used.",
+    "constraints": "sum_{i:(i,p) in E^A} x(i,p) = z_p for all p in P: A-process throughput equals planned production of each product. sum_{k:(k,p) in E^B} y(k,p) = z_p for all p in P: B-process throughput equals planned production of each product. sum_{p:(i,p) in E^A} t^A(i,p) x(i,p) <= H_i for all i in M_A: A-machine effective-hour capacity. sum_{p:(k,p) in E^B} t^B(k,p) y(k,p) <= H_k for all k in M_B: B-machine effective-hour capacity. x(i,p)=0 for (i,p) not in E^A and y(k,p)=0 for (k,p) not in E^B: machine-product eligibility restrictions. x(i,p) >= 0, y(k,p) >= 0, z_p >= 0 for all defined indices: nonnegativity and continuous production quantities."
+  }
+}

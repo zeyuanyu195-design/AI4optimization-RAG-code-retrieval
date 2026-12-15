@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "Services/modules S: computational modules to be placed and operated.\nServer clusters/racks R: physical clusters indexed 0..15.\nPolicies/keys P: proprietary cryptographic keys indexed accordingly.\nLegacy clusters L: clusters 0 through 4.\nNext-Gen clusters N: remaining server clusters.\nService-policy dependency relation D subset S×P: key requirements per module from microservices.csv.",
+    "parameters": "n_services = 470: number of computational modules.\nn_racks = 16: number of server clusters.\nn_policies = 221: number of cryptographic keys/policies.\nmin_policies_per_rack = 10: minimum average loaded keys per active cluster.\nstability_factor = 10: utility contribution per active cluster.\nmirror_surcharge = 1: licensing surcharge per key mirrored to its second cluster.\nmax_key_copies = 2: maximum clusters on which a key may be loaded.",
+    "variables": "y_r in {0,1}: activate server cluster r.\nz_{p,r} in {0,1}: load key/policy p on cluster r.\nx_{s,r} in {0,1}: initialize module s on cluster r.\nm_p in {0,1}: key p is mirrored to a second cluster and incurs licensing surcharge.",
+    "objective": "Maximize 10 * sum_r y_r - sum_p m_p: active-cluster utility minus key-mirroring surcharges.",
+    "constraints": "Module placement requires its cluster active: x_{s,r} <= y_r for all s,r.\nModule placement requires every required key loaded on the same cluster: x_{s,r} <= z_{p,r} for all s,r and p in P_s.\nKeys may be loaded only on active clusters: z_{p,r} <= y_r for all p,r.\nAt most two clusters may load each key: sum_r z_{p,r} <= 2 for all p.\nSecond-copy surcharge is activated when a key is loaded on two clusters: m_p >= sum_r z_{p,r} - 1 for all p; minimization makes m_p the surcharge indicator.\nAverage loaded keys per active cluster at least 10: sum_{p,r} z_{p,r} >= 10 * sum_r y_r."
+  },
+  "families": {
+    "sets": [
+      "Services/modules S: computational modules to be placed and operated.",
+      "Server clusters/racks R: physical clusters indexed 0..15.",
+      "Policies/keys P: proprietary cryptographic keys indexed accordingly.",
+      "Legacy clusters L: clusters 0 through 4.",
+      "Next-Gen clusters N: remaining server clusters.",
+      "Service-policy dependency relation D subset S×P: key requirements per module from microservices.csv."
+    ],
+    "parameters": [
+      "n_services = 470: number of computational modules.",
+      "n_racks = 16: number of server clusters.",
+      "n_policies = 221: number of cryptographic keys/policies.",
+      "min_policies_per_rack = 10: minimum average loaded keys per active cluster.",
+      "stability_factor = 10: utility contribution per active cluster.",
+      "mirror_surcharge = 1: licensing surcharge per key mirrored to its second cluster.",
+      "max_key_copies = 2: maximum clusters on which a key may be loaded."
+    ],
+    "variables": [
+      "y_r in {0,1}: activate server cluster r.",
+      "z_{p,r} in {0,1}: load key/policy p on cluster r.",
+      "x_{s,r} in {0,1}: initialize module s on cluster r.",
+      "m_p in {0,1}: key p is mirrored to a second cluster and incurs licensing surcharge."
+    ],
+    "objective": [
+      "Maximize 10 * sum_r y_r - sum_p m_p: active-cluster utility minus key-mirroring surcharges."
+    ],
+    "constraints": [
+      "Module placement requires its cluster active: x_{s,r} <= y_r for all s,r.",
+      "Module placement requires every required key loaded on the same cluster: x_{s,r} <= z_{p,r} for all s,r and p in P_s.",
+      "Keys may be loaded only on active clusters: z_{p,r} <= y_r for all p,r.",
+      "At most two clusters may load each key: sum_r z_{p,r} <= 2 for all p.",
+      "Second-copy surcharge is activated when a key is loaded on two clusters: m_p >= sum_r z_{p,r} - 1 for all p; minimization makes m_p the surcharge indicator.",
+      "Average loaded keys per active cluster at least 10: sum_{p,r} z_{p,r} >= 10 * sum_r y_r."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

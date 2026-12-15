@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "V_T: set of waste-collection stops in the zone to be visited once (supplied data include s and t).\nA = {(i,j): i,j in V_T, i != j}: directed stop-to-stop transitions, each corresponding to a precomputed shortest street path.\nL: set of long block sides e that must be directly serviced (supplied L; each e indexes L_e).",
+    "parameters": "c_{ij}=ell[i][j] for (i,j) in A: travel length of the quickest precomputed path from stop i to stop j, in ell units.\ns in V_T: departure stop (supplied s=0).\nt in V_T: last service stop before returning to s (supplied t=19).\nn=|V_T|: number of stops, used in the subtour-elimination constant.\nV_ij(i,j) subset of V_T for (i,j) in A: forbidden successor stops immediately after transition (i,j), given by the supplied V_ij table.\nL_e(e) subset of A for each e in L: transitions whose underlying paths directly service long block side e, given by the supplied L_e table.",
+    "variables": "x_{ij} in {0,1} for (i,j) in A: 1 if the truck uses the stop transition i->j, 0 otherwise.\nu_i in [0,n-1] for i in V_T: auxiliary continuous order position along the tour, with u_s=0, used only for subtour elimination.",
+    "objective": "Minimize sum over (i,j) in A of ell[i][j] x_{ij}: total length of the closed collection tour, including the fixed final return transition t->s; for multiple zones, sum the same per-zone objective.",
+    "constraints": "sum over j with (i,j) in A of x_{ij} = 1 for all i in V_T: exactly one outgoing transition from each stop.\nsum over j with (j,i) in A of x_{ji} = 1 for all i in V_T: exactly one incoming transition to each stop.\nx_{t,s} = 1: t immediately precedes the return to s, so t is the last service stop before returning to s.\nx_{ij} + x_{jk} <= 1 for all (i,j) in A and all k in V_ij(i,j) with (j,k) in A: no forbidden successor can follow transition (i,j).\nsum over (i,j) in L_e(e) of x_{ij} >= 1 for all e in L: each required long block side is directly serviced by at least one selected transition; the question does not state exact-once, so equality is not imposed.\nu_s = 0 and u_j >= u_i + 1 - n(1 - x_{ij}) for all (i,j) in A with i,j in V_T, i != j, and j != s: order/MTZ constraints eliminating subtours not containing s.\nu_i in [0,n-1] for all i in V_T: bounds on the auxiliary order position."
+  },
+  "families": {
+    "sets": [
+      "V_T: set of waste-collection stops in the zone to be visited once (supplied data include s and t).",
+      "A = {(i,j): i,j in V_T, i != j}: directed stop-to-stop transitions, each corresponding to a precomputed shortest street path.",
+      "L: set of long block sides e that must be directly serviced (supplied L; each e indexes L_e)."
+    ],
+    "parameters": [
+      "c_{ij}=ell[i][j] for (i,j) in A: travel length of the quickest precomputed path from stop i to stop j, in ell units.",
+      "s in V_T: departure stop (supplied s=0).",
+      "t in V_T: last service stop before returning to s (supplied t=19).",
+      "n=|V_T|: number of stops, used in the subtour-elimination constant.",
+      "V_ij(i,j) subset of V_T for (i,j) in A: forbidden successor stops immediately after transition (i,j), given by the supplied V_ij table.",
+      "L_e(e) subset of A for each e in L: transitions whose underlying paths directly service long block side e, given by the supplied L_e table."
+    ],
+    "variables": [
+      "x_{ij} in {0,1} for (i,j) in A: 1 if the truck uses the stop transition i->j, 0 otherwise.",
+      "u_i in [0,n-1] for i in V_T: auxiliary continuous order position along the tour, with u_s=0, used only for subtour elimination."
+    ],
+    "objective": [
+      "Minimize sum over (i,j) in A of ell[i][j] x_{ij}: total length of the closed collection tour, including the fixed final return transition t->s; for multiple zones, sum the same per-zone objective."
+    ],
+    "constraints": [
+      "sum over j with (i,j) in A of x_{ij} = 1 for all i in V_T: exactly one outgoing transition from each stop.",
+      "sum over j with (j,i) in A of x_{ji} = 1 for all i in V_T: exactly one incoming transition to each stop.",
+      "x_{t,s} = 1: t immediately precedes the return to s, so t is the last service stop before returning to s.",
+      "x_{ij} + x_{jk} <= 1 for all (i,j) in A and all k in V_ij(i,j) with (j,k) in A: no forbidden successor can follow transition (i,j).",
+      "sum over (i,j) in L_e(e) of x_{ij} >= 1 for all e in L: each required long block side is directly serviced by at least one selected transition; the question does not state exact-once, so equality is not imposed.",
+      "u_s = 0 and u_j >= u_i + 1 - n(1 - x_{ij}) for all (i,j) in A with i,j in V_T, i != j, and j != s: order/MTZ constraints eliminating subtours not containing s.",
+      "u_i in [0,n-1] for all i in V_T: bounds on the auxiliary order position."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "V_T: set of waste-collection stops in the zone to be visited once (supplied data include s and t). A = {(i,j): i,j in V_T, i != j}: directed stop-to-stop transitions, each corresponding to a precomputed shortest street path. L: set of long block sides e that must be directly serviced (supplied L; each e indexes L_e).",
+    "parameters": "c_{ij}=ell[i][j] for (i,j) in A: travel length of the quickest precomputed path from stop i to stop j, in ell units. s in V_T: departure stop (supplied s=NUM). t in V_T: last service stop before returning to s (supplied t=NUM). n=|V_T|: number of stops, used in the subtour-elimination constant. V_ij(i,j) subset of V_T for (i,j) in A: forbidden successor stops immediately after transition (i,j), given by the supplied V_ij table. L_e(e) subset of A for each e in L: transitions whose underlying paths directly service long block side e, given by the supplied L_e table.",
+    "variables": "x_{ij} in BINARY_DOMAIN for (i,j) in A: 1 if the truck uses the stop transition i->j, 0 otherwise. u_i in [0,n-1] for i in V_T: auxiliary continuous order position along the tour, with u_s=0, used only for subtour elimination.",
+    "objective": "Minimize sum over (i,j) in A of ell[i][j] x_{ij}: total length of the closed collection tour, including the fixed final return transition t->s; for multiple zones, sum the same per-zone objective.",
+    "constraints": "sum over j with (i,j) in A of x_{ij} = 1 for all i in V_T: exactly one outgoing transition from each stop. sum over j with (j,i) in A of x_{ji} = 1 for all i in V_T: exactly one incoming transition to each stop. x_{t,s} = 1: t immediately precedes the return to s, so t is the last service stop before returning to s. x_{ij} + x_{jk} <= 1 for all (i,j) in A and all k in V_ij(i,j) with (j,k) in A: no forbidden successor can follow transition (i,j). sum over (i,j) in L_e(e) of x_{ij} >= 1 for all e in L: each required long block side is directly serviced by at least one selected transition; the question does not state exact-once, so equality is not imposed. u_s = 0 and u_j >= u_i + 1 - n(1 - x_{ij}) for all (i,j) in A with i,j in V_T, i != j, and j != s: order/MTZ constraints eliminating subtours not containing s. u_i in [0,n-1] for all i in V_T: bounds on the auxiliary order position."
+  }
+}

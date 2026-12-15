@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "T = {1,...,num_trains}: trains (5).\nS = {1,...,num_stations}: stations along the corridor in order (5).\nG = {(s,s+1): s=1,...,num_stations-1}: track segments (4).\nE subset T x S x {arrival,departure}: hard deadline events from deadlines.csv.\nW subset T x S: weighted arrival objective terms from objective_weights.csv.",
+    "parameters": "num_trains=5, num_stations=5, num_segments=4, headway h=2.0 min, horizon H=1140 min.\nr_s >= 0 for segment (s,s+1) in G: nominal running time in minutes from distances.csv (distance column).\na^0_{t,s}, d^0_{t,s}: scheduled arrival/departure times in minutes from scheduled_timetable.csv (given reference values).\nb_e >= 0 for e=(t,s,type) in E: hard deadline in minutes from deadlines.csv.\nw_{t,s} >= 0 for (t,s) in W: objective weight from objective_weights.csv.\nListed delay/capacity parameters (delay_time_step=5, max_delayed_trains=2, max_delay_steps_per_train=5, train_capacity=500) have no stated role in the described scheduling model.",
+    "variables": "A_{t,s} >= 0: arrival time of train t at station s, in minutes.\nD_{t,s} >= 0: departure time of train t from station s, in minutes.\nalpha^A_{t,t',s} in {0,1} for t<t', s in S: 1 if train t arrives before t' at station s (pairwise arrival-order disjunction).\nalpha^D_{t,t',s} in {0,1} for t<t', s in S: 1 if train t departs before t' at station s (pairwise departure-order disjunction).",
+    "objective": "Minimize sum_{(t,s) in W} w_{t,s} A_{t,s}: weighted sum of arrivals at the specified key stations.",
+    "constraints": "0 <= A_{t,s} <= H and 0 <= D_{t,s} <= H for all t in T, s in S.\nA_{t,s} <= D_{t,s} for all t in T, s in S (nonnegative dwell; final-station departure is redundant if unused).\nA_{t,s+1} >= D_{t,s} + r_s for all t in T and (s,s+1) in G (segment running time).\nFor each e=(t,s,arrival) in E: A_{t,s} <= b_e; for each e=(t,s,departure) in E: D_{t,s} <= b_e (hard deadlines).\nArrival headway, all t<t', s in S, M=H+h: A_{t',s} >= A_{t,s}+h-M(1-alpha^A_{t,t',s}) and A_{t,s} >= A_{t',s}+h-M alpha^A_{t,t',s}.\nDeparture headway, all t<t', s in S, M=H+h: D_{t',s} >= D_{t,s}+h-M(1-alpha^D_{t,t',s}) and D_{t,s} >= D_{t',s}+h-M alpha^D_{t,t',s}."
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,num_trains}: trains (5).",
+      "S = {1,...,num_stations}: stations along the corridor in order (5).",
+      "G = {(s,s+1): s=1,...,num_stations-1}: track segments (4).",
+      "E subset T x S x {arrival,departure}: hard deadline events from deadlines.csv.",
+      "W subset T x S: weighted arrival objective terms from objective_weights.csv."
+    ],
+    "parameters": [
+      "num_trains=5, num_stations=5, num_segments=4, headway h=2.0 min, horizon H=1140 min.",
+      "r_s >= 0 for segment (s,s+1) in G: nominal running time in minutes from distances.csv (distance column).",
+      "a^0_{t,s}, d^0_{t,s}: scheduled arrival/departure times in minutes from scheduled_timetable.csv (given reference values).",
+      "b_e >= 0 for e=(t,s,type) in E: hard deadline in minutes from deadlines.csv.",
+      "w_{t,s} >= 0 for (t,s) in W: objective weight from objective_weights.csv.",
+      "Listed delay/capacity parameters (delay_time_step=5, max_delayed_trains=2, max_delay_steps_per_train=5, train_capacity=500) have no stated role in the described scheduling model."
+    ],
+    "variables": [
+      "A_{t,s} >= 0: arrival time of train t at station s, in minutes.",
+      "D_{t,s} >= 0: departure time of train t from station s, in minutes.",
+      "alpha^A_{t,t',s} in {0,1} for t<t', s in S: 1 if train t arrives before t' at station s (pairwise arrival-order disjunction).",
+      "alpha^D_{t,t',s} in {0,1} for t<t', s in S: 1 if train t departs before t' at station s (pairwise departure-order disjunction)."
+    ],
+    "objective": [
+      "Minimize sum_{(t,s) in W} w_{t,s} A_{t,s}: weighted sum of arrivals at the specified key stations."
+    ],
+    "constraints": [
+      "0 <= A_{t,s} <= H and 0 <= D_{t,s} <= H for all t in T, s in S.",
+      "A_{t,s} <= D_{t,s} for all t in T, s in S (nonnegative dwell; final-station departure is redundant if unused).",
+      "A_{t,s+1} >= D_{t,s} + r_s for all t in T and (s,s+1) in G (segment running time).",
+      "For each e=(t,s,arrival) in E: A_{t,s} <= b_e; for each e=(t,s,departure) in E: D_{t,s} <= b_e (hard deadlines).",
+      "Arrival headway, all t<t', s in S, M=H+h: A_{t',s} >= A_{t,s}+h-M(1-alpha^A_{t,t',s}) and A_{t,s} >= A_{t',s}+h-M alpha^A_{t,t',s}.",
+      "Departure headway, all t<t', s in S, M=H+h: D_{t',s} >= D_{t,s}+h-M(1-alpha^D_{t,t',s}) and D_{t,s} >= D_{t',s}+h-M alpha^D_{t,t',s}."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

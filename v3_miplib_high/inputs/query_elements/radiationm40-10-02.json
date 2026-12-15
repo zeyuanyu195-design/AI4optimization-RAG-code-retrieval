@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "Rows i∈R={1,...,M}, M=40.\nColumns j∈C={1,...,N}, N=40.\nCells (i,j)∈R×C.\nIntensity levels b∈B={1,...,10}.\nDeployed segments at level b, indexed k=1,...,q_b (q_b variable).",
+    "parameters": "M=40 rows, N=40 columns, B=10 maximum intensity level.\nI_{i,j}=required intensity at cell (i,j), read from data/intensity.csv.\ntotal_intensity=8016 given total required exposure (sum of I_{i,j}).",
+    "variables": "q_b∈Z_+, q_b≥0: number of distinct segments deployed at intensity level b.\nx_{b,k,i,j}∈{0,1} for k=1,...,q_b: 1 if segment k at level b exposes cell (i,j), 0 otherwise.\nc_{b,i,j}∈Z_+, c_{b,i,j}≥0: number of level-b segments exposing cell (i,j).\np_{b,i,j}∈{0,1}: 1 if cell (i,j) is exposed by at least one level-b segment, 0 otherwise.",
+    "objective": "Minimize lexicographically treatment time T=Σ_{b∈B} b q_b first, then total segment count S=Σ_{b∈B} q_b.",
+    "constraints": "c_{b,i,j}=Σ_{k=1}^{q_b} x_{b,k,i,j} for all b∈B, i∈R, j∈C (coverage count definition).\nΣ_{b∈B} b c_{b,i,j}=I_{i,j} for all i∈R, j∈C (meet prescribed cell exposure exactly).\nx_{b,k,i,j}+x_{b,k,i,l}≤1+x_{b,k,i,m} for all b, k=1,...,q_b, i, and j<m<l (each segment row is a single contiguous interval).\np_{b,i,j}≤c_{b,i,j}≤q_b p_{b,i,j} for all b,i,j (p indicates positive combined level-b coverage).\np_{b,i,j}+p_{b,i,l}≤1+p_{b,i,m} for all b,i and j<m<l (combined level-b row coverage is contiguous).\nq_b integer ≥0; x_{b,k,i,j}∈{0,1}; p_{b,i,j}∈{0,1}; c_{b,i,j} integer ≥0."
+  },
+  "families": {
+    "sets": [
+      "Rows i∈R={1,...,M}, M=40.",
+      "Columns j∈C={1,...,N}, N=40.",
+      "Cells (i,j)∈R×C.",
+      "Intensity levels b∈B={1,...,10}.",
+      "Deployed segments at level b, indexed k=1,...,q_b (q_b variable)."
+    ],
+    "parameters": [
+      "M=40 rows, N=40 columns, B=10 maximum intensity level.",
+      "I_{i,j}=required intensity at cell (i,j), read from data/intensity.csv.",
+      "total_intensity=8016 given total required exposure (sum of I_{i,j})."
+    ],
+    "variables": [
+      "q_b∈Z_+, q_b≥0: number of distinct segments deployed at intensity level b.",
+      "x_{b,k,i,j}∈{0,1} for k=1,...,q_b: 1 if segment k at level b exposes cell (i,j), 0 otherwise.",
+      "c_{b,i,j}∈Z_+, c_{b,i,j}≥0: number of level-b segments exposing cell (i,j).",
+      "p_{b,i,j}∈{0,1}: 1 if cell (i,j) is exposed by at least one level-b segment, 0 otherwise."
+    ],
+    "objective": [
+      "Minimize lexicographically treatment time T=Σ_{b∈B} b q_b first, then total segment count S=Σ_{b∈B} q_b."
+    ],
+    "constraints": [
+      "c_{b,i,j}=Σ_{k=1}^{q_b} x_{b,k,i,j} for all b∈B, i∈R, j∈C (coverage count definition).",
+      "Σ_{b∈B} b c_{b,i,j}=I_{i,j} for all i∈R, j∈C (meet prescribed cell exposure exactly).",
+      "x_{b,k,i,j}+x_{b,k,i,l}≤1+x_{b,k,i,m} for all b, k=1,...,q_b, i, and j<m<l (each segment row is a single contiguous interval).",
+      "p_{b,i,j}≤c_{b,i,j}≤q_b p_{b,i,j} for all b,i,j (p indicates positive combined level-b coverage).",
+      "p_{b,i,j}+p_{b,i,l}≤1+p_{b,i,m} for all b,i and j<m<l (combined level-b row coverage is contiguous).",
+      "q_b integer ≥0; x_{b,k,i,j}∈{0,1}; p_{b,i,j}∈{0,1}; c_{b,i,j} integer ≥0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

@@ -1,0 +1,79 @@
+{
+  "elements": {
+    "sets": "D: all selectable decisions/choices in the plan, indexed by decision_id, each with a role label and net cost contribution.\nS: independent starting requirements/slots, each requiring exactly one associated start option.\nO_s: start-option membership relation; for each start slot s, O_s lists decisions allowed as its starting option.\nN: time-space balance nodes used for vehicle and crew movement-stream consistency.\nA_flow: directed standard flow-transition relation linking decision d from an origin node to a destination node.\nE_flow: non-standard flow-balance contribution relation linking decision d to a node with an explicit coefficient.\nP: operational blocks/packages, each linked to a decision that opens the block.\nA_p: package-boundary candidate relation; for each block p, A_p lists decisions allowed to anchor its start/end.\nW: pacing windows limiting vehicle-side activity in each window.\nW_d: window-membership relation; decisions listed under window w count toward w activity.\nM: policy/mix dimensions used to limit concentration of vehicle-side attributes.\nF: binary attribute-flag relation linking vehicle-side decisions to policy/mix dimensions.\nG: coverage groups with minimum-selection expectations.\nG_d: coverage-membership relation; decisions listed under group g count toward its minimum coverage.\nC: conflict groups of mutually incompatible choices.\nC_d: conflict-membership relation; decisions belonging to each incompatibility group.\nDep: prerequisite relation from parent decision to child decision; parent selection requires at least one listed child.\nX: exact-choice groups requiring a specified number of selected members.\nX_d: exact-choice membership relation; decisions belonging to each exact-choice group.\nK: cardinality-cap groups with upper limits on selected members.\nK_d: cardinality-cap membership relation; decisions belonging to each cap group.\nR_red: listed decision upper-bound relation kept only for audit traceability and implied by binariness.",
+    "parameters": "c_d: net cost of selecting decision d; positive is expense, negative is profit credit; monetary units as given.\nb_n: required net balance value at flow node n; units as given.\nα_{d,n}: net balance coefficient of decision d at node n, derived from standard arc incidence (+1 origin, -1 destination) plus explicit exception coefficients.\nl_w: lower activity-band count for window w, in selected decisions.\nu_w: upper activity-band count for window w, in selected decisions.\nh_w: hard upper activity cap for window w, in selected decisions.\nq_m: maximum allowed share for policy/mix dimension m; unitless fraction.\nf_{d,m}: binary attribute flag for vehicle-side decision d under mix dimension m.\nr_g: minimum number of selected decisions required in coverage group g.\nk_X: required number of selected members in exact-choice group X.\nb_K: maximum number of selected members allowed in cardinality-cap group K.\nu_d^red: traceability upper bound for listed decision d, implied by binary domain and not feasibility-changing.",
+    "variables": "x_d ∈ {0,1}: binary selection of decision/choice d; choosing a transition commits to its movement or linkage in the vehicle or crew plan.",
+    "objective": "Minimize total net cost Σ_d c_d x_d over selected decisions; positive costs are expenses and negative costs are profit credits.",
+    "constraints": "For each start slot s, exactly one allowed starting option is selected: Σ_{d∈O_s} x_d = 1.\nFor each block p with opening decision d_p and candidate set A_p: Σ_{d∈A_p} x_d = 2 x_{d_p}; an opened block selects exactly two boundary candidates and a closed block selects none.\nFor each window w: l_w ≤ Σ_{d∈W(w)} x_d ≤ u_w; selected vehicle-side activity stays inside the window-specific band.\nFor each window w: Σ_{d∈W(w)} x_d ≤ h_w; selected vehicle-side activity must not exceed the hard cap.\nFor each mix dimension m: Σ_{d∈V} f_{d,m} x_d ≤ q_m Σ_{d∈V} x_d; flagged vehicle-side selected decisions are limited to share q_m of selected vehicle-side decisions.\nFor each coverage group g: Σ_{d∈G(g)} x_d ≥ r_g; minimum coverage is met.\nFor each conflict group C: Σ_{d∈C} x_d ≤ 1; incompatible choices are not selected together.\nFor each parent decision d with child set Ch(d): x_d ≤ Σ_{c∈Ch(d)} x_c; selecting a parent requires at least one supporting continuation.\nFor each exact-choice group X: Σ_{d∈X} x_d = k_X; exactly the required number of members is selected.\nFor each cardinality-cap group K: Σ_{d∈K} x_d ≤ b_K; at most the allowed number of members is selected.\nFor each flow node n: Σ_d α_{d,n} x_d = b_n; standard arcs add +1 at origin and -1 at destination, and exception rows add explicit node coefficients, ensuring movement-stream consistency.\nFor each listed decision d: x_d ≤ u_d^red; traceability bounds are implied by binary decisions and do not change feasibility."
+  },
+  "families": {
+    "sets": [
+      "D: all selectable decisions/choices in the plan, indexed by decision_id, each with a role label and net cost contribution.",
+      "S: independent starting requirements/slots, each requiring exactly one associated start option.",
+      "O_s: start-option membership relation; for each start slot s, O_s lists decisions allowed as its starting option.",
+      "N: time-space balance nodes used for vehicle and crew movement-stream consistency.",
+      "A_flow: directed standard flow-transition relation linking decision d from an origin node to a destination node.",
+      "E_flow: non-standard flow-balance contribution relation linking decision d to a node with an explicit coefficient.",
+      "P: operational blocks/packages, each linked to a decision that opens the block.",
+      "A_p: package-boundary candidate relation; for each block p, A_p lists decisions allowed to anchor its start/end.",
+      "W: pacing windows limiting vehicle-side activity in each window.",
+      "W_d: window-membership relation; decisions listed under window w count toward w activity.",
+      "M: policy/mix dimensions used to limit concentration of vehicle-side attributes.",
+      "F: binary attribute-flag relation linking vehicle-side decisions to policy/mix dimensions.",
+      "G: coverage groups with minimum-selection expectations.",
+      "G_d: coverage-membership relation; decisions listed under group g count toward its minimum coverage.",
+      "C: conflict groups of mutually incompatible choices.",
+      "C_d: conflict-membership relation; decisions belonging to each incompatibility group.",
+      "Dep: prerequisite relation from parent decision to child decision; parent selection requires at least one listed child.",
+      "X: exact-choice groups requiring a specified number of selected members.",
+      "X_d: exact-choice membership relation; decisions belonging to each exact-choice group.",
+      "K: cardinality-cap groups with upper limits on selected members.",
+      "K_d: cardinality-cap membership relation; decisions belonging to each cap group.",
+      "R_red: listed decision upper-bound relation kept only for audit traceability and implied by binariness."
+    ],
+    "parameters": [
+      "c_d: net cost of selecting decision d; positive is expense, negative is profit credit; monetary units as given.",
+      "b_n: required net balance value at flow node n; units as given.",
+      "α_{d,n}: net balance coefficient of decision d at node n, derived from standard arc incidence (+1 origin, -1 destination) plus explicit exception coefficients.",
+      "l_w: lower activity-band count for window w, in selected decisions.",
+      "u_w: upper activity-band count for window w, in selected decisions.",
+      "h_w: hard upper activity cap for window w, in selected decisions.",
+      "q_m: maximum allowed share for policy/mix dimension m; unitless fraction.",
+      "f_{d,m}: binary attribute flag for vehicle-side decision d under mix dimension m.",
+      "r_g: minimum number of selected decisions required in coverage group g.",
+      "k_X: required number of selected members in exact-choice group X.",
+      "b_K: maximum number of selected members allowed in cardinality-cap group K.",
+      "u_d^red: traceability upper bound for listed decision d, implied by binary domain and not feasibility-changing."
+    ],
+    "variables": [
+      "x_d ∈ {0,1}: binary selection of decision/choice d; choosing a transition commits to its movement or linkage in the vehicle or crew plan."
+    ],
+    "objective": [
+      "Minimize total net cost Σ_d c_d x_d over selected decisions; positive costs are expenses and negative costs are profit credits."
+    ],
+    "constraints": [
+      "For each start slot s, exactly one allowed starting option is selected: Σ_{d∈O_s} x_d = 1.",
+      "For each block p with opening decision d_p and candidate set A_p: Σ_{d∈A_p} x_d = 2 x_{d_p}; an opened block selects exactly two boundary candidates and a closed block selects none.",
+      "For each window w: l_w ≤ Σ_{d∈W(w)} x_d ≤ u_w; selected vehicle-side activity stays inside the window-specific band.",
+      "For each window w: Σ_{d∈W(w)} x_d ≤ h_w; selected vehicle-side activity must not exceed the hard cap.",
+      "For each mix dimension m: Σ_{d∈V} f_{d,m} x_d ≤ q_m Σ_{d∈V} x_d; flagged vehicle-side selected decisions are limited to share q_m of selected vehicle-side decisions.",
+      "For each coverage group g: Σ_{d∈G(g)} x_d ≥ r_g; minimum coverage is met.",
+      "For each conflict group C: Σ_{d∈C} x_d ≤ 1; incompatible choices are not selected together.",
+      "For each parent decision d with child set Ch(d): x_d ≤ Σ_{c∈Ch(d)} x_c; selecting a parent requires at least one supporting continuation.",
+      "For each exact-choice group X: Σ_{d∈X} x_d = k_X; exactly the required number of members is selected.",
+      "For each cardinality-cap group K: Σ_{d∈K} x_d ≤ b_K; at most the allowed number of members is selected.",
+      "For each flow node n: Σ_d α_{d,n} x_d = b_n; standard arcs add +1 at origin and -1 at destination, and exception rows add explicit node coefficients, ensuring movement-stream consistency.",
+      "For each listed decision d: x_d ≤ u_d^red; traceability bounds are implied by binary decisions and do not change feasibility."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

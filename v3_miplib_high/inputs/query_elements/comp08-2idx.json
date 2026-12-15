@@ -1,0 +1,76 @@
+{
+  "elements": {
+    "sets": "Courses to be scheduled (C).\nTeaching days in the academic week (D).\nTeaching periods within each day (P).\nWeekly time slots (T), each a day-period pair.\nCourse pairs that cannot share a time slot (CP).\nCurricula or study tracks (Q).\nMembership relation linking each curriculum to its courses.\nCourse-slot pairs in which a course is unavailable.\nAvailable classrooms.\nSeating-capacity thresholds used for classroom shortfall and occupancy restrictions (H).\nAdjacent period pairs within the same day, with boundary periods having one adjacent period.",
+    "parameters": "L_c: required number of weekly meetings for course c (meetings/week).\nm_c: required minimum number of distinct teaching days for course c.\nConflict-pair relation over courses; conflicting courses cannot be in the same slot.\nCurriculum-course membership data listing the courses in each curriculum.\nCourse-slot blackout relation marking prohibited teaching periods.\ncap_r: seating capacity of classroom r.\nRmax=18: maximum number of simultaneous classes/rooms usable per time slot.\nw_days_below=5: penalty weight per missing required distinct day for a course.\nw_isolated=2: penalty weight per isolated curriculum occurrence in a period.\npen_{c,h}: penalty weight for course c when a meeting cannot use a room meeting threshold h.\nMissing course-threshold penalty entries have value zero.\nPenalty weights range from 1 to 69.",
+    "variables": "n_{c,t}: integer number of course c meetings scheduled in time slot t.\np_{c,t}: binary indicator that course c has at least one meeting in slot t.\na_{c,t,r}: binary indicator that a meeting of course c in slot t is assigned to classroom r.\ny_{c,d}: binary indicator that course c has at least one meeting on day d.\ns_c: nonnegative integer count of missing distinct days below course c's minimum.\nz_{q,t}: binary indicator that curriculum q has a scheduled meeting in period-slot t.\niso_{q,t}: binary indicator that curriculum q has a meeting in period t but none in its adjacent period(s) of the same day.\nshort_{c,h}: nonnegative integer count of course c meetings assigned to rooms below threshold h.",
+    "objective": "Minimize total penalty: w_days_below*sum_c s_c + w_isolated*sum_{q,t} iso_{q,t} + sum_{c,h} pen_{c,h}*short_{c,h}.",
+    "constraints": "Schedule exactly the required weekly meetings for each course: sum_t n_{c,t}=L_c.\nPresence indicator matches meeting count: p_{c,t}=0 iff n_{c,t}=0; compactly p_{c,t}<=n_{c,t}<=L_c p_{c,t}.\nConflicting courses cannot have meetings in the same time slot: p_{c,t}+p_{d,t}<=1 for each conflict pair.\nCourse meetings are forbidden in blacked-out course-slot pairs: n_{c,t}=0 for blackout (c,t).\nEvery scheduled course meeting is assigned to one room in its slot: sum_r a_{c,t,r}=n_{c,t}.\nEach classroom hosts at most one class in a time slot: sum_c a_{c,t,r}<=1.\nAt most 18 simultaneous classes can be held in any time slot: sum_c n_{c,t}<=18.\nFor each threshold and slot, classes assigned to rooms meeting or exceeding the threshold cannot exceed the number of such rooms: sum_{c,r:cap_r>=h} a_{c,t,r}<=|{r:cap_r>=h}|.\nCapacity shortfall counts meetings assigned below threshold: short_{c,h}=sum_{t,r:cap_r<h} a_{c,t,r}.\nCourse day-presence y_{c,d}=1 iff the course has at least one meeting on day d.\nMissing-day count satisfies s_c>=m_c-sum_d y_{c,d}, s_c>=0.\nCurriculum-period presence z_{q,t}=1 iff any course in curriculum q has a meeting in period t.\nIsolation indicator for curriculum q in period t is positive when z_{q,t}=1 and all adjacent same-day periods are zero: iso_{q,t}>=z_{q,t}-sum_{t' in Adj(t)} z_{q,t'}."
+  },
+  "families": {
+    "sets": [
+      "Courses to be scheduled (C).",
+      "Teaching days in the academic week (D).",
+      "Teaching periods within each day (P).",
+      "Weekly time slots (T), each a day-period pair.",
+      "Course pairs that cannot share a time slot (CP).",
+      "Curricula or study tracks (Q).",
+      "Membership relation linking each curriculum to its courses.",
+      "Course-slot pairs in which a course is unavailable.",
+      "Available classrooms.",
+      "Seating-capacity thresholds used for classroom shortfall and occupancy restrictions (H).",
+      "Adjacent period pairs within the same day, with boundary periods having one adjacent period."
+    ],
+    "parameters": [
+      "L_c: required number of weekly meetings for course c (meetings/week).",
+      "m_c: required minimum number of distinct teaching days for course c.",
+      "Conflict-pair relation over courses; conflicting courses cannot be in the same slot.",
+      "Curriculum-course membership data listing the courses in each curriculum.",
+      "Course-slot blackout relation marking prohibited teaching periods.",
+      "cap_r: seating capacity of classroom r.",
+      "Rmax=18: maximum number of simultaneous classes/rooms usable per time slot.",
+      "w_days_below=5: penalty weight per missing required distinct day for a course.",
+      "w_isolated=2: penalty weight per isolated curriculum occurrence in a period.",
+      "pen_{c,h}: penalty weight for course c when a meeting cannot use a room meeting threshold h.",
+      "Missing course-threshold penalty entries have value zero.",
+      "Penalty weights range from 1 to 69."
+    ],
+    "variables": [
+      "n_{c,t}: integer number of course c meetings scheduled in time slot t.",
+      "p_{c,t}: binary indicator that course c has at least one meeting in slot t.",
+      "a_{c,t,r}: binary indicator that a meeting of course c in slot t is assigned to classroom r.",
+      "y_{c,d}: binary indicator that course c has at least one meeting on day d.",
+      "s_c: nonnegative integer count of missing distinct days below course c's minimum.",
+      "z_{q,t}: binary indicator that curriculum q has a scheduled meeting in period-slot t.",
+      "iso_{q,t}: binary indicator that curriculum q has a meeting in period t but none in its adjacent period(s) of the same day.",
+      "short_{c,h}: nonnegative integer count of course c meetings assigned to rooms below threshold h."
+    ],
+    "objective": [
+      "Minimize total penalty: w_days_below*sum_c s_c + w_isolated*sum_{q,t} iso_{q,t} + sum_{c,h} pen_{c,h}*short_{c,h}."
+    ],
+    "constraints": [
+      "Schedule exactly the required weekly meetings for each course: sum_t n_{c,t}=L_c.",
+      "Presence indicator matches meeting count: p_{c,t}=0 iff n_{c,t}=0; compactly p_{c,t}<=n_{c,t}<=L_c p_{c,t}.",
+      "Conflicting courses cannot have meetings in the same time slot: p_{c,t}+p_{d,t}<=1 for each conflict pair.",
+      "Course meetings are forbidden in blacked-out course-slot pairs: n_{c,t}=0 for blackout (c,t).",
+      "Every scheduled course meeting is assigned to one room in its slot: sum_r a_{c,t,r}=n_{c,t}.",
+      "Each classroom hosts at most one class in a time slot: sum_c a_{c,t,r}<=1.",
+      "At most 18 simultaneous classes can be held in any time slot: sum_c n_{c,t}<=18.",
+      "For each threshold and slot, classes assigned to rooms meeting or exceeding the threshold cannot exceed the number of such rooms: sum_{c,r:cap_r>=h} a_{c,t,r}<=|{r:cap_r>=h}|.",
+      "Capacity shortfall counts meetings assigned below threshold: short_{c,h}=sum_{t,r:cap_r<h} a_{c,t,r}.",
+      "Course day-presence y_{c,d}=1 iff the course has at least one meeting on day d.",
+      "Missing-day count satisfies s_c>=m_c-sum_d y_{c,d}, s_c>=0.",
+      "Curriculum-period presence z_{q,t}=1 iff any course in curriculum q has a meeting in period t.",
+      "Isolation indicator for curriculum q in period t is positive when z_{q,t}=1 and all adjacent same-day periods are zero: iso_{q,t}>=z_{q,t}-sum_{t' in Adj(t)} z_{q,t'}."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

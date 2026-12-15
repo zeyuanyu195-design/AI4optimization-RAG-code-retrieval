@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "S = {1,2,3,4,5}: stores\nK = {1,2,3}: available delivery trucks\nN = {0} ∪ S: depot 0 plus stores",
+    "parameters": "q_i: daily demand of store i in tons; q_1=3, q_2=4, q_3=5, q_4=2, q_5=6\nQ_k: capacity of truck k in tons; Q_1=8, Q_2=10, Q_3=12\nd_ij: distance in km for node pair i,j ∈ N, i ≠ j; depot-to-store values are d_01=15, d_02=20, d_03=25, d_04=30, d_05=35; inter-store distances d_ij for i,j ∈ S, i ≠ j, are not provided",
+    "variables": "x_ijk ∈ {0,1}: 1 if truck k travels from node i to j, for i,j ∈ N, i ≠ j, k ∈ K\ny_ik ∈ {0,1}: 1 if store i is served by truck k, for i ∈ S, k ∈ K\nf_ijk ≥ 0: auxiliary cargo flow in tons on arc i→j by truck k, for i,j ∈ N, i ≠ j, k ∈ K",
+    "objective": "Minimize ∑_{k∈K}∑_{i∈N}∑_{j∈N, i≠j} d_ij x_ijk, the total distance traveled by all trucks; evaluation of store-to-store legs requires the missing inter-store distances d_ij for i,j ∈ S",
+    "constraints": "Each store is served exactly once: ∑_{k∈K} y_ik = 1, ∀i∈S\nArc-visit consistency: ∑_{j∈N\\{i}} x_ijk = y_ik and ∑_{j∈N\\{i}} x_jik = y_ik, ∀i∈S, k∈K\nEach truck starts and ends at the depot at most once, and starts iff it ends: ∑_{j∈S} x_0jk = ∑_{j∈S} x_j0k ≤ 1, ∀k∈K\nTruck capacity by assigned store demands: ∑_{i∈S} q_i y_ik ≤ Q_k, ∀k∈K\nCargo conservation at stores: ∑_{j∈N\\{i}} f_jik - ∑_{j∈N\\{i}} f_ijk = q_i y_ik, ∀i∈S, k∈K\nCargo conservation at the depot: ∑_{j∈S} f_0jk - ∑_{j∈S} f_j0k = ∑_{i∈S} q_i y_ik, ∀k∈K\nArc-flow capacity and linkage: f_ijk ≤ Q_k x_ijk, ∀i,j∈N, i≠j, k∈K"
+  },
+  "families": {
+    "sets": [
+      "S = {1,2,3,4,5}: stores",
+      "K = {1,2,3}: available delivery trucks",
+      "N = {0} ∪ S: depot 0 plus stores"
+    ],
+    "parameters": [
+      "q_i: daily demand of store i in tons; q_1=3, q_2=4, q_3=5, q_4=2, q_5=6",
+      "Q_k: capacity of truck k in tons; Q_1=8, Q_2=10, Q_3=12",
+      "d_ij: distance in km for node pair i,j ∈ N, i ≠ j; depot-to-store values are d_01=15, d_02=20, d_03=25, d_04=30, d_05=35; inter-store distances d_ij for i,j ∈ S, i ≠ j, are not provided"
+    ],
+    "variables": [
+      "x_ijk ∈ {0,1}: 1 if truck k travels from node i to j, for i,j ∈ N, i ≠ j, k ∈ K",
+      "y_ik ∈ {0,1}: 1 if store i is served by truck k, for i ∈ S, k ∈ K",
+      "f_ijk ≥ 0: auxiliary cargo flow in tons on arc i→j by truck k, for i,j ∈ N, i ≠ j, k ∈ K"
+    ],
+    "objective": [
+      "Minimize ∑_{k∈K}∑_{i∈N}∑_{j∈N, i≠j} d_ij x_ijk, the total distance traveled by all trucks; evaluation of store-to-store legs requires the missing inter-store distances d_ij for i,j ∈ S"
+    ],
+    "constraints": [
+      "Each store is served exactly once: ∑_{k∈K} y_ik = 1, ∀i∈S",
+      "Arc-visit consistency: ∑_{j∈N\\{i}} x_ijk = y_ik and ∑_{j∈N\\{i}} x_jik = y_ik, ∀i∈S, k∈K",
+      "Each truck starts and ends at the depot at most once, and starts iff it ends: ∑_{j∈S} x_0jk = ∑_{j∈S} x_j0k ≤ 1, ∀k∈K",
+      "Truck capacity by assigned store demands: ∑_{i∈S} q_i y_ik ≤ Q_k, ∀k∈K",
+      "Cargo conservation at stores: ∑_{j∈N\\{i}} f_jik - ∑_{j∈N\\{i}} f_ijk = q_i y_ik, ∀i∈S, k∈K",
+      "Cargo conservation at the depot: ∑_{j∈S} f_0jk - ∑_{j∈S} f_j0k = ∑_{i∈S} q_i y_ik, ∀k∈K",
+      "Arc-flow capacity and linkage: f_ijk ≤ Q_k x_ijk, ∀i,j∈N, i≠j, k∈K"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "S = {NUM,NUM,NUM,NUM,NUM}: stores K = {NUM,NUM,NUM}: available delivery trucks N = {NUM} ∪ S: depot NUM plus stores",
+    "parameters": "q_i: daily demand of store i in tons; q_1=NUM, q_2=NUM, q_3=NUM, q_4=NUM, q_5=NUM Q_k: capacity of truck k in tons; Q_1=NUM, Q_2=NUM, Q_3=NUM d_ij: distance in km for node pair i,j in N, i ≠ j; depot-to-store values are d_01=NUM, d_02=NUM, d_03=NUM, d_04=NUM, d_05=NUM; inter-store distances d_ij for i,j in S, i ≠ j, are not provided",
+    "variables": "x_ijk in BINARY_DOMAIN : 1 if truck k travels from node i to j, for i,j in N, i ≠ j, k in K y_ik in BINARY_DOMAIN : 1 if store i is served by truck k, for i in S, k in K f_ijk >= 0: auxiliary cargo flow in tons on arc i→j by truck k, for i,j in N, i ≠ j, k in K",
+    "objective": "Minimize ∑_{k in K}∑_{i in N}∑_{j in N, i≠j} d_ij x_ijk, the total distance traveled by all trucks; evaluation of store-to-store legs requires the missing inter-store distances d_ij for i,j in S",
+    "constraints": "Each store is served exactly once: ∑_{k in K} y_ik = 1, ∀i in S Arc-visit consistency: ∑_{j in N\\{i}} x_ijk = y_ik and ∑_{j in N\\{i}} x_jik = y_ik, ∀i in S, k in K Each truck starts and ends at the depot at most once, and starts iff it ends: ∑_{j in S} x_0jk = ∑_{j in S} x_j0k <= 1, ∀k in K Truck capacity by assigned store demands: ∑_{i in S} q_i y_ik <= Q_k, ∀k in K Cargo conservation at stores: ∑_{j in N\\{i}} f_jik - ∑_{j in N\\{i}} f_ijk = q_i y_ik, ∀i in S, k in K Cargo conservation at the depot: ∑_{j in S} f_0jk - ∑_{j in S} f_j0k = ∑_{i in S} q_i y_ik, ∀k in K Arc-flow capacity and linkage: f_ijk <= Q_k x_ijk, ∀i,j in N, i≠j, k in K"
+  }
+}

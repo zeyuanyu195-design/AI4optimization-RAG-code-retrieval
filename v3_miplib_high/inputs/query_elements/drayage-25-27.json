@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "Transport orders O, each requiring exactly one chassis assignment.\nAvailable chassis K, each to be used exactly once.\nEvent timestamps T for key visits or handoffs whose values are planned.\nSingle referenced order subset G used by aggregate shared-facility rules.\nAllowed order-chassis pairings P = O × K; any order can be paired with any chassis.\nTiming-shift rule records R linking an order, an alternative chassis, and two timestamps.\nAggregate chassis-time rule records S linking one chassis and one timestamp over the order group.",
+    "parameters": "Numbers of transport orders N and available chassis M.\nNumber of event timestamp variables T_count.\nImplicit baseline assignment cost b=0 for pairings without an explicit cost entry.\nExplicit cost c_{o,k} for listed order-chassis pairings; missing entries take b.\nLower and upper bounds L_t,U_t on each event timestamp t.\nPrimary chassis mapping p_o = o for each order o, used as the reference alternative.\nTiming-shift rule data: rhs, fixed_choice_coefficient for each (order, alternative chassis, time_from, time_to) record.\nUniform large adjustment constant M_big=60000 for timing-shift rules.\nUniform comparison direction code G for timing-shift rules.\nAggregate chassis-time rule data: assignment_coefficient for each (chassis_id, time_id) over group G.\nUniform comparison direction G and default threshold 0 for chassis-time aggregate rules.\nMembership indicator for orders in the single aggregate set G used by chassis-time rules.",
+    "variables": "Binary x_{o,k} equals 1 iff order o is paired with chassis k, for all allowed pairings P.\nEvent timestamp variable t_i for each timestamp i, restricted to its stated lower and upper bounds.",
+    "objective": "Minimize total assignment cost sum_{o,k} c_{o,k} x_{o,k}, with c_{o,k}=0 for unlisted pairings.",
+    "constraints": "Each order is assigned exactly one chassis and each chassis is assigned exactly one order: sum_k x_{o,k}=1 for all o, sum_o x_{o,k}=1 for all k.\nEach event timestamp lies within its stated lower and upper bound.\nFor each timing-shift rule, the directed G gap constraint between t_to and t_from is conditional on the order's chassis choice, using rhs, fixed_choice_coefficient, and big-M 60000.\nFor each chassis-time aggregate rule, a weighted sum of assignments over the referenced order group must meet the directed G shared-facility threshold relative to the timestamp, with default RHS 0."
+  },
+  "families": {
+    "sets": [
+      "Transport orders O, each requiring exactly one chassis assignment.",
+      "Available chassis K, each to be used exactly once.",
+      "Event timestamps T for key visits or handoffs whose values are planned.",
+      "Single referenced order subset G used by aggregate shared-facility rules.",
+      "Allowed order-chassis pairings P = O × K; any order can be paired with any chassis.",
+      "Timing-shift rule records R linking an order, an alternative chassis, and two timestamps.",
+      "Aggregate chassis-time rule records S linking one chassis and one timestamp over the order group."
+    ],
+    "parameters": [
+      "Numbers of transport orders N and available chassis M.",
+      "Number of event timestamp variables T_count.",
+      "Implicit baseline assignment cost b=0 for pairings without an explicit cost entry.",
+      "Explicit cost c_{o,k} for listed order-chassis pairings; missing entries take b.",
+      "Lower and upper bounds L_t,U_t on each event timestamp t.",
+      "Primary chassis mapping p_o = o for each order o, used as the reference alternative.",
+      "Timing-shift rule data: rhs, fixed_choice_coefficient for each (order, alternative chassis, time_from, time_to) record.",
+      "Uniform large adjustment constant M_big=60000 for timing-shift rules.",
+      "Uniform comparison direction code G for timing-shift rules.",
+      "Aggregate chassis-time rule data: assignment_coefficient for each (chassis_id, time_id) over group G.",
+      "Uniform comparison direction G and default threshold 0 for chassis-time aggregate rules.",
+      "Membership indicator for orders in the single aggregate set G used by chassis-time rules."
+    ],
+    "variables": [
+      "Binary x_{o,k} equals 1 iff order o is paired with chassis k, for all allowed pairings P.",
+      "Event timestamp variable t_i for each timestamp i, restricted to its stated lower and upper bounds."
+    ],
+    "objective": [
+      "Minimize total assignment cost sum_{o,k} c_{o,k} x_{o,k}, with c_{o,k}=0 for unlisted pairings."
+    ],
+    "constraints": [
+      "Each order is assigned exactly one chassis and each chassis is assigned exactly one order: sum_k x_{o,k}=1 for all o, sum_o x_{o,k}=1 for all k.",
+      "Each event timestamp lies within its stated lower and upper bound.",
+      "For each timing-shift rule, the directed G gap constraint between t_to and t_from is conditional on the order's chassis choice, using rhs, fixed_choice_coefficient, and big-M 60000.",
+      "For each chassis-time aggregate rule, a weighted sum of assignments over the referenced order group must meet the directed G shared-facility threshold relative to the timestamp, with default RHS 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

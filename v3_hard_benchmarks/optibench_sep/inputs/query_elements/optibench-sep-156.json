@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "C: contact types/decision variables listed in contact_parameters.csv, indexed by contact_id.\nC_Personal = {c in C : method_c = Personal}: contact types counted in the personal-contacts cap.\nC_Day = {c in C : shift_c = Day}: contact types whose time is charged to the day shift.\nC_Night = {c in C : shift_c = Night}: contact types whose time is charged to the night shift.",
+    "parameters": "d_c: expected donation per contact of type c in monetary units/contact, read from contact_parameters.csv column avg_donation.\nt_c: volunteer time required per contact of type c in minutes/contact, read from contact_parameters.csv column time_required_min.\nP: maximum total personal contacts = 300, from resource_constraints.csv personal_contacts_total.\nH_D: day-shift volunteer hours available = 20, from resource_constraints.csv volunteer_hours_day.\nH_N: night-shift volunteer hours available = 40, from resource_constraints.csv volunteer_hours_night.\nTime unit conversion: volunteer-hour limits are converted to minutes using 60*H_D and 60*H_N.",
+    "variables": "x_c: number of contacts of type c to perform, for c in C; domain x_c >= 0 (continuous LP variables; if contact counts must be integral, replace by x_c integer >= 0).",
+    "objective": "Maximize total expected donations: max sum_{c in C} d_c x_c.",
+    "constraints": "Personal-contact cap: sum_{c in C_Personal} x_c <= P = 300.\nDay volunteer-time limit: sum_{c in C_Day} t_c x_c <= 60*H_D = 1200 minutes.\nNight volunteer-time limit: sum_{c in C_Night} t_c x_c <= 60*H_N = 2400 minutes.\nNonnegativity: x_c >= 0 for all c in C."
+  },
+  "families": {
+    "sets": [
+      "C: contact types/decision variables listed in contact_parameters.csv, indexed by contact_id.",
+      "C_Personal = {c in C : method_c = Personal}: contact types counted in the personal-contacts cap.",
+      "C_Day = {c in C : shift_c = Day}: contact types whose time is charged to the day shift.",
+      "C_Night = {c in C : shift_c = Night}: contact types whose time is charged to the night shift."
+    ],
+    "parameters": [
+      "d_c: expected donation per contact of type c in monetary units/contact, read from contact_parameters.csv column avg_donation.",
+      "t_c: volunteer time required per contact of type c in minutes/contact, read from contact_parameters.csv column time_required_min.",
+      "P: maximum total personal contacts = 300, from resource_constraints.csv personal_contacts_total.",
+      "H_D: day-shift volunteer hours available = 20, from resource_constraints.csv volunteer_hours_day.",
+      "H_N: night-shift volunteer hours available = 40, from resource_constraints.csv volunteer_hours_night.",
+      "Time unit conversion: volunteer-hour limits are converted to minutes using 60*H_D and 60*H_N."
+    ],
+    "variables": [
+      "x_c: number of contacts of type c to perform, for c in C; domain x_c >= 0 (continuous LP variables; if contact counts must be integral, replace by x_c integer >= 0)."
+    ],
+    "objective": [
+      "Maximize total expected donations: max sum_{c in C} d_c x_c."
+    ],
+    "constraints": [
+      "Personal-contact cap: sum_{c in C_Personal} x_c <= P = 300.",
+      "Day volunteer-time limit: sum_{c in C_Day} t_c x_c <= 60*H_D = 1200 minutes.",
+      "Night volunteer-time limit: sum_{c in C_Night} t_c x_c <= 60*H_N = 2400 minutes.",
+      "Nonnegativity: x_c >= 0 for all c in C."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "C: contact types/decision variables listed in contact_parameters.csv, indexed by contact_id. C_Personal = {c in C : method_c = Personal}: contact types counted in the personal-contacts cap. C_Day = {c in C : shift_c = Day}: contact types whose time is charged to the day shift. C_Night = {c in C : shift_c = Night}: contact types whose time is charged to the night shift.",
+    "parameters": "d_c: expected donation per contact of type c in monetary units/contact, read from contact_parameters.csv column avg_donation. t_c: volunteer time required per contact of type c in minutes/contact, read from contact_parameters.csv column time_required_min. P: maximum total personal contacts = NUM, from resource_constraints.csv personal_contacts_total. H_D: day-shift volunteer hours available = NUM, from resource_constraints.csv volunteer_hours_day. H_N: night-shift volunteer hours available = NUM, from resource_constraints.csv volunteer_hours_night. Time unit conversion: volunteer-hour limits are converted to minutes using NUM*H_D and NUM*H_N.",
+    "variables": "x_c: number of contacts of type c to perform, for c in C; domain x_c >= 0 (continuous LP variables; if contact counts must be integral, replace by x_c integer >= 0).",
+    "objective": "Maximize total expected donations: max sum_{c in C} d_c x_c.",
+    "constraints": "Personal-contact cap: sum_{c in C_Personal} x_c <= P = NUM. Day volunteer-time limit: sum_{c in C_Day} t_c x_c <= NUM*H_D = NUM minutes. Night volunteer-time limit: sum_{c in C_Night} t_c x_c <= NUM*H_N = NUM minutes. Nonnegativity: x_c >= 0 for all c in C."
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "Rack index set R={1,...,n} indexing the modular server racks.\nGlobal QPU set Q, with rack k local node i mapped to global QPU ID 12(k-1)+i.\nWithin-rack local node index set N={0,...,11} used to name QPUs in each rack.\nControl-plane ring fiber-link set per rack: a 7-node cycle on local nodes 0 through 6.\nData-plane ring fiber-link set per rack: a 5-node cycle on local nodes 7,9,11,8,10.\nCross-layer bridge fiber-link set per rack, with rack-1 defect exception.\nInter-rack cascade fiber-link set connecting local node 4 of rack k to local node 1 of rack k-1.\nAll active fiber-link set L as the union of control-plane, data-plane, cross-layer bridge, and inter-rack cascade links; link incidence at QPUs defines coloring conflicts.",
+    "parameters": "n = number of racks (n=256).\nq = number of QPUs/local nodes per rack (q=12).\nControl-plane ring node sequence Cseq=(0,1,2,3,4,5,6), closed by edge 6-0.\nData-plane ring node sequence Dseq=(7,9,11,8,10), closed by edge 10-7.\nB_std = standard cross-layer local-node bridge pair set linking the two planes.\nRack-1 bridge defect: defective rack r_def=1; omitted bridge pair (3,9); bypass bridge pair (4,9).\nInter-rack edge mapping: for k=2,...,n, connect rack k local node 4 to rack k-1 local node 1.\nP_data = data-plane node power rating 120W; P_control = control-plane node power rating 85W.\ns = spacing of QPUs in the control-plane ring (15 cm).\nτ = average signal latency per hop (0.5 microseconds).\nd_req = required active fiber-port count (3) for all QPUs except rack 1 local node 3 and rack n local node 1.",
+    "variables": "c_l: discrete light-frequency/color label assigned to each active fiber link l in L.\nF: integer number of distinct frequency/color labels used by the active fiber links.",
+    "objective": "Minimize F = |{c_l : l in L}|, the number of distinct light frequencies/colors used across all active fiber links.",
+    "constraints": "For every QPU and every pair of distinct active fiber links incident to that QPU, the two links must receive different frequencies: c_l != c_l'.\nFrequency-count accounting: F equals the number of distinct values among link colors c_l over all active links.\nActive-port degree: every QPU except rack 1 local node 3 and rack n local node 1 has exactly 3 incident active fiber links; the two exception nodes are not required to have degree 3.\nControl-plane link presence: for each rack, active links include the cycle 0-1-2-3-4-5-6-0.\nData-plane link presence: for each rack, active links include the cycle 7-9-11-8-10-7.\nCross-layer bridge presence: for each rack, standard bridge pairs are active; rack 1 omits pair (3,9) and includes bypass pair (4,9).\nInter-rack cascade presence: for k=2,...,n, there is an active link between rack k local node 4 and rack k-1 local node 1."
+  },
+  "families": {
+    "sets": [
+      "Rack index set R={1,...,n} indexing the modular server racks.",
+      "Global QPU set Q, with rack k local node i mapped to global QPU ID 12(k-1)+i.",
+      "Within-rack local node index set N={0,...,11} used to name QPUs in each rack.",
+      "Control-plane ring fiber-link set per rack: a 7-node cycle on local nodes 0 through 6.",
+      "Data-plane ring fiber-link set per rack: a 5-node cycle on local nodes 7,9,11,8,10.",
+      "Cross-layer bridge fiber-link set per rack, with rack-1 defect exception.",
+      "Inter-rack cascade fiber-link set connecting local node 4 of rack k to local node 1 of rack k-1.",
+      "All active fiber-link set L as the union of control-plane, data-plane, cross-layer bridge, and inter-rack cascade links; link incidence at QPUs defines coloring conflicts."
+    ],
+    "parameters": [
+      "n = number of racks (n=256).",
+      "q = number of QPUs/local nodes per rack (q=12).",
+      "Control-plane ring node sequence Cseq=(0,1,2,3,4,5,6), closed by edge 6-0.",
+      "Data-plane ring node sequence Dseq=(7,9,11,8,10), closed by edge 10-7.",
+      "B_std = standard cross-layer local-node bridge pair set linking the two planes.",
+      "Rack-1 bridge defect: defective rack r_def=1; omitted bridge pair (3,9); bypass bridge pair (4,9).",
+      "Inter-rack edge mapping: for k=2,...,n, connect rack k local node 4 to rack k-1 local node 1.",
+      "P_data = data-plane node power rating 120W; P_control = control-plane node power rating 85W.",
+      "s = spacing of QPUs in the control-plane ring (15 cm).",
+      "τ = average signal latency per hop (0.5 microseconds).",
+      "d_req = required active fiber-port count (3) for all QPUs except rack 1 local node 3 and rack n local node 1."
+    ],
+    "variables": [
+      "c_l: discrete light-frequency/color label assigned to each active fiber link l in L.",
+      "F: integer number of distinct frequency/color labels used by the active fiber links."
+    ],
+    "objective": [
+      "Minimize F = |{c_l : l in L}|, the number of distinct light frequencies/colors used across all active fiber links."
+    ],
+    "constraints": [
+      "For every QPU and every pair of distinct active fiber links incident to that QPU, the two links must receive different frequencies: c_l != c_l'.",
+      "Frequency-count accounting: F equals the number of distinct values among link colors c_l over all active links.",
+      "Active-port degree: every QPU except rack 1 local node 3 and rack n local node 1 has exactly 3 incident active fiber links; the two exception nodes are not required to have degree 3.",
+      "Control-plane link presence: for each rack, active links include the cycle 0-1-2-3-4-5-6-0.",
+      "Data-plane link presence: for each rack, active links include the cycle 7-9-11-8-10-7.",
+      "Cross-layer bridge presence: for each rack, standard bridge pairs are active; rack 1 omits pair (3,9) and includes bypass pair (4,9).",
+      "Inter-rack cascade presence: for k=2,...,n, there is an active link between rack k local node 4 and rack k-1 local node 1."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

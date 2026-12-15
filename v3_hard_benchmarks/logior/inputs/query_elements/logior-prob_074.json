@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "N={1,2,3,4,5,6}: nodes, where 1 is the central warehouse, 2 and 3 are transshipment nodes, and 4,5,6 are retail stores\nP={A,B,C,D,E}: product set\nA={(1,2),(1,3),(2,3),(2,4),(3,5),(3,6),(4,5),(5,6)}: directed transportation arcs\nS={4,5,6}: retail-store demand nodes\nT={2,3}: transshipment nodes",
+    "parameters": "c_{ij}: transportation cost in $/pallet on arc (i,j)∈A; c_{1,2}=3, c_{1,3}=4, c_{2,3}=2, c_{2,4}=5, c_{3,5}=3, c_{3,6}=6, c_{4,5}=1, c_{5,6}=2\nu_{ij}: arc capacity in pallets/day on arc (i,j)∈A; u_{1,2}=20, u_{1,3}=15, u_{2,3}=10, u_{2,4}=12, u_{3,5}=18, u_{3,6}=10, u_{4,5}=8, u_{5,6}=15\nd_{p,k}: daily demand in pallets/day for product p∈P at store k∈S; d_{A,4}=3, d_{B,4}=2, d_{C,4}=3, d_{B,5}=4, d_{D,5}=5, d_{E,5}=3, d_{A,6}=2, d_{C,6}=3, d_{E,6}=5; all unlisted d_{p,k}=0\nQ=30: total warehouse supply capacity in pallets/day\nNo additional product-specific arc compatibility restrictions are stated, so every product may use every arc subject to demand and capacity constraints",
+    "variables": "x_{p,i,j}: pallets/day of product p∈P transported on directed arc (i,j)∈A; x_{p,i,j}≥0, with integer values only if whole-pallet shipments are required\ns_p: pallets/day of product p∈P supplied by the central warehouse; s_p≥0",
+    "objective": "Minimize total transportation cost: min ∑_{p∈P} ∑_{(i,j)∈A} c_{ij} x_{p,i,j}, representing the total daily cost of shipping all products through the network",
+    "constraints": "Flow balance for each product p∈P and node i∈N: ∑_{j:(i,j)∈A} x_{p,i,j} - ∑_{j:(j,i)∈A} x_{p,j,i} = s_p if i=1; = -d_{p,i} if i∈S; = 0 if i∈T\nWarehouse supply capacity: ∑_{p∈P} s_p ≤ Q = 30\nArc capacity for each arc (i,j)∈A: ∑_{p∈P} x_{p,i,j} ≤ u_{ij}\nNonnegativity: x_{p,i,j}≥0 for all p∈P and (i,j)∈A; s_p≥0 for all p∈P"
+  },
+  "families": {
+    "sets": [
+      "N={1,2,3,4,5,6}: nodes, where 1 is the central warehouse, 2 and 3 are transshipment nodes, and 4,5,6 are retail stores",
+      "P={A,B,C,D,E}: product set",
+      "A={(1,2),(1,3),(2,3),(2,4),(3,5),(3,6),(4,5),(5,6)}: directed transportation arcs",
+      "S={4,5,6}: retail-store demand nodes",
+      "T={2,3}: transshipment nodes"
+    ],
+    "parameters": [
+      "c_{ij}: transportation cost in $/pallet on arc (i,j)∈A; c_{1,2}=3, c_{1,3}=4, c_{2,3}=2, c_{2,4}=5, c_{3,5}=3, c_{3,6}=6, c_{4,5}=1, c_{5,6}=2",
+      "u_{ij}: arc capacity in pallets/day on arc (i,j)∈A; u_{1,2}=20, u_{1,3}=15, u_{2,3}=10, u_{2,4}=12, u_{3,5}=18, u_{3,6}=10, u_{4,5}=8, u_{5,6}=15",
+      "d_{p,k}: daily demand in pallets/day for product p∈P at store k∈S; d_{A,4}=3, d_{B,4}=2, d_{C,4}=3, d_{B,5}=4, d_{D,5}=5, d_{E,5}=3, d_{A,6}=2, d_{C,6}=3, d_{E,6}=5; all unlisted d_{p,k}=0",
+      "Q=30: total warehouse supply capacity in pallets/day",
+      "No additional product-specific arc compatibility restrictions are stated, so every product may use every arc subject to demand and capacity constraints"
+    ],
+    "variables": [
+      "x_{p,i,j}: pallets/day of product p∈P transported on directed arc (i,j)∈A; x_{p,i,j}≥0, with integer values only if whole-pallet shipments are required",
+      "s_p: pallets/day of product p∈P supplied by the central warehouse; s_p≥0"
+    ],
+    "objective": [
+      "Minimize total transportation cost: min ∑_{p∈P} ∑_{(i,j)∈A} c_{ij} x_{p,i,j}, representing the total daily cost of shipping all products through the network"
+    ],
+    "constraints": [
+      "Flow balance for each product p∈P and node i∈N: ∑_{j:(i,j)∈A} x_{p,i,j} - ∑_{j:(j,i)∈A} x_{p,j,i} = s_p if i=1; = -d_{p,i} if i∈S; = 0 if i∈T",
+      "Warehouse supply capacity: ∑_{p∈P} s_p ≤ Q = 30",
+      "Arc capacity for each arc (i,j)∈A: ∑_{p∈P} x_{p,i,j} ≤ u_{ij}",
+      "Nonnegativity: x_{p,i,j}≥0 for all p∈P and (i,j)∈A; s_p≥0 for all p∈P"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N={NUM,NUM,NUM,NUM,NUM,NUM}: nodes, where NUM is the central warehouse, NUM and NUM are transshipment nodes, and NUM,NUM,NUM are retail stores P={A,B,C,D,E}: product set A={(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM)}: directed transportation arcs S={NUM,NUM,NUM}: retail-store demand nodes T={NUM,NUM}: transshipment nodes",
+    "parameters": "c_{ij}: transportation cost in $/pallet on arc (i,j) in A; c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM, c_{NUM,NUM}=NUM u_{ij}: arc capacity in pallets/day on arc (i,j) in A; u_{NUM,NUM}=NUM, u_{NUM,NUM}=NUM, u_{NUM,NUM}=NUM, u_{NUM,NUM}=NUM, u_{NUM,NUM}=NUM, u_{NUM,NUM}=NUM, u_{NUM,NUM}=NUM, u_{NUM,NUM}=NUM d_{p,k}: daily demand in pallets/day for product p in P at store k in S; d_{A,NUM}=NUM, d_{B,NUM}=NUM, d_{C,NUM}=NUM, d_{B,NUM}=NUM, d_{D,NUM}=NUM, d_{E,NUM}=NUM, d_{A,NUM}=NUM, d_{C,NUM}=NUM, d_{E,NUM}=NUM; all unlisted d_{p,k}=NUM Q=NUM: total warehouse supply capacity in pallets/day No additional product-specific arc compatibility restrictions are stated, so every product may use every arc subject to demand and capacity constraints",
+    "variables": "x_{p,i,j}: pallets/day of product p in P transported on directed arc (i,j) in A; x_{p,i,j}>=0, with integer values only if whole-pallet shipments are required s_p: pallets/day of product p in P supplied by the central warehouse; s_p>=0",
+    "objective": "Minimize total transportation cost: min ∑_{p in P} ∑_{(i,j) in A} c_{ij} x_{p,i,j}, representing the total daily cost of shipping all products through the network",
+    "constraints": "Flow balance for each product p in P and node i in N: ∑_{j:(i,j) in A} x_{p,i,j} - ∑_{j:(j,i) in A} x_{p,j,i} = s_p if i=1; = -d_{p,i} if i in S; = 0 if i in T Warehouse supply capacity: ∑_{p in P} s_p <= Q = NUM Arc capacity for each arc (i,j) in A: ∑_{p in P} x_{p,i,j} <= u_{ij} Nonnegativity: x_{p,i,j}>=0 for all p in P and (i,j) in A; s_p>=0 for all p in P"
+  }
+}

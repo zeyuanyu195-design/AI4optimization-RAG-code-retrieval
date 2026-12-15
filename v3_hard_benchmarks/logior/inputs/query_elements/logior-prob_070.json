@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "J = {1,2,3,4}: customer orders/jobs, corresponding to C1–C4.\nM = {1,2,3}: trucks/machines, corresponding to T1–T3.\nO = J × M: packages/operations, where (j,m) is customer j's package processed on truck m.",
+    "parameters": "p_{j,m}: processing time in hours of operation (j,m); values by rows C1–C4 and columns T1–T3 are (2,3,1), (4,2,3), (1,5,2), (3,2,4).\nM_big: sufficiently large constant for disjunctive sequencing; e.g. M_big = sum_{j,m} p_{j,m} = 32, an upper bound on any completion time in an optimal schedule.",
+    "variables": "s_{j,m} ≥ 0: start time in hours of operation (j,m).\nC_max ≥ 0: makespan in hours, i.e., completion time of the last package.\nx_{i,j,m} ∈ {0,1} for m∈M and i<j∈J: 1 if operation (i,m) precedes (j,m) on truck m, and 0 if (j,m) precedes (i,m).\ny_{j,m,n} ∈ {0,1} for j∈J and m<n∈M: 1 if operation (j,m) precedes (j,n) for the same customer, and 0 if (j,n) precedes (j,m).",
+    "objective": "Minimize C_max, the makespan or elapsed time until all packages are completed.",
+    "constraints": "C_max ≥ s_{j,m} + p_{j,m} for all j∈J, m∈M; C_max bounds every package completion time.\nTruck non-overlap for all m∈M and i<j∈J: s_{i,m}+p_{i,m} ≤ s_{j,m}+M_big(1−x_{i,j,m}) and s_{j,m}+p_{j,m} ≤ s_{i,m}+M_big x_{i,j,m}; each truck processes at most one package at a time.\nCustomer non-overlap for all j∈J and m<n∈M: s_{j,m}+p_{j,m} ≤ s_{j,n}+M_big(1−y_{j,m,n}) and s_{j,n}+p_{j,n} ≤ s_{j,m}+M_big y_{j,m,n}; packages of the same customer cannot be processed simultaneously.\nDomains: s_{j,m} ≥ 0, C_max ≥ 0, x_{i,j,m}∈{0,1}, y_{j,m,n}∈{0,1} for all indicated indices."
+  },
+  "families": {
+    "sets": [
+      "J = {1,2,3,4}: customer orders/jobs, corresponding to C1–C4.",
+      "M = {1,2,3}: trucks/machines, corresponding to T1–T3.",
+      "O = J × M: packages/operations, where (j,m) is customer j's package processed on truck m."
+    ],
+    "parameters": [
+      "p_{j,m}: processing time in hours of operation (j,m); values by rows C1–C4 and columns T1–T3 are (2,3,1), (4,2,3), (1,5,2), (3,2,4).",
+      "M_big: sufficiently large constant for disjunctive sequencing; e.g. M_big = sum_{j,m} p_{j,m} = 32, an upper bound on any completion time in an optimal schedule."
+    ],
+    "variables": [
+      "s_{j,m} ≥ 0: start time in hours of operation (j,m).",
+      "C_max ≥ 0: makespan in hours, i.e., completion time of the last package.",
+      "x_{i,j,m} ∈ {0,1} for m∈M and i<j∈J: 1 if operation (i,m) precedes (j,m) on truck m, and 0 if (j,m) precedes (i,m).",
+      "y_{j,m,n} ∈ {0,1} for j∈J and m<n∈M: 1 if operation (j,m) precedes (j,n) for the same customer, and 0 if (j,n) precedes (j,m)."
+    ],
+    "objective": [
+      "Minimize C_max, the makespan or elapsed time until all packages are completed."
+    ],
+    "constraints": [
+      "C_max ≥ s_{j,m} + p_{j,m} for all j∈J, m∈M; C_max bounds every package completion time.",
+      "Truck non-overlap for all m∈M and i<j∈J: s_{i,m}+p_{i,m} ≤ s_{j,m}+M_big(1−x_{i,j,m}) and s_{j,m}+p_{j,m} ≤ s_{i,m}+M_big x_{i,j,m}; each truck processes at most one package at a time.",
+      "Customer non-overlap for all j∈J and m<n∈M: s_{j,m}+p_{j,m} ≤ s_{j,n}+M_big(1−y_{j,m,n}) and s_{j,n}+p_{j,n} ≤ s_{j,m}+M_big y_{j,m,n}; packages of the same customer cannot be processed simultaneously.",
+      "Domains: s_{j,m} ≥ 0, C_max ≥ 0, x_{i,j,m}∈{0,1}, y_{j,m,n}∈{0,1} for all indicated indices."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "J = {NUM,NUM,NUM,NUM}: customer orders/jobs, corresponding to C1–C4. M = {NUM,NUM,NUM}: trucks/machines, corresponding to T1–T3. O = J × M: packages/operations, where (j,m) is customer j's package processed on truck m.",
+    "parameters": "p_{j,m}: processing time in hours of operation (j,m); values by rows C1–C4 and columns T1–T3 are (NUM,NUM,NUM), (NUM,NUM,NUM), (NUM,NUM,NUM), (NUM,NUM,NUM). M_big: sufficiently large constant for disjunctive sequencing; e.g. M_big = sum_{j,m} p_{j,m} = NUM, an upper bound on any completion time in an optimal schedule.",
+    "variables": "s_{j,m} >= 0: start time in hours of operation (j,m). C_max >= 0: makespan in hours, i.e., completion time of the last package. x_{i,j,m} in BINARY_DOMAIN for m in M and i<j in J: 1 if operation (i,m) precedes (j,m) on truck m, and 0 if (j,m) precedes (i,m). y_{j,m,n} in BINARY_DOMAIN for j in J and m<n in M: 1 if operation (j,m) precedes (j,n) for the same customer, and 0 if (j,n) precedes (j,m).",
+    "objective": "Minimize C_max, the makespan or elapsed time until all packages are completed.",
+    "constraints": "C_max >= s_{j,m} + p_{j,m} for all j in J, m in M; C_max bounds every package completion time. Truck non-overlap for all m in M and i<j in J: s_{i,m}+p_{i,m} <= s_{j,m}+M_big(1-x_{i,j,m}) and s_{j,m}+p_{j,m} <= s_{i,m}+M_big x_{i,j,m}; each truck processes at most one package at a time. Customer non-overlap for all j in J and m<n in M: s_{j,m}+p_{j,m} <= s_{j,n}+M_big(1-y_{j,m,n}) and s_{j,n}+p_{j,n} <= s_{j,m}+M_big y_{j,m,n}; packages of the same customer cannot be processed simultaneously. Domains: s_{j,m} >= 0, C_max >= 0, x_{i,j,m} in BINARY_DOMAIN , y_{j,m,n} in BINARY_DOMAIN for all indicated indices."
+  }
+}

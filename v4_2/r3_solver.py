@@ -8,6 +8,8 @@ _FAILURES = BUILD_ERRORS | {"unsupported_model", "solver_wall_timeout", "solver_
 
 def _blind_score(work, qid, code, destination, *, solver_limit, build_limit):
     """Run the same isolated worker as V4.2, without reading any reference record."""
+    from .data import ensure_public_inputs
+    ensure_public_inputs(work)
     manifest = work / "inputs/public_input_manifests" / f"{qid}.json"
     destination.mkdir(parents=True, exist_ok=True)
     candidate = destination / "candidate.py"

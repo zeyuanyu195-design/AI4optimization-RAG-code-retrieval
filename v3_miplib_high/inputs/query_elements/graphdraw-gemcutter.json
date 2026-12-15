@@ -1,0 +1,71 @@
+{
+  "elements": {
+    "sets": "Set of diagram entities/boxes indexed by entity_id; each entity has a placement decision and allowed window.\nSet of relationship edges indexed by edge_id; each connects two entities and contributes separation to the objective.\nSet of unordered entity pairs requiring a non-overlap option choice.\nSet of axes {row, column} for axis-specific separation and before/after consistency.\nSet of four non-overlap options per unordered pair: row i-before-j, row j-before-i, column i-before-j, column j-before-i.\nOrdered entity pairs (a,b) used to define directed row/column before indicators.\nTriples of distinct entities (a,b,c) used for before-relation acyclicity on each axis.",
+    "parameters": "N = number of entities, in entities (instance value 8).\nE = number of relationship edges, in edges (instance value 11).\nP = number of unordered entity pairs, in pairs (instance value 28).\nedge_weight = objective coefficient multiplying total edge separation (instance value 64).\ncenter_weight = objective coefficient multiplying total anchor deviation (instance value 1).\ncenter_sum_lb = required minimum total anchor deviation (instance value 22).\nrow_min_e,row_max_e = allowed row-coordinate bounds for entity e, in grid rows.\ncol_min_e,col_max_e = allowed column-coordinate bounds for entity e, in grid columns.\nanchor_row_e,anchor_col_e = reference anchor position for entity e, in grid coordinates.\nu_e,v_e = endpoint entity IDs of edge e.\nmanhattan_lb_e = required lower bound on total row+column separation for edge e.\nrow_gap_i_before_j, row_gap_j_before_i, col_gap_i_before_j, col_gap_j_before_i = pair-specific minimum separations for the four non-overlap options, in grid cells.\nrhs_for_v_minus_u, rhs_for_u_minus_v = per edge-axis constants in the linearization linking nonnegative axis distance to endpoint coordinate differences.\nmin_axis_distance_if_axis_chosen = per edge-axis minimum distance activated when the pair is separated on that axis.\ndistance_ub = per edge-axis upper-bound datum supplied for the auxiliary edge-axis distance.",
+    "variables": "r_i = integer row coordinate decision for entity i, within its allowed row window.\nc_i = integer column coordinate decision for entity i, within its allowed column window.\nz_{ij,o} = binary yes/no choice for each unordered pair {i,j} and non-overlap option o, with exactly one option chosen per pair.\nb^row_{a,b} = binary indicator that the chosen row-separation option places entity a before entity b for ordered pair (a,b).\nb^col_{a,b} = binary indicator that the chosen column-separation option places entity a before entity b for ordered pair (a,b).\nd^{axis}_e = nonnegative continuous axis-separation value for edge e on row or column axis.",
+    "objective": "Minimize edge_weight * Σ_e(d^row_e + d^col_e) + center_weight * Σ_i(|r_i - anchor_row_i| + |c_i - anchor_col_i|); edge separation and anchor deviation are as defined, with weights 64 and 1.",
+    "constraints": "r_i ∈ [row_min_i,row_max_i] and c_i ∈ [col_min_i,col_max_i] for each entity i.\nΣ_{o∈O} z_{ij,o}=1 for every unordered pair {i,j}; exactly one non-overlap option is selected per pair.\nIf z_{ij,row(i before j)}=1 then r_j - r_i ≥ row_gap_i_before_j; if z_{ij,row(j before i)}=1 then r_i - r_j ≥ row_gap_j_before_i.\nIf z_{ij,col(i before j)}=1 then c_j - c_i ≥ col_gap_i_before_j; if z_{ij,col(j before i)}=1 then c_i - c_j ≥ col_gap_j_before_i.\nFor each distinct triple (a,b,c): b^row_{a,b}+b^row_{b,c}+b^row_{c,a}≤2 and b^row_{a,c}+b^row_{c,b}+b^row_{b,a}≤2.\nFor each distinct triple (a,b,c): b^col_{a,b}+b^col_{b,c}+b^col_{c,a}≤2 and b^col_{a,c}+b^col_{c,b}+b^col_{b,a}≤2.\nFor every edge e=(u,v) and axis a: d^a_e + pos_a(v)-pos_a(u) ≥ rhs_for_v_minus_u(e,a) and d^a_e + pos_a(u)-pos_a(v) ≥ rhs_for_u_minus_v(e,a).\nd^row_e + d^col_e ≥ manhattan_lb_e for every edge e.\nFor row-axis edge distance: d^row + m*z_col ≥ m, where m=min_axis_distance_if_axis_chosen and z_col is the sum of the two column options for the endpoint pair.\nFor column-axis edge distance: d^col + m*z_row ≥ m, where m=min_axis_distance_if_axis_chosen and z_row is the sum of the two row options for the endpoint pair.\nΣ_i(|r_i-anchor_row_i|+|c_i-anchor_col_i|) ≥ center_sum_lb (22)."
+  },
+  "families": {
+    "sets": [
+      "Set of diagram entities/boxes indexed by entity_id; each entity has a placement decision and allowed window.",
+      "Set of relationship edges indexed by edge_id; each connects two entities and contributes separation to the objective.",
+      "Set of unordered entity pairs requiring a non-overlap option choice.",
+      "Set of axes {row, column} for axis-specific separation and before/after consistency.",
+      "Set of four non-overlap options per unordered pair: row i-before-j, row j-before-i, column i-before-j, column j-before-i.",
+      "Ordered entity pairs (a,b) used to define directed row/column before indicators.",
+      "Triples of distinct entities (a,b,c) used for before-relation acyclicity on each axis."
+    ],
+    "parameters": [
+      "N = number of entities, in entities (instance value 8).",
+      "E = number of relationship edges, in edges (instance value 11).",
+      "P = number of unordered entity pairs, in pairs (instance value 28).",
+      "edge_weight = objective coefficient multiplying total edge separation (instance value 64).",
+      "center_weight = objective coefficient multiplying total anchor deviation (instance value 1).",
+      "center_sum_lb = required minimum total anchor deviation (instance value 22).",
+      "row_min_e,row_max_e = allowed row-coordinate bounds for entity e, in grid rows.",
+      "col_min_e,col_max_e = allowed column-coordinate bounds for entity e, in grid columns.",
+      "anchor_row_e,anchor_col_e = reference anchor position for entity e, in grid coordinates.",
+      "u_e,v_e = endpoint entity IDs of edge e.",
+      "manhattan_lb_e = required lower bound on total row+column separation for edge e.",
+      "row_gap_i_before_j, row_gap_j_before_i, col_gap_i_before_j, col_gap_j_before_i = pair-specific minimum separations for the four non-overlap options, in grid cells.",
+      "rhs_for_v_minus_u, rhs_for_u_minus_v = per edge-axis constants in the linearization linking nonnegative axis distance to endpoint coordinate differences.",
+      "min_axis_distance_if_axis_chosen = per edge-axis minimum distance activated when the pair is separated on that axis.",
+      "distance_ub = per edge-axis upper-bound datum supplied for the auxiliary edge-axis distance."
+    ],
+    "variables": [
+      "r_i = integer row coordinate decision for entity i, within its allowed row window.",
+      "c_i = integer column coordinate decision for entity i, within its allowed column window.",
+      "z_{ij,o} = binary yes/no choice for each unordered pair {i,j} and non-overlap option o, with exactly one option chosen per pair.",
+      "b^row_{a,b} = binary indicator that the chosen row-separation option places entity a before entity b for ordered pair (a,b).",
+      "b^col_{a,b} = binary indicator that the chosen column-separation option places entity a before entity b for ordered pair (a,b).",
+      "d^{axis}_e = nonnegative continuous axis-separation value for edge e on row or column axis."
+    ],
+    "objective": [
+      "Minimize edge_weight * Σ_e(d^row_e + d^col_e) + center_weight * Σ_i(|r_i - anchor_row_i| + |c_i - anchor_col_i|); edge separation and anchor deviation are as defined, with weights 64 and 1."
+    ],
+    "constraints": [
+      "r_i ∈ [row_min_i,row_max_i] and c_i ∈ [col_min_i,col_max_i] for each entity i.",
+      "Σ_{o∈O} z_{ij,o}=1 for every unordered pair {i,j}; exactly one non-overlap option is selected per pair.",
+      "If z_{ij,row(i before j)}=1 then r_j - r_i ≥ row_gap_i_before_j; if z_{ij,row(j before i)}=1 then r_i - r_j ≥ row_gap_j_before_i.",
+      "If z_{ij,col(i before j)}=1 then c_j - c_i ≥ col_gap_i_before_j; if z_{ij,col(j before i)}=1 then c_i - c_j ≥ col_gap_j_before_i.",
+      "For each distinct triple (a,b,c): b^row_{a,b}+b^row_{b,c}+b^row_{c,a}≤2 and b^row_{a,c}+b^row_{c,b}+b^row_{b,a}≤2.",
+      "For each distinct triple (a,b,c): b^col_{a,b}+b^col_{b,c}+b^col_{c,a}≤2 and b^col_{a,c}+b^col_{c,b}+b^col_{b,a}≤2.",
+      "For every edge e=(u,v) and axis a: d^a_e + pos_a(v)-pos_a(u) ≥ rhs_for_v_minus_u(e,a) and d^a_e + pos_a(u)-pos_a(v) ≥ rhs_for_u_minus_v(e,a).",
+      "d^row_e + d^col_e ≥ manhattan_lb_e for every edge e.",
+      "For row-axis edge distance: d^row + m*z_col ≥ m, where m=min_axis_distance_if_axis_chosen and z_col is the sum of the two column options for the endpoint pair.",
+      "For column-axis edge distance: d^col + m*z_row ≥ m, where m=min_axis_distance_if_axis_chosen and z_row is the sum of the two row options for the endpoint pair.",
+      "Σ_i(|r_i-anchor_row_i|+|c_i-anchor_col_i|) ≥ center_sum_lb (22)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

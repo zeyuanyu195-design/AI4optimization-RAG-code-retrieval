@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "J = {1,2,3}: task indices.\nM_j: available methods for task j; M_1={A,B}, M_2={A,B}, M_3={A,B}.\nW = {S,L}: worker types, skilled and laborer.",
+    "parameters": "R_j: required effective hours; R_1=8400, R_2=10800, R_3=18000.\nh_S=42, h_L=36: weekly effective hours per skilled worker and per laborer.\nc_S=100, c_L=80: weekly wages per skilled worker and per laborer in yuan.\nF=500: fixed weekly coordination cost if Task 1 Method B is selected.\nN_S^max=400, N_L^max=800: maximum skilled and laborer workers that may be hired.\nalpha=0.6: maximum hired skilled workers as a fraction of hired laborers.\nm_3B^min=20: minimum skilled workers assigned to Task 3 if Method B is selected.\nTeam compositions: Task1B uses 1 skilled and 2 laborers; Task3A uses 5 laborers; Task3B uses 1 skilled and 3 laborers.",
+    "variables": "y_{jm} in {0,1}: equals 1 if method m in M_j is chosen for task j, else 0.\ns_{jm} in Z_+: skilled workers assigned to task j under method m; variables for type-method pairs not used by the method are fixed at 0.\nl_{jm} in Z_+: laborers assigned to task j under method m; variables for type-method pairs not used by the method are fixed at 0.\nH_S,H_L in Z_+: total skilled workers and laborers hired.\ng_{3A} in Z_+: number of five-laborer groups used under Task 3 Method A.",
+    "objective": "Minimize 100 H_S + 80 H_L + 500 y_{1B}: total weekly wages for hired workers plus the fixed Task 1 Method B coordination cost.",
+    "constraints": "Exactly one method per task: sum_{m in M_j} y_{jm} = 1 for all j in J.\nAssignment-method link: s_{jm} <= 400 y_{jm} and l_{jm} <= 800 y_{jm} for all allowed (j,m); s,l are nonnegative integers.\nType/method composition: l_{1A}=0; l_{1B}=2 s_{1B}; l_{2A}=0; s_{2B}=0; s_{3A}=0, l_{3A}=5 g_{3A}; l_{3B}=3 s_{3B}.\nTask effective-hour coverage: sum_{m in M_j} (42 s_{jm} + 36 l_{jm}) >= R_j for all j in J.\nExclusion rule: y_{1B} + y_{3A} <= 1.\nMinimum assignment for Task 3 Method B: s_{3B} >= 20 y_{3B}.\nTotal hired limits: H_S <= 400 and H_L <= 800.\nHiring policy: H_S <= 0.6 H_L.\nAssigned workers do not exceed hired workers: sum_{j,m} s_{jm} <= H_S and sum_{j,m} l_{jm} <= H_L; use equality if every hired worker must be assigned, which the problem does not specify.\nNonnegativity/integrality: y binary; s,l,H,g integer nonnegative."
+  },
+  "families": {
+    "sets": [
+      "J = {1,2,3}: task indices.",
+      "M_j: available methods for task j; M_1={A,B}, M_2={A,B}, M_3={A,B}.",
+      "W = {S,L}: worker types, skilled and laborer."
+    ],
+    "parameters": [
+      "R_j: required effective hours; R_1=8400, R_2=10800, R_3=18000.",
+      "h_S=42, h_L=36: weekly effective hours per skilled worker and per laborer.",
+      "c_S=100, c_L=80: weekly wages per skilled worker and per laborer in yuan.",
+      "F=500: fixed weekly coordination cost if Task 1 Method B is selected.",
+      "N_S^max=400, N_L^max=800: maximum skilled and laborer workers that may be hired.",
+      "alpha=0.6: maximum hired skilled workers as a fraction of hired laborers.",
+      "m_3B^min=20: minimum skilled workers assigned to Task 3 if Method B is selected.",
+      "Team compositions: Task1B uses 1 skilled and 2 laborers; Task3A uses 5 laborers; Task3B uses 1 skilled and 3 laborers."
+    ],
+    "variables": [
+      "y_{jm} in {0,1}: equals 1 if method m in M_j is chosen for task j, else 0.",
+      "s_{jm} in Z_+: skilled workers assigned to task j under method m; variables for type-method pairs not used by the method are fixed at 0.",
+      "l_{jm} in Z_+: laborers assigned to task j under method m; variables for type-method pairs not used by the method are fixed at 0.",
+      "H_S,H_L in Z_+: total skilled workers and laborers hired.",
+      "g_{3A} in Z_+: number of five-laborer groups used under Task 3 Method A."
+    ],
+    "objective": [
+      "Minimize 100 H_S + 80 H_L + 500 y_{1B}: total weekly wages for hired workers plus the fixed Task 1 Method B coordination cost."
+    ],
+    "constraints": [
+      "Exactly one method per task: sum_{m in M_j} y_{jm} = 1 for all j in J.",
+      "Assignment-method link: s_{jm} <= 400 y_{jm} and l_{jm} <= 800 y_{jm} for all allowed (j,m); s,l are nonnegative integers.",
+      "Type/method composition: l_{1A}=0; l_{1B}=2 s_{1B}; l_{2A}=0; s_{2B}=0; s_{3A}=0, l_{3A}=5 g_{3A}; l_{3B}=3 s_{3B}.",
+      "Task effective-hour coverage: sum_{m in M_j} (42 s_{jm} + 36 l_{jm}) >= R_j for all j in J.",
+      "Exclusion rule: y_{1B} + y_{3A} <= 1.",
+      "Minimum assignment for Task 3 Method B: s_{3B} >= 20 y_{3B}.",
+      "Total hired limits: H_S <= 400 and H_L <= 800.",
+      "Hiring policy: H_S <= 0.6 H_L.",
+      "Assigned workers do not exceed hired workers: sum_{j,m} s_{jm} <= H_S and sum_{j,m} l_{jm} <= H_L; use equality if every hired worker must be assigned, which the problem does not specify.",
+      "Nonnegativity/integrality: y binary; s,l,H,g integer nonnegative."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "J = {NUM,NUM,NUM}: task indices. M_j: available methods for task j; M_1={A,B}, M_2={A,B}, M_3={A,B}. W = {S,L}: worker types, skilled and laborer.",
+    "parameters": "R_j: required effective hours; R_1=NUM, R_2=NUM, R_3=NUM. h_S=NUM, h_L=NUM: weekly effective hours per skilled worker and per laborer. c_S=NUM, c_L=NUM: weekly wages per skilled worker and per laborer in yuan. F=NUM: fixed weekly coordination cost if Task NUM Method B is selected. N_S^max=NUM, N_L^max=NUM: maximum skilled and laborer workers that may be hired. alpha=NUM: maximum hired skilled workers as a fraction of hired laborers. m_3B^min=NUM: minimum skilled workers assigned to Task NUM if Method B is selected. Team compositions: Task1B uses NUM skilled and NUM laborers; Task3A uses NUM laborers; Task3B uses NUM skilled and NUM laborers.",
+    "variables": "y_{jm} in BINARY_DOMAIN : equals 1 if method m in M_j is chosen for task j, else 0. s_{jm} in Z_+: skilled workers assigned to task j under method m; variables for type-method pairs not used by the method are fixed at 0. l_{jm} in Z_+: laborers assigned to task j under method m; variables for type-method pairs not used by the method are fixed at 0. H_S,H_L in Z_+: total skilled workers and laborers hired. g_{3A} in Z_+: number of five-laborer groups used under Task NUM Method A.",
+    "objective": "Minimize NUM H_S + NUM H_L + NUM y_{1B}: total weekly wages for hired workers plus the fixed Task NUM Method B coordination cost.",
+    "constraints": "Exactly one method per task: sum_{m in M_j} y_{jm} = 1 for all j in J. Assignment-method link: s_{jm} <= NUM y_{jm} and l_{jm} <= NUM y_{jm} for all allowed (j,m); s,l are nonnegative integers. Type/method composition: l_{1A}=0; l_{1B}=NUM s_{1B}; l_{2A}=0; s_{2B}=0; s_{3A}=0, l_{3A}=NUM g_{3A}; l_{3B}=NUM s_{3B}. Task effective-hour coverage: sum_{m in M_j} (NUM s_{jm} + NUM l_{jm}) >= R_j for all j in J. Exclusion rule: y_{1B} + y_{3A} <= 1. Minimum assignment for Task NUM Method B: s_{3B} >= NUM y_{3B}. Total hired limits: H_S <= NUM and H_L <= NUM. Hiring policy: H_S <= NUM H_L. Assigned workers do not exceed hired workers: sum_{j,m} s_{jm} <= H_S and sum_{j,m} l_{jm} <= H_L; use equality if every hired worker must be assigned, which the problem does not specify. Nonnegativity/integrality: y binary; s,l,H,g integer nonnegative."
+  }
+}

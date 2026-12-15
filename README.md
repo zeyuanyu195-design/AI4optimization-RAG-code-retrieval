@@ -20,7 +20,7 @@
 
 > **🌐 在线交互入口与汇报材料一键下载**
 > - **R3-Fusion 机制流程与核心双基准汇报 Slides**：[在线 HTML](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/slides/v3_fusion_pure194_slides.html) · [矢量 PDF](slides/v3_fusion_pure194_slides.pdf) · [可编辑 PPTX](slides/v3_fusion_pure194_slides.pptx) · [MIPLIB-NL 单页精简 PDF](slides/miplib194_summary_slide.pdf) / [PPTX](slides/miplib194_summary_slide.pptx) · [Nature 规范矢量流程图 SVG](slides/v3_fusion_nature_schematic.svg)
-> - **7 大优化建模基准（共 776 题）统一评测 Slides**：[在线 HTML](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/slides/multi_benchmarks_7sets_slides.html) · [矢量 PDF](slides/multi_benchmarks_7sets_slides.pdf) · [可编辑 PPTX](slides/multi_benchmarks_7sets_slides.pptx)
+> - **7 大优化建模基准（共 776 题）统一评测 Slides**：[在线 HTML](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/slides/multi_benchmarks_7sets_slides.html) · [矢量 PDF](slides/multi_benchmarks_7sets_slides.pdf) · [可编辑 PPTX](slides/multi_benchmarks_7sets_slides.pptx) · **[776 题开源原题 ID 与逐题得分总对照表 CSV](data/benchmarks_7sets_index.csv)**
 > - **推理强度消融与 Token 效率分析 Slides**：[在线 HTML](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/slides/rag_capability_and_token_slides.html) · [矢量 PDF](slides/rag_capability_and_token_slides.pdf) · [可编辑 PPTX](slides/rag_capability_and_token_slides.pptx)
 > - **语料库交互主页与 305 例目录**：[构建与基础评测主页](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/) · [High 档神经符号迭代交互页](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/ablation.html) · [305 例全量在线检索目录](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/catalog.html)
 
@@ -143,33 +143,39 @@
 │   ├── r3_diagnose.py                # 冻结后（Post-Freeze）离线错误归因诊断工具
 │   ├── R3_FUSION.md                  # R3-Fusion 完整机制说明与消融矩阵文档
 │   └── tests/                        # 单元测试套件（分步拆分、覆盖门控、盲审卫生、回退保护等）
-├── v3_miplib_high/                   # 沙盒构建与 HiGHS 求解底层运行时（code_eval / code_worker / rerank）
-├── v3_neuro_symbolic/                # 可执行反例审计沙盒运行时（verifier / audit_worker / CEGAR）
-├── slides/                           # 🖼️ 汇报 Slides（PPTX / 矢量 PDF / 在线 HTML / SVG / 高清预览 PNG）
-│   ├── v3_fusion_pure194_slides.*    # 机制流程图 + 纯净样本外 194 题 + MIPLIB-NL 194 题（3 页完整版）
-│   ├── miplib194_summary_slide.*     # MIPLIB-NL 全集 194 题 Low vs Disabled 单页精简版
-│   ├── multi_benchmarks_7sets_slides.* # 7 大基准（776 题）多基准统一对比（2 页版）
-│   ├── rag_capability_and_token_slides.* # 推理强度三档消融与 Token 效率分析（3 页版）
-│   ├── v3_fusion_nature_schematic.*  # Nature 规范互补双分支矢量机制流程图（SVG / PNG）
-│   └── images/                       # README 内嵌 1920x1080 高清 Slide 渲染图
-├── results/                          # 📈 各基准盲测核验汇总报告、comparison_summary.json 与逐题 scores.csv
-│   ├── miplib194_low/                # MIPLIB-NL (194 题) Low 档评测报告与得分明细
-│   ├── miplib194_disabled/           # MIPLIB-NL (194 题) Disabled 档四级阶梯报告与得分明细
-│   ├── pure194_out_of_sample/        # IndustryOR-81 + MAMO-113 样本外纯净基准两档报告
-│   └── multi_benchmarks_7sets/       # 7 大基准（776 题）三组方法横向对比汇总
-├── data/                             # 📚 305 例五要素语料库主体与预计算检索索引
+├── data/                             # 📚 305 例五要素语料库主体、预计算检索索引与 776 题基准对照表
+│   ├── benchmarks_7sets_index.csv    # 7 大基准共 776 题开源原题 ID、金标真值、路径与 6 组得分总对照表
 │   ├── corpus_v3.jsonl               # 305 例完整三段文本、五要素、双求解器核验证书
 │   ├── pitfalls_v3.json              # 305 例机制级易错建模护栏标签（modeling_pitfalls）
 │   ├── documents_v3.json             # 检索端五要素结构化文档与归一化字段
 │   ├── index_five_elements/          # 预计算 BGE-M3 五字段稠密向量矩阵 5 × (305, 1024)
 │   └── cases/<case_id>/              # 全部 305 例独立案例包（外置 CSV、manifest.json、build_model.py）
+├── v3_miplib_high/                   # MIPLIB-NL (194 题) 输入、外置表压缩包 (miplib_public_194.tar.xz) 与求解运行时
+├── v3_neuro_symbolic/                # 可执行反例审计沙盒运行时（verifier / audit_worker / CEGAR）
+├── v3_cross_benchmarks/optmath/      # OptMath (194 题) 评测工作区输入
+├── v3_avail_benchmarks/              # IndustryOR (纯净 81 题) 与 MAMO ComplexLP (纯净 113 题) 评测工作区输入
+├── v3_hard_benchmarks/               # OptiBench-Sep (77 题)、LogiOR (76 题)、OR-Bench (41 题) 输入与外置表
+├── slides/                           # 🖼️ 汇报 Slides（PPTX / 矢量 PDF / 在线 HTML / SVG / 高清预览 PNG）
+├── results/                          # 📈 各基准盲测核验汇总报告、comparison_summary.json 与逐题 scores.csv
+├── scripts/setup_benchmarks.py       # 一键解压外置表并做 776 题 + 全量外置表 SHA-256 完整性预检
+├── requirements.txt                  # 极简运行依赖（numpy / scipy / tokenizers）
 ├── retriever/                        # 独立轻量五要素双通道 RRF 检索与沙盒评估管线
 ├── index.html / ablation.html / catalog.html # GitHub Pages 静态交互门户页面
 ```
 
 ---
 
-## 🚀 快速运行指南
+## 🚀 快速复现指南（开箱即用 + 776 题开源对照表）
+
+### 0. 开源数据集 776 题映射对照表与环境预检
+
+- **如果只需按表从原始开源数据集筛选题目或逐题核对结果**：直接查看 [`data/benchmarks_7sets_index.csv`](data/benchmarks_7sets_index.csv)（共 776 行，包含每道题所属基准、开源上游仓库链接、原始题目 ID `upstream_orig_id` / 行号、题面 SHA-256、金标最优值 `gold_objective`，以及 `low` / `disabled` 两档共 6 组实验的逐题 `0/1` 结果）。
+- **直接在本仓库一键复现**：7 大基准全部 776 题输入与外置表均已内置于仓库（其中 `MIPLIB-NL` 的 1,088 个外置 CSV/JSON 表无损压缩于 `v3_miplib_high/miplib_public_194.tar.xz`，首次运行评测或执行下方预检脚本时自动解压并完成 SHA-256 校验）：
+
+```bash
+pip install -r requirements.txt
+python scripts/setup_benchmarks.py
+```
 
 ### 1. 运行 R3-Fusion（`--preset v3`）及三组基线对照
 

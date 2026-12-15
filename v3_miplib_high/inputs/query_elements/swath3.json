@@ -1,0 +1,48 @@
+{
+  "elements": {
+    "sets": "Actions I={1,...,6804}.\nQuantity actions Q={1,...,80}; share actions S={81,...,4099}; commitment actions B={4100,...,6804}.\nDisabled actions D={6723,...,6803} ∪ ⋃_{c∈C}{s_c,...,s_c+3}, where s_c=164+(c-1)82+((c-1)//4)4; these are the 4-action blocks removed from leave windows.\nCoverage packages K={1,2}; configuration packages L={1,...,20}; route checkpoints C={1,...,80}; time blocks T={1,...,20}; ordered time-window rules R={(p,m)∈T×T: p≠m}.\nTime-block action sets B_t={1+(t-1)4,...,1+(t-1)4+3} for t∈T.\nFor checkpoint c∈C, with idx=c-1, lane=idx//4, offset=idx%4, leaving-side set L_c is the 81-action window starting at 164+idx*82 minus the disabled block starting at 164+idx*82+lane*4; entering-side set E_c is {82+idx} ∪ the 77-term arithmetic progression starting at 492+idx with step 82, with the lane-associated 4-term slice removed and replaced by 4 terms starting at 168+4(lane-1)+offset with step 82 when lane≥1.",
+    "parameters": "w_i = score_weight from data/objective_terms.csv, nonnegative, zero if action i is not listed.\nA_k^cov={i:(k,i) in data/coverage_package_options.csv}; A_l^conf={i:(l,i) in data/configuration_package_options.csv}.\nConstants: N_ACTIONS=6804, N_COVERAGE=2, N_CONFIG=20, N_CHECKPOINTS=80, N_TIME_BLOCKS=20, N_TIME_RULES=380, disabled block size=4, checkpoint leave length=81, enter AP length=77, time-window RHS=19, coarse weight=20, unit weight=1.\nFor time-window rule r=(p,m)∈R, P_r=B_p, M_r=B_m, and C_r=⋃_{q=0}^{3}{164+(m-1)4+(p-1)328+82q,...,+3}.",
+    "variables": "x_i: activity level of action i∈I; domain x_i≥0 for i∈Q, 0≤x_i≤1 for i∈S, x_i∈{0,1} for i∈B, and x_i=0 for i∈D.",
+    "objective": "Minimize ∑_{i∈I} w_i x_i: total weighted mission cost.",
+    "constraints": "Disabled: x_i=0 for all i∈D.\nCoverage package k∈K: ∑_{i∈A_k^cov} x_i = 1.\nConfiguration package l∈L: ∑_{i∈A_l^conf} x_i = 1.\nRoute continuity c∈C: ∑_{i∈L_c} x_i = ∑_{i∈E_c} x_i.\nTime-window budget r=(p,m)∈R: 20∑_{i∈C_r} x_i + ∑_{i∈P_r} x_i - ∑_{i∈M_r} x_i ≤ 19."
+  },
+  "families": {
+    "sets": [
+      "Actions I={1,...,6804}.",
+      "Quantity actions Q={1,...,80}; share actions S={81,...,4099}; commitment actions B={4100,...,6804}.",
+      "Disabled actions D={6723,...,6803} ∪ ⋃_{c∈C}{s_c,...,s_c+3}, where s_c=164+(c-1)82+((c-1)//4)4; these are the 4-action blocks removed from leave windows.",
+      "Coverage packages K={1,2}; configuration packages L={1,...,20}; route checkpoints C={1,...,80}; time blocks T={1,...,20}; ordered time-window rules R={(p,m)∈T×T: p≠m}.",
+      "Time-block action sets B_t={1+(t-1)4,...,1+(t-1)4+3} for t∈T.",
+      "For checkpoint c∈C, with idx=c-1, lane=idx//4, offset=idx%4, leaving-side set L_c is the 81-action window starting at 164+idx*82 minus the disabled block starting at 164+idx*82+lane*4; entering-side set E_c is {82+idx} ∪ the 77-term arithmetic progression starting at 492+idx with step 82, with the lane-associated 4-term slice removed and replaced by 4 terms starting at 168+4(lane-1)+offset with step 82 when lane≥1."
+    ],
+    "parameters": [
+      "w_i = score_weight from data/objective_terms.csv, nonnegative, zero if action i is not listed.",
+      "A_k^cov={i:(k,i) in data/coverage_package_options.csv}; A_l^conf={i:(l,i) in data/configuration_package_options.csv}.",
+      "Constants: N_ACTIONS=6804, N_COVERAGE=2, N_CONFIG=20, N_CHECKPOINTS=80, N_TIME_BLOCKS=20, N_TIME_RULES=380, disabled block size=4, checkpoint leave length=81, enter AP length=77, time-window RHS=19, coarse weight=20, unit weight=1.",
+      "For time-window rule r=(p,m)∈R, P_r=B_p, M_r=B_m, and C_r=⋃_{q=0}^{3}{164+(m-1)4+(p-1)328+82q,...,+3}."
+    ],
+    "variables": [
+      "x_i: activity level of action i∈I; domain x_i≥0 for i∈Q, 0≤x_i≤1 for i∈S, x_i∈{0,1} for i∈B, and x_i=0 for i∈D."
+    ],
+    "objective": [
+      "Minimize ∑_{i∈I} w_i x_i: total weighted mission cost."
+    ],
+    "constraints": [
+      "Disabled: x_i=0 for all i∈D.",
+      "Coverage package k∈K: ∑_{i∈A_k^cov} x_i = 1.",
+      "Configuration package l∈L: ∑_{i∈A_l^conf} x_i = 1.",
+      "Route continuity c∈C: ∑_{i∈L_c} x_i = ∑_{i∈E_c} x_i.",
+      "Time-window budget r=(p,m)∈R: 20∑_{i∈C_r} x_i + ∑_{i∈P_r} x_i - ∑_{i∈M_r} x_i ≤ 19."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

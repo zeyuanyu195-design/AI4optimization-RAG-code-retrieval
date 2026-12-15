@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "N = {1,...,6250}: candidate computational shards/projects\nM = {1,...,8}: system vectors/resource types\nD ⊆ N×N: entanglement dependency pairs (i,j), meaning selecting i requires selecting j, |D|=160625\nE = {i∈N: i even}: Spin-Up parity cluster for post-processing visualization\nO = {i∈N: i odd}: Spin-Down parity cluster for post-processing visualization",
+    "parameters": "n = 6250: number of shards/projects\nm = 8: number of system vectors/resources\nk = 160625: number of dependency pairs\nC_r = 2144000.0 for all r∈M: unified saturation capacity per system vector\np_i: Quantum Coherence Yield (QCY/NPV) of shard i, from projects.csv; positive gain, negative error-correction overhead\na_{i,r}: resource consumption of shard i on system vector r, from resource_costs.csv\nδ = 0.0004: cooling overhead rate, equal to 0.04% of selected resource load\n(i,j)∈D: dependency pairs from dependencies.csv",
+    "variables": "x_i ∈ {0,1}: activation indicator for shard i (1 if selected, 0 otherwise)",
+    "objective": "Maximize Σ_{i∈N} p_i x_i: maximize aggregate Quantum Coherence Yield of activated shards",
+    "constraints": "(1+δ) Σ_{i∈N} a_{i,r} x_i ≤ C_r, ∀r∈M: each system vector’s selected load plus 0.04% cooling overhead must not exceed its saturation threshold\nx_i ≤ x_j, ∀(i,j)∈D: if shard i is activated, its required shard j must also be activated\nx_i ∈ {0,1}, ∀i∈N: shard activation is binary\nParity clusters E and O impose no additional selection restrictions; they are for post-processing visualization only"
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,6250}: candidate computational shards/projects",
+      "M = {1,...,8}: system vectors/resource types",
+      "D ⊆ N×N: entanglement dependency pairs (i,j), meaning selecting i requires selecting j, |D|=160625",
+      "E = {i∈N: i even}: Spin-Up parity cluster for post-processing visualization",
+      "O = {i∈N: i odd}: Spin-Down parity cluster for post-processing visualization"
+    ],
+    "parameters": [
+      "n = 6250: number of shards/projects",
+      "m = 8: number of system vectors/resources",
+      "k = 160625: number of dependency pairs",
+      "C_r = 2144000.0 for all r∈M: unified saturation capacity per system vector",
+      "p_i: Quantum Coherence Yield (QCY/NPV) of shard i, from projects.csv; positive gain, negative error-correction overhead",
+      "a_{i,r}: resource consumption of shard i on system vector r, from resource_costs.csv",
+      "δ = 0.0004: cooling overhead rate, equal to 0.04% of selected resource load",
+      "(i,j)∈D: dependency pairs from dependencies.csv"
+    ],
+    "variables": [
+      "x_i ∈ {0,1}: activation indicator for shard i (1 if selected, 0 otherwise)"
+    ],
+    "objective": [
+      "Maximize Σ_{i∈N} p_i x_i: maximize aggregate Quantum Coherence Yield of activated shards"
+    ],
+    "constraints": [
+      "(1+δ) Σ_{i∈N} a_{i,r} x_i ≤ C_r, ∀r∈M: each system vector’s selected load plus 0.04% cooling overhead must not exceed its saturation threshold",
+      "x_i ≤ x_j, ∀(i,j)∈D: if shard i is activated, its required shard j must also be activated",
+      "x_i ∈ {0,1}, ∀i∈N: shard activation is binary",
+      "Parity clusters E and O impose no additional selection restrictions; they are for post-processing visualization only"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

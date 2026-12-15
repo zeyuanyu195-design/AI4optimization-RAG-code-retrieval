@@ -1,0 +1,63 @@
+{
+  "elements": {
+    "sets": "S: second-year students.\nC: classes.\nT: compressed time slots.\nG: rotating in-person groups, indexed by g; its cardinality is the parameter G.",
+    "parameters": "A_k: set of students enrolled in class k.\nc_k: in-person capacity of class k, in students.\nC_t: set of classes active in compressed time slot t.\nE: capacity of the shared excess room, in students.\nG: number of rotating in-person groups.\nT: number of compressed time slots.\nlambda: weight on total group-size deviation.\nmu: weight on surplus simultaneous excess (SSE).\ng(t): group scheduled to attend in person in time slot t according to the rotating-group schedule; one group is in person per slot.",
+    "variables": "x_{s,g} in {0,1}: 1 if student s is assigned to group g, 0 otherwise.\ne_{k,t} >= 0: excess in-person students in class k at time slot t beyond capacity c_k, for k in C_t, who must use the excess room.\nd_g >= 0: absolute deviation of group g's size from the ideal balanced size |S|/G.\nSSE >= 0: worst-case excess-room overflow beyond capacity E across time slots/groups.",
+    "objective": "Minimize sum_{t} sum_{k in C_t} e_{k,t} + mu * SSE + lambda * sum_{g} d_g: total excess-room use plus weighted worst-case excess-room overflow plus weighted total deviation from ideal group sizes.",
+    "constraints": "sum_{g} x_{s,g} = 1, for all s in S: each student is assigned to exactly one rotating in-person group.\nd_g >= sum_{s in S} x_{s,g} - |S|/G, for all g, and d_g >= |S|/G - sum_{s in S} x_{s,g}, for all g: d_g is the absolute deviation from ideal group size.\ne_{k,t} >= sum_{s in A_k} x_{s,g(t)} - c_k, for all t and all k in C_t: excess students in class k at slot t beyond class capacity when group g(t) is in person.\ne_{k,t} >= 0, for all t and all k in C_t.\nSSE >= sum_{k in C_t} e_{k,t} - E, for all t: worst-case overflow of the excess room beyond capacity E in a time slot.\nSSE >= 0.\nx_{s,g} in {0,1}; e_{k,t} >= 0; d_g >= 0; SSE >= 0."
+  },
+  "families": {
+    "sets": [
+      "S: second-year students.",
+      "C: classes.",
+      "T: compressed time slots.",
+      "G: rotating in-person groups, indexed by g; its cardinality is the parameter G."
+    ],
+    "parameters": [
+      "A_k: set of students enrolled in class k.",
+      "c_k: in-person capacity of class k, in students.",
+      "C_t: set of classes active in compressed time slot t.",
+      "E: capacity of the shared excess room, in students.",
+      "G: number of rotating in-person groups.",
+      "T: number of compressed time slots.",
+      "lambda: weight on total group-size deviation.",
+      "mu: weight on surplus simultaneous excess (SSE).",
+      "g(t): group scheduled to attend in person in time slot t according to the rotating-group schedule; one group is in person per slot."
+    ],
+    "variables": [
+      "x_{s,g} in {0,1}: 1 if student s is assigned to group g, 0 otherwise.",
+      "e_{k,t} >= 0: excess in-person students in class k at time slot t beyond capacity c_k, for k in C_t, who must use the excess room.",
+      "d_g >= 0: absolute deviation of group g's size from the ideal balanced size |S|/G.",
+      "SSE >= 0: worst-case excess-room overflow beyond capacity E across time slots/groups."
+    ],
+    "objective": [
+      "Minimize sum_{t} sum_{k in C_t} e_{k,t} + mu * SSE + lambda * sum_{g} d_g: total excess-room use plus weighted worst-case excess-room overflow plus weighted total deviation from ideal group sizes."
+    ],
+    "constraints": [
+      "sum_{g} x_{s,g} = 1, for all s in S: each student is assigned to exactly one rotating in-person group.",
+      "d_g >= sum_{s in S} x_{s,g} - |S|/G, for all g, and d_g >= |S|/G - sum_{s in S} x_{s,g}, for all g: d_g is the absolute deviation from ideal group size.",
+      "e_{k,t} >= sum_{s in A_k} x_{s,g(t)} - c_k, for all t and all k in C_t: excess students in class k at slot t beyond class capacity when group g(t) is in person.",
+      "e_{k,t} >= 0, for all t and all k in C_t.",
+      "SSE >= sum_{k in C_t} e_{k,t} - E, for all t: worst-case overflow of the excess room beyond capacity E in a time slot.",
+      "SSE >= 0.",
+      "x_{s,g} in {0,1}; e_{k,t} >= 0; d_g >= 0; SSE >= 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "S: second-year students. C: classes. T: compressed time slots. G: rotating in-person groups, indexed by g; its cardinality is the parameter G.",
+    "parameters": "A_k: set of students enrolled in class k. c_k: in-person capacity of class k, in students. C_t: set of classes active in compressed time slot t. E: capacity of the shared excess room, in students. G: number of rotating in-person groups. T: number of compressed time slots. lambda: weight on total group-size deviation. mu: weight on surplus simultaneous excess (SSE). g(t): group scheduled to attend in person in time slot t according to the rotating-group schedule; one group is in person per slot.",
+    "variables": "x_{s,g} in BINARY_DOMAIN : 1 if student s is assigned to group g, 0 otherwise. e_{k,t} >= 0: excess in-person students in class k at time slot t beyond capacity c_k, for k in C_t, who must use the excess room. d_g >= 0: absolute deviation of group g's size from the ideal balanced size |S|/G. SSE >= 0: worst-case excess-room overflow beyond capacity E across time slots/groups.",
+    "objective": "Minimize sum_{t} sum_{k in C_t} e_{k,t} + mu * SSE + lambda * sum_{g} d_g: total excess-room use plus weighted worst-case excess-room overflow plus weighted total deviation from ideal group sizes.",
+    "constraints": "sum_{g} x_{s,g} = 1, for all s in S: each student is assigned to exactly one rotating in-person group. d_g >= sum_{s in S} x_{s,g} - |S|/G, for all g, and d_g >= |S|/G - sum_{s in S} x_{s,g}, for all g: d_g is the absolute deviation from ideal group size. e_{k,t} >= sum_{s in A_k} x_{s,g(t)} - c_k, for all t and all k in C_t: excess students in class k at slot t beyond class capacity when group g(t) is in person. e_{k,t} >= 0, for all t and all k in C_t. SSE >= sum_{k in C_t} e_{k,t} - E, for all t: worst-case overflow of the excess room beyond capacity E in a time slot. SSE >= 0. x_{s,g} in BINARY_DOMAIN ; e_{k,t} >= 0; d_g >= 0; SSE >= 0."
+  }
+}

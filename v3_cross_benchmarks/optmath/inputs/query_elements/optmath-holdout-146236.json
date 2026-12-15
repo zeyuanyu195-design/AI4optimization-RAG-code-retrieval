@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "P = {0,1,2}: set of products.\nT = {0,1,2,3,4,5}: set of months in the planning horizon.",
+    "parameters": "D_{i,t}: cumulative demand for product i by month t, given in the demand table (units).\nd_{i,t}: demand for product i in month t, derived as d_{i,t}=D_{i,t}-D_{i,t-1} with D_{i,-1}=0 (units).\nc_{i,t}: unit production cost for product i in month t ($/unit), as supplied in the problem cost table.\nf_{i,t}: fixed setup cost if product i is produced in month t ($), as supplied in the setup cost table.\nh_{i,t}: unit holding cost for product i inventory remaining at the end of month t ($/unit-month), as described by the product/month holding-cost pattern.\nr_i: resource consumption per unit of product i (r_0=1.944, r_1=1.642, r_2=1.734 resource units/unit).\nC_t: monthly production resource capacity in month t (C_0=1117, C_1=1035, C_2=1076, C_3=1093, C_4=1003, C_5=1151 resource units).\nM_{i,t}: known maximum production quantity of product i in month t if setup is active, from the supplied setup/production-limit data (examples include M_{0,0}=501, M_{1,1}=364, M_{2,2}=356).\nI_{i,-1}: initial inventory of product i at the start of month 0; the problem does not state a numeric value, so it should be supplied (or taken as zero only if that is the given data).",
+    "variables": "x_{i,t} >= 0: production quantity of product i in month t (units, continuous).\ny_{i,t} ∈ {0,1}: setup indicator, equal to 1 if product i is produced in month t and 0 otherwise.\nI_{i,t} >= 0: inventory of product i at the end of month t (units, continuous).",
+    "objective": "Minimize sum_{i∈P} sum_{t∈T} (c_{i,t} x_{i,t} + f_{i,t} y_{i,t} + h_{i,t} I_{i,t}), the total production, setup, and inventory holding cost.",
+    "constraints": "Inventory balance: I_{i,t} = I_{i,t-1} + x_{i,t} - d_{i,t} for all i∈P, t∈T (with I_{i,-1} as initial inventory), ensuring demand is met from production or inventory.\nInventory nonnegativity: I_{i,t} >= 0 for all i∈P, t∈T, preventing stockouts.\nSetup-production link: x_{i,t} <= M_{i,t} y_{i,t} for all i∈P, t∈T, so production in a month requires the corresponding setup to be activated.\nResource capacity: sum_{i∈P} r_i x_{i,t} <= C_t for all t∈T.\nVariable domains: x_{i,t} >= 0, I_{i,t} >= 0, and y_{i,t} ∈ {0,1} for all i∈P, t∈T."
+  },
+  "families": {
+    "sets": [
+      "P = {0,1,2}: set of products.",
+      "T = {0,1,2,3,4,5}: set of months in the planning horizon."
+    ],
+    "parameters": [
+      "D_{i,t}: cumulative demand for product i by month t, given in the demand table (units).",
+      "d_{i,t}: demand for product i in month t, derived as d_{i,t}=D_{i,t}-D_{i,t-1} with D_{i,-1}=0 (units).",
+      "c_{i,t}: unit production cost for product i in month t ($/unit), as supplied in the problem cost table.",
+      "f_{i,t}: fixed setup cost if product i is produced in month t ($), as supplied in the setup cost table.",
+      "h_{i,t}: unit holding cost for product i inventory remaining at the end of month t ($/unit-month), as described by the product/month holding-cost pattern.",
+      "r_i: resource consumption per unit of product i (r_0=1.944, r_1=1.642, r_2=1.734 resource units/unit).",
+      "C_t: monthly production resource capacity in month t (C_0=1117, C_1=1035, C_2=1076, C_3=1093, C_4=1003, C_5=1151 resource units).",
+      "M_{i,t}: known maximum production quantity of product i in month t if setup is active, from the supplied setup/production-limit data (examples include M_{0,0}=501, M_{1,1}=364, M_{2,2}=356).",
+      "I_{i,-1}: initial inventory of product i at the start of month 0; the problem does not state a numeric value, so it should be supplied (or taken as zero only if that is the given data)."
+    ],
+    "variables": [
+      "x_{i,t} >= 0: production quantity of product i in month t (units, continuous).",
+      "y_{i,t} ∈ {0,1}: setup indicator, equal to 1 if product i is produced in month t and 0 otherwise.",
+      "I_{i,t} >= 0: inventory of product i at the end of month t (units, continuous)."
+    ],
+    "objective": [
+      "Minimize sum_{i∈P} sum_{t∈T} (c_{i,t} x_{i,t} + f_{i,t} y_{i,t} + h_{i,t} I_{i,t}), the total production, setup, and inventory holding cost."
+    ],
+    "constraints": [
+      "Inventory balance: I_{i,t} = I_{i,t-1} + x_{i,t} - d_{i,t} for all i∈P, t∈T (with I_{i,-1} as initial inventory), ensuring demand is met from production or inventory.",
+      "Inventory nonnegativity: I_{i,t} >= 0 for all i∈P, t∈T, preventing stockouts.",
+      "Setup-production link: x_{i,t} <= M_{i,t} y_{i,t} for all i∈P, t∈T, so production in a month requires the corresponding setup to be activated.",
+      "Resource capacity: sum_{i∈P} r_i x_{i,t} <= C_t for all t∈T.",
+      "Variable domains: x_{i,t} >= 0, I_{i,t} >= 0, and y_{i,t} ∈ {0,1} for all i∈P, t∈T."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {NUM,NUM,NUM}: set of products. T = {NUM,NUM,NUM,NUM,NUM,NUM}: set of months in the planning horizon.",
+    "parameters": "D_{i,t}: cumulative demand for product i by month t, given in the demand table (units). d_{i,t}: demand for product i in month t, derived as d_{i,t}=D_{i,t}-D_{i,t-NUM} with D_{i,-NUM}=NUM (units). c_{i,t}: unit production cost for product i in month t ($/unit), as supplied in the problem cost table. f_{i,t}: fixed setup cost if product i is produced in month t ($), as supplied in the setup cost table. h_{i,t}: unit holding cost for product i inventory remaining at the end of month t ($/unit-month), as described by the product/month holding-cost pattern. r_i: resource consumption per unit of product i (r_0=NUM, r_1=NUM, r_2=NUM resource units/unit). C_t: monthly production resource capacity in month t (C_0=NUM, C_1=NUM, C_2=NUM, C_3=NUM, C_4=NUM, C_5=NUM resource units). M_{i,t}: known maximum production quantity of product i in month t if setup is active, from the supplied setup/production-limit data (examples include M_{NUM,NUM}=NUM, M_{NUM,NUM}=NUM, M_{NUM,NUM}=NUM). I_{i,-NUM}: initial inventory of product i at the start of month NUM; the problem does not state a numeric value, so it should be supplied (or taken as zero only if that is the given data).",
+    "variables": "x_{i,t} >= 0: production quantity of product i in month t (units, continuous). y_{i,t} in BINARY_DOMAIN : setup indicator, equal to 1 if product i is produced in month t and 0 otherwise. I_{i,t} >= 0: inventory of product i at the end of month t (units, continuous).",
+    "objective": "Minimize sum_{i in P} sum_{t in T} (c_{i,t} x_{i,t} + f_{i,t} y_{i,t} + h_{i,t} I_{i,t}), the total production, setup, and inventory holding cost.",
+    "constraints": "Inventory balance: I_{i,t} = I_{i,t-1} + x_{i,t} - d_{i,t} for all i in P, t in T (with I_{i,-1} as initial inventory), ensuring demand is met from production or inventory. Inventory nonnegativity: I_{i,t} >= 0 for all i in P, t in T, preventing stockouts. Setup-production link: x_{i,t} <= M_{i,t} y_{i,t} for all i in P, t in T, so production in a month requires the corresponding setup to be activated. Resource capacity: sum_{i in P} r_i x_{i,t} <= C_t for all t in T. Variable domains: x_{i,t} >= 0, I_{i,t} >= 0, and y_{i,t} in BINARY_DOMAIN for all i in P, t in T."
+  }
+}

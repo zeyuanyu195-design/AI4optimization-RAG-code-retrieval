@@ -1,0 +1,40 @@
+{
+  "elements": {
+    "sets": "C = {(i,j): i,j = 1,...,N}: unit courtyard cells, where N=31\nK = {1,...,N}: allowable whole-cubit square slab edge lengths\nP_k = {(a,b): 1 ≤ a,b ≤ N-k+1}: possible lower-left grid positions for a k×k slab",
+    "parameters": "N = 31: courtyard side length in cubits\nc = Σ_t hourly_rate_t · avg_hours_per_slab_t: uniform budget cost per placed slab; constant across slab sizes and labor tasks t",
+    "variables": "x_{k,a,b} ∈ {0,1}: 1 if a k×k square slab is placed with lower-left corner at grid position (a,b), for k∈K and (a,b)∈P_k; otherwise 0",
+    "objective": "Minimize c · Σ_{k∈K} Σ_{(a,b)∈P_k} x_{k,a,b}, the total project budget; equivalently minimize the number of slabs because c>0.",
+    "constraints": "For each unit cell (i,j)∈C: Σ_{k=1}^{N} Σ_{a=max(1,i-k+1)}^{min(i,N-k+1)} Σ_{b=max(1,j-k+1)}^{min(j,N-k+1)} x_{k,a,b} = 1; every cell is covered by exactly one slab, which also prevents overlap.\nPlacement validity is enforced by defining x_{k,a,b} only for k∈K and 1≤a,b≤N-k+1, so every slab is whole-cubit, axis-parallel, and entirely inside the courtyard."
+  },
+  "families": {
+    "sets": [
+      "C = {(i,j): i,j = 1,...,N}: unit courtyard cells, where N=31",
+      "K = {1,...,N}: allowable whole-cubit square slab edge lengths",
+      "P_k = {(a,b): 1 ≤ a,b ≤ N-k+1}: possible lower-left grid positions for a k×k slab"
+    ],
+    "parameters": [
+      "N = 31: courtyard side length in cubits",
+      "c = Σ_t hourly_rate_t · avg_hours_per_slab_t: uniform budget cost per placed slab; constant across slab sizes and labor tasks t"
+    ],
+    "variables": [
+      "x_{k,a,b} ∈ {0,1}: 1 if a k×k square slab is placed with lower-left corner at grid position (a,b), for k∈K and (a,b)∈P_k; otherwise 0"
+    ],
+    "objective": [
+      "Minimize c · Σ_{k∈K} Σ_{(a,b)∈P_k} x_{k,a,b}, the total project budget; equivalently minimize the number of slabs because c>0."
+    ],
+    "constraints": [
+      "For each unit cell (i,j)∈C: Σ_{k=1}^{N} Σ_{a=max(1,i-k+1)}^{min(i,N-k+1)} Σ_{b=max(1,j-k+1)}^{min(j,N-k+1)} x_{k,a,b} = 1; every cell is covered by exactly one slab, which also prevents overlap.",
+      "Placement validity is enforced by defining x_{k,a,b} only for k∈K and 1≤a,b≤N-k+1, so every slab is whole-cubit, axis-parallel, and entirely inside the courtyard."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

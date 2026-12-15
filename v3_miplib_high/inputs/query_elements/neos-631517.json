@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "T = {1,...,N1}: production tasks/orders (N1=167).\nM = set of mode IDs (N2=859); M_t ⊆ M is the set of modes available for task t, from Task_Modes.csv.\nG = {1,...,N3}: global resources (N3=18).\nL = {1,...,N4}: local resources (N4=166).",
+    "parameters": "N1=167, N2=859, N3=18, N4=166.\na_{m,g}: consumption of global resource g by mode m, from Global_Consumption_Matrix.csv; missing pairs have value 0.\nb_{m,l}: consumption of local resource l by mode m, from Local_Consumption_Matrix.csv; missing pairs have value 0.\nG_g: capacity limit of global resource g, from Global_Resource_Limits.csv.\nL_l: capacity limit of local resource l, from Local_Resource_Limits.csv.\nGlobal slack penalty = 2000 per unit of scaled slack; local slack penalty = 10 per unit of direct slack.\nGlobal slack scaling factor = 1000 in the global resource constraint.",
+    "variables": "x_m ∈ {0,1}: equals 1 if mode m is selected, otherwise 0.\nu_g ≥ 0: scaled slack for global resource g; actual excess above the global limit is 1000 u_g.\nv_l ≥ 0: direct slack for local resource l, representing excess above the local limit.",
+    "objective": "Minimize Σ_{g∈G} 2000 u_g + Σ_{l∈L} 10 v_l: total penalty cost from global and local resource overages.",
+    "constraints": "For each task t∈T: Σ_{m∈M_t} x_m = 1 (select exactly one mode per task).\nFor each global resource g∈G: Σ_{m∈M} a_{m,g} x_m - 1000 u_g ≤ G_g (soft global capacity with scaled slack).\nFor each local resource l∈L: Σ_{m∈M} b_{m,l} x_m - v_l ≤ L_l (soft local capacity with direct slack).\nx_m binary for all m∈M; u_g ≥ 0 for all g∈G; v_l ≥ 0 for all l∈L."
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,N1}: production tasks/orders (N1=167).",
+      "M = set of mode IDs (N2=859); M_t ⊆ M is the set of modes available for task t, from Task_Modes.csv.",
+      "G = {1,...,N3}: global resources (N3=18).",
+      "L = {1,...,N4}: local resources (N4=166)."
+    ],
+    "parameters": [
+      "N1=167, N2=859, N3=18, N4=166.",
+      "a_{m,g}: consumption of global resource g by mode m, from Global_Consumption_Matrix.csv; missing pairs have value 0.",
+      "b_{m,l}: consumption of local resource l by mode m, from Local_Consumption_Matrix.csv; missing pairs have value 0.",
+      "G_g: capacity limit of global resource g, from Global_Resource_Limits.csv.",
+      "L_l: capacity limit of local resource l, from Local_Resource_Limits.csv.",
+      "Global slack penalty = 2000 per unit of scaled slack; local slack penalty = 10 per unit of direct slack.",
+      "Global slack scaling factor = 1000 in the global resource constraint."
+    ],
+    "variables": [
+      "x_m ∈ {0,1}: equals 1 if mode m is selected, otherwise 0.",
+      "u_g ≥ 0: scaled slack for global resource g; actual excess above the global limit is 1000 u_g.",
+      "v_l ≥ 0: direct slack for local resource l, representing excess above the local limit."
+    ],
+    "objective": [
+      "Minimize Σ_{g∈G} 2000 u_g + Σ_{l∈L} 10 v_l: total penalty cost from global and local resource overages."
+    ],
+    "constraints": [
+      "For each task t∈T: Σ_{m∈M_t} x_m = 1 (select exactly one mode per task).",
+      "For each global resource g∈G: Σ_{m∈M} a_{m,g} x_m - 1000 u_g ≤ G_g (soft global capacity with scaled slack).",
+      "For each local resource l∈L: Σ_{m∈M} b_{m,l} x_m - v_l ≤ L_l (soft local capacity with direct slack).",
+      "x_m binary for all m∈M; u_g ≥ 0 for all g∈G; v_l ≥ 0 for all l∈L."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

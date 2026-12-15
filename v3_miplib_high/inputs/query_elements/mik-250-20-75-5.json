@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "I: server clusters/stations indexed by i, the locations for HPC deployment and workload power consumption.\nJ: distributed microservice workload classes/products indexed by j, with global batch scaling and market saturation.\nK: global power efficiency algorithm variants indexed by k, investment choices that raise all cluster ceilings.\nK_Alpha subset of algorithm variants with IDs 1-5, subject to stricter audits.\nE: station-product incidence relation (i,j) with a defined workload power load.\nCluster parity latency zones: odd-ID high-latency and even-ID low-latency subsets.",
+    "parameters": "n = 75: number of server clusters.\nm = 100: number of microservice workload classes.\nk = 20: number of global power efficiency algorithm variants.\nlab_value_i: revenue/profit from deploying the HPC unit at cluster i (currency).\nlab_load_i: capacity consumed by the HPC unit at cluster i (capacity units).\nbase_capacity_i: initial capacity of cluster/station i (capacity units).\nunit_value_j: revenue per batch of microservice/product j (currency).\nmax_batches_j: global market-saturation batch limit for workload j (batches).\nload_ij: capacity consumed at station i by one batch of product j (capacity units).\ncost_k: expenditure per unit level of global algorithm k (currency).\nmax_level_k: upper bound on investment level for algorithm k (units).\ngenerator_capacity = 100: capacity supplied by one auxiliary diesel unit (capacity units).\ngenerator_cost = 100: lease price per auxiliary diesel unit (currency).\nmax_generators = 100: auxiliary unit footprint cap per cluster.\nauxiliary_unit_emission = 2.5 kg CO2/hour per leased auxiliary unit.\namortization_horizon = 10 years for base infrastructure.",
+    "variables": "x_i binary: 1 if the Titan HPC unit is deployed at cluster i, 0 otherwise.\ny_j >= 0: batch quantity of microservice class j activated globally.\nz_k >= 0: continuous investment level in global power efficiency algorithm k (units).\ng_i >= 0 integer: number of auxiliary diesel units leased at cluster i.",
+    "objective": "Maximize net operational surplus = sum_i lab_value_i*x_i + sum_j unit_value_j*y_j - sum_k cost_k*z_k - generator_cost*sum_i g_i.",
+    "constraints": "For each cluster i: lab_load_i*x_i + sum_j load_ij*y_j <= base_capacity_i + sum_k z_k + generator_capacity*g_i (capacity used by HPC and workloads cannot exceed base plus global uplift plus leased auxiliary capacity).\nFor each workload class j: y_j <= max_batches_j (market saturation limit).\nFor each algorithm k: z_k <= max_level_k (algorithm investment upper bound).\nFor each cluster i: g_i <= max_generators = 100 (auxiliary unit footprint cap).\nAlpha algorithm variants k in IDs 1-5 face stricter next-year regulatory audits; no quantitative operational restriction is specified.\nCluster parity latency zones affect theoretical data-synchronization throughput; no explicit throughput bound or capacity adjustment is provided."
+  },
+  "families": {
+    "sets": [
+      "I: server clusters/stations indexed by i, the locations for HPC deployment and workload power consumption.",
+      "J: distributed microservice workload classes/products indexed by j, with global batch scaling and market saturation.",
+      "K: global power efficiency algorithm variants indexed by k, investment choices that raise all cluster ceilings.",
+      "K_Alpha subset of algorithm variants with IDs 1-5, subject to stricter audits.",
+      "E: station-product incidence relation (i,j) with a defined workload power load.",
+      "Cluster parity latency zones: odd-ID high-latency and even-ID low-latency subsets."
+    ],
+    "parameters": [
+      "n = 75: number of server clusters.",
+      "m = 100: number of microservice workload classes.",
+      "k = 20: number of global power efficiency algorithm variants.",
+      "lab_value_i: revenue/profit from deploying the HPC unit at cluster i (currency).",
+      "lab_load_i: capacity consumed by the HPC unit at cluster i (capacity units).",
+      "base_capacity_i: initial capacity of cluster/station i (capacity units).",
+      "unit_value_j: revenue per batch of microservice/product j (currency).",
+      "max_batches_j: global market-saturation batch limit for workload j (batches).",
+      "load_ij: capacity consumed at station i by one batch of product j (capacity units).",
+      "cost_k: expenditure per unit level of global algorithm k (currency).",
+      "max_level_k: upper bound on investment level for algorithm k (units).",
+      "generator_capacity = 100: capacity supplied by one auxiliary diesel unit (capacity units).",
+      "generator_cost = 100: lease price per auxiliary diesel unit (currency).",
+      "max_generators = 100: auxiliary unit footprint cap per cluster.",
+      "auxiliary_unit_emission = 2.5 kg CO2/hour per leased auxiliary unit.",
+      "amortization_horizon = 10 years for base infrastructure."
+    ],
+    "variables": [
+      "x_i binary: 1 if the Titan HPC unit is deployed at cluster i, 0 otherwise.",
+      "y_j >= 0: batch quantity of microservice class j activated globally.",
+      "z_k >= 0: continuous investment level in global power efficiency algorithm k (units).",
+      "g_i >= 0 integer: number of auxiliary diesel units leased at cluster i."
+    ],
+    "objective": [
+      "Maximize net operational surplus = sum_i lab_value_i*x_i + sum_j unit_value_j*y_j - sum_k cost_k*z_k - generator_cost*sum_i g_i."
+    ],
+    "constraints": [
+      "For each cluster i: lab_load_i*x_i + sum_j load_ij*y_j <= base_capacity_i + sum_k z_k + generator_capacity*g_i (capacity used by HPC and workloads cannot exceed base plus global uplift plus leased auxiliary capacity).",
+      "For each workload class j: y_j <= max_batches_j (market saturation limit).",
+      "For each algorithm k: z_k <= max_level_k (algorithm investment upper bound).",
+      "For each cluster i: g_i <= max_generators = 100 (auxiliary unit footprint cap).",
+      "Alpha algorithm variants k in IDs 1-5 face stricter next-year regulatory audits; no quantitative operational restriction is specified.",
+      "Cluster parity latency zones affect theoretical data-synchronization throughput; no explicit throughput bound or capacity adjustment is provided."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

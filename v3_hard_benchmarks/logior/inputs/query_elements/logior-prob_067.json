@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "H = set of potential hub locations, indexed i (|H|=5)\nS = set of retail stores, indexed j (|S|=15)",
+    "parameters": "f_i = daily setup/opening cost of hub i in $/day (given in Hub Data)\ncap_i = maximum daily capacity of hub i in units/day (given in Hub Data)\nr_i = operational reliability score of hub i (given in Hub Data)\nd_j = daily demand of store j in units/day (given in Store Demand Data)\ndist_{ij} = distance from hub i to store j in miles (given in Distance Matrix)\nc = 0.80 = transportation cost in $ per unit per mile\nT = 365 = planning horizon in days\nR = 0.90 = required minimum average reliability of opened hubs",
+    "variables": "x_i ∈ {0,1}: 1 if hub i is opened, 0 otherwise\ny_{ij} ∈ {0,1}: 1 if store j is assigned to hub i, 0 otherwise",
+    "objective": "Minimize total annual cost: 365 * (∑_{i∈H} f_i x_i + ∑_{i∈H}∑_{j∈S} c * d_j * dist_{ij} * y_{ij}); first term is annualized hub setup cost, second is annualized delivery transportation cost",
+    "constraints": "Each store is assigned to exactly one hub: ∑_{i∈H} y_{ij} = 1 for all j∈S\nHub capacity and opening link: ∑_{j∈S} d_j y_{ij} ≤ cap_i x_i for all i∈H\nAt least one hub is opened: ∑_{i∈H} x_i ≥ 1\nAverage reliability of opened hubs meets standard: ∑_{i∈H} r_i x_i ≥ R ∑_{i∈H} x_i (equivalently average ≥ 0.90 when at least one hub is open)"
+  },
+  "families": {
+    "sets": [
+      "H = set of potential hub locations, indexed i (|H|=5)",
+      "S = set of retail stores, indexed j (|S|=15)"
+    ],
+    "parameters": [
+      "f_i = daily setup/opening cost of hub i in $/day (given in Hub Data)",
+      "cap_i = maximum daily capacity of hub i in units/day (given in Hub Data)",
+      "r_i = operational reliability score of hub i (given in Hub Data)",
+      "d_j = daily demand of store j in units/day (given in Store Demand Data)",
+      "dist_{ij} = distance from hub i to store j in miles (given in Distance Matrix)",
+      "c = 0.80 = transportation cost in $ per unit per mile",
+      "T = 365 = planning horizon in days",
+      "R = 0.90 = required minimum average reliability of opened hubs"
+    ],
+    "variables": [
+      "x_i ∈ {0,1}: 1 if hub i is opened, 0 otherwise",
+      "y_{ij} ∈ {0,1}: 1 if store j is assigned to hub i, 0 otherwise"
+    ],
+    "objective": [
+      "Minimize total annual cost: 365 * (∑_{i∈H} f_i x_i + ∑_{i∈H}∑_{j∈S} c * d_j * dist_{ij} * y_{ij}); first term is annualized hub setup cost, second is annualized delivery transportation cost"
+    ],
+    "constraints": [
+      "Each store is assigned to exactly one hub: ∑_{i∈H} y_{ij} = 1 for all j∈S",
+      "Hub capacity and opening link: ∑_{j∈S} d_j y_{ij} ≤ cap_i x_i for all i∈H",
+      "At least one hub is opened: ∑_{i∈H} x_i ≥ 1",
+      "Average reliability of opened hubs meets standard: ∑_{i∈H} r_i x_i ≥ R ∑_{i∈H} x_i (equivalently average ≥ 0.90 when at least one hub is open)"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "H = set of potential hub locations, indexed i (|H|=NUM) S = set of retail stores, indexed j (|S|=NUM)",
+    "parameters": "f_i = daily setup/opening cost of hub i in $/day (given in Hub Data) cap_i = maximum daily capacity of hub i in units/day (given in Hub Data) r_i = operational reliability score of hub i (given in Hub Data) d_j = daily demand of store j in units/day (given in Store Demand Data) dist_{ij} = distance from hub i to store j in miles (given in Distance Matrix) c = NUM = transportation cost in $ per unit per mile T = NUM = planning horizon in days R = NUM = required minimum average reliability of opened hubs",
+    "variables": "x_i in BINARY_DOMAIN : 1 if hub i is opened, 0 otherwise y_{ij} in BINARY_DOMAIN : 1 if store j is assigned to hub i, 0 otherwise",
+    "objective": "Minimize total annual cost: NUM * (∑_{i in H} f_i x_i + ∑_{i in H}∑_{j in S} c * d_j * dist_{ij} * y_{ij}); first term is annualized hub setup cost, second is annualized delivery transportation cost",
+    "constraints": "Each store is assigned to exactly one hub: ∑_{i in H} y_{ij} = 1 for all j in S Hub capacity and opening link: ∑_{j in S} d_j y_{ij} <= cap_i x_i for all i in H At least one hub is opened: ∑_{i in H} x_i >= 1 Average reliability of opened hubs meets standard: ∑_{i in H} r_i x_i >= R ∑_{i in H} x_i (equivalently average >= NUM when at least one hub is open)"
+  }
+}

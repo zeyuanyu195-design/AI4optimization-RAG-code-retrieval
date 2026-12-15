@@ -1,0 +1,51 @@
+{
+  "elements": {
+    "sets": "Computational thread index set I; each thread is the schedulable unit.\nMicroservice index set S supported by threads.\nTPU node index set J; candidate host nodes with hardware capacity.\nMicroservice–thread membership relation from project_teams; a thread may support multiple microservices.\nSubset of TPU nodes with prime number identifiers; connected by faster InfiniBand fabric.\nSubset of TPU nodes with composite-numbered identifiers; use standard Ethernet backplane.\nLegacy CPU standard pool for threads not accommodated on TPUs.",
+    "parameters": "Total number of computational threads n = 89.\nTotal number of distinct microservices m = 60.\nNumber of TPU nodes k = 16.\nPer-TPU thread concurrency capacity c = 7 threads.\nPower consumption of an active thread = 12 W.\nPower consumption of an idle slot = 2 W.\nPrime-numbered TPU interconnect speed advantage = 15% faster than composite-numbered TPUs.",
+    "variables": "x_{i,j} ∈ {0,1}: thread i is assigned to TPU j.\nz_{s,j} ∈ {0,1}: offloaded threads of microservice s are hosted on TPU j.",
+    "objective": "Maximize total threads assigned to TPUs: max ∑_{i∈I} ∑_{j∈J} x_{i,j}.",
+    "constraints": "For each TPU j, assigned threads cannot exceed capacity: ∑_i x_{i,j} ≤ c = 7.\nFor each microservice s, all offloaded supporting threads must use one TPU; with placement z, x_{i,j} ≤ z_{s,j} for threads i supporting s, and ∑_j z_{s,j} ≤ 1.\nEach thread is assigned to at most one TPU: ∑_j x_{i,j} ≤ 1; otherwise it remains on the legacy CPU pool."
+  },
+  "families": {
+    "sets": [
+      "Computational thread index set I; each thread is the schedulable unit.",
+      "Microservice index set S supported by threads.",
+      "TPU node index set J; candidate host nodes with hardware capacity.",
+      "Microservice–thread membership relation from project_teams; a thread may support multiple microservices.",
+      "Subset of TPU nodes with prime number identifiers; connected by faster InfiniBand fabric.",
+      "Subset of TPU nodes with composite-numbered identifiers; use standard Ethernet backplane.",
+      "Legacy CPU standard pool for threads not accommodated on TPUs."
+    ],
+    "parameters": [
+      "Total number of computational threads n = 89.",
+      "Total number of distinct microservices m = 60.",
+      "Number of TPU nodes k = 16.",
+      "Per-TPU thread concurrency capacity c = 7 threads.",
+      "Power consumption of an active thread = 12 W.",
+      "Power consumption of an idle slot = 2 W.",
+      "Prime-numbered TPU interconnect speed advantage = 15% faster than composite-numbered TPUs."
+    ],
+    "variables": [
+      "x_{i,j} ∈ {0,1}: thread i is assigned to TPU j.",
+      "z_{s,j} ∈ {0,1}: offloaded threads of microservice s are hosted on TPU j."
+    ],
+    "objective": [
+      "Maximize total threads assigned to TPUs: max ∑_{i∈I} ∑_{j∈J} x_{i,j}."
+    ],
+    "constraints": [
+      "For each TPU j, assigned threads cannot exceed capacity: ∑_i x_{i,j} ≤ c = 7.",
+      "For each microservice s, all offloaded supporting threads must use one TPU; with placement z, x_{i,j} ≤ z_{s,j} for threads i supporting s, and ∑_j z_{s,j} ≤ 1.",
+      "Each thread is assigned to at most one TPU: ∑_j x_{i,j} ≤ 1; otherwise it remains on the legacy CPU pool."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

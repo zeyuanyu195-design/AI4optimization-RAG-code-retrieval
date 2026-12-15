@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "Shard modules/services M to be processed; each module is a business entity.\nIsolation zones Z indexed 0..11; candidate deployment locations and utilization units.\nSecurity protocol keys K (IDs 0..220); resources loaded into zones.\nRequirement relation R subset of M x K from microservice CSV: which protocol keys each shard module needs.",
+    "parameters": "Resilience weight w=10 score points per actively utilized zone.\nSynchronization latency penalty r=1 point for each key replicated to a second zone.\nMaximum allowed zones per protocol key = 2; more is prohibited.\nMinimum key density d_min=10 active keys per utilized zone.\nCluster power cap P_max=450 kW.\nZone thermal type: prime-index zones liquid-cooled, composite-index zones air-cooled; no effect on logical compatibility.\nPriority-maintenance designation for zones 0 through 4 in first quarter; they remain operational.",
+    "variables": "x_{m,z} binary: shard module m is instantiated/deployed in zone z.\ny_z binary: zone z is actively utilized (has at least one deployed module).\nl_{k,z} binary: protocol key k is loaded and active in zone z.\np_k binary: key k incurs the second-zone replication penalty.",
+    "objective": "Maximize Resilience Score = 10 * sum_z y_z - sum_k p_k: reward actively utilized zones and subtract key replication latency penalties.",
+    "constraints": "If module m is deployed in zone z, every required key k in R(m) must be loaded there: x_{m,z} <= l_{k,z} for all (m,k) in R and z.\nEach key may be loaded in at most two zones: sum_z l_{k,z} <= 2 for all k.\nReplication penalty is activated by a second key copy: p_k >= sum_z l_{k,z} - 1, with p_k binary/nonnegative.\nZone utilization equals OR of module deployments: y_z >= x_{m,z} for all m,z, and y_z <= sum_m x_{m,z}.\nActive key loads are confined to utilized zones: l_{k,z} <= y_z for all k,z.\nEvery shard module must be deployed/processed in at least one zone; exact one-to-one versus at-least-one assignment is not specified.\nMinimum key density: sum_{k,z} l_{k,z} >= 10 * sum_z y_z (average active keys per utilized zone >= 10).\nCluster total power consumption <= 450 kW; per-zone/module/key power use is not specified, so the aggregate expression is undetermined."
+  },
+  "families": {
+    "sets": [
+      "Shard modules/services M to be processed; each module is a business entity.",
+      "Isolation zones Z indexed 0..11; candidate deployment locations and utilization units.",
+      "Security protocol keys K (IDs 0..220); resources loaded into zones.",
+      "Requirement relation R subset of M x K from microservice CSV: which protocol keys each shard module needs."
+    ],
+    "parameters": [
+      "Resilience weight w=10 score points per actively utilized zone.",
+      "Synchronization latency penalty r=1 point for each key replicated to a second zone.",
+      "Maximum allowed zones per protocol key = 2; more is prohibited.",
+      "Minimum key density d_min=10 active keys per utilized zone.",
+      "Cluster power cap P_max=450 kW.",
+      "Zone thermal type: prime-index zones liquid-cooled, composite-index zones air-cooled; no effect on logical compatibility.",
+      "Priority-maintenance designation for zones 0 through 4 in first quarter; they remain operational."
+    ],
+    "variables": [
+      "x_{m,z} binary: shard module m is instantiated/deployed in zone z.",
+      "y_z binary: zone z is actively utilized (has at least one deployed module).",
+      "l_{k,z} binary: protocol key k is loaded and active in zone z.",
+      "p_k binary: key k incurs the second-zone replication penalty."
+    ],
+    "objective": [
+      "Maximize Resilience Score = 10 * sum_z y_z - sum_k p_k: reward actively utilized zones and subtract key replication latency penalties."
+    ],
+    "constraints": [
+      "If module m is deployed in zone z, every required key k in R(m) must be loaded there: x_{m,z} <= l_{k,z} for all (m,k) in R and z.",
+      "Each key may be loaded in at most two zones: sum_z l_{k,z} <= 2 for all k.",
+      "Replication penalty is activated by a second key copy: p_k >= sum_z l_{k,z} - 1, with p_k binary/nonnegative.",
+      "Zone utilization equals OR of module deployments: y_z >= x_{m,z} for all m,z, and y_z <= sum_m x_{m,z}.",
+      "Active key loads are confined to utilized zones: l_{k,z} <= y_z for all k,z.",
+      "Every shard module must be deployed/processed in at least one zone; exact one-to-one versus at-least-one assignment is not specified.",
+      "Minimum key density: sum_{k,z} l_{k,z} >= 10 * sum_z y_z (average active keys per utilized zone >= 10).",
+      "Cluster total power consumption <= 450 kW; per-zone/module/key power use is not specified, so the aggregate expression is undetermined."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}

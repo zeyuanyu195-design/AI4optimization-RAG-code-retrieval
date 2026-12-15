@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Batches i in I={1,2,3,4,5}.\nVats j in J={1,2,3}, processed in the fixed order 1→2→3.\nUnordered batch pairs (i,k) with i<k for sequencing conflicts on each vat.",
+    "parameters": "p_{ij}: processing time of batch i on vat j in hours, given by the 5×3 matrix [[instance values],[instance values],[instance values],[instance values],[instance values]].\nM: sufficiently large constant for disjunctive sequencing, e.g. M=Σ_{i∈I,j∈J} p_{ij} hours.",
+    "variables": "s_{ij}: start time of batch i in vat j, continuous, hours, s_{ij}≥0.\nx_{ikj}: binary for i<k, equal to 1 if batch i precedes batch k on vat j and 0 otherwise.\nCmax: completion time of the last batch (makespan), continuous, hours, Cmax≥0.",
+    "objective": "Minimize Cmax, the completion time of the last batch.",
+    "constraints": "Process order within each batch: s_{i,j+1} ≥ s_{ij}+p_{ij} for all i∈I and j=1,2.\nVat non-overlap sequencing for all j∈J and i<k: s_{ij}+p_{ij} ≤ s_{kj}+M(1−x_{ikj}) and s_{kj}+p_{kj} ≤ s_{ij}+M x_{ikj}, where x_{ikj}=1 means i precedes k on vat j.\nMakespan definition: Cmax ≥ s_{i3}+p_{i3} for all i∈I.\nDomain and sign conditions: s_{ij}≥0, Cmax≥0, and x_{ikj}∈{0,1}.\nNo buffer limit or no-wait restriction is specified; waiting between vats is allowed by the process-order inequalities."
+  },
+  "families": {
+    "sets": [
+      "Batches i in I={1,2,3,4,5}.",
+      "Vats j in J={1,2,3}, processed in the fixed order 1→2→3.",
+      "Unordered batch pairs (i,k) with i<k for sequencing conflicts on each vat."
+    ],
+    "parameters": [
+      "p_{ij}: processing time of batch i on vat j in hours, given by the 5×3 matrix [[3,1,1],[2,1.5,1],[3,1.2,1.3],[2,2,2],[2.1,2,3]].",
+      "M: sufficiently large constant for disjunctive sequencing, e.g. M=Σ_{i∈I,j∈J} p_{ij} hours."
+    ],
+    "variables": [
+      "s_{ij}: start time of batch i in vat j, continuous, hours, s_{ij}≥0.",
+      "x_{ikj}: binary for i<k, equal to 1 if batch i precedes batch k on vat j and 0 otherwise.",
+      "Cmax: completion time of the last batch (makespan), continuous, hours, Cmax≥0."
+    ],
+    "objective": [
+      "Minimize Cmax, the completion time of the last batch."
+    ],
+    "constraints": [
+      "Process order within each batch: s_{i,j+1} ≥ s_{ij}+p_{ij} for all i∈I and j=1,2.",
+      "Vat non-overlap sequencing for all j∈J and i<k: s_{ij}+p_{ij} ≤ s_{kj}+M(1−x_{ikj}) and s_{kj}+p_{kj} ≤ s_{ij}+M x_{ikj}, where x_{ikj}=1 means i precedes k on vat j.",
+      "Makespan definition: Cmax ≥ s_{i3}+p_{i3} for all i∈I.",
+      "Domain and sign conditions: s_{ij}≥0, Cmax≥0, and x_{ikj}∈{0,1}.",
+      "No buffer limit or no-wait restriction is specified; waiting between vats is allowed by the process-order inequalities."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Batches i in I={NUM,NUM,NUM,NUM,NUM}. Vats j in J={NUM,NUM,NUM}, processed in the fixed order NUM→NUM→NUM. Unordered batch pairs (i,k) with i<k for sequencing conflicts on each vat.",
+    "parameters": "p_{ij}: processing time of batch i on vat j in hours, given by the NUM×NUM matrix [[instance values],[instance values],[instance values],[instance values],[instance values]]. M: sufficiently large constant for disjunctive sequencing, e.g. M=Σ_{i in I,j in J} p_{ij} hours.",
+    "variables": "s_{ij}: start time of batch i in vat j, continuous, hours, s_{ij}>=0. x_{ikj}: binary for i<k, equal to 1 if batch i precedes batch k on vat j and 0 otherwise. Cmax: completion time of the last batch (makespan), continuous, hours, Cmax>=0.",
+    "objective": "Minimize Cmax, the completion time of the last batch.",
+    "constraints": "Process order within each batch: s_{i,j+1} >= s_{ij}+p_{ij} for all i in I and j=1,NUM. Vat non-overlap sequencing for all j in J and i<k: s_{ij}+p_{ij} <= s_{kj}+M(1-x_{ikj}) and s_{kj}+p_{kj} <= s_{ij}+M x_{ikj}, where x_{ikj}=1 means i precedes k on vat j. Makespan definition: Cmax >= s_{i3}+p_{i3} for all i in I. Domain and sign conditions: s_{ij}>=0, Cmax>=0, and x_{ikj} in BINARY_DOMAIN . No buffer limit or no-wait restriction is specified; waiting between vats is allowed by the process-order inequalities."
+  }
+}

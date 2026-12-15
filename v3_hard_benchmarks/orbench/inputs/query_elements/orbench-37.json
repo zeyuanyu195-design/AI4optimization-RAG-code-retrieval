@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "teams: learning teams i\ndays: teaching days t=1..T\nweekdays D: weekday labels occurring in day_of_week\npairs: unordered team pairs {i,j}, i<j",
+    "parameters": "N = |teams|; supplied data N=8\nK = number of in-person teams per day; supplied K=4\nT = number of teaching days; supplied T=16\ndow_t = weekday label of day t, from 357.json day_of_week\nc_d = |{t: dow_t=d}| for weekday d, from 357.json\nR = K*T/N, common in-person count per team; supplied R=8 (must be integer for feasibility)\nL_d = floor(c_d*K/N), U_d = ceil(c_d*K/N) for each weekday d",
+    "variables": "x_i,t binary: 1 if team i attends in person on day t, 0 otherwise\nq_i,j,t binary for i<j: product x_i,t * x_j,t, indicating teams i and j both attend on day t\nz integer: minimum pairwise number of joint in-person days across team pairs",
+    "objective": "Maximize z, the largest guaranteed minimum pairwise joint in-person days among all team pairs.",
+    "constraints": "sum_i x_i,t = K for all t in days (exactly K teams attend each day)\nsum_t x_i,t = R for all i in teams, with R=K*T/N (equal longitudinal attendance; infeasible if R is not integer)\nL_d ≤ sum_{t: dow_t=d} x_i,t ≤ U_d for all i in teams and d in weekdays (day-of-week balance)\nq_i,j,t ≥ x_i,t + x_j,t - 1 for all i<j and t\nq_i,j,t ≤ x_i,t for all i<j and t\nq_i,j,t ≤ x_j,t for all i<j and t\nz ≤ sum_t q_i,j,t for all i<j (z is no greater than each pair's joint-day count)\nx_i,t ∈ {0,1}; q_i,j,t ∈ {0,1}; z integer"
+  },
+  "families": {
+    "sets": [
+      "teams: learning teams i",
+      "days: teaching days t=1..T",
+      "weekdays D: weekday labels occurring in day_of_week",
+      "pairs: unordered team pairs {i,j}, i<j"
+    ],
+    "parameters": [
+      "N = |teams|; supplied data N=8",
+      "K = number of in-person teams per day; supplied K=4",
+      "T = number of teaching days; supplied T=16",
+      "dow_t = weekday label of day t, from 357.json day_of_week",
+      "c_d = |{t: dow_t=d}| for weekday d, from 357.json",
+      "R = K*T/N, common in-person count per team; supplied R=8 (must be integer for feasibility)",
+      "L_d = floor(c_d*K/N), U_d = ceil(c_d*K/N) for each weekday d"
+    ],
+    "variables": [
+      "x_i,t binary: 1 if team i attends in person on day t, 0 otherwise",
+      "q_i,j,t binary for i<j: product x_i,t * x_j,t, indicating teams i and j both attend on day t",
+      "z integer: minimum pairwise number of joint in-person days across team pairs"
+    ],
+    "objective": [
+      "Maximize z, the largest guaranteed minimum pairwise joint in-person days among all team pairs."
+    ],
+    "constraints": [
+      "sum_i x_i,t = K for all t in days (exactly K teams attend each day)",
+      "sum_t x_i,t = R for all i in teams, with R=K*T/N (equal longitudinal attendance; infeasible if R is not integer)",
+      "L_d ≤ sum_{t: dow_t=d} x_i,t ≤ U_d for all i in teams and d in weekdays (day-of-week balance)",
+      "q_i,j,t ≥ x_i,t + x_j,t - 1 for all i<j and t",
+      "q_i,j,t ≤ x_i,t for all i<j and t",
+      "q_i,j,t ≤ x_j,t for all i<j and t",
+      "z ≤ sum_t q_i,j,t for all i<j (z is no greater than each pair's joint-day count)",
+      "x_i,t ∈ {0,1}; q_i,j,t ∈ {0,1}; z integer"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "teams: learning teams i days: teaching days t=NUM..T weekdays D: weekday labels occurring in day_of_week pairs: unordered team pairs {i,j}, i<j",
+    "parameters": "N = |teams|; supplied data N=NUM K = number of in-person teams per day; supplied K=NUM T = number of teaching days; supplied T=NUM dow_t = weekday label of day t, from NUM.json day_of_week c_d = |{t: dow_t=d}| for weekday d, from NUM.json R = K*T/N, common in-person count per team; supplied R=NUM (must be integer for feasibility) L_d = floor(c_d*K/N), U_d = ceil(c_d*K/N) for each weekday d",
+    "variables": "x_i,t binary: 1 if team i attends in person on day t, 0 otherwise q_i,j,t binary for i<j: product x_i,t * x_j,t, indicating teams i and j both attend on day t z integer: minimum pairwise number of joint in-person days across team pairs",
+    "objective": "Maximize z, the largest guaranteed minimum pairwise joint in-person days among all team pairs.",
+    "constraints": "sum_i x_i,t = K for all t in days (exactly K teams attend each day) sum_t x_i,t = R for all i in teams, with R=K*T/N (equal longitudinal attendance; infeasible if R is not integer) L_d <= sum_{t: dow_t=d} x_i,t <= U_d for all i in teams and d in weekdays (day-of-week balance) q_i,j,t >= x_i,t + x_j,t - 1 for all i<j and t q_i,j,t <= x_i,t for all i<j and t q_i,j,t <= x_j,t for all i<j and t z <= sum_t q_i,j,t for all i<j (z is no greater than each pair's joint-day count) x_i,t in BINARY_DOMAIN ; q_i,j,t in BINARY_DOMAIN ; z integer"
+  }
+}

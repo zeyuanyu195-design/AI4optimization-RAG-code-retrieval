@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "Transport-order index set O, one per short-haul container move; role: order coverage and assignment.\nChassis index set K, one per available chassis; role: one-to-one order pairing and usage limits.\nEvent-timestamp index set T for key visits or handoffs; role: timing variables and time bounds.\nAllowed order-chassis pairing relation P=O×K; every order may be paired with any chassis; role: assignment domain and cost indexing.\nSingle referenced order group G subset of O used by chassis-time aggregate rules; role: aggregation scope.\nPrimary-chassis relation mapping each order o to designated chassis with the same identifier; role: baseline timing-shift reference.\nPair timing-link rule record index set R_P; each record references an order, an alternative chassis, and two timestamps.\nChassis-time aggregate rule record index set R_C; each record references one chassis and one timestamp over group G.",
+    "parameters": "Number of transport orders N=105.\nNumber of available chassis M=105.\nNumber of event timestamps |T|=65.\nExplicit assignment cost c_{o,k} for listed order-chassis pairings; units: cost.\nBaseline assignment cost c0=0 for pairings without explicit cost entry.\nLower time bound l_i for each event timestamp i.\nUpper time bound u_i for each event timestamp i.\nPrimary chassis index p_o=o for each order o.\nPair timing-link rule right-hand-side value b_r for rule r∈R_P.\nPair timing-link fixed-choice coefficient f_r for rule r∈R_P.\nUniform comparison direction for timing-shift rules is G, i.e. ≥.\nShared large adjustment constant M=60000 used by timing-shift rules.\nChassis-time aggregate assignment coefficient a_{k,i} for chassis k and timestamp i.\nUniform group-aggregation comparison direction G (≥) and default right-hand side 0 for chassis-time rules.",
+    "variables": "Binary assignment variable x_{o,k}=1 if order o is paired with chassis k, else 0; indexed by O×K; decision: one-to-one pairing.\nContinuous event timestamp t_i for each time id i∈T, measured in the timestamp units; decision: visit/handoff timing.",
+    "objective": "Minimize total assignment cost: min ∑_{o∈O,k∈K} c_{o,k} x_{o,k}, with c_{o,k}=0 when no explicit cost entry exists.",
+    "constraints": "Order coverage: ∑_{k∈K} x_{o,k}=1 for every order o∈O.\nChassis usage: ∑_{o∈O} x_{o,k}=1 for every chassis k∈K.\nTimestamp bounds: l_i ≤ t_i ≤ u_i for each event timestamp i∈T.\nPair timing-shift rule family: for each r∈R_P, impose the row-specific G (≥) time-gap relation between t_{time_to} and t_{time_from}, linked to x_{o_r,k_r} through fixed_choice_coefficient f_r and big-M 60000; choosing the primary chassis is the baseline and switching to an alternative changes the required gap.\nChassis-time aggregation: for each r∈R_C with chassis k_r and timestamp i_r, a_{k_r,i_r} ∑_{o∈G} x_{o,k_r} ≥ 0 using uniform G sense and default right-hand side 0."
+  },
+  "families": {
+    "sets": [
+      "Transport-order index set O, one per short-haul container move; role: order coverage and assignment.",
+      "Chassis index set K, one per available chassis; role: one-to-one order pairing and usage limits.",
+      "Event-timestamp index set T for key visits or handoffs; role: timing variables and time bounds.",
+      "Allowed order-chassis pairing relation P=O×K; every order may be paired with any chassis; role: assignment domain and cost indexing.",
+      "Single referenced order group G subset of O used by chassis-time aggregate rules; role: aggregation scope.",
+      "Primary-chassis relation mapping each order o to designated chassis with the same identifier; role: baseline timing-shift reference.",
+      "Pair timing-link rule record index set R_P; each record references an order, an alternative chassis, and two timestamps.",
+      "Chassis-time aggregate rule record index set R_C; each record references one chassis and one timestamp over group G."
+    ],
+    "parameters": [
+      "Number of transport orders N=105.",
+      "Number of available chassis M=105.",
+      "Number of event timestamps |T|=65.",
+      "Explicit assignment cost c_{o,k} for listed order-chassis pairings; units: cost.",
+      "Baseline assignment cost c0=0 for pairings without explicit cost entry.",
+      "Lower time bound l_i for each event timestamp i.",
+      "Upper time bound u_i for each event timestamp i.",
+      "Primary chassis index p_o=o for each order o.",
+      "Pair timing-link rule right-hand-side value b_r for rule r∈R_P.",
+      "Pair timing-link fixed-choice coefficient f_r for rule r∈R_P.",
+      "Uniform comparison direction for timing-shift rules is G, i.e. ≥.",
+      "Shared large adjustment constant M=60000 used by timing-shift rules.",
+      "Chassis-time aggregate assignment coefficient a_{k,i} for chassis k and timestamp i.",
+      "Uniform group-aggregation comparison direction G (≥) and default right-hand side 0 for chassis-time rules."
+    ],
+    "variables": [
+      "Binary assignment variable x_{o,k}=1 if order o is paired with chassis k, else 0; indexed by O×K; decision: one-to-one pairing.",
+      "Continuous event timestamp t_i for each time id i∈T, measured in the timestamp units; decision: visit/handoff timing."
+    ],
+    "objective": [
+      "Minimize total assignment cost: min ∑_{o∈O,k∈K} c_{o,k} x_{o,k}, with c_{o,k}=0 when no explicit cost entry exists."
+    ],
+    "constraints": [
+      "Order coverage: ∑_{k∈K} x_{o,k}=1 for every order o∈O.",
+      "Chassis usage: ∑_{o∈O} x_{o,k}=1 for every chassis k∈K.",
+      "Timestamp bounds: l_i ≤ t_i ≤ u_i for each event timestamp i∈T.",
+      "Pair timing-shift rule family: for each r∈R_P, impose the row-specific G (≥) time-gap relation between t_{time_to} and t_{time_from}, linked to x_{o_r,k_r} through fixed_choice_coefficient f_r and big-M 60000; choosing the primary chassis is the baseline and switching to an alternative changes the required gap.",
+      "Chassis-time aggregation: for each r∈R_C with chassis k_r and timestamp i_r, a_{k_r,i_r} ∑_{o∈G} x_{o,k_r} ≥ 0 using uniform G sense and default right-hand side 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate"
+}
