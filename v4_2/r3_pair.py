@@ -269,7 +269,7 @@ def _audit(client, question, codes, pair, manifest, out, *, work, qid, legacy, t
 def choose(work: Path, qid: str, records: dict, folder: Path, request, client, *,
            policy="strict", remaining=0, build_limit=60):
     """Resolve a disagreement only after both branches have completed."""
-    if policy not in ("strict", "original", "automatic", "fusion"):
+    if policy not in ("strict", "original", "automatic", "fusion", "no_arbitration"):
         raise ValueError("Invalid selection policy")
     out = folder / "pair"
     client.case_id = qid
@@ -286,6 +286,8 @@ def choose(work: Path, qid: str, records: dict, folder: Path, request, client, *
         return finish("NS" if b.kind == "unresolved" else "R2", "one_certificate")
     if agrees(a, b):
         return finish("R2", "agreement")
+    if policy == "no_arbitration":
+        return finish("NS" if a.kind == "optimal" else "R2", "no_arbitration_primary")
     if a.kind != b.kind and policy != "fusion":
         # A feasible solution to one formulation cannot refute infeasibility of a different one.
         return finish("R2", "mixed_status_keep_original")

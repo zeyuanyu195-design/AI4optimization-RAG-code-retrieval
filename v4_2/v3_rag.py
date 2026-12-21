@@ -16,7 +16,7 @@ from pathlib import Path
 import re
 import shutil
 
-from .adapter import ModelClient, make_provider
+from .adapter import PROVIDER_KINDS, ModelClient, resolve_cli_provider
 from .data import CORPUS, ROOT, RUNS, dump, ensure_public_inputs, ensure_shared_v3_inputs, read
 from .r3_anchors import files as anchor_files, load as load_anchors
 from .r3_branches import _code
@@ -231,7 +231,8 @@ def main(argv=None) -> int:
     p.add_argument("--benchmark", choices=tuple(RUNS), default="miplib")
     p.add_argument("--cases", nargs="+")
     p.add_argument("--workers", type=int, default=40)
-    p.add_argument("--provider", choices=("deepseek", "maas"), default="maas")
+    p.add_argument("--provider", choices=PROVIDER_KINDS, default="maas")
+    p.add_argument("--base-url", help="Optional OpenAI/vLLM chat completions endpoint override")
     p.add_argument("--model")
     p.add_argument("--key-file", type=Path)
     p.add_argument("--effort", choices=("high", "low", "disabled"), default="low")
@@ -245,11 +246,7 @@ def main(argv=None) -> int:
     cfg.validate()
     work = RUNS[a.benchmark]
     ids = a.cases or sorted(f.stem for f in (work / "inputs/prompts_no_rag").glob("*.json"))
-    model = a.model or ("deepseek-flash" if a.provider == "deepseek" else "deepseek-v4.1-flash-1017")
-    env, default = ("DEEPSEEK_API_KEY", "api_key.txt") if a.provider == "deepseek" else ("MAAS_API_KEY", "maas_key.txt")
-    key = a.key_file.read_text(encoding="utf-8-sig") if a.key_file else (
-        os.environ.get(env) or (ROOT / default).read_text(encoding="utf-8-sig"))
-    provider = make_provider(a.provider, key)
+    provider, model = resolve_cli_provider(a, ROOT)
     index = Index(fields=SEARCH_FIELDS)
     _ = index.tokenizer
 

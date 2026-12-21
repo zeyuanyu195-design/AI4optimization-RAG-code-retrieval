@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 
-from .data import base_request, dump, read
+from .data import base_request, dump, ensure_frozen_miplib_archive, read
 from .retrieval import compact
 from .solve_review import public_request
 
@@ -22,6 +22,7 @@ R2_SYSTEM = (
 def files(work, q, mode):
     yield work / "inputs/rankings" / f"{q}.json"
     if mode == "frozen":
+        ensure_frozen_miplib_archive(work.parent)
         yield work / "reranked" / f"{q}.json"
         yield work / "prompts/rag" / f"{q}.json"
         yield work.parent / "v3_neuro_symbolic/ablation_b_pitfalls_ns/prompts" / f"{q}.json"

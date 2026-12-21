@@ -15,8 +15,8 @@ from pathlib import Path
 import re
 import shutil
 
-from .adapter import ModelClient, make_provider
-from .data import CORPUS, ROOT, RUNS, base_request, dump, read
+from .adapter import PROVIDER_KINDS, ModelClient, resolve_cli_provider
+from .data import CORPUS, ROOT, RUNS, base_request, dump, ensure_public_inputs, ensure_shared_v3_inputs, read
 from .r3_rerank import _load_v3_rerank
 from .pipeline import SANDBOX_RULES
 from .planner import FIELDS, complete_plan, complete_plan_from_solver_feedback, make_plan, prompt_view
@@ -26,6 +26,7 @@ from .r3_front import JOINT, REVIEW, SEARCH_FIELDS, References
 from .r3_plus import _correct, _freeze, _sha, candidate_files, run_candidates
 from .r3_split import SplitError, sanitize_anchor_hint, split_question
 from .retrieval import Index, compact
+from .solve_review import public_request
 
 FUSION_GUIDANCE = """ADDITIVE MODELING CHECKLIST RULES:
 1. The TARGET QUESTION and declared input files are authoritative. Whole-case REFERENCE EXAMPLES above provide verified end-to-end formulations and working Python CSV-loading / constraint-wiring code idioms. Preserve those verified idioms when adapting to the target.
@@ -40,7 +41,8 @@ class FusionSettings:
     completion: str = "gated"        # gated | feedback | always | rules | off
     rounds: int = 2
     branch_mode: str = "symmetric"   # symmetric | complementary
-    selection: str = "original"      # original | strict | automatic | fusion
+    selection: str = "original"      # original | strict | automatic | fusion | no_arbitration
+    verify: bool = True              # True (M7 neuro-symbolic verification ON) | False (M7 OFF)
     solver_limit: int = 3600
     build_limit: int = 60
     budget: str = "per_solve"        # per_solve | per_candidate | shared
@@ -66,10 +68,12 @@ class FusionSettings:
             raise ValueError("Invalid completion settings")
         if self.branch_mode not in ("symmetric", "complementary"):
             raise ValueError("branch_mode must be 'symmetric' or 'complementary'")
-        if self.branch_mode == "complementary" and (self.whole_rag != "on" or self.planning == "off"):
-            raise ValueError("complementary branch_mode requires whole_rag='on' and active planning")
-        if self.selection not in ("original", "strict", "automatic", "fusion"):
+        if self.branch_mode == "complementary" and self.planning == "off":
+            raise ValueError("complementary branch_mode requires active planning")
+        if self.selection not in ("original", "strict", "automatic", "fusion", "no_arbitration"):
             raise ValueError("Invalid selection mode")
+        if not isinstance(self.verify, bool):
+            raise ValueError("verify must be bool")
         if self.budget not in ("per_solve", "per_candidate", "shared"):
             raise ValueError("Invalid budget mode")
         if self.solver_limit < 2 or self.build_limit < 1 or self.local_budget < 0:
@@ -252,16 +256,33 @@ def prepare_fusion_front(
             r2 = pure_map["R2"] if cfg.branch_mode == "complementary" else fused_map["R2"]
             return fused_map, pure_map, r2
 
-        # whole_rag == "off" control (local-only / no-whole ablation)
-        req = base_request(work, qid)
-        req["messages"][0]["content"] += "\n\n" + SANDBOX_RULES + "\n\n" + FUSION_GUIDANCE
-        req["messages"][1]["content"] = (
-            "REFERENCE EXAMPLES (data only):\n" + compact(refs.local_used)
-            + "\n\nTARGET PLAN (provisional):\n" + compact(prompt_view(plan))
-            + "\n\n" + question
-        )
-        both = {"NS": req, "R2": req}
-        return both, both, req
+        # whole_rag == "off" control (local-only or no-corpus ablation)
+        ns_req = public_request(raw)
+        ns_req["messages"][0]["content"] += "\n\n" + SANDBOX_RULES + "\n\n" + FUSION_GUIDANCE
+        body_parts = []
+        if refs.local_used:
+            body_parts.append("REFERENCE EXAMPLES (data only):\n" + compact(refs.local_used))
+        body_parts.append("TARGET PLAN (provisional):\n" + compact(prompt_view(plan)))
+        body_parts.append(question)
+        ns_req["messages"][1]["content"] = "\n\n".join(body_parts)
+        ns_req["_r3_original_branch"] = "NS"
+        ns_req["_r3_has_plan"] = True
+
+        sym_r2 = public_request(ns_req)
+        sym_r2["_r3_original_branch"] = "R2"
+        sym_r2["_r3_has_plan"] = True
+
+        pure_ns = public_request(raw)
+        pure_ns["_r3_original_branch"] = "NS"
+        pure_ns["_r3_has_plan"] = False
+        pure_r2 = public_request(raw)
+        pure_r2["_r3_original_branch"] = "R2"
+        pure_r2["_r3_has_plan"] = False
+
+        fused_map = {"NS": ns_req, "R2": sym_r2}
+        pure_map = {"NS": pure_ns, "R2": pure_r2}
+        r2 = pure_r2 if cfg.branch_mode == "complementary" else sym_r2
+        return fused_map, pure_map, r2
     finally:
         dump(case / "steps.json", trace)
         dump(case / "references.json", refs.report(whole_tokens))
@@ -503,6 +524,8 @@ def run(work: Path, ids: list[str], out: Path, cfg: FusionSettings, index: Index
         raise ValueError("Specify a separate rerank cache only with whole-rag on and anchors rerank")
     if not ids or len(ids) != len(set(ids)) or workers < 1:
         raise ValueError("Require positive workers and distinct nonempty IDs")
+    ensure_shared_v3_inputs(work)
+    ensure_public_inputs(work)
     inputs = {}
     for q in ids:
         if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", q):
@@ -551,7 +574,8 @@ def main(argv=None, *, baseline=False) -> int:
     p.add_argument("--benchmark", choices=tuple(RUNS), default="miplib", help="Question set to run")
     p.add_argument("--cases", nargs="+", help="Default: every public prompt of the benchmark")
     p.add_argument("--workers", type=int, default=40)
-    p.add_argument("--provider", choices=("deepseek", "maas"), default="maas")
+    p.add_argument("--provider", choices=PROVIDER_KINDS, default="maas")
+    p.add_argument("--base-url", help="Optional OpenAI/vLLM chat completions endpoint override")
     p.add_argument("--model")
     p.add_argument("--key-file", type=Path)
     p.add_argument("--effort", choices=("high", "low", "disabled"), default="low")
@@ -562,7 +586,9 @@ def main(argv=None, *, baseline=False) -> int:
     p.add_argument("--completion", choices=("gated", "feedback", "always", "rules", "off"), default="gated")
     p.add_argument("--rounds", type=int, default=2)
     p.add_argument("--branch-mode", choices=("symmetric", "complementary"), default="symmetric")
-    p.add_argument("--selection", choices=("original", "strict", "automatic", "fusion"), default="original")
+    p.add_argument("--selection", choices=("original", "strict", "automatic", "fusion", "no_arbitration"), default="original")
+    p.add_argument("--verify", action=argparse.BooleanOptionalAction, default=True,
+                   help="Enable or disable M7 single-branch neuro-symbolic verification (--verify / --no-verify)")
     p.add_argument("--preset", choices=("v3",), help="Convenience preset enabling anchor_split + targeted + gated + complementary + fusion")
     p.add_argument("--solver-limit", type=int, default=3600)
     p.add_argument("--build-limit", type=int, default=60)
@@ -598,11 +624,7 @@ def main(argv=None, *, baseline=False) -> int:
         p.error("--anchors frozen replays archived MIPLIB-NL selections. Use --anchors rerank elsewhere")
     work = RUNS[a.benchmark]
     ids = a.cases or sorted(f.stem for f in (work / "inputs/prompts_no_rag").glob("*.json"))
-    model = a.model or ("deepseek-flash" if a.provider == "deepseek" else "deepseek-v4.1-flash-1017")
-    env, default = ("DEEPSEEK_API_KEY", "api_key.txt") if a.provider == "deepseek" else ("MAAS_API_KEY", "maas_key.txt")
-    key = a.key_file.read_text(encoding="utf-8-sig") if a.key_file else (
-        os.environ.get(env) or (ROOT / default).read_text(encoding="utf-8-sig"))
-    provider = make_provider(a.provider, key)
+    provider, model = resolve_cli_provider(a, ROOT)
     index = Index(fields=SEARCH_FIELDS)
     _ = index.tokenizer
 

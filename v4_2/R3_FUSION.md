@@ -1,81 +1,72 @@
-# MIPLIB-NL 上的 R3 对照与融合实验
+# R3-Fusion (`v4_2`) 架构机制与消融参数说明
 
-[主入口](r3_fusion.py)负责生成、盲审、选解与判分。[orig_r3.py](orig_r3.py) 复用同一入口并关闭前置增强。[R3-Plus](R3_PLUS.md) 也保留原始整案，和 Fusion 共用局部参考选择、补全、求解与仲裁代码。历史 High 的 92/194 仅用于追溯，当前配置的效果应与同条件 A 组逐题比较。
+[主入口](r3_fusion.py)负责三层九模块检索增强建模、盲审仲裁、哈希冻结与统一判分；[no_rag.py](no_rag.py) 与 [v3_rag.py](v3_rag.py) 分别提供纯净单轮无检索基线与第一层基础五要素整案检索基线；[orig_r3.py](orig_r3.py) 提供关闭第二层前置规划的原版双路对照。完整安装与多基准命令行教程见仓库根目录 [USAGE.md](../USAGE.md)。
 
-## 三组的差异
+## 一、三层九模块与三种双分支配置
 
-| 组别 | NS 的生成提示 | R2 的生成与合成提示 | 含义 |
+| 组别 | 左路 `NS` 的生成提示 | 右路 `R2` 的生成与合成提示 | 对应配置含义 |
 |---|---|---|---|
-| A 原版流程对照 | 原整案 | 原整案与易错点 | 不运行任务拆分、局部检索与五要素补全 |
-| B 对称增强 | 原整案加增强内容 | 原整案、易错点加增强内容 | 默认，两路共享本题的一份增强计划 |
-| C 互补增强 | 原整案加增强内容 | 与 A 组的 R2 相同 | 保留一条不使用新计划的分支，最终仍由仲裁选解 |
+| 原版双路对照（`orig_r3`） | 原整案 | 原整案 + 易错点 | 不运行第二层任务拆分、局部检索与五要素补全 |
+| 早期对称增强（无参默认） | 原整案 + 增强计划 | 原整案 + 易错点 + 增强计划 | 两路共享同一份增强计划，未隔离规划扰动 |
+| **定稿互补融合（`--preset v3`）** | 原整案 + 按需局部补缺 + `TARGET PLAN` | 纯原版整案 + 易错点 | 左路深度结构化建模、右路稳健整案保底，经融合盲审仲裁选解 |
 
 ```mermaid
 flowchart TD
-    A["公开题面 + BGE-M3/BM25 原始混合检索池"] --> B["锁定整案参考 (Top 1-4: 题面 + 数学模型 + Python代码 + R2易错点)"]
-    B --> C{"是否开启前置增强"}
-    C -->|"关闭 (A 原版 R3)"| F["NS / R2 两路使用原版整案提示"]
-    C -->|"开启 (--preset v3)"| D["整案结构与易错点脱敏引导的 3+k 分步拆分 (anchor_split)"]
-    D --> E["机制级覆盖门控 (targeted: 89.6% 子任务由整案覆盖, 仅未覆盖机制补最多3条局部片段)"]
-    E --> G["求解前规则推导 + 按需门控五要素补全 (生成 TARGET PLAN)"]
-    G --> H["互补双分支构建: NS=原整案+局部补缺+TARGET PLAN | R2=纯原版整案+易错点"]
-    H --> I["双分支独立生成代码 + HiGHS 求解 + 构建恢复 + 反例语义审计"]
+    A["公开题面 + BGE-M3/BM25 原始混合检索池"] --> B["L1 (M1+M2): 锁定整案参考 (Top 1-4: 题面 + 数学模型 + Python代码 + 易错护栏)"]
+    B --> C{"是否开启 --preset v3"}
+    C -->|"关闭 (orig_r3)"| F["NS / R2 两路使用原版整案提示"]
+    C -->|"开启 (--preset v3)"| D["M4 + M3: Top-1 整案数值脱敏骨架引导的 3+k 分步拆分 (anchor_split)"]
+    D --> E["M5: 机制缺口覆盖门控 (targeted: 仅对整案未覆盖机制按需补 <=3 条局部片段)"]
+    E --> G["M6: 确定性规则推导 + 2 轮一致性门控五要素补全 (gated -> TARGET PLAN)"]
+    G --> H["M8 互补双路分工: NS=原整案+局部补缺+TARGET PLAN | R2=纯原版整案+易错点"]
+    H --> I["M7 单路验证修复: 双分支独立生成代码 + HiGHS 求解 + 构建恢复 + 反例语义审计"]
     F --> I
-    I --> I2{"NS 初解是否为 infeasible?"}
-    I2 -->|"是 (feedback)"| I3["盲态五要素复核 + 代码修复 -> 仅当 HiGHS 最优且反例审计 0 反例时采纳"]
-    I2 -->|"否"| J
-    I3 --> J["盲审对比仲裁 (selection=fusion: 注入易错点 + 负值/分数解检测 + optimal vs infeasible 跨状态全量CSV核验)"]
-    J --> K["选解冻结 (frozen.json) -> 读取 test_set.json 统一判分"]
+    I --> J["M9 融合盲审仲裁 (selection=fusion: 注入易错点 + 负值/分数解检测 + 全量 CSV 核验)"]
+    J --> K["选解哈希冻结 (frozen.json) -> 读取 test_set.json 统一判分"]
     K -.-> L["独立离线错误归因与补丁验证 (r3_diagnose.py, 不回写成绩)"]
 ```
 
-## 运行可比较的 A、B、C
+## 二、标准运行示例（云端 API 与本地 `vLLM`）
 
-在项目根目录使用 PowerShell。以下命令调用付费模型。示例使用华为 MaaS 的 Low 档，40 个题目并发，构建上限 60 秒。每次 HiGHS 求解独立限时 3600 秒。**单题累计可能超过一小时**，包括两路、修复和可选的合成。若要把整题求解累计时间限制在一小时，三组一律改用 `--budget shared`。生成、审计、构建耗时另计。`per_candidate` 让每条分支的初解与修复共享 3600 秒，合成另计。
+在仓库根目录执行（先通过环境变量设置 `MAAS_API_KEY`、`DEEPSEEK_API_KEY`，或连接本地 `--provider vllm`）：
 
-```powershell
-$root = "analysis/v4_2/miplib194/fusion_v2/low"
-$common = @("--provider","maas","--key-file",".\maas_key.txt","--effort","low","--workers","40","--budget","per_solve","--solver-limit","3600")
-python -m v4_2.orig_r3 @common --out "$root/A"
-if ($LASTEXITCODE -ne 0) { throw "A 组未完成" }
-# 最新定稿完整融合方案 (--preset v3 等价于 --planning anchor_split --local-rag targeted --completion feedback --branch-mode complementary --selection fusion)
-python -m v4_2.r3_fusion @common --out "$root/V3_fusion" --rerank-cache "$root/A" --preset v3
-if ($LASTEXITCODE -ne 0) { throw "融合组未完成" }
+```bash
+export MAAS_API_KEY="your_api_key_here"
+
+# 1. 纯净无 RAG 单轮基线（统计 summary.json -> init_correct）
+python -m v4_2.no_rag --provider maas --benchmark industryor_pure_81 --effort low --workers 40 --solver-limit 3600 --out outputs/ind_low/no_rag
+
+# 2. 纯净基础五要素 RAG 单轮基线（Only-L1，统计 summary.json -> init_correct）
+python -m v4_2.v3_rag --provider maas --benchmark industryor_pure_81 --effort low --workers 40 --solver-limit 3600 --out outputs/ind_low/v3_rag
+
+# 3. 最新定稿完整方案 R3-Fusion（必须显式传 --preset v3，统计 summary.json -> correct）
+# --preset v3 等价于: --whole-rag on --planning anchor_split --local-rag targeted --completion gated --rounds 2 --branch-mode complementary --selection fusion --verify
+python -m v4_2.r3_fusion --preset v3 --provider maas --benchmark industryor_pure_81 --effort low --workers 40 --solver-limit 3600 --out outputs/ind_low/v3_fusion
+
+# 4. 本地 vLLM 部署开源模型（如 Qwen/Qwen3-8B）
+python -m v4_2.r3_fusion --preset v3 --provider vllm --base-url http://127.0.0.1:8000/v1 --model Qwen/Qwen3-8B --benchmark optibench_sep --effort low --workers 32 --solver-limit 3600 --out outputs/qwen3_low/optibench_sep
 ```
 
-- A 等同于 Fusion 的 `--planning off --local-rag off --completion off`。默认在原版 BGE-M3 与 BM25 的混合排名中选取 5 至 20 个候选，用当前模型重排。不会根据新拆分再次计算稠密向量。
-- B、C 复用 A 的整案选择。程序在调用模型前核验配置、模型、语料、公开输入和每题冻结的重排摘要。缓存缺失或冲突会停止，不会重新选例。旧版实验另存，切换版本请使用新目录。
-- 复核历史 High 整案时，三组都用 `--anchors frozen`，去掉两处 `--rerank-cache`。冻结选例不会自动切换当前模型和思考档位。
-- 比较程序只读已完成的三组成绩，检查题集、模型、预算、整案和 C 组的 R2 输入，列出每组正确数以及逐题救回、退化与净变化。B、C 使用独立的模型采样，计划可能不同。`different_ns_prompts_B_C` 列出 NS 输入不同的题，此时两组差异不能完全归因于 R2 是否增强。
+## 三、3 层 9 模块单拆消融参数对照
 
-## 实现与边界
-
-1. [整案加载](r3_anchors.py)保留已选案例的题面、数学模型与完整 Python 代码，R2 保留易错点。整案预算 12,288 BGE token，局部片段另计 1,800。增强内容追加到原始用户消息末尾。
-2. [分步建模](r3_split.py)在求解前完成清单、符号声明、目标函数与各类约束（`3+k` 次调用）；`--planning anchor_split` 通过 `sanitize_anchor_hint` 将 Top-1 整案参考脱敏后的结构骨架与 `modeling_pitfalls` 注入每一步规划。[覆盖判断](r3_coverage.py)在 `--local-rag targeted` 下采用 `mechanism_coverage` 机制级门控，整案已覆盖子任务直接跳过局部检索，仅在缺失特殊线性化机制或无整案命中时由[参考选择](r3_front.py)补充至多 3 条高置信局部片段。
-3. [补全](planner.py)先对明确有界的指示约束或特殊极值目标作规则推导与门控补全；在 `--completion feedback` 下，若初解返回 `infeasible`，额外调用 `complete_plan_from_solver_feedback` 执行盲态五要素复核与代码修复，且修复解必须通过反例审计（0 反例）才被采纳。
-4. [求解与修复](r3_branches.py)在初次构建失败后尝试一次常规修复。R2 如仍构建失败，有两次紧凑建模恢复机会。语义修订引发构建错误时，NS 和 R2 各有一次独立的语法修复。R2 复查问题数和解向量规模，修订无效时保留原有效解。
-5. [盲审仲裁](r3_pair.py)在 `--selection fusion` 下显式注入公共检索案例的 `modeling_pitfalls` 以及负变量/分数变量统计，对 `optimal vs optimal` 目标冲突和 `optimal vs infeasible` 混合状态统一运行全量 CSV 与约束校验（3 次脚本自愈）。两路均无有效结论时保留 R2，全程零真值暴露。
-6. 选择冻结后才读取参考答案。`scores.csv` 中的初解成绩包含常规构建修复，额外恢复与语义修订另计。`summary.json` 中的 `gained_over_r2` 只比较本组仲裁结果与本组 R2。跨组请用 [r3_compare.py](r3_compare.py)。[错误归因](r3_diagnose.py)是独立的评测后步骤，验证结果不回写原始成绩。
-
-## 其他消融与离线验证
-
-| 对照目的 | 相对 B 的参数调整 |
+| 消融目标 | CLI 参数组合 |
 |---|---|
-| 一次提取五要素 | `--planning joint` |
-| 关闭局部补充 | `--local-rag off` |
-| 只保留确定性规则 | `--completion rules` |
-| 关闭规则和模型补全 | `--completion off` |
-| 关闭整案，仅保留局部 | `--whole-rag off --local-rag only`，移除重排缓存，仍使用 gated |
+| `Full − M1`（拿掉案例库） | `--whole-rag off --planning split --local-rag off --completion gated --branch-mode complementary --selection fusion` |
+| `Full − M2`（拿掉第一层整案检索） | `--whole-rag off --planning split --local-rag only --completion gated --branch-mode complementary --selection fusion` |
+| `Full − M4`（拿掉脱敏案例引导） | `--preset v3 --planning split` |
+| `Full − M3`（拿掉 `3+k` 分步规划） | `--preset v3 --planning joint` |
+| `Full − M5`（拿掉局部子任务检索） | `--preset v3 --local-rag off` |
+| `Full − M6`（拿掉 2 轮门控计划补全） | `--preset v3 --completion off` |
+| `Full − M8`（退化为单路） | 读取 `--preset v3` 输出 `summary.json` 中的 `ns_correct` |
+| `Full − M7`（拿掉单路神经符号验证） | `--preset v3 --no-verify` |
+| `Full − M9`（拿掉双路盲审仲裁选择） | `--preset v3 --selection no_arbitration` |
 
-```powershell
+## 四、单元测试与离线错误归因
+
+```bash
 python -B -m unittest discover -s v4_2/tests
 python -B -m unittest v3_neuro_symbolic.test_blind_inputs
-```
 
-[融合回归测试](tests/test_r3_fusion.py)将冻结对照的两路首轮提示与 194 题历史归档逐字比较。小规模端到端验证使用固定模型回复和本地求解器，不代表在线准确率。
-
-评测完成后可独立运行错题诊断，以下示例会调用模型。
-
-```powershell
-python -m v4_2.r3_diagnose --run-dir "$root/B" --out "$root/diagnosis_B" --online --provider maas --key-file .\maas_key.txt --effort low --trials 3
+# 评测冻结后独立错题归因（不回写原始成绩）
+python -m v4_2.r3_diagnose --run-dir outputs/ind_low/v3_fusion --out outputs/ind_low/diagnosis --online --provider maas --effort low --trials 3
 ```

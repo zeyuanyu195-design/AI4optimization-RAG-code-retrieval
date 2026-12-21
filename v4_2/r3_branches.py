@@ -237,7 +237,8 @@ def _projection(result):
 
 def run_branch(work: Path, qid: str, *, branch: str, request: dict, client: ModelClient,
                out: Path, solver_limit: float, build_limit: int = 60,
-               budget_mode: str = "per_candidate", infeasible_repair_fn=None) -> dict:
+               budget_mode: str = "per_candidate", infeasible_repair_fn=None,
+               verify: bool = True) -> dict:
     """Generate and verify one NS/R2 candidate. Input and output are public only.
 
     In shared mode the caller assigns this branch a slice of the question budget.
@@ -318,6 +319,8 @@ def run_branch(work: Path, qid: str, *, branch: str, request: dict, client: Mode
             return finish("build_recovery")
         return finish("build_recovery_failed")
     public = _projection(result)
+    if not verify:
+        return finish("verify_off" if public else "no_valid_optimum")
     if not public and result.get("status") == "infeasible" and infeasible_repair_fn is not None and budget.remaining >= 1:
         try:
             inf_req = infeasible_repair_fn(code, result)

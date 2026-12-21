@@ -24,6 +24,9 @@ RUNS = {
     "industryor_pure_81": ROOT / "v3_avail_benchmarks/industryor_pure_81",
     "mamo_complexlp_pure_113": ROOT / "v3_avail_benchmarks/mamo_complexlp_pure_113",
     "combined_pure_194": ROOT / "v3_avail_benchmarks/combined_pure_194",
+    "complexor": ROOT / "v3_new3_benchmarks/complexor_18",
+    "nlp4lp": ROOT / "v3_new3_benchmarks/nlp4lp_242",
+    "resocratic_pure_445": ROOT / "v3_new3_benchmarks/resocratic_pure_445",
 }
 CORPUS = (
     ROOT / "corpus_official/release_v3/corpus_v3.jsonl"
@@ -60,6 +63,7 @@ def load_query(work: Path | str, qid: str) -> tuple[dict, dict]:
     if not qid or Path(qid).name != qid or ":" in qid:
         raise ValueError("Invalid question id")
     w = Path(work)
+    ensure_frozen_miplib_archive(w.parent)
     query = read(w / "inputs/query_elements" / f"{qid}.json")
     choice = read(w / "reranked" / f"{qid}.json")
     return query, choice
@@ -94,8 +98,28 @@ def ensure_shared_v3_inputs(work: Path | str) -> None:
                 shutil.copy2(src_path, dst_p)
 
 
+def ensure_frozen_miplib_archive(root: Path | str = ROOT) -> None:
+    r = Path(root).resolve()
+    archive = r / "v3_miplib_high/miplib_frozen_high_194.tar.xz"
+    marker = r / "v3_miplib_high/reranked/.extracted_frozen_194_ok"
+    if not archive.is_file() or (r / "v3_miplib_high/reranked/bppc8-02.json").is_file() or marker.is_file():
+        return
+    with _INIT_LOCK:
+        if (r / "v3_miplib_high/reranked/bppc8-02.json").is_file() or marker.is_file():
+            return
+        with tarfile.open(archive, "r:xz") as tf:
+            for member in tf.getmembers():
+                target = (r / member.name).resolve()
+                if not target.is_relative_to(r):
+                    raise ValueError(f"Unsafe archive member path: {member.name}")
+            tf.extractall(r)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("ok\n", encoding="utf-8")
+
+
 def ensure_public_inputs(work: Path | str) -> None:
     w = Path(work)
+    ensure_frozen_miplib_archive(w.parent)
     archive = w / "miplib_public_194.tar.xz"
     marker = w / "public/.extracted_194_ok"
     if not archive.is_file() or marker.is_file():

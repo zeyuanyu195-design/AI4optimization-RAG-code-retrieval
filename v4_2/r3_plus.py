@@ -99,7 +99,7 @@ def run_candidates(work, q, case, cfg, requests, client, *, infeasible_repair_ho
         kw = {"infeasible_repair_fn": hook} if hook is not None else {}
         result = run_branch(work, q, branch=branch, request=requests[branch], client=client(branch),
                             out=case / branch, solver_limit=limit, build_limit=cfg.build_limit,
-                            budget_mode=cfg.budget, **kw)
+                            budget_mode=cfg.budget, verify=getattr(cfg, "verify", True), **kw)
         records[branch] = result
         if cfg.budget == "shared":
             left -= result["solver_spent_seconds"]

@@ -129,13 +129,60 @@ class HTTPProvider:
         raise RuntimeError("API retries exhausted")
 
 
-def make_provider(kind: str, key: str) -> HTTPProvider:
+PROVIDER_KINDS = ("deepseek", "maas", "vllm", "openai")
+
+
+def make_provider(kind: str, key: str, *, base_url: str | None = None) -> HTTPProvider:
     if kind == "deepseek":
-        return HTTPProvider("https://api.deepseek.com/chat/completions", key, pace_seconds=0.05)
+        url = base_url.strip() if base_url else "https://api.deepseek.com/chat/completions"
+        return HTTPProvider(url, key, pace_seconds=0.05)
     if kind == "maas":
         pace = float(os.environ.get("MAAS_PACE_SECONDS", "0.27"))
-        return HTTPProvider("https://api.modelarts-maas.com/v2/chat/completions", key, pace_seconds=pace)
+        url = base_url.strip() if base_url else "https://api.modelarts-maas.com/v2/chat/completions"
+        return HTTPProvider(url, key, pace_seconds=pace)
+    if kind in ("vllm", "openai"):
+        raw_url = (
+            base_url
+            or os.environ.get("VLLM_BASE_URL" if kind == "vllm" else "OPENAI_BASE_URL")
+            or os.environ.get("OPENAI_BASE_URL")
+            or ("http://127.0.0.1:8000/v1/chat/completions" if kind == "vllm" else "https://api.openai.com/v1/chat/completions")
+        ).strip().rstrip("/")
+        if raw_url.endswith("/v1"):
+            raw_url += "/chat/completions"
+        pace = float(os.environ.get("OPENAI_PACE_SECONDS", "0.0" if kind == "vllm" else "0.05"))
+        prov = HTTPProvider(raw_url, key, pace_seconds=pace)
+        prov.is_vllm = kind == "vllm"
+        return prov
     raise ValueError(f"Unknown provider: {kind}")
+
+
+def resolve_cli_provider(args, root: Path) -> tuple[HTTPProvider, str]:
+    kind = args.provider
+    default_models = {
+        "deepseek": "deepseek-flash",
+        "maas": "deepseek-v4.1-flash-1017",
+        "vllm": "Qwen/Qwen3-8B",
+        "openai": "gpt-4.1-mini",
+    }
+    model = args.model or os.environ.get("MODEL_NAME") or default_models[kind]
+    key_map = {
+        "deepseek": ("DEEPSEEK_API_KEY", "api_key.txt"),
+        "maas": ("MAAS_API_KEY", "maas_key.txt"),
+        "vllm": ("VLLM_API_KEY", None),
+        "openai": ("OPENAI_API_KEY", "openai_key.txt"),
+    }
+    env_name, default_file = key_map[kind]
+    if getattr(args, "key_file", None):
+        key = args.key_file.read_text(encoding="utf-8-sig")
+    elif os.environ.get(env_name):
+        key = os.environ[env_name]
+    elif kind == "vllm":
+        key = os.environ.get("OPENAI_API_KEY") or "EMPTY"
+    elif default_file and (root / default_file).is_file():
+        key = (root / default_file).read_text(encoding="utf-8-sig")
+    else:
+        raise FileNotFoundError(f"Provide --key-file or set environment variable {env_name}")
+    return make_provider(kind, key, base_url=getattr(args, "base_url", None)), model
 
 
 class ModelClient:
@@ -175,6 +222,8 @@ class ModelClient:
         }
         if self.effort != "disabled":
             wire["reasoning_effort"] = self.effort
+        if getattr(self.provider, "is_vllm", False):
+            wire["chat_template_kwargs"] = {"enable_thinking": self.effort != "disabled"}
         for option in ("temperature", "top_p", "frequency_penalty", "presence_penalty", "stop"):
             if option in req:
                 wire[option] = req[option]

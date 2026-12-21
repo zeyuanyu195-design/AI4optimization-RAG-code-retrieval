@@ -14,8 +14,8 @@ import os
 from pathlib import Path
 import re
 
-from .adapter import ModelClient, make_provider
-from .data import ROOT, RUNS, base_request, dump, read
+from .adapter import PROVIDER_KINDS, ModelClient, resolve_cli_provider
+from .data import ROOT, RUNS, base_request, dump, ensure_public_inputs, read
 from .r3_branches import _code
 from .r3_legacy_repair import build_repair_request
 from .r3_policy import observe
@@ -148,6 +148,7 @@ def run(work: Path, ids: list[str], out: Path, cfg: NoRagSettings, make_client, 
     work, out = Path(work).resolve(), Path(out).resolve()
     if not ids or len(ids) != len(set(ids)) or workers < 1:
         raise ValueError("Require positive workers and distinct nonempty IDs")
+    ensure_public_inputs(work)
     inputs = {}
     for q in ids:
         if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", q):
@@ -185,7 +186,8 @@ def main(argv=None) -> int:
     p.add_argument("--benchmark", choices=tuple(RUNS), default="miplib", help="Question set to run")
     p.add_argument("--cases", nargs="+", help="Default: every public prompt of the benchmark")
     p.add_argument("--workers", type=int, default=40)
-    p.add_argument("--provider", choices=("deepseek", "maas"), default="maas")
+    p.add_argument("--provider", choices=PROVIDER_KINDS, default="maas")
+    p.add_argument("--base-url", help="Optional OpenAI/vLLM chat completions endpoint override")
     p.add_argument("--model")
     p.add_argument("--key-file", type=Path)
     p.add_argument("--effort", choices=("high", "low", "disabled"), default="low")
@@ -198,11 +200,7 @@ def main(argv=None) -> int:
     cfg.validate()
     work = RUNS[a.benchmark]
     ids = a.cases or sorted(f.stem for f in (work / "inputs/prompts_no_rag").glob("*.json"))
-    model = a.model or ("deepseek-flash" if a.provider == "deepseek" else "deepseek-v4.1-flash-1017")
-    env, default = ("DEEPSEEK_API_KEY", "api_key.txt") if a.provider == "deepseek" else ("MAAS_API_KEY", "maas_key.txt")
-    key = a.key_file.read_text(encoding="utf-8-sig") if a.key_file else (
-        os.environ.get(env) or (ROOT / default).read_text(encoding="utf-8-sig"))
-    provider = make_provider(a.provider, key)
+    provider, model = resolve_cli_provider(a, ROOT)
 
     def factory(folder: Path):
         return ModelClient(folder, a.effort, model, api_workers=1, provider=provider)
