@@ -181,7 +181,24 @@ def _legacy_payload(work, qid, question, codes, pair):
     return message + 'Write `def audit_pair():` and return ONLY JSON `{"code": "..."}`.'
 
 
-def _legacy_synthesis(verdict, codes, pair):
+def _legacy_synthesis(verdict, codes, pair, pitfalls: list[str] | None = None):
+    if os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1":
+        pit_block = (
+            "DOMAIN MODELING PITFALLS:\n" + json.dumps(pitfalls, ensure_ascii=False) + "\n\n"
+            if pitfalls
+            else ""
+        )
+        return (
+            "\n\n=== COMPARATIVE NEURO-SYMBOLIC SYNTHESIS ===\n"
+            "Two previous formulations BOTH exhibited verified issues:\n"
+            f"VERDICT: {json.dumps(verdict, ensure_ascii=False)}\n\n"
+            + pit_block
+            + f"MODEL A (`OBJ_A={pair['A']['objective']}`):\n{codes['A'][:8000]}\n\n"
+            + f"MODEL B (`OBJ_B={pair['B']['objective']}`):\n{codes['B'][:8000]}\n\n"
+            + 'Synthesize a corrected `def build_model():` (<=20,000 vars, <=100,000 constraints) faithfully '
+            'following the TARGET QUESTION and TARGET PLAN above while resolving ALL verified counterexamples. '
+            'Return ONLY JSON `{"code": "..."}`.'
+        )
     return (
         "\n\n=== COMPARATIVE NEURO-SYMBOLIC SYNTHESIS ===\n"
         "Two previous formulations BOTH failed verification:\n"
@@ -217,6 +234,11 @@ def _audit(client, question, codes, pair, manifest, out, *, work, qid, legacy, t
     dump(path, pair)
     if fusion:
         system = FUSION_PAIR_AUDIT_SYSTEM
+        if os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1":
+            system = system.replace(
+                "NO `import`, `lambda`, `while`, `with`, or `class` (`try/except` and top-level helper `def` ARE allowed).",
+                "Standard Python 3 helpers, loops, comprehensions, set/dict/list/string methods, `try/except`, and pure-math imports (`math`, `collections`, `itertools`, `re`) ARE allowed inside `audit_pair()`.",
+            )
         msg = _fusion_payload(work, qid, question, codes, pair, folder or out.parent, r2_request)
         max_tries = 3
         use_legacy_worker = True
@@ -261,7 +283,9 @@ def _audit(client, question, codes, pair, manifest, out, *, work, qid, legacy, t
             msg += f'\n\nPrevious audit_pair() error: {error}{snippet}\nReturn valid JSON {{"code": "..."}}.'
         else:
             msg += "\nCorrect the audit script. Error: " + error[:500] + "\n" + answer["code"][:6000]
-    if legacy or fusion:
+    if fusion and os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1":
+        trace["verdict"] = {"verdict": "A", "reason": f"fallback after error: {error}", "issues": []}
+    elif legacy or fusion:
         trace["verdict"] = {"verdict": "B", "reason": f"fallback after error: {error}", "issues": []}
     raise ValueError("Pair audit failed twice")
 
@@ -274,7 +298,10 @@ def choose(work: Path, qid: str, records: dict, folder: Path, request, client, *
     out = folder / "pair"
     client.case_id = qid
     a, b = (observe(records[k]) for k in ("NS", "R2"))
-    trace = dict(policy=policy, fallback="R2")
+    relaxed = os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1"
+    relaxed_fusion = relaxed and policy == "fusion"
+    primary_fb = ("NS" if a.kind != "unresolved" else "R2") if relaxed_fusion else "R2"
+    trace = dict(policy=policy, fallback=primary_fb)
 
     def finish(name, reason):
         dump(out / "decision.json", dict(trace, selected=name, reason=reason))
@@ -285,14 +312,14 @@ def choose(work: Path, qid: str, records: dict, folder: Path, request, client, *
     if "unresolved" in (a.kind, b.kind):
         return finish("NS" if b.kind == "unresolved" else "R2", "one_certificate")
     if agrees(a, b):
-        return finish("R2", "agreement")
+        return finish(primary_fb, "agreement")
     if policy == "no_arbitration":
         return finish("NS" if a.kind == "optimal" else "R2", "no_arbitration_primary")
     if a.kind != b.kind and policy != "fusion":
         # A feasible solution to one formulation cannot refute infeasibility of a different one.
-        return finish("R2", "mixed_status_keep_original")
+        return finish(primary_fb, "mixed_status_keep_original")
     if policy == "automatic":
-        return finish("R2", "arbitration_off")
+        return finish(primary_fb, "arbitration_off")
 
     legacy = policy == "original"
     fusion = policy == "fusion"
@@ -317,23 +344,54 @@ def choose(work: Path, qid: str, records: dict, folder: Path, request, client, *
             work=work, qid=qid, legacy=legacy, trace=trace,
             fusion=fusion, folder=folder, r2_request=request,
         )
+        valid_issues = [
+            it for it in (verdict.get("issues") or [])
+            if isinstance(it, dict)
+            and str(it.get("target", "")).strip().upper() in ("A", "B", "BOTH")
+            and str(it.get("counterexample", "")).strip()
+        ]
+        issue_targets = {str(it["target"]).strip().upper() for it in valid_issues}
+        has_a_fault = bool(issue_targets & {"A", "BOTH"})
+        has_b_fault = bool(issue_targets & {"B", "BOTH"})
+
         if verdict["verdict"] == "B":
+            if relaxed_fusion:
+                if has_b_fault and not has_a_fault and a.kind == "optimal":
+                    return finish("NS", "contradictory_b_verdict_keep_ns")
+                if a.kind == "optimal" and not has_a_fault:
+                    return finish("NS", "unsubstantiated_b_keep_ns")
+                if b.kind == "infeasible" and a.kind == "optimal" and not has_a_fault:
+                    return finish("NS", "unsubstantiated_infeasible_b_keep_ns")
             return finish("R2", "confirmed")
+        if verdict["verdict"] == "A" and relaxed_fusion:
+            if has_a_fault and not has_b_fault and b.kind == "optimal":
+                return finish("R2", "contradictory_a_verdict_keep_r2")
+            if a.kind == "infeasible" and b.kind == "optimal" and not has_b_fault:
+                return finish("R2", "unsubstantiated_infeasible_a_keep_r2")
+            if not has_b_fault:
+                return finish(primary_fb, "unsubstantiated_a_keep_primary")
         name = "NS"
         if verdict["verdict"] == "REPAIR":
             limit = math.floor(remaining)
             if limit <= 0:
-                if fusion and verdict.get("issues"):
-                    targets = {str(it.get("target", "")).upper() for it in verdict["issues"] if isinstance(it, dict)}
-                    if targets == {"B"}:
+                if fusion and valid_issues:
+                    if issue_targets == {"B"} and (not relaxed_fusion or a.kind == "optimal"):
                         return finish("NS", "confirmed_b_only_in_repair")
-                return finish("R2", "no_synthesis_budget")
-            if policy in ("strict", "fusion") and not verdict["issues"]:
-                return finish("R2", "empty_issues")
+                    if relaxed_fusion and issue_targets == {"A"} and b.kind == "optimal":
+                        return finish("R2", "confirmed_a_only_in_repair")
+                return finish(primary_fb, "no_synthesis_budget")
+            if policy in ("strict", "fusion") and not valid_issues:
+                return finish(primary_fb, "empty_issues")
+            if relaxed_fusion and valid_issues:
+                if issue_targets == {"B"} and a.kind == "optimal":
+                    return finish("NS", "confirmed_b_only_in_repair")
+                if issue_targets == {"A"} and b.kind == "optimal":
+                    return finish("R2", "confirmed_a_only_in_repair")
             client.stage = "pair_synthesis"
             req = public_request(base if request is None else request)
             if legacy or fusion:
-                req["messages"][1]["content"] += _legacy_synthesis(verdict, codes, pair)
+                pits = _extract_public_pitfalls(folder, request) if relaxed_fusion else None
+                req["messages"][1]["content"] += _legacy_synthesis(verdict, codes, pair, pitfalls=pits)
             else:
                 req["messages"][1]["content"] += (
                     "\nTwo candidate programs failed review. Independently check the alleged errors and fix both. "
@@ -351,7 +409,28 @@ def choose(work: Path, qid: str, records: dict, folder: Path, request, client, *
             obs = observe(fresh)
             trace["synthesis_limit"] = limit
             if obs.kind != "optimal" or obs.seconds is None or obs.seconds > limit:
-                return finish("R2", "unverified_synthesis")
+                return finish(primary_fb, "unverified_synthesis")
+            if relaxed_fusion:
+                from .r3_branches import _PLAN as _BRANCH_PLAN, _audit as _branch_audit, _projection as _branch_proj
+                fresh_proj = _branch_proj(fresh)
+                if not fresh_proj:
+                    return finish(primary_fb, "unverified_synthesis")
+                max_prior_vars = max(len(pair["A"]["solution"]), len(pair["B"]["solution"]))
+                if len(fresh_proj["solver"]["solution"]) <= 2 < max_prior_vars:
+                    return finish(primary_fb, "synthesis_collapse_rejected")
+                dump(dest / "request.json", req)
+                try:
+                    has_plan = _BRANCH_PLAN in req["messages"][1]["content"]
+                    syn_rep, _ = _branch_audit(
+                        work, qid, "NS", code, fresh_proj, client, dest, recheck=True, has_plan=has_plan
+                    )
+                    trace["synthesis_verified"] = bool(syn_rep.get("verified"))
+                    trace["synthesis_issues"] = len(syn_rep.get("issues") or [])
+                    if not syn_rep.get("verified"):
+                        return finish(primary_fb, "synthesis_failed_recheck")
+                except Exception as syn_exc:
+                    trace["synthesis_recheck_error"] = type(syn_exc).__name__
+                    return finish(primary_fb, "synthesis_recheck_error")
         if policy == "strict":
             client.stage = "counterexample"
             proof = trace["proof"] = collect_evidence(
@@ -359,8 +438,8 @@ def choose(work: Path, qid: str, records: dict, folder: Path, request, client, *
                 challenger_code=(folder / name / "generation.py").read_text(encoding="utf-8"),
                 read_csv=loaders(manifest)["read_csv"] if manifest.is_file() else None)
             if proof["verified"] is not True:
-                return finish("R2", "insufficient_evidence")
+                return finish(primary_fb, "insufficient_evidence")
         return finish(name, "accepted_" + policy)
     except Exception as exc:
         trace.update(error_type=type(exc).__name__, failed_stage=client.stage)
-        return finish("R2", "pair_error")
+        return finish(primary_fb, "pair_error")

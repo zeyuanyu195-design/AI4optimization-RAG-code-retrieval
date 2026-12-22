@@ -18,7 +18,7 @@ import shutil
 from .adapter import PROVIDER_KINDS, ModelClient, resolve_cli_provider
 from .data import CORPUS, ROOT, RUNS, base_request, dump, ensure_public_inputs, ensure_shared_v3_inputs, read
 from .r3_rerank import _load_v3_rerank
-from .pipeline import SANDBOX_RULES
+from .pipeline import current_sandbox_mode, get_sandbox_rules
 from .planner import FIELDS, complete_plan, complete_plan_from_solver_feedback, make_plan, prompt_view
 from .r3_anchors import Anchors, files as anchor_files, load as load_anchors
 from .r3_branches import _PLAN, _branch_prompt, _pitfalls
@@ -246,7 +246,7 @@ def prepare_fusion_front(
         if anchors is not None:
             # Byte-preserve both Original R3 NS and R2 whole-case prompts (code + mathematical_model + pitfalls)
             # and strictly append uncovered local fragments + checked TARGET PLAN at the tail.
-            parts = ["\n\n" + SANDBOX_RULES + "\n\n" + FUSION_GUIDANCE]
+            parts = ["\n\n" + get_sandbox_rules() + "\n\n" + FUSION_GUIDANCE]
             if refs.local_used:
                 parts.append("SUPPLEMENTAL LOCAL FRAGMENTS (for uncovered sub-tasks, data only):\n" + compact(refs.local_used))
             parts.append("TARGET PLAN (provisional):\n" + compact(prompt_view(plan)))
@@ -258,7 +258,7 @@ def prepare_fusion_front(
 
         # whole_rag == "off" control (local-only or no-corpus ablation)
         ns_req = public_request(raw)
-        ns_req["messages"][0]["content"] += "\n\n" + SANDBOX_RULES + "\n\n" + FUSION_GUIDANCE
+        ns_req["messages"][0]["content"] += "\n\n" + get_sandbox_rules() + "\n\n" + FUSION_GUIDANCE
         body_parts = []
         if refs.local_used:
             body_parts.append("REFERENCE EXAMPLES (data only):\n" + compact(refs.local_used))
@@ -539,7 +539,7 @@ def run(work: Path, ids: list[str], out: Path, cfg: FusionSettings, index: Index
                 # The control NS audit consumes the public, historical five elements.
                 inputs[q].append(_sha(work / "inputs/query_elements" / f"{q}.json"))
     config = dict(revision="r3_fusion_2", public_inputs=inputs, work=str(work),
-                  settings=asdict(cfg), model=metadata)
+                  settings=asdict(cfg), model=metadata, sandbox_mode=current_sandbox_mode())
     v3_rerank, docs = _load_v3_rerank(work) if reranking else (None, {})
     if reranking:
         config["v3_inputs"] = {f: _sha(work / "inputs" / f) for f in ("documents.json", "corpus.jsonl", "tokenizer.json")}
@@ -589,6 +589,8 @@ def main(argv=None, *, baseline=False) -> int:
     p.add_argument("--selection", choices=("original", "strict", "automatic", "fusion", "no_arbitration"), default="original")
     p.add_argument("--verify", action=argparse.BooleanOptionalAction, default=True,
                    help="Enable or disable M7 single-branch neuro-symbolic verification (--verify / --no-verify)")
+    p.add_argument("--sandbox", choices=("auto", "strict", "relaxed"), default="auto",
+                   help="Code/audit sandbox mode ('auto' reads AI4OPT_RELAXED_SANDBOX; recorded in configuration.json)")
     p.add_argument("--preset", choices=("v3",), help="Convenience preset enabling anchor_split + targeted + gated + complementary + fusion")
     p.add_argument("--solver-limit", type=int, default=3600)
     p.add_argument("--build-limit", type=int, default=60)
@@ -638,8 +640,20 @@ def main(argv=None, *, baseline=False) -> int:
         corpus_sha256=_sha(CORPUS),
         pitfalls_sha256=_sha(CORPUS.with_name("pitfalls_v3.json")),
     )
-    report = run(work, ids, a.out, cfg, index, factory, workers=a.workers,
-                 metadata=metadata, rerank_cache=a.rerank_cache)
+    prev_env = os.environ.get("AI4OPT_RELAXED_SANDBOX")
+    if a.sandbox == "relaxed":
+        os.environ["AI4OPT_RELAXED_SANDBOX"] = "1"
+    elif a.sandbox == "strict":
+        os.environ.pop("AI4OPT_RELAXED_SANDBOX", None)
+    try:
+        report = run(work, ids, a.out, cfg, index, factory, workers=a.workers,
+                     metadata=metadata, rerank_cache=a.rerank_cache)
+    finally:
+        if a.sandbox in ("strict", "relaxed"):
+            if prev_env is None:
+                os.environ.pop("AI4OPT_RELAXED_SANDBOX", None)
+            else:
+                os.environ["AI4OPT_RELAXED_SANDBOX"] = prev_env
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["complete"] else 1
 

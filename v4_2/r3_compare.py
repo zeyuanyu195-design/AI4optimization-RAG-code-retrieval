@@ -19,7 +19,7 @@ def _changes(before, after):
 def compare(baseline, symmetric, complementary):
     roots = [Path(p).resolve() for p in (baseline, symmetric, complementary)]
     configs = [read(root / "configuration.json") for root in roots]
-    for key in ("revision", "public_inputs", "model", "v3_inputs"):
+    for key in ("revision", "public_inputs", "model", "v3_inputs", "sandbox_mode"):
         if any(c.get(key) != configs[0].get(key) for c in configs[1:]):
             raise ValueError(f"Different {key} across arms")
     a, b, c = (cfg["settings"] for cfg in configs)

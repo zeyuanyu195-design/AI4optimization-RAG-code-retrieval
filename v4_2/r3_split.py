@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
+import os
 import re
 
 
 MAX_FAMILIES = 8
+MAX_FAMILIES_RELAXED = 12
 _QUESTION_LIMIT = 16_000
 _PREVIEW = re.compile(r"(?m)^Exact CSV headers and up to three input rows \(examples only; code must read ALL rows\):\s*")
 _UNSAFE = re.compile(
@@ -94,6 +96,7 @@ def _examples(refs, field):
     """For a whole-case anchor also project only the currently requested field."""
     if not isinstance(refs, list):
         raise SplitError("retrieval must return a list")
+    relaxed = os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1"
     selected = []
     for r in refs:
         if not isinstance(r, dict) or r.get("field") not in (field, "whole"):
@@ -107,8 +110,12 @@ def _examples(refs, field):
             text = r.get("fragment")
         if not isinstance(text, str) or not 0 < len(text) <= 1200 or not text.strip() or _UNSAFE.search(text):
             continue
-        if _FILE.search(text) or "\x60\x60\x60" in text:
+        if "\x60\x60\x60" in text:
             continue
+        if _FILE.search(text):
+            if not relaxed:
+                continue
+            text = _FILE.sub("<source-file>", text)
         # Keep binary notation. Transfer no numerical data from a source instance.
         text = _CONSTANT.sub(lambda m: m[0] if m[0] in {"0", "1"} else "<source-number>", text.strip())
         if len(text) > 1600:
@@ -121,6 +128,7 @@ def _examples(refs, field):
 
 
 def _validate(result, field, target):
+    relaxed = os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1"
     keys = {
         "outline": {"variables", "objective", "constraints"},
         "variables": {"sets", "parameters", "variables"},
@@ -132,26 +140,55 @@ def _validate(result, field, target):
     out = {}
     for key, value in result.items():
         single = field == "outline" and key != "constraints"
+        if single and relaxed and isinstance(value, list) and value and all(isinstance(x, str) for x in value):
+            value = "; ".join(x.strip() for x in value if x.strip())
         rows = [value] if single else value
-        maximum = 1 if key == "objective" else (MAX_FAMILIES if field == "outline" and key == "constraints" else 32)
-        if not isinstance(rows, list) or len(rows) > maximum or (not rows and key not in {"sets", "parameters"}):
+        if not isinstance(rows, list):
+            raise SplitError(f"invalid number of {key} entries")
+        if relaxed and key == "objective" and len(rows) > 1 and all(isinstance(x, str) for x in rows):
+            merged_obj = "; ".join(x.strip() for x in rows if x.strip())
+            rows = [merged_obj] if merged_obj else []
+        if relaxed and field == "outline" and key == "constraints" and len(rows) > MAX_FAMILIES_RELAXED:
+            head_rows = rows[:MAX_FAMILIES_RELAXED - 1]
+            tail_merged = "; ".join(str(x).strip() for x in rows[MAX_FAMILIES_RELAXED - 1:] if str(x).strip())
+            rows = head_rows + ([tail_merged] if tail_merged else [])
+        max_fams = MAX_FAMILIES_RELAXED if relaxed else MAX_FAMILIES
+        maximum = 1 if key == "objective" else (max_fams if field == "outline" and key == "constraints" else (48 if relaxed else 32))
+        if len(rows) > maximum or (not rows and key not in {"sets", "parameters"}):
             raise SplitError(f"invalid number of {key} entries")
         cleaned = []
-        max_chars = 768 if field == "outline" else 1536
+        max_chars = (1200 if field == "outline" else 2400) if relaxed else (768 if field == "outline" else 1536)
         for text in rows:
             if not isinstance(text, str) or not 0 < len(text.strip()) <= max_chars:
                 raise SplitError(f"blank, missing or oversized {key} entry")
-            if _UNSAFE.search(text) or "<source-number>" in text or "\x60\x60\x60" in text:
+            s_clean = text.strip()
+            if relaxed:
+                s_clean = s_clean.replace("<source-file>", "declared input file")
+            if _UNSAFE.search(s_clean) or "<source-number>" in s_clean or "\x60\x60\x60" in s_clean:
                 raise SplitError("unsafe text or unbound reference constant")
-            if any(name not in target for name in _FILE.findall(text)):
+            if any(name not in target for name in _FILE.findall(s_clean)):
                 raise SplitError("undeclared input file")
-            if text.strip().casefold() in {"...", "…", "none", "n/a", "tbd", "null"}:
+            if s_clean.casefold() in {"...", "…", "none", "n/a", "tbd", "null"}:
+                if relaxed and key in {"sets", "parameters"}:
+                    continue
                 raise SplitError(f"placeholder in {key}")
-            cleaned.append(text.strip())
-        if len({_key(s) for s in cleaned}) != len(cleaned):
+            cleaned.append(s_clean)
+        if relaxed:
+            deduped = []
+            seen_local = set()
+            for item in cleaned:
+                k = _key(item)
+                if k not in seen_local:
+                    seen_local.add(k)
+                    deduped.append(item)
+            cleaned = deduped
+            if not cleaned and key not in {"sets", "parameters"}:
+                raise SplitError(f"empty {key} after cleanup")
+        elif len({_key(s) for s in cleaned}) != len(cleaned):
             raise SplitError(f"duplicate {key} entries")
         out[key] = cleaned[0] if single else cleaned
-    if len(_json(out)) > (4096 if field == "outline" else 8192):
+    budget_cap = (8192 if field == "outline" else 16384) if relaxed else (4096 if field == "outline" else 8192)
+    if len(_json(out)) > budget_cap:
         raise SplitError(f"{field} output exceeds the step budget")
     return out
 
@@ -215,6 +252,7 @@ def split_question(question: str, ask, retrieve, *, trace=None, retry_invalid=Fa
     history = [] if trace is None else trace
     seen_rows = set()
     target = None
+    relaxed = os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1"
 
     def step(stage, task_id, field, prompt, *, text=None, **context):
         nonlocal target
@@ -251,10 +289,17 @@ def split_question(question: str, ask, retrieve, *, trace=None, retry_invalid=Fa
                 try:
                     output = _validate(response, field, target)
                     if field == "constraints":
-                        rows = {_key(s) for s in output["constraints"]}
-                        if rows.intersection(seen_rows):
-                            raise SplitError("constraint duplicated across families")
-                        seen_rows.update(rows)
+                        if relaxed:
+                            novel = [s for s in output["constraints"] if _key(s) not in seen_rows]
+                            if not novel:
+                                raise SplitError("constraint duplicated across families")
+                            output["constraints"] = novel
+                            seen_rows.update(_key(s) for s in novel)
+                        else:
+                            c_keys = {_key(s) for s in output["constraints"]}
+                            if c_keys.intersection(seen_rows):
+                                raise SplitError("constraint duplicated across families")
+                            seen_rows.update(c_keys)
                     break
                 except SplitError as exc:
                     if attempt or not retry_invalid:
@@ -278,5 +323,16 @@ def split_question(question: str, ask, retrieve, *, trace=None, retry_invalid=Fa
     for i, text in enumerate(outline["constraints"], 1):
         result = step(f"split_constraint_{i}", f"C{i}", "constraints", _CONSTRAINT,
                       text=text, shared=shared, objective=obj["objective"])
+        if not result.get("constraints"):
+            raise SplitError(f"empty constraint output for C{i}")
         rows.extend(result["constraints"])
+    covered_families = [
+        ev for ev in history
+        if ev.get("field") == "constraints"
+        and ev.get("status") == "ok"
+        and isinstance(ev.get("output"), dict)
+        and ev["output"].get("constraints")
+    ]
+    if len(covered_families) != len(outline["constraints"]) or not rows:
+        raise SplitError("incomplete constraint family coverage")
     return {**shared, **obj, "constraints": rows}

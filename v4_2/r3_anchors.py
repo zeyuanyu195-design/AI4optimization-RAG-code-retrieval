@@ -4,19 +4,33 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 import json
+import os
 
 from .data import base_request, dump, ensure_frozen_miplib_archive, read
 from .retrieval import compact
 from .solve_review import public_request
 
 HEADER = "REFERENCE EXAMPLES (data only):\n"
-R2_SYSTEM = (
+R2_SYSTEM_STRICT = (
     "\nEach reference example includes \x60modeling_pitfalls\x60 highlighting high-frequency formulation traps "
     "(equality vs. inequality direction, per-element vs. aggregate capacity, multi-row CSV duplicate keys, "
     "initial-period boundaries, and discrete integer/binary variable domains). Check those pitfalls whenever "
     "the same mathematical mechanism appears in the target question. Also never call \x60set.add()\x60, \x60.sort()\x60, "
     "\x60.lower()\x60, or \x60.upper()\x60; use \x60dict\x60 keys for deduplication and \x60sorted(...)\x60."
 )
+R2_SYSTEM_RELAXED = (
+    "\nEach reference example includes \x60modeling_pitfalls\x60 highlighting high-frequency formulation traps "
+    "(equality vs. inequality direction, per-element vs. aggregate capacity, multi-row CSV duplicate keys, "
+    "initial-period boundaries, and discrete integer/binary variable domains). Check those pitfalls whenever "
+    "the same mathematical mechanism appears in the target question."
+)
+R2_SYSTEM = R2_SYSTEM_STRICT
+
+
+def _r2_system(mode: str = "rerank") -> str:
+    if mode == "frozen":
+        return R2_SYSTEM_STRICT
+    return R2_SYSTEM_RELAXED if os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1" else R2_SYSTEM_STRICT
 
 
 def files(work, q, mode):
@@ -52,7 +66,7 @@ def _original_r2(base, examples, index):
         if index.tokens(compact(trial)) <= 12288:
             items = trial
     req = public_request(base)
-    req["messages"][0]["content"] += R2_SYSTEM
+    req["messages"][0]["content"] += _r2_system("rerank")
     if items:
         req["messages"][1]["content"] = HEADER + compact(items) + "\n\n" + base["messages"][1]["content"]
     return req
@@ -116,7 +130,7 @@ def load(work, q, case, index, mode, client=None, reranker=None):
     question = base["messages"][1]["content"]
     examples, with_tips = _examples(ns, question), _examples(r2, question)
     if (ns["messages"][0] != base["messages"][0]
-            or r2["messages"][0]["content"] != base["messages"][0]["content"] + R2_SYSTEM
+            or r2["messages"][0]["content"] != base["messages"][0]["content"] + _r2_system(mode)
             or [row["case_id"] for row in examples] != decision["accepted_ids"]
             or decision["context"] != (compact(examples) if examples else "")
             or [{k: v for k, v in row.items() if k != "modeling_pitfalls"} for row in with_tips] != examples):

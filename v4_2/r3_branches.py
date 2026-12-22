@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 import json
 import math
+import os
 from pathlib import Path
 import re
 import time
@@ -26,12 +27,24 @@ from v3_neuro_symbolic.run_round2_cegar import STRICT_AUDIT_SYSTEM
 
 _REFERENCES = "REFERENCE EXAMPLES (data only):\n"
 _PLAN = "TARGET PLAN (provisional):\n"
-_PITFALLS = """
+_PITFALLS_STRICT = """
 Reference examples may include modeling_pitfalls highlighting high-frequency formulation traps
 (equality vs. inequality direction, per-element vs. aggregate capacity, multi-row CSV duplicate
 keys, initial-period boundaries, and discrete integer/binary variable domains). Check those
 pitfalls whenever the same mathematical mechanism appears in the target question.
 Never call set.add(), .sort(), .lower(), or .upper(). Use dict keys and sorted(...)."""
+
+_PITFALLS_RELAXED = """
+Reference examples may include modeling_pitfalls highlighting high-frequency formulation traps
+(equality vs. inequality direction, per-element vs. aggregate capacity, multi-row CSV duplicate
+keys, initial-period boundaries, and discrete integer/binary variable domains). Check those
+pitfalls whenever the same mathematical mechanism appears in the target question."""
+
+_PITFALLS = _PITFALLS_STRICT
+
+
+def _pitfalls_suffix() -> str:
+    return _PITFALLS_RELAXED if os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1" else _PITFALLS_STRICT
 
 
 @lru_cache(maxsize=1)
@@ -55,7 +68,7 @@ def _branch_prompt(request, branch):
         return req
     if branch == "NS":
         return req
-    req["messages"][0]["content"] += _PITFALLS
+    req["messages"][0]["content"] += _pitfalls_suffix()
     user = req["messages"][1]
     text = user["content"]
     if text.startswith(_REFERENCES):
@@ -373,13 +386,13 @@ def run_branch(work: Path, qid: str, *, branch: str, request: dict, client: Mode
         candidate = _projection(revised)
         if not candidate:
             return finish("revision_rejected")
-        if branch == "R2":
-            after, _ = _audit(work, qid, branch, revised_code, candidate, local, out, recheck=True)
+        if branch == "R2" or os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1":
+            after, _ = _audit(work, qid, branch, revised_code, candidate, local, out, recheck=True, has_plan=has_plan)
             metadata["issues_after"] = len(after["issues"])
             if len(candidate["solver"]["solution"]) <= 2 < len(public["solver"]["solution"]):
                 return finish("collapse_rejected")
             if len(after["issues"]) >= len(report["issues"]):
-                return finish("cegar_rejected")
+                return finish("cegar_rejected" if branch == "R2" else "ns_recheck_rejected")
     except Exception as exc:
         metadata.update(failed_stage=local.stage, failure_type=type(exc).__name__)
         return finish("kept_after_error")

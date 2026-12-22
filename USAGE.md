@@ -144,9 +144,11 @@ python -m v4_2.r3_fusion --preset v3 \
 ```
 
 ### 3. 本地开源小模型（`Qwen/Qwen3-8B` via `vLLM`）运行命令
+对开源小模型推荐显式加上 `--sandbox relaxed`（或设置环境变量 `AI4OPT_RELAXED_SANDBOX=1`），在保持进程隔离与输入 SHA-256 校验的同时放宽非安全 Python 语法限制，并启用小模型双路仲裁双向证据一致性校验（沙盒模式会自动记录进 `configuration.json` 防止新旧配置同目录混跑）：
 ```bash
 # 关闭思考链 (Disabled)
 python -m v4_2.r3_fusion --preset v3 \
+  --sandbox relaxed \
   --provider vllm \
   --base-url http://127.0.0.1:8000/v1 \
   --model Qwen/Qwen3-8B \
@@ -158,6 +160,7 @@ python -m v4_2.r3_fusion --preset v3 \
 
 # 开启低思考强度 (Low)
 python -m v4_2.r3_fusion --preset v3 \
+  --sandbox relaxed \
   --provider vllm \
   --base-url http://127.0.0.1:8000/v1 \
   --model Qwen/Qwen3-8B \

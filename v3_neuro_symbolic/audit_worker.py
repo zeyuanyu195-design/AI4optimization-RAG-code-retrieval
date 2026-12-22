@@ -2,7 +2,7 @@
 """Safe sandboxed execution worker for neuro-symbolic solution & CSV counterexample auditing.
 Executes a single function `def audit_model():` with read-only access to declared CSV/JSON files,
 plus `SOL` (dict[str, float]) and `REPORTED_OBJ` (float | None), with zero access to gold answers."""
-import argparse, ast, builtins, json, pathlib, sys
+import argparse, ast, builtins, importlib, json, os, pathlib, re, sys, types
 
 V3_DIR = pathlib.Path(__file__).resolve().parents[1] / "v3_miplib_high"
 sys.path.insert(0, str(V3_DIR))
@@ -32,7 +32,87 @@ def bounded_range(*args):
     return r
 
 
+def run_audit_relaxed(code: str, sol: dict, reported_obj, input_manifest: str | None, *, pair=None) -> dict:
+    from code_worker import (
+        BANNED_RELAXED,
+        FORBIDDEN_ATTRS_RELAXED,
+        FORBIDDEN_NAMES_RELAXED,
+        SAFE_NAMES_RELAXED,
+        _make_safe_module_registry,
+        _parse_tree_relaxed,
+    )
+    tree = _parse_tree_relaxed(code)
+    name = "audit_pair" if pair is not None else "audit_model"
+    fn_defs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name]
+    if len(fn_defs) != 1:
+        raise ValueError(f"Return one function named {name}()")
+    fn = fn_defs[0]
+    req_pos = len(fn.args.args) - len(fn.args.defaults)
+    req_kw = sum(1 for d in fn.args.kw_defaults if d is None)
+    if fn.decorator_list or fn.args.posonlyargs or req_pos > 0 or req_kw > 0:
+        raise ValueError(f"{name} must take no required arguments and have no decorators")
+    mod_reg = _make_safe_module_registry()
+    for node in ast.walk(tree):
+        if isinstance(node, BANNED_RELAXED):
+            raise ValueError("Unsupported construct: " + type(node).__name__)
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name not in mod_reg and alias.name.split(".")[0] not in mod_reg:
+                    raise ValueError("Unsupported import: " + alias.name)
+        if isinstance(node, ast.ImportFrom):
+            if node.level or not node.module or (node.module not in mod_reg and node.module.split(".")[0] not in mod_reg):
+                raise ValueError("Unsupported import")
+        if isinstance(node, ast.Name) and (node.id.startswith("__") or node.id in FORBIDDEN_NAMES_RELAXED):
+            raise ValueError("Forbidden identifier: " + node.id)
+        if isinstance(node, ast.Attribute) and (node.attr.startswith("_") or node.attr in FORBIDDEN_ATTRS_RELAXED):
+            raise ValueError("Unsupported attribute: " + node.attr)
+
+    def _safe_import(mname, globals=None, locals=None, fromlist=(), level=0):
+        if level != 0:
+            raise ImportError("Relative imports forbidden")
+        if mname in mod_reg:
+            return mod_reg[mname]
+        root_m = mname.split(".")[0]
+        if root_m in mod_reg:
+            return mod_reg[root_m]
+        raise ImportError("Unsupported import: " + mname)
+
+    def _audit_range(*args):
+        r = range(*args)
+        if len(r) > 500000:
+            raise ValueError("range exceeds audit limit")
+        return r
+
+    safe_b = {k: getattr(builtins, k) for k in SAFE_NAMES_RELAXED if hasattr(builtins, k)}
+    safe_b["range"] = _audit_range
+    safe_b["__import__"] = _safe_import
+    ns = {
+        "__builtins__": safe_b,
+        "SOL": dict(sol),
+        "REPORTED_OBJ": float(reported_obj) if isinstance(reported_obj, (int, float)) else None,
+    }
+    if input_manifest:
+        ns.update(loaders(pathlib.Path(input_manifest)))
+    if pair is not None:
+        for side in ("A", "B"):
+            ns["SOL_" + side] = dict(pair[side]["solution"])
+            ns["OBJ_" + side] = pair[side]["objective"]
+            ns["STATUS_" + side] = pair[side]["kind"]
+    exec(compile(tree, "<audit>", "exec"), ns)
+    out = ns[name]()
+    if pair is not None:
+        if (not isinstance(out, dict) or out.get("verdict") not in ("A", "B", "REPAIR")
+                or not isinstance(out.get("issues"), list) or not isinstance(out.get("reason"), str)):
+            raise ValueError("Missing pair verdict, reason or issues")
+    elif not isinstance(out, dict) or "verified" not in out or "issues" not in out:
+        raise ValueError("audit_model() must return {'verified': bool, 'issues': [...]}")
+    json.dumps(out, allow_nan=False)
+    return out
+
+
 def run_audit(code: str, sol: dict, reported_obj, input_manifest: str | None, *, pair=None) -> dict:
+    if os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1":
+        return run_audit_relaxed(code, sol, reported_obj, input_manifest, pair=pair)
     tree = ast.parse(code)
     body = [
         n for n in tree.body

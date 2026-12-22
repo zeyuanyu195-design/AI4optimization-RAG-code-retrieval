@@ -23,6 +23,7 @@
 
 > **🌐 在线交互入口、完整使用手册与汇报材料一键下载**
 > - **完整复现与消融使用说明**：**[USAGE.md（环境安装、7 大基准初始化、云端 API 与本地 vLLM 调用、3 层 9 模块消融 CLI 全表）](USAGE.md)**
+> - **开源小模型 `Qwen3-8B` 公平口径与全量审阅修正（3 大零重叠基准 271 题，`Low` 档突破 `50.55%`）**：[三基准双档对比图 PDF](slides/fig1_qwen3_271_fair_relaxed.pdf) · [改进前后总对比图 PDF](slides/fig2_qwen3_271_before_vs_after.pdf) · [详细报告与 CSV](results/qwen3_8b_relaxed_271/README.md)
 > - **开源小模型 `Qwen3-8B` vs `DeepSeek V4.1 Flash`（4 大基准 465 题）汇报 Slides**：[矢量 PDF](slides/qwen3_8b_r3_fusion_slides.pdf) · [可编辑 PPTX](slides/qwen3_8b_r3_fusion_slides.pptx) · [详细报告与 CSV](results/qwen3_8b_4benchmarks/README.md)
 > - **3 层 9 模块完整消融实验（271 题 × 双思考档 = 542 评测对）汇报 PDF**：[3 页精简矢量 PDF](slides/ablation_271_3layers_9modules.pdf) · [详细报告与 CSV](results/ablation_271_3layers_9modules/README.md)
 > - **7 大优化建模基准（共 776 题）统一评测 Slides**：[在线 HTML](https://zeyuanyu195-design.github.io/AI4optimization-RAG-code-retrieval/slides/multi_benchmarks_7sets_slides.html) · [矢量 PDF](slides/multi_benchmarks_7sets_slides.pdf) · [可编辑 PPTX](slides/multi_benchmarks_7sets_slides.pptx) · **[776 题开源原题 ID 与逐题得分总对照表 CSV](data/benchmarks_7sets_index.csv)**
@@ -65,6 +66,22 @@
 <p align="center">
   <img src="slides/images/qwen3_8b_slide_2.png" alt="Qwen3-8B 4 Benchmarks Results" width="49%" />
   <img src="slides/images/qwen3_8b_slide_3.png" alt="Cross-Model Scaling Qwen3-8B vs DeepSeek" width="49%" />
+</p>
+
+#### 1b. `Qwen3-8B` 公平原生无 RAG 口径与全量审阅修正（3 大零重叠快速基准共 271 题）
+
+针对开源小模型在自定义 AST 沙盒与过短思考预算下的失配问题，将 `1. 无 RAG` 完全放开为**原生标准 Python 求解器脚本**（支持 `scipy.optimize`、`pulp`、`highspy`、`pandas`、`numpy`，仅比对最终目标值与不可行状态），同时为有 RAG 流程开启 **`--sandbox relaxed`**（放开非安全 Python 语法禁令，统一 `Low` 档 `2560` 思考上限，并补齐 `L2` 约束族 `100%` 覆盖完整性回退、`fixed_cost_question` 补全门控、主路对称 `M7 recheck` 与 `M9` 正反双向反例证据一致性，详见 [`results/qwen3_8b_relaxed_271/README.md`](results/qwen3_8b_relaxed_271/README.md)）：
+
+| 思考档位（`OptiBench-Sep 77` + `IndustryOR 81` + `MAMO ComplexLP 113` = **271 题**） | 1. 原生无 RAG（仅比对目标值） | 2. 基础五要素 RAG（放宽沙盒单通） | 3. `R3-Fusion`（旧版 → 最终审阅修正版） | 较同预算原生无 RAG 净提升 | 较基础五要素 RAG 净提升 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`Qwen3-8B` (`Disabled` · 关闭思考链)** | `52 / 271 (19.19%)` | `78 / 271 (28.78%)` | `93 →` **`100 / 271 (36.90%)`** (`+7`) | **`+48 题` (`+17.71 pp`)** | **`+22 题` (`+8.12 pp`)** |
+| **`Qwen3-8B` (`Low` · 统一 2560 思考预算)** | `93 / 271 (34.32%)` | `94 / 271 (34.69%)` | `119 →` **`137 / 271 (50.55%)`** (`+18`) | **`+44 题` (`+16.23 pp`)** | **`+43 题` (`+15.87 pp`)** |
+
+> 下载图表与明细：[三基准双档对比图 PDF](slides/fig1_qwen3_271_fair_relaxed.pdf) · [矢量 SVG](slides/fig1_qwen3_271_fair_relaxed.svg) · [改进前后总对比图 PDF](slides/fig2_qwen3_271_before_vs_after.pdf) · [矢量 SVG](slides/fig2_qwen3_271_before_vs_after.svg) · [结构化汇总 CSV](results/qwen3_8b_relaxed_271/qwen3_8b_271_before_after.csv)
+
+<p align="center">
+  <img src="slides/fig1_qwen3_271_fair_relaxed.png" alt="Qwen3-8B 271 Fair & Hardened Results" width="49%" />
+  <img src="slides/fig2_qwen3_271_before_vs_after.png" alt="Qwen3-8B 271 Before vs After Improvements" width="49%" />
 </p>
 
 ### 2. 3 层 9 模块全量消融实验（271 题 × `Low` & `Disabled` 双档 = 542 评测对）
@@ -137,6 +154,7 @@ python -m v4_2.r3_fusion --preset v3 --benchmark miplib --effort low --workers 4
 # vllm serve Qwen/Qwen3-8B --dtype bfloat16 --max-model-len 36864 --port 8000
 
 python -m v4_2.r3_fusion --preset v3 \
+  --sandbox relaxed \
   --provider vllm \
   --base-url http://127.0.0.1:8000/v1 \
   --model Qwen/Qwen3-8B \
@@ -207,7 +225,7 @@ print(f"Loaded {len(docs)} verified five-element LP/MILP cases")  # 305
 │   ├── r3_pair.py / r3_arbitrate.py  # M9 注入易错点与变量域统计的沙盒盲审对比仲裁
 │   ├── r3_diagnose.py                # 冻结后（Post-Freeze）独立离线错误归因诊断工具
 │   ├── R3_FUSION.md                  # R3-Fusion 模块架构细节与设计边界说明
-│   └── tests/                        # 17 个离线单元测试模块
+│   └── tests/                        # 18 个离线单元测试模块（109 项测试）
 ├── data/                             # 📚 305 例五要素语料库、预计算检索索引与 776 题基准对照表
 │   ├── benchmarks_7sets_index.csv    # 7 大基准共 776 题开源原题 ID、金标真值与得分总对照表
 │   ├── corpus_v3.jsonl               # 305 例完整三段文本、五要素、双求解器核验证书
@@ -221,6 +239,7 @@ print(f"Loaded {len(docs)} verified five-element LP/MILP cases")  # 305
 ├── v3_avail_benchmarks/              # IndustryOR (纯净 81 题) 与 MAMO ComplexLP (纯净 113 题) 评测工作区输入
 ├── v3_hard_benchmarks/               # OptiBench-Sep (77 题)、LogiOR (76 题)、OR-Bench (41 题) 输入与外置表
 ├── results/                          # 📈 盲测汇总报告、comparison_summary.json 与逐题 scores.csv
+│   ├── qwen3_8b_relaxed_271/         # 开源 Qwen3-8B 公平原生无 RAG 口径与全量审阅修正 271 题评测结果
 │   ├── qwen3_8b_4benchmarks/         # 开源 Qwen3-8B vs DeepSeek V4.1 Flash 跨模型 465 题评测结果
 │   ├── ablation_271_3layers_9modules/# 3 层 9 模块 271 题 × 双档 (542 评测对) 全量消融数据
 │   ├── multi_benchmarks_7sets/       # 7 大基准（776 题）横向对比汇总与逐题评分

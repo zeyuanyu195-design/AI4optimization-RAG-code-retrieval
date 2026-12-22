@@ -23,6 +23,7 @@ GATE_KINDS = frozenset(
         "envelope",
         "activation",
         "fixed_cost_missing",
+        "fixed_cost_question",
         "time_boundary",
         "penalty_units",
         "objective_link",

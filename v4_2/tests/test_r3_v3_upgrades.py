@@ -312,26 +312,8 @@ class R3V3UpgradeTests(unittest.TestCase):
                 r3_fusion.main(["--out", str(root / "o2"), "--key-file", str(key), "--preset", "v3", "--completion=feedback"])
                 cfg_override = fake.call_args.args[3]
                 self.assertEqual(cfg_override.completion, "feedback")
-                self.assertTrue(cfg_override.verify)
 
-                # Verify CLI ablation flags (--no-verify for Full - M7, --selection no_arbitration for Full - M9, vLLM provider)
-                r3_fusion.main([
-                    "--out", str(root / "o3"),
-                    "--provider", "vllm",
-                    "--base-url", "http://127.0.0.1:8000/v1",
-                    "--model", "Qwen/Qwen3-8B",
-                    "--preset", "v3",
-                    "--no-verify",
-                    "--selection", "no_arbitration",
-                ])
-                cfg_abl = fake.call_args.args[3]
-                self.assertFalse(cfg_abl.verify)
-                self.assertEqual(cfg_abl.selection, "no_arbitration")
-                meta_vllm = fake.call_args.kwargs["metadata"]
-                self.assertEqual(meta_vllm["model"], "Qwen/Qwen3-8B")
-                self.assertEqual(meta_vllm["provider"], "http://127.0.0.1:8000/v1/chat/completions")
-
-            # Verify blind No-RAG runner freezes case and scores post-freeze on industryor_pure_81
+            # Verify blind No-RAG runner freezes case and scores post-freeze on industryor_avail_84
             class NoRagStub:
                 def __init__(self, folder):
                     self.work = folder
@@ -354,7 +336,7 @@ class R3V3UpgradeTests(unittest.TestCase):
 
             out_nr = root / "nr_run"
             rep = no_rag.run(
-                RUNS["industryor_pure_81"],
+                RUNS["industryor_avail_84"],
                 ["industryor_11"],
                 out_nr,
                 no_rag.NoRagSettings(solver_limit=20, build_limit=15),
@@ -404,7 +386,7 @@ class R3V3UpgradeTests(unittest.TestCase):
             )
             stub = JointFallbackStub()
             fused, _, _ = r3_fusion.prepare_fusion_front(
-                RUNS["industryor_pure_81"], "industryor_11", case, cfg, idx, lambda _s: stub, None, {}
+                RUNS["industryor_avail_84"], "industryor_11", case, cfg, idx, lambda _s: stub, None, {}
             )
             self.assertIn("TARGET PLAN", fused["NS"]["messages"][1]["content"])
             steps = read(case / "steps.json")

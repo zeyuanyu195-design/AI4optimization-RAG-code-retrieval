@@ -3,6 +3,7 @@ import csv
 import ast
 import io
 import json
+import os
 import re
 from pathlib import Path, PurePosixPath
 if __package__:
@@ -28,12 +29,24 @@ def loaders(manifest_path):
     allowed = manifest['input_files']
 
     def content(name):
+        relaxed = os.environ.get('AI4OPT_RELAXED_SANDBOX') == '1'
+        if relaxed and isinstance(name, str):
+            name = name.strip().replace('\\', '/')
         if not isinstance(name, str) or '\\' in name or ':' in name:
             raise ValueError('Use a declared relative input path')
         rel = PurePosixPath(name)
         if rel.is_absolute() or '..' in rel.parts:
             raise ValueError('Input path escapes case directory')
         name = str(rel)
+        if name not in allowed and relaxed:
+            if name.startswith('data/') and name[5:] in allowed:
+                name = name[5:]
+            elif ('data/' + name) in allowed:
+                name = 'data/' + name
+            else:
+                bmatches = [k for k in allowed if PurePosixPath(k).name == rel.name]
+                if len(bmatches) == 1:
+                    name = bmatches[0]
         if name not in allowed:
             raise ValueError('Input file is not declared: ' + name)
         path = (root / name).resolve()

@@ -18,6 +18,7 @@ import shutil
 
 from .adapter import PROVIDER_KINDS, ModelClient, resolve_cli_provider
 from .data import CORPUS, ROOT, RUNS, dump, ensure_public_inputs, ensure_shared_v3_inputs, read
+from .pipeline import current_sandbox_mode
 from .r3_anchors import files as anchor_files, load as load_anchors
 from .r3_branches import _code
 from .r3_front import SEARCH_FIELDS
@@ -36,6 +37,7 @@ class V3RagSettings:
     build_limit: int = 60
     budget: str = "per_solve"  # per_solve | per_candidate | shared
     anchors: str = "rerank"    # rerank | frozen
+    single_pass_only: bool = False
 
     def validate(self) -> None:
         if self.budget not in ("per_solve", "per_candidate", "shared"):
@@ -100,7 +102,7 @@ def _run_case(work: Path, q: str, case: Path, cfg: V3RagSettings, index: Index,
     init_res = result
     repaired = False
     rem_after = cfg.solver_limit if cfg.budget == "per_solve" else max(0.0, cfg.solver_limit - spent)
-    if result["status"] in BUILD_ERRORS and rem_after >= 1:
+    if not cfg.single_pass_only and result["status"] in BUILD_ERRORS and rem_after >= 1:
         fix_req = build_repair_request(ns_prompt, code, result)
         code, result = solve_stage("build_repair", fix_req)
         repaired = True
@@ -199,6 +201,7 @@ def run(work: Path, ids: list[str], out: Path, cfg: V3RagSettings, index: Index,
         work=str(work),
         settings=asdict(cfg),
         model=metadata,
+        sandbox_mode=current_sandbox_mode(),
         v3_inputs={f: _sha(work / "inputs" / f) for f in ("documents.json", "corpus.jsonl", "tokenizer.json")},
     )
     saved = out / "configuration.json"

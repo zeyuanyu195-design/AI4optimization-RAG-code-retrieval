@@ -19,6 +19,7 @@ import shutil
 
 from .adapter import ModelClient, make_provider
 from .data import CORPUS, ROOT, RUNS, dump, read
+from .pipeline import current_sandbox_mode
 from .r3_anchors import files as anchor_files
 from .r3_branches import _branch_prompt, run_branch
 from .r3_front import SEARCH_FIELDS, prepare_front
@@ -105,9 +106,12 @@ def run_candidates(work, q, case, cfg, requests, client, *, infeasible_repair_ho
             left -= result["solver_spent_seconds"]
 
     # Historical synthesis starts with the actual R2 prompt, including its pitfalls.
-    # In the complementary arm R2 and synthesis must not inherit the NS plan.
-    r2_prompt = _branch_prompt(requests["R2"], "R2")
-    name, reason = choose(work, q, records, case, r2_prompt, client("pair"), policy=cfg.selection,
+    # Under AI4OPT_RELAXED_SANDBOX=1 with selection='fusion', synthesis inherits the primary NS prompt (with TARGET PLAN).
+    if os.environ.get("AI4OPT_RELAXED_SANDBOX") == "1" and getattr(cfg, "selection", "") == "fusion":
+        synth_prompt = _branch_prompt(requests["NS"], "NS")
+    else:
+        synth_prompt = _branch_prompt(requests["R2"], "R2")
+    name, reason = choose(work, q, records, case, synth_prompt, client("pair"), policy=cfg.selection,
                           remaining=left, build_limit=cfg.build_limit)
     selected = case / "selected"
     selected.mkdir(exist_ok=True)
@@ -197,7 +201,7 @@ def run(work, ids, out, cfg, index, make_client, *, workers=1, metadata=None):
         if cfg.retrieval in ("whole", "hybrid"):
             inputs[q].extend(_sha(path) for path in anchor_files(work, q, cfg.anchors))
     config = dict(revision="r3_front_3", public_inputs=inputs, work=str(work), settings=asdict(cfg),
-                  model=metadata)
+                  model=metadata, sandbox_mode=current_sandbox_mode())
     reranker = None
     if cfg.retrieval in ("whole", "hybrid") and cfg.anchors == "rerank":
         from .r3_rerank import _load_v3_rerank
