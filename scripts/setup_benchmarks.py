@@ -29,6 +29,7 @@ SEVEN_BENCHMARKS = (
     "optibench_sep",
     "logior",
     "orbench",
+    "lit_hard_100",
 )
 
 
@@ -53,7 +54,7 @@ def main() -> int:
 
     print("  tokenizers OK:", tokenizers.__version__)
 
-    print("\n=== 2. Unpacking External Tables & Verifying All 7 Benchmarks (776 Problems) ===")
+    print("\n=== 2. Unpacking External Tables & Verifying All 8 Benchmarks (876 Problems) ===")
     total_cases = 0
     total_ext_files = 0
     for bkey in SEVEN_BENCHMARKS:
@@ -86,7 +87,7 @@ def main() -> int:
         total_ext_files += ext_checked
         print(f"  [{bkey:<24}] {len(ts):>3} problems verified | external files SHA-checked: {ext_checked}")
 
-    print(f"\nALL READY: {total_cases} problems across 7 benchmarks ({total_ext_files} external tables verified).")
+    print(f"\nALL READY: {total_cases} problems across {len(SEVEN_BENCHMARKS)} benchmarks ({total_ext_files} external tables verified).")
     return 0
 
 

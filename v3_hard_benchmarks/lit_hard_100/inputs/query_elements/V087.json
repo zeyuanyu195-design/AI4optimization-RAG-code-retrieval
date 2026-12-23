@@ -1,0 +1,63 @@
+{
+  "elements": {
+    "sets": "T = {0,1,...,10}: discrete decision minutes\nI = {0,1,2,3,4}: request indices, where request 0 is present initially and requests 1-4 are the possible later arrivals\nS = {(x,y): x,y ∈ {0,1,2,3}}: grid locations, with origin (0,0)\nR = {1,2}: the pair of mutually exclusive possible requests at minute 2\nQ = {3,4}: the pair of mutually exclusive possible requests at minute 4",
+    "parameters": "p_0 = (0,0): location of initial request 0\np_i for i ∈ {1,2,3,4}: request locations given by sites [[2,0],[0,2],[3,1],[1,3],[3,2]], where p_1=[2,0], p_2=[0,2], p_3=[3,1], p_4=[1,3]\nr_i: release minute, with r_0=0, r_1=r_2=2, r_3=r_4=4\nT_end = 10: minute by which the courier must be back at the origin\n0.5: probability of each request in R appearing at minute 2\n0.5: probability of each request in Q appearing at minute 4",
+    "variables": "x_t ∈ S: courier location at minute t, for t=0,...,10, with x_0=(0,0)\na_{i,t} ∈ {0,1}: whether request i is collected at or before minute t, for feasible revealed requests\nu_t ∈ {0,1}: whether the courier waits during minute t to t+1\nmove_t: one horizontal or vertical unit step or wait between x_t and x_{t+1}",
+    "objective": "Maximize expected number of collected requests over the random arrivals at minutes 2 and 4, using a nonanticipative policy that depends only on requests revealed so far.",
+    "constraints": "x_0 = (0,0): start at the origin at time zero\nx_10 = (0,0): return to the origin by minute 10\n||x_{t+1} - x_t||_1 ≤ 1 for t=0,...,9: each minute move at most one horizontal/vertical step or wait\nx_t ∈ S for all t: courier remains on the 0..3 by 0..3 grid\nRequest 1 or request 2 is revealed at minute 2 with probability 1/2 each; the courier's action after minute 2 may depend only on which of these was revealed\nRequest 3 or request 4 is revealed at minute 4 with probability 1/2 each, independently of the minute-2 arrival; the courier's action after minute 4 may depend only on arrivals revealed by then\na_{i,t} ≤ a_{i,t+1}: collection status is monotone over time\na_{i,t} = 1 only if request i has been revealed by minute t and x_t = p_i at some collection time ≤ t\nRequest 0 is available from minute 0 and is collected if the courier visits (0,0) at or after minute 0"
+  },
+  "families": {
+    "sets": [
+      "T = {0,1,...,10}: discrete decision minutes",
+      "I = {0,1,2,3,4}: request indices, where request 0 is present initially and requests 1-4 are the possible later arrivals",
+      "S = {(x,y): x,y ∈ {0,1,2,3}}: grid locations, with origin (0,0)",
+      "R = {1,2}: the pair of mutually exclusive possible requests at minute 2",
+      "Q = {3,4}: the pair of mutually exclusive possible requests at minute 4"
+    ],
+    "parameters": [
+      "p_0 = (0,0): location of initial request 0",
+      "p_i for i ∈ {1,2,3,4}: request locations given by sites [[2,0],[0,2],[3,1],[1,3],[3,2]], where p_1=[2,0], p_2=[0,2], p_3=[3,1], p_4=[1,3]",
+      "r_i: release minute, with r_0=0, r_1=r_2=2, r_3=r_4=4",
+      "T_end = 10: minute by which the courier must be back at the origin",
+      "0.5: probability of each request in R appearing at minute 2",
+      "0.5: probability of each request in Q appearing at minute 4"
+    ],
+    "variables": [
+      "x_t ∈ S: courier location at minute t, for t=0,...,10, with x_0=(0,0)",
+      "a_{i,t} ∈ {0,1}: whether request i is collected at or before minute t, for feasible revealed requests",
+      "u_t ∈ {0,1}: whether the courier waits during minute t to t+1",
+      "move_t: one horizontal or vertical unit step or wait between x_t and x_{t+1}"
+    ],
+    "objective": [
+      "Maximize expected number of collected requests over the random arrivals at minutes 2 and 4, using a nonanticipative policy that depends only on requests revealed so far."
+    ],
+    "constraints": [
+      "x_0 = (0,0): start at the origin at time zero",
+      "x_10 = (0,0): return to the origin by minute 10",
+      "||x_{t+1} - x_t||_1 ≤ 1 for t=0,...,9: each minute move at most one horizontal/vertical step or wait",
+      "x_t ∈ S for all t: courier remains on the 0..3 by 0..3 grid",
+      "Request 1 or request 2 is revealed at minute 2 with probability 1/2 each; the courier's action after minute 2 may depend only on which of these was revealed",
+      "Request 3 or request 4 is revealed at minute 4 with probability 1/2 each, independently of the minute-2 arrival; the courier's action after minute 4 may depend only on arrivals revealed by then",
+      "a_{i,t} ≤ a_{i,t+1}: collection status is monotone over time",
+      "a_{i,t} = 1 only if request i has been revealed by minute t and x_t = p_i at some collection time ≤ t",
+      "Request 0 is available from minute 0 and is collected if the courier visits (0,0) at or after minute 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,NUM,...,NUM}: discrete decision minutes I = {NUM,NUM,NUM,NUM,NUM}: request indices, where request NUM is present initially and requests NUM-NUM are the possible later arrivals S = {(x,y): x,y in {NUM,NUM,NUM,NUM}}: grid locations, with origin (NUM,NUM) R = {NUM,NUM}: the pair of mutually exclusive possible requests at minute NUM Q = {NUM,NUM}: the pair of mutually exclusive possible requests at minute NUM",
+    "parameters": "p_0 = (NUM,NUM): location of initial request NUM p_i for i in {NUM,NUM,NUM,NUM}: request locations given by sites [[NUM,NUM],[NUM,NUM],[NUM,NUM],[NUM,NUM],[NUM,NUM]], where p_1=[NUM,NUM], p_2=[NUM,NUM], p_3=[NUM,NUM], p_4=[NUM,NUM] r_i: release minute, with r_0=NUM, r_1=r_2=NUM, r_3=r_4=NUM T_end = NUM: minute by which the courier must be back at the origin NUM: probability of each request in R appearing at minute NUM NUM: probability of each request in Q appearing at minute NUM",
+    "variables": "x_t in S: courier location at minute t, for t=0,...,NUM, with x_0=(0,0) a_{i,t} in BINARY_DOMAIN : whether request i is collected at or before minute t, for feasible revealed requests u_t in BINARY_DOMAIN : whether the courier waits during minute t to t+1 move_t: one horizontal or vertical unit step or wait between x_t and x_{t+1}",
+    "objective": "Maximize expected number of collected requests over the random arrivals at minutes NUM and NUM, using a nonanticipative policy that depends only on requests revealed so far.",
+    "constraints": "x_0 = (0,0): start at the origin at time zero x_10 = (0,0): return to the origin by minute NUM ||x_{t+1} - x_t||_1 <= 1 for t=0,...,NUM: each minute move at most one horizontal/vertical step or wait x_t in S for all t: courier remains on the 0..NUM by 0..NUM grid Request 1 or request NUM is revealed at minute NUM with probability NUM each; the courier's action after minute NUM may depend only on which of these was revealed Request NUM or request NUM is revealed at minute NUM with probability NUM each, independently of the minute-NUM arrival; the courier's action after minute NUM may depend only on arrivals revealed by then a_{i,t} <= a_{i,t+1}: collection status is monotone over time a_{i,t} = 1 only if request i has been revealed by minute t and x_t = p_i at some collection time <= t Request 0 is available from minute 0 and is collected if the courier visits (0,0) at or after minute 0"
+  }
+}

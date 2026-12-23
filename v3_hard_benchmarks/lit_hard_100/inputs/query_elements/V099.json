@@ -1,0 +1,52 @@
+{
+  "elements": {
+    "sets": "Classes i∈{1,2,3}\nTime slots t (decision epochs until no customers remain)",
+    "parameters": "r_i: service reward for class i; r=[instance values]\np_i: abandonment probability per slot for class i, in tenths; p=[instance values]\nn_i0: initial number of class-i customers; n0=[instance values]",
+    "variables": "x_{i,t}: binary, 1 if a class-i customer is served at slot t, 0 otherwise\nN_{i,t}: nonnegative integer number of class-i customers remaining at start of slot t (state)\nV(N): maximal expected remaining reward from state N=(N_1,N_2,N_3)",
+    "objective": "Maximize expected total reward E[Σ_t Σ_i r_i x_{i,t}] over the finite horizon ending when all customers have left",
+    "constraints": "Σ_i x_{i,t} ≤ 1 for each t (serve at most one customer per slot)\nx_{i,t} ≤ 1[N_{i,t} ≥ 1] for each i,t (can serve class i only if a class-i customer is waiting)\nN_{i,t+1} = N_{i,t} − x_{i,t} − B_{i,t} with B_{i,t} ~ Binomial(N_{i,t} − x_{i,t}, p_i) (remaining customers abandon independently)\nN_{i,t} ≥ 0 integer; x_{i,t} ∈ {0,1}\nTerminal condition: V(0)=0; process stops when N_{i,t}=0 for all i"
+  },
+  "families": {
+    "sets": [
+      "Classes i∈{1,2,3}",
+      "Time slots t (decision epochs until no customers remain)"
+    ],
+    "parameters": [
+      "r_i: service reward for class i; r=[7,10,4]",
+      "p_i: abandonment probability per slot for class i, in tenths; p=[0.5,0.3,0.9]",
+      "n_i0: initial number of class-i customers; n0=[2,2,2]"
+    ],
+    "variables": [
+      "x_{i,t}: binary, 1 if a class-i customer is served at slot t, 0 otherwise",
+      "N_{i,t}: nonnegative integer number of class-i customers remaining at start of slot t (state)",
+      "V(N): maximal expected remaining reward from state N=(N_1,N_2,N_3)"
+    ],
+    "objective": [
+      "Maximize expected total reward E[Σ_t Σ_i r_i x_{i,t}] over the finite horizon ending when all customers have left"
+    ],
+    "constraints": [
+      "Σ_i x_{i,t} ≤ 1 for each t (serve at most one customer per slot)",
+      "x_{i,t} ≤ 1[N_{i,t} ≥ 1] for each i,t (can serve class i only if a class-i customer is waiting)",
+      "N_{i,t+1} = N_{i,t} − x_{i,t} − B_{i,t} with B_{i,t} ~ Binomial(N_{i,t} − x_{i,t}, p_i) (remaining customers abandon independently)",
+      "N_{i,t} ≥ 0 integer; x_{i,t} ∈ {0,1}",
+      "Terminal condition: V(0)=0; process stops when N_{i,t}=0 for all i"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Classes i in {NUM,NUM,NUM} Time slots t (decision epochs until no customers remain)",
+    "parameters": "r_i: service reward for class i; r=[instance values] p_i: abandonment probability per slot for class i, in tenths; p=[instance values] n_i0: initial number of class-i customers; n0=[instance values]",
+    "variables": "x_{i,t}: binary, 1 if a class-i customer is served at slot t, 0 otherwise N_{i,t}: nonnegative integer number of class-i customers remaining at start of slot t (state) V(N): maximal expected remaining reward from state N=(N_1,N_2,N_3)",
+    "objective": "Maximize expected total reward E[Σ_t Σ_i r_i x_{i,t}] over the finite horizon ending when all customers have left",
+    "constraints": "Σ_i x_{i,t} <= 1 for each t (serve at most one customer per slot) x_{i,t} <= 1[N_{i,t} >= 1] for each i,t (can serve class i only if a class-i customer is waiting) N_{i,t+1} = N_{i,t} - x_{i,t} - B_{i,t} with B_{i,t} ~ Binomial(N_{i,t} - x_{i,t}, p_i) (remaining customers abandon independently) N_{i,t} >= 0 integer; x_{i,t} in BINARY_DOMAIN Terminal condition: V(0)=0; process stops when N_{i,t}=0 for all i"
+  }
+}

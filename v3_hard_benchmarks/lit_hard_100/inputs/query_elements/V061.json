@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "Requests R = {A,B,C,D,E,F,G,H}.\nOpening stages t = 1,2,3 with arrivals: stage 1 {A,B,C}, stage 2 {D,E}, stage 3 {F,G,H}.\nAdversarial table combinations k = 1..6, pairing a second-stage table s in {1,2} with a last-stage table l in {1,2,3}.\nFeasible service actions: singles for each request and allowed pairs AB, AC, BC, BD, BE, CD, CE, DE, DF, DG, EF, GH, EG, EH, FH, DH, FG (availability depends on revealed table).\nDeadline groups: stage-1 actions must include A; stage-2 actions must include at least one of B,C; stage-3 actions must include at least one of F,G,H.",
+    "parameters": "Solo costs c_r: A=7, B=7, C=7, D=8, E=8, F=6, G=6, H=6.\nInitial pair costs: AB=7, AC=7, BC=10.\nSecond-stage table 1 pair costs: BD=7, BE=11, CD=12, CE=11, DE=12.\nSecond-stage table 2 pair costs: BD=12, BE=11, CD=7, CE=11, DE=12.\nLast-stage table 1 pair costs: DF=6, DG=7, EF=12, GH=8.\nLast-stage table 2 pair costs: DF=12, EG=6, EH=7, FH=8.\nLast-stage table 3 pair costs: EF=6, DH=7, FG=11.\nFor each adversary combination k, the revealed second table s(k) and last table l(k) determine which pair actions are available and their costs.\nPlanner benchmark B_k = minimum total cost of a feasible single/pair schedule for all requests under combination k with full knowledge of both tables and the same deadlines.",
+    "variables": "x_{a,k} >= 0: probability (or weight) that action a is selected under adversary combination k; domain continuous in [0,1] for the randomized relaxation.\ny_k >= 0: expected total service cost under combination k, equal to sum_a cost(a,k) x_{a,k}.\nz >= 0: maximum over k of y_k / B_k, the worst-case competitive ratio.\nFor deterministic benchmark computation, binary b_{a,k} in {0,1} indicating whether action a is used in the full-information optimal schedule for combination k.",
+    "objective": "Minimize z, the worst-case ratio of expected service cost to the full-information optimal cost over the six adversary table combinations.",
+    "constraints": "For each k and each request r: sum_{a containing r} x_{a,k} = 1, so every request is served exactly once.\nFor each k and each stage deadline group: sum_{a in actions due at that opening and involving at least one required request} x_{a,k} = 1, enforcing that each opening processes exactly the required single or pair.\nFor each k: y_k = sum_{a available under k} cost(a,k) x_{a,k}, linking expected cost to action probabilities.\nFor each k: y_k <= z * B_k, bounding the ratio by the worst-case objective.\nFor each k: 0 <= x_{a,k} <= 1 for all actions a available under k.\nBenchmark for each k: B_k = min sum_{a available under k} cost(a,k) b_{a,k} subject to sum_{a containing r} b_{a,k} = 1 for every request r and sum_{a due at each opening and involving a required request} b_{a,k} = 1, with b_{a,k} in {0,1}.\nNonanticipativity: the distribution over actions at stage 1 is identical across all k; the distribution over stage-2 actions depends only on the revealed second table s(k), not on the hidden last table l(k)."
+  },
+  "families": {
+    "sets": [
+      "Requests R = {A,B,C,D,E,F,G,H}.",
+      "Opening stages t = 1,2,3 with arrivals: stage 1 {A,B,C}, stage 2 {D,E}, stage 3 {F,G,H}.",
+      "Adversarial table combinations k = 1..6, pairing a second-stage table s in {1,2} with a last-stage table l in {1,2,3}.",
+      "Feasible service actions: singles for each request and allowed pairs AB, AC, BC, BD, BE, CD, CE, DE, DF, DG, EF, GH, EG, EH, FH, DH, FG (availability depends on revealed table).",
+      "Deadline groups: stage-1 actions must include A; stage-2 actions must include at least one of B,C; stage-3 actions must include at least one of F,G,H."
+    ],
+    "parameters": [
+      "Solo costs c_r: A=7, B=7, C=7, D=8, E=8, F=6, G=6, H=6.",
+      "Initial pair costs: AB=7, AC=7, BC=10.",
+      "Second-stage table 1 pair costs: BD=7, BE=11, CD=12, CE=11, DE=12.",
+      "Second-stage table 2 pair costs: BD=12, BE=11, CD=7, CE=11, DE=12.",
+      "Last-stage table 1 pair costs: DF=6, DG=7, EF=12, GH=8.",
+      "Last-stage table 2 pair costs: DF=12, EG=6, EH=7, FH=8.",
+      "Last-stage table 3 pair costs: EF=6, DH=7, FG=11.",
+      "For each adversary combination k, the revealed second table s(k) and last table l(k) determine which pair actions are available and their costs.",
+      "Planner benchmark B_k = minimum total cost of a feasible single/pair schedule for all requests under combination k with full knowledge of both tables and the same deadlines."
+    ],
+    "variables": [
+      "x_{a,k} >= 0: probability (or weight) that action a is selected under adversary combination k; domain continuous in [0,1] for the randomized relaxation.",
+      "y_k >= 0: expected total service cost under combination k, equal to sum_a cost(a,k) x_{a,k}.",
+      "z >= 0: maximum over k of y_k / B_k, the worst-case competitive ratio.",
+      "For deterministic benchmark computation, binary b_{a,k} in {0,1} indicating whether action a is used in the full-information optimal schedule for combination k."
+    ],
+    "objective": [
+      "Minimize z, the worst-case ratio of expected service cost to the full-information optimal cost over the six adversary table combinations."
+    ],
+    "constraints": [
+      "For each k and each request r: sum_{a containing r} x_{a,k} = 1, so every request is served exactly once.",
+      "For each k and each stage deadline group: sum_{a in actions due at that opening and involving at least one required request} x_{a,k} = 1, enforcing that each opening processes exactly the required single or pair.",
+      "For each k: y_k = sum_{a available under k} cost(a,k) x_{a,k}, linking expected cost to action probabilities.",
+      "For each k: y_k <= z * B_k, bounding the ratio by the worst-case objective.",
+      "For each k: 0 <= x_{a,k} <= 1 for all actions a available under k.",
+      "Benchmark for each k: B_k = min sum_{a available under k} cost(a,k) b_{a,k} subject to sum_{a containing r} b_{a,k} = 1 for every request r and sum_{a due at each opening and involving a required request} b_{a,k} = 1, with b_{a,k} in {0,1}.",
+      "Nonanticipativity: the distribution over actions at stage 1 is identical across all k; the distribution over stage-2 actions depends only on the revealed second table s(k), not on the hidden last table l(k)."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Requests R = {A,B,C,D,E,F,G,H}. Opening stages t = NUM,NUM,NUM with arrivals: stage NUM {A,B,C}, stage NUM {D,E}, stage NUM {F,G,H}. Adversarial table combinations k = NUM..NUM, pairing a second-stage table s in {NUM,NUM} with a last-stage table l in {NUM,NUM,NUM}. Feasible service actions: singles for each request and allowed pairs AB, AC, BC, BD, BE, CD, CE, DE, DF, DG, EF, GH, EG, EH, FH, DH, FG (availability depends on revealed table). Deadline groups: stage-NUM actions must include A; stage-NUM actions must include at least one of B,C; stage-NUM actions must include at least one of F,G,H.",
+    "parameters": "Solo costs c_r: A=NUM, B=NUM, C=NUM, D=NUM, E=NUM, F=NUM, G=NUM, H=NUM. Initial pair costs: AB=NUM, AC=NUM, BC=NUM. Second-stage table NUM pair costs: BD=NUM, BE=NUM, CD=NUM, CE=NUM, DE=NUM. Second-stage table NUM pair costs: BD=NUM, BE=NUM, CD=NUM, CE=NUM, DE=NUM. Last-stage table NUM pair costs: DF=NUM, DG=NUM, EF=NUM, GH=NUM. Last-stage table NUM pair costs: DF=NUM, EG=NUM, EH=NUM, FH=NUM. Last-stage table NUM pair costs: EF=NUM, DH=NUM, FG=NUM. For each adversary combination k, the revealed second table s(k) and last table l(k) determine which pair actions are available and their costs. Planner benchmark B_k = minimum total cost of a feasible single/pair schedule for all requests under combination k with full knowledge of both tables and the same deadlines.",
+    "variables": "x_{a,k} >= 0: probability (or weight) that action a is selected under adversary combination k; domain continuous in [0,1] for the randomized relaxation. y_k >= 0: expected total service cost under combination k, equal to sum_a cost(a,k) x_{a,k}. z >= 0: maximum over k of y_k / B_k, the worst-case competitive ratio. For deterministic benchmark computation, binary b_{a,k} in BINARY_DOMAIN indicating whether action a is used in the full-information optimal schedule for combination k.",
+    "objective": "Minimize z, the worst-case ratio of expected service cost to the full-information optimal cost over the six adversary table combinations.",
+    "constraints": "For each k and each request r: sum_{a containing r} x_{a,k} = 1, so every request is served exactly once. For each k and each stage deadline group: sum_{a in actions due at that opening and involving at least one required request} x_{a,k} = 1, enforcing that each opening processes exactly the required single or pair. For each k: y_k = sum_{a available under k} cost(a,k) x_{a,k}, linking expected cost to action probabilities. For each k: y_k <= z * B_k, bounding the ratio by the worst-case objective. For each k: 0 <= x_{a,k} <= 1 for all actions a available under k. Benchmark for each k: B_k = min sum_{a available under k} cost(a,k) b_{a,k} subject to sum_{a containing r} b_{a,k} = 1 for every request r and sum_{a due at each opening and involving a required request} b_{a,k} = 1, with b_{a,k} in BINARY_DOMAIN . Nonanticipativity: the distribution over actions at stage 1 is identical across all k; the distribution over stage-NUM actions depends only on the revealed second table s(k), not on the hidden last table l(k)."
+  }
+}

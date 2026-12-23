@@ -1,0 +1,68 @@
+{
+  "elements": {
+    "sets": "T = {1,...,24}: hourly periods\nGenerator states: on/off",
+    "parameters": "p_t: export price in hour t (USD/MWh), given for t=1..24\nExport capacity: 110 MW (no import)\nGenerator min output: 40 MW; max output: 140 MW\nRamp limit: 65 MW per hour including startup/shutdown and opening transition\nStartup cost: 2000 USD per startup\nHourly on cost: 800 USD per hour on\nGeneration cost: 72 USD/MWh generated\nBattery capacity: 100 MWh; initial and final SOC: 20 MWh\nBattery charge limit: 50 MW from plant; discharge limit: 50 MW to grid; no simultaneous charge/discharge\nBattery efficiency: 0.9 charge and 0.9 discharge",
+    "variables": "u_t ∈ {0,1}: generator on in hour t\ng_t ≥ 0: generator output in hour t (MW)\ns_t ∈ {0,1}: startup indicator in hour t\nc_t ≥ 0: battery charge from plant in hour t (MW)\nd_t ≥ 0: battery discharge to grid in hour t (MW)\ne_t ≥ 0: export to grid in hour t (MW)\nE_t ≥ 0: battery state of charge at end of hour t (MWh)",
+    "objective": "Maximize sum_t p_t e_t − 2000 sum_t s_t − 800 sum_t u_t − 72 sum_t g_t",
+    "constraints": "g_t = e_t + c_t for all t: generated energy is exported or sent to battery\ne_t ≤ 110 for all t: export capacity and no import\n40 u_t ≤ g_t ≤ 140 u_t for all t: generator output range when on, zero when off\ng_t − g_{t−1} ≤ 65 and g_{t−1} − g_t ≤ 65 for all t, with g_0 = 0: ramp including opening transition\ns_t ≥ u_t − u_{t−1}, s_t ≥ 0 for all t, with u_0 = 0: startup indicator\nc_t ≤ 50 and d_t ≤ 50 for all t: battery charge and discharge limits\nc_t and d_t not both positive for all t: no simultaneous charge and discharge\nE_t = E_{t−1} + 0.9 c_t − d_t / 0.9 for all t, with E_0 = 20: battery energy balance\n0 ≤ E_t ≤ 100 for all t: battery capacity\nE_24 = 20: final battery state of charge"
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,24}: hourly periods",
+      "Generator states: on/off"
+    ],
+    "parameters": [
+      "p_t: export price in hour t (USD/MWh), given for t=1..24",
+      "Export capacity: 110 MW (no import)",
+      "Generator min output: 40 MW; max output: 140 MW",
+      "Ramp limit: 65 MW per hour including startup/shutdown and opening transition",
+      "Startup cost: 2000 USD per startup",
+      "Hourly on cost: 800 USD per hour on",
+      "Generation cost: 72 USD/MWh generated",
+      "Battery capacity: 100 MWh; initial and final SOC: 20 MWh",
+      "Battery charge limit: 50 MW from plant; discharge limit: 50 MW to grid; no simultaneous charge/discharge",
+      "Battery efficiency: 0.9 charge and 0.9 discharge"
+    ],
+    "variables": [
+      "u_t ∈ {0,1}: generator on in hour t",
+      "g_t ≥ 0: generator output in hour t (MW)",
+      "s_t ∈ {0,1}: startup indicator in hour t",
+      "c_t ≥ 0: battery charge from plant in hour t (MW)",
+      "d_t ≥ 0: battery discharge to grid in hour t (MW)",
+      "e_t ≥ 0: export to grid in hour t (MW)",
+      "E_t ≥ 0: battery state of charge at end of hour t (MWh)"
+    ],
+    "objective": [
+      "Maximize sum_t p_t e_t − 2000 sum_t s_t − 800 sum_t u_t − 72 sum_t g_t"
+    ],
+    "constraints": [
+      "g_t = e_t + c_t for all t: generated energy is exported or sent to battery",
+      "e_t ≤ 110 for all t: export capacity and no import",
+      "40 u_t ≤ g_t ≤ 140 u_t for all t: generator output range when on, zero when off",
+      "g_t − g_{t−1} ≤ 65 and g_{t−1} − g_t ≤ 65 for all t, with g_0 = 0: ramp including opening transition",
+      "s_t ≥ u_t − u_{t−1}, s_t ≥ 0 for all t, with u_0 = 0: startup indicator",
+      "c_t ≤ 50 and d_t ≤ 50 for all t: battery charge and discharge limits",
+      "c_t and d_t not both positive for all t: no simultaneous charge and discharge",
+      "E_t = E_{t−1} + 0.9 c_t − d_t / 0.9 for all t, with E_0 = 20: battery energy balance",
+      "0 ≤ E_t ≤ 100 for all t: battery capacity",
+      "E_24 = 20: final battery state of charge"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,...,NUM}: hourly periods Generator states: on/off",
+    "parameters": "p_t: export price in hour t (USD/MWh), given for t=NUM..NUM Export capacity: NUM MW (no import) Generator min output: NUM MW; max output: NUM MW Ramp limit: NUM MW per hour including startup/shutdown and opening transition Startup cost: NUM USD per startup Hourly on cost: NUM USD per hour on Generation cost: NUM USD/MWh generated Battery capacity: NUM MWh; initial and final SOC: NUM MWh Battery charge limit: NUM MW from plant; discharge limit: NUM MW to grid; no simultaneous charge/discharge Battery efficiency: NUM charge and NUM discharge",
+    "variables": "u_t in BINARY_DOMAIN : generator on in hour t g_t >= 0: generator output in hour t (MW) s_t in BINARY_DOMAIN : startup indicator in hour t c_t >= 0: battery charge from plant in hour t (MW) d_t >= 0: battery discharge to grid in hour t (MW) e_t >= 0: export to grid in hour t (MW) E_t >= 0: battery state of charge at end of hour t (MWh)",
+    "objective": "Maximize sum_t p_t e_t - NUM sum_t s_t - NUM sum_t u_t - NUM sum_t g_t",
+    "constraints": "g_t = e_t + c_t for all t: generated energy is exported or sent to battery e_t <= NUM for all t: export capacity and no import NUM u_t <= g_t <= NUM u_t for all t: generator output range when on, zero when off g_t - g_{t-1} <= NUM and g_{t-1} - g_t <= NUM for all t, with g_0 = 0: ramp including opening transition s_t >= u_t - u_{t-1}, s_t >= 0 for all t, with u_0 = 0: startup indicator c_t <= NUM and d_t <= NUM for all t: battery charge and discharge limits c_t and d_t not both positive for all t: no simultaneous charge and discharge E_t = E_{t-1} + NUM c_t - d_t / NUM for all t, with E_0 = NUM: battery energy balance 0 <= E_t <= NUM for all t: battery capacity E_24 = NUM: final battery state of charge"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "Sites i,j ∈ {0,...,11}, where 0 is the depot and 1–11 are customer locations\nKnown customers K = {1,2,3,4,5}\nFuture customer lists F_r, r ∈ {1,2,3,4}, with equal probability 1/4\nDispatch times T = {0,60} minutes",
+    "parameters": "Coordinates (x_i, y_i) for each site i; Manhattan travel time d_ij = |x_i−x_j| + |y_i−y_j| minutes\nService time s = 1 minute per customer visit\nVan capacity Q = 4 orders\nDeadline for all trips: return to depot by minute 150\nFirst-wave release time: minute 0; second-wave release time: minute 60\nKnown-customer due times: customers 1 and 2 must be reached by minute 35; others no explicit due time\nFuture lists: F_1 = {6,7}, F_2 = {8,9}, F_3 = {9,10}, F_4 = {7,10,11}, each with probability 1/4",
+    "variables": "First-wave trips x_t: binary/route decisions for round trips departing at minute 0, serving a subset of known customers and returning to depot\nSecond-wave trips y_{r,t}: route decisions after future list r is revealed, departing at minute 60, serving remaining known and future customers\nAssignment a_{i,r,t} ∈ {0,1}: customer i is served on trip t under scenario r\nTrip start/arrival times and route sequencing variables for each trip, respecting service and travel times",
+    "objective": "Minimize expected total driving minutes: (1/4) Σ_r Σ_t driving_minutes(trip t in scenario r), including first-wave and second-wave driving only (service time excluded from driving objective)",
+    "constraints": "Each known customer i ∈ {1,2,3,4,5} is served exactly once across first-wave and all second-wave scenarios: Σ_t a_{i,r,t} = 1 for every scenario r\nEach future customer in F_r is served exactly once in scenario r\nVan capacity: number of customers assigned to any trip t ≤ 4\nFirst-wave trips depart at minute 0 and must return to depot by minute 150\nSecond-wave trips depart at minute 60 and must return to depot by minute 150\nCustomers 1 and 2 must be visited by minute 35 in every scenario\nFirst-wave routing decisions are non-anticipative: they cannot depend on which future list r is revealed\nAll trips are round trips starting and ending at depot site 0"
+  },
+  "families": {
+    "sets": [
+      "Sites i,j ∈ {0,...,11}, where 0 is the depot and 1–11 are customer locations",
+      "Known customers K = {1,2,3,4,5}",
+      "Future customer lists F_r, r ∈ {1,2,3,4}, with equal probability 1/4",
+      "Dispatch times T = {0,60} minutes"
+    ],
+    "parameters": [
+      "Coordinates (x_i, y_i) for each site i; Manhattan travel time d_ij = |x_i−x_j| + |y_i−y_j| minutes",
+      "Service time s = 1 minute per customer visit",
+      "Van capacity Q = 4 orders",
+      "Deadline for all trips: return to depot by minute 150",
+      "First-wave release time: minute 0; second-wave release time: minute 60",
+      "Known-customer due times: customers 1 and 2 must be reached by minute 35; others no explicit due time",
+      "Future lists: F_1 = {6,7}, F_2 = {8,9}, F_3 = {9,10}, F_4 = {7,10,11}, each with probability 1/4"
+    ],
+    "variables": [
+      "First-wave trips x_t: binary/route decisions for round trips departing at minute 0, serving a subset of known customers and returning to depot",
+      "Second-wave trips y_{r,t}: route decisions after future list r is revealed, departing at minute 60, serving remaining known and future customers",
+      "Assignment a_{i,r,t} ∈ {0,1}: customer i is served on trip t under scenario r",
+      "Trip start/arrival times and route sequencing variables for each trip, respecting service and travel times"
+    ],
+    "objective": [
+      "Minimize expected total driving minutes: (1/4) Σ_r Σ_t driving_minutes(trip t in scenario r), including first-wave and second-wave driving only (service time excluded from driving objective)"
+    ],
+    "constraints": [
+      "Each known customer i ∈ {1,2,3,4,5} is served exactly once across first-wave and all second-wave scenarios: Σ_t a_{i,r,t} = 1 for every scenario r",
+      "Each future customer in F_r is served exactly once in scenario r",
+      "Van capacity: number of customers assigned to any trip t ≤ 4",
+      "First-wave trips depart at minute 0 and must return to depot by minute 150",
+      "Second-wave trips depart at minute 60 and must return to depot by minute 150",
+      "Customers 1 and 2 must be visited by minute 35 in every scenario",
+      "First-wave routing decisions are non-anticipative: they cannot depend on which future list r is revealed",
+      "All trips are round trips starting and ending at depot site 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Sites i,j in {NUM,...,NUM}, where NUM is the depot and NUM–NUM are customer locations Known customers K = {NUM,NUM,NUM,NUM,NUM} Future customer lists F_r, r in {NUM,NUM,NUM,NUM}, with equal probability NUM Dispatch times T = {NUM,NUM} minutes",
+    "parameters": "Coordinates (x_i, y_i) for each site i; Manhattan travel time d_ij = |x_i-x_j| + |y_i-y_j| minutes Service time s = NUM minute per customer visit Van capacity Q = NUM orders Deadline for all trips: return to depot by minute NUM First-wave release time: minute NUM; second-wave release time: minute NUM Known-customer due times: customers NUM and NUM must be reached by minute NUM; others no explicit due time Future lists: F_1 = {NUM,NUM}, F_2 = {NUM,NUM}, F_3 = {NUM,NUM}, F_4 = {NUM,NUM,NUM}, each with probability NUM",
+    "variables": "First-wave trips x_t: binary/route decisions for round trips departing at minute 0, serving a subset of known customers and returning to depot Second-wave trips y_{r,t}: route decisions after future list r is revealed, departing at minute NUM, serving remaining known and future customers Assignment a_{i,r,t} in BINARY_DOMAIN : customer i is served on trip t under scenario r Trip start/arrival times and route sequencing variables for each trip, respecting service and travel times",
+    "objective": "Minimize expected total driving minutes: (NUM) Σ_r Σ_t driving_minutes(trip t in scenario r), including first-wave and second-wave driving only (service time excluded from driving objective)",
+    "constraints": "Each known customer i in {1,NUM,NUM,NUM,NUM} is served exactly once across first-wave and all second-wave scenarios: Σ_t a_{i,r,t} = 1 for every scenario r Each future customer in F_r is served exactly once in scenario r Van capacity: number of customers assigned to any trip t <= NUM First-wave trips depart at minute 0 and must return to depot by minute NUM Second-wave trips depart at minute NUM and must return to depot by minute NUM Customers 1 and NUM must be visited by minute NUM in every scenario First-wave routing decisions are non-anticipative: they cannot depend on which future list r is revealed All trips are round trips starting and ending at depot site 0"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "elements": {
+    "sets": "Trucks i = 0..8\nStations s = 0..2\nSlots t = 0..3\nSubstations u = 0..1",
+    "parameters": "kwh[i]: daily energy requirement of truck i (kWh, also kW for its one-hour charge)\navailable[i]: two feasible (station,slot) options for truck i\nmiles10[s][u]: distance from station s to substation u in tenths of a mile\nprices_millidollar[t]: electricity price in slot t (thousandths of a dollar per kWh)\nstation_fixed = 106781: annual fixed cost per used station\nstation_demand = 107: annual cost per kW of station peak load\nconnection_cost_per_mile = 115723: annual cost per mile of station-substation connection\nsubstation_capacity = [800,720]: base annual peak limits (kW) for substations 0 and 1\nupgrade_capacity = 26600: additional kW per substation upgrade\nupgrade_cost = 460703: annual cost per substation upgrade\ndays = 365: repeated days per year",
+    "variables": "x[i][s][t] binary: 1 if truck i charges at station s in slot t, defined only for its two available options\ny[s] binary: 1 if station s is used\nz[s][u] binary: 1 if used station s connects to substation u\npeak[s] >= 0: peak simultaneous load at station s (kW)\nload[s][t] >= 0: total load at station s in slot t (kW)\npeakSub[u] >= 0: connected station peak load at substation u (kW)\nup[u] integer >= 0: number of upgrades at substation u",
+    "objective": "Minimize 365 * sum_t prices_millidollar[t]/1000 * sum_{i,s} kwh[i] x[i][s][t] + 106781 sum_s y[s] + 107 sum_s peak[s] + 115723 sum_{s,u} (miles10[s][u]/10) z[s][u] + 460703 sum_u up[u] (annual dollars)",
+    "constraints": "sum_{(s,t) in available[i]} x[i][s][t] = 1 for each truck i\nload[s][t] = sum_i kwh[i] x[i][s][t] for each station s and slot t\npeak[s] >= load[s][t] for each station s and slot t\nx[i][s][t] <= y[s] for each available option (s,t) of truck i\nsum_u z[s][u] = y[s] for each station s\nz[s][u] <= y[s] for each station s and substation u\npeakSub[u] >= peak[s] - M(1 - z[s][u]) for each station s and substation u, with M sufficiently large\npeakSub[u] <= substation_capacity[u] + upgrade_capacity * up[u] for each substation u\nx[i][s][t] binary; y[s], z[s][u] binary; up[u] nonnegative integer; peak[s], load[s][t], peakSub[u] >= 0"
+  },
+  "families": {
+    "sets": [
+      "Trucks i = 0..8",
+      "Stations s = 0..2",
+      "Slots t = 0..3",
+      "Substations u = 0..1"
+    ],
+    "parameters": [
+      "kwh[i]: daily energy requirement of truck i (kWh, also kW for its one-hour charge)",
+      "available[i]: two feasible (station,slot) options for truck i",
+      "miles10[s][u]: distance from station s to substation u in tenths of a mile",
+      "prices_millidollar[t]: electricity price in slot t (thousandths of a dollar per kWh)",
+      "station_fixed = 106781: annual fixed cost per used station",
+      "station_demand = 107: annual cost per kW of station peak load",
+      "connection_cost_per_mile = 115723: annual cost per mile of station-substation connection",
+      "substation_capacity = [800,720]: base annual peak limits (kW) for substations 0 and 1",
+      "upgrade_capacity = 26600: additional kW per substation upgrade",
+      "upgrade_cost = 460703: annual cost per substation upgrade",
+      "days = 365: repeated days per year"
+    ],
+    "variables": [
+      "x[i][s][t] binary: 1 if truck i charges at station s in slot t, defined only for its two available options",
+      "y[s] binary: 1 if station s is used",
+      "z[s][u] binary: 1 if used station s connects to substation u",
+      "peak[s] >= 0: peak simultaneous load at station s (kW)",
+      "load[s][t] >= 0: total load at station s in slot t (kW)",
+      "peakSub[u] >= 0: connected station peak load at substation u (kW)",
+      "up[u] integer >= 0: number of upgrades at substation u"
+    ],
+    "objective": [
+      "Minimize 365 * sum_t prices_millidollar[t]/1000 * sum_{i,s} kwh[i] x[i][s][t] + 106781 sum_s y[s] + 107 sum_s peak[s] + 115723 sum_{s,u} (miles10[s][u]/10) z[s][u] + 460703 sum_u up[u] (annual dollars)"
+    ],
+    "constraints": [
+      "sum_{(s,t) in available[i]} x[i][s][t] = 1 for each truck i",
+      "load[s][t] = sum_i kwh[i] x[i][s][t] for each station s and slot t",
+      "peak[s] >= load[s][t] for each station s and slot t",
+      "x[i][s][t] <= y[s] for each available option (s,t) of truck i",
+      "sum_u z[s][u] = y[s] for each station s",
+      "z[s][u] <= y[s] for each station s and substation u",
+      "peakSub[u] >= peak[s] - M(1 - z[s][u]) for each station s and substation u, with M sufficiently large",
+      "peakSub[u] <= substation_capacity[u] + upgrade_capacity * up[u] for each substation u",
+      "x[i][s][t] binary; y[s], z[s][u] binary; up[u] nonnegative integer; peak[s], load[s][t], peakSub[u] >= 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Trucks i = NUM..NUM Stations s = NUM..NUM Slots t = NUM..NUM Substations u = NUM..NUM",
+    "parameters": "kwh[i]: daily energy requirement of truck i (kWh, also kW for its one-hour charge) available[i]: two feasible (station,slot) options for truck i miles10[s][u]: distance from station s to substation u in tenths of a mile prices_millidollar[t]: electricity price in slot t (thousandths of a dollar per kWh) station_fixed = NUM: annual fixed cost per used station station_demand = NUM: annual cost per kW of station peak load connection_cost_per_mile = NUM: annual cost per mile of station-substation connection substation_capacity = [NUM]: base annual peak limits (kW) for substations NUM and NUM upgrade_capacity = NUM: additional kW per substation upgrade upgrade_cost = NUM: annual cost per substation upgrade days = NUM: repeated days per year",
+    "variables": "x[i][s][t] binary: 1 if truck i charges at station s in slot t, defined only for its two available options y[s] binary: 1 if station s is used z[s][u] binary: 1 if used station s connects to substation u peak[s] >= 0: peak simultaneous load at station s (kW) load[s][t] >= 0: total load at station s in slot t (kW) peakSub[u] >= 0: connected station peak load at substation u (kW) up[u] integer >= 0: number of upgrades at substation u",
+    "objective": "Minimize NUM * sum_t prices_millidollar[t]/NUM * sum_{i,s} kwh[i] x[i][s][t] + NUM sum_s y[s] + NUM sum_s peak[s] + NUM sum_{s,u} (miles10[s][u]/NUM) z[s][u] + NUM sum_u up[u] (annual dollars)",
+    "constraints": "sum_{(s,t) in available[i]} x[i][s][t] = 1 for each truck i load[s][t] = sum_i kwh[i] x[i][s][t] for each station s and slot t peak[s] >= load[s][t] for each station s and slot t x[i][s][t] <= y[s] for each available option (s,t) of truck i sum_u z[s][u] = y[s] for each station s z[s][u] <= y[s] for each station s and substation u peakSub[u] >= peak[s] - M(1 - z[s][u]) for each station s and substation u, with M sufficiently large peakSub[u] <= substation_capacity[u] + upgrade_capacity * up[u] for each substation u x[i][s][t] binary; y[s], z[s][u] binary; up[u] nonnegative integer; peak[s], load[s][t], peakSub[u] >= 0"
+  }
+}

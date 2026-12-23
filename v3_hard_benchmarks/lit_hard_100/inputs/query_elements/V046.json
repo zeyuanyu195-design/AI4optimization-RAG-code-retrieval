@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "D = {1,2,3}: arrival/distribution days\nL = {A,B,C}: lots\nT = {1,2,3,4}: possible last-usable days\nS: finite set of expiry realizations (paths), one per combination of lot last days",
+    "parameters": "n_d: number of people arriving on day d; n_1=1, n_2=2, n_3=1\nq_l: available quantity of lot l; q_l=1 for all l\np_s: probability of expiry path s; p_s=1/|S| for each of the 2^3 equally likely lot-expiry combinations\ne_{l,s}: last usable day of lot l on path s; A in {1,3}, B in {2,4}, C in {1,2}\na_{d,s}: number of people served on day d on path s; a_{1,s}=1, a_{2,s}=2, a_{3,s}=1\nI_{d,s}: information available at day d on path s, namely the set of lots whose last usable day is before d; later expiry dates are not revealed",
+    "variables": "x_{l,d,s} >= 0: quantity from lot l distributed on day d on path s\ny_{d,s} >= 0: common quantity received by each person arriving on day d on path s\nm_s: smallest quantity received by any person on path s\nz: expected value of the auditor's record",
+    "objective": "Maximize z = sum_s p_s m_s, the expected smallest per-person quantity over all equally likely expiry paths.",
+    "constraints": "For each d,s: sum_l x_{l,d,s} = a_{d,s} y_{d,s}; all people arriving together receive the same total quantity.\nFor each d,s: y_{d,s} <= 1; each person receives at most one unit.\nFor each l,s: sum_d x_{l,d,s} <= q_l; total withdrawals from each lot cannot exceed its one unit.\nFor each l,d,s: x_{l,d,s} = 0 if d > e_{l,s}; a lot cannot be used after its last usable day.\nFor each d,s and each l: x_{l,d,s} must be measurable with respect to I_{d,s}; withdrawals may depend only on lots already known to have expired, not on hidden later expiry dates.\nFor each s: m_s <= y_{d,s} for all d; m_s is a lower bound on every person's quantity.\nm_s >= 0 for all s; z unrestricted in sign."
+  },
+  "families": {
+    "sets": [
+      "D = {1,2,3}: arrival/distribution days",
+      "L = {A,B,C}: lots",
+      "T = {1,2,3,4}: possible last-usable days",
+      "S: finite set of expiry realizations (paths), one per combination of lot last days"
+    ],
+    "parameters": [
+      "n_d: number of people arriving on day d; n_1=1, n_2=2, n_3=1",
+      "q_l: available quantity of lot l; q_l=1 for all l",
+      "p_s: probability of expiry path s; p_s=1/|S| for each of the 2^3 equally likely lot-expiry combinations",
+      "e_{l,s}: last usable day of lot l on path s; A in {1,3}, B in {2,4}, C in {1,2}",
+      "a_{d,s}: number of people served on day d on path s; a_{1,s}=1, a_{2,s}=2, a_{3,s}=1",
+      "I_{d,s}: information available at day d on path s, namely the set of lots whose last usable day is before d; later expiry dates are not revealed"
+    ],
+    "variables": [
+      "x_{l,d,s} >= 0: quantity from lot l distributed on day d on path s",
+      "y_{d,s} >= 0: common quantity received by each person arriving on day d on path s",
+      "m_s: smallest quantity received by any person on path s",
+      "z: expected value of the auditor's record"
+    ],
+    "objective": [
+      "Maximize z = sum_s p_s m_s, the expected smallest per-person quantity over all equally likely expiry paths."
+    ],
+    "constraints": [
+      "For each d,s: sum_l x_{l,d,s} = a_{d,s} y_{d,s}; all people arriving together receive the same total quantity.",
+      "For each d,s: y_{d,s} <= 1; each person receives at most one unit.",
+      "For each l,s: sum_d x_{l,d,s} <= q_l; total withdrawals from each lot cannot exceed its one unit.",
+      "For each l,d,s: x_{l,d,s} = 0 if d > e_{l,s}; a lot cannot be used after its last usable day.",
+      "For each d,s and each l: x_{l,d,s} must be measurable with respect to I_{d,s}; withdrawals may depend only on lots already known to have expired, not on hidden later expiry dates.",
+      "For each s: m_s <= y_{d,s} for all d; m_s is a lower bound on every person's quantity.",
+      "m_s >= 0 for all s; z unrestricted in sign."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "D = {NUM,NUM,NUM}: arrival/distribution days L = {A,B,C}: lots T = {NUM,NUM,NUM,NUM}: possible last-usable days S: finite set of expiry realizations (paths), one per combination of lot last days",
+    "parameters": "n_d: number of people arriving on day d; n_1=NUM, n_2=NUM, n_3=NUM q_l: available quantity of lot l; q_l=NUM for all l p_s: probability of expiry path s; p_s=NUM/|S| for each of the NUM^NUM equally likely lot-expiry combinations e_{l,s}: last usable day of lot l on path s; A in {NUM,NUM}, B in {NUM,NUM}, C in {NUM,NUM} a_{d,s}: number of people served on day d on path s; a_{NUM,s}=NUM, a_{NUM,s}=NUM, a_{NUM,s}=NUM I_{d,s}: information available at day d on path s, namely the set of lots whose last usable day is before d; later expiry dates are not revealed",
+    "variables": "x_{l,d,s} >= 0: quantity from lot l distributed on day d on path s y_{d,s} >= 0: common quantity received by each person arriving on day d on path s m_s: smallest quantity received by any person on path s z: expected value of the auditor's record",
+    "objective": "Maximize z = sum_s p_s m_s, the expected smallest per-person quantity over all equally likely expiry paths.",
+    "constraints": "For each d,s: sum_l x_{l,d,s} = a_{d,s} y_{d,s}; all people arriving together receive the same total quantity. For each d,s: y_{d,s} <= 1; each person receives at most one unit. For each l,s: sum_d x_{l,d,s} <= q_l; total withdrawals from each lot cannot exceed its one unit. For each l,d,s: x_{l,d,s} = 0 if d > e_{l,s}; a lot cannot be used after its last usable day. For each d,s and each l: x_{l,d,s} must be measurable with respect to I_{d,s}; withdrawals may depend only on lots already known to have expired, not on hidden later expiry dates. For each s: m_s <= y_{d,s} for all d; m_s is a lower bound on every person's quantity. m_s >= 0 for all s; z unrestricted in sign."
+  }
+}

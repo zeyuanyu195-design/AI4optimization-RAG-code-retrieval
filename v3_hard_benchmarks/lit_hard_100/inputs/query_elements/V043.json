@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "T = {1,...,48}: planning periods\nF = {1,...,5}: factories\nError scenarios: all sequences of demand errors consistent with actual demand between 0.8 and 1.2 times forecast",
+    "parameters": "d_t: forecast demand in period t (first column of calendar)\nc_{f,t}: unit production cost of factory f in period t (columns 2-6 of calendar)\nInitial stock S_0 = 500\nProduction bounds: 0 <= production_{f,t} <= 170.1 per period; total production per factory <= 8160\nStock bounds after each delivery: 500 <= stock_t <= 2000\nDemand uncertainty: actual demand D_t in [0.8 d_t, 1.2 d_t], no restriction on number of extreme periods\nNo disposal, external supply, storage cost, or salvage",
+    "variables": "a_{f,t}: baseline production quantity for factory f in period t, real\nb_{f,t,k}: multiplier of period-k demand error in the response rule for factory f in period t, for k < t, real\nproduction_{f,t}: production of factory f in period t under a demand realization, determined by a_{f,t} + sum_{k<t} b_{f,t,k}(D_k - d_k)\nstock_t: inventory after delivery and demand in period t, determined by initial stock, production, and demand",
+    "objective": "Minimize the maximum over all demand-error sequences of total production cost sum_{t=1}^{48} sum_{f=1}^{5} c_{f,t} production_{f,t}",
+    "constraints": "production_{f,t} = a_{f,t} + sum_{k=1}^{t-1} b_{f,t,k}(D_k - d_k) for all f,t and all admissible demand sequences\n0 <= production_{f,t} <= 170.1 for all f,t and all admissible demand sequences\nsum_{t=1}^{48} production_{f,t} <= 8160 for all f and all admissible demand sequences\nstock_t = stock_{t-1} + sum_f production_{f,t} - D_t for all t, with stock_0 = 500\n500 <= stock_t <= 2000 for all t and all admissible demand sequences\nD_t = d_t + error_t with 0.8 d_t <= D_t <= 1.2 d_t for all t\nNo disposal, external supply, storage fees, or salvage; demand must be served in full"
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,48}: planning periods",
+      "F = {1,...,5}: factories",
+      "Error scenarios: all sequences of demand errors consistent with actual demand between 0.8 and 1.2 times forecast"
+    ],
+    "parameters": [
+      "d_t: forecast demand in period t (first column of calendar)",
+      "c_{f,t}: unit production cost of factory f in period t (columns 2-6 of calendar)",
+      "Initial stock S_0 = 500",
+      "Production bounds: 0 <= production_{f,t} <= 170.1 per period; total production per factory <= 8160",
+      "Stock bounds after each delivery: 500 <= stock_t <= 2000",
+      "Demand uncertainty: actual demand D_t in [0.8 d_t, 1.2 d_t], no restriction on number of extreme periods",
+      "No disposal, external supply, storage cost, or salvage"
+    ],
+    "variables": [
+      "a_{f,t}: baseline production quantity for factory f in period t, real",
+      "b_{f,t,k}: multiplier of period-k demand error in the response rule for factory f in period t, for k < t, real",
+      "production_{f,t}: production of factory f in period t under a demand realization, determined by a_{f,t} + sum_{k<t} b_{f,t,k}(D_k - d_k)",
+      "stock_t: inventory after delivery and demand in period t, determined by initial stock, production, and demand"
+    ],
+    "objective": [
+      "Minimize the maximum over all demand-error sequences of total production cost sum_{t=1}^{48} sum_{f=1}^{5} c_{f,t} production_{f,t}"
+    ],
+    "constraints": [
+      "production_{f,t} = a_{f,t} + sum_{k=1}^{t-1} b_{f,t,k}(D_k - d_k) for all f,t and all admissible demand sequences",
+      "0 <= production_{f,t} <= 170.1 for all f,t and all admissible demand sequences",
+      "sum_{t=1}^{48} production_{f,t} <= 8160 for all f and all admissible demand sequences",
+      "stock_t = stock_{t-1} + sum_f production_{f,t} - D_t for all t, with stock_0 = 500",
+      "500 <= stock_t <= 2000 for all t and all admissible demand sequences",
+      "D_t = d_t + error_t with 0.8 d_t <= D_t <= 1.2 d_t for all t",
+      "No disposal, external supply, storage fees, or salvage; demand must be served in full"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,...,NUM}: planning periods F = {NUM,...,NUM}: factories Error scenarios: all sequences of demand errors consistent with actual demand between NUM and NUM times forecast",
+    "parameters": "d_t: forecast demand in period t (first column of calendar) c_{f,t}: unit production cost of factory f in period t (columns NUM-NUM of calendar) Initial stock S_0 = NUM Production bounds: NUM <= production_{f,t} <= NUM per period; total production per factory <= NUM Stock bounds after each delivery: NUM <= stock_t <= NUM Demand uncertainty: actual demand D_t in [NUM d_t, NUM d_t], no restriction on number of extreme periods No disposal, external supply, storage cost, or salvage",
+    "variables": "a_{f,t}: baseline production quantity for factory f in period t, real b_{f,t,k}: multiplier of period-k demand error in the response rule for factory f in period t, for k < t, real production_{f,t}: production of factory f in period t under a demand realization, determined by a_{f,t} + sum_{k<t} b_{f,t,k}(D_k - d_k) stock_t: inventory after delivery and demand in period t, determined by initial stock, production, and demand",
+    "objective": "Minimize the maximum over all demand-error sequences of total production cost sum_{t=NUM}^{NUM} sum_{f=NUM}^{NUM} c_{f,t} production_{f,t}",
+    "constraints": "production_{f,t} = a_{f,t} + sum_{k=1}^{t-1} b_{f,t,k}(D_k - d_k) for all f,t and all admissible demand sequences 0 <= production_{f,t} <= NUM for all f,t and all admissible demand sequences sum_{t=1}^{NUM} production_{f,t} <= NUM for all f and all admissible demand sequences stock_t = stock_{t-1} + sum_f production_{f,t} - D_t for all t, with stock_0 = NUM NUM <= stock_t <= NUM for all t and all admissible demand sequences D_t = d_t + error_t with NUM d_t <= D_t <= NUM d_t for all t No disposal, external supply, storage fees, or salvage; demand must be served in full"
+  }
+}

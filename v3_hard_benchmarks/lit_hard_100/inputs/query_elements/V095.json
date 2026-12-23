@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "N = {0,1,2,3,4}: candidate stops\nM = {0,1,2}: mandatory stops\nP = {(0,1),(0,3),(0,4),(1,2),(1,4),(2,3),(3,4)}: candidate passenger OD pairs\nR = {1,2,3,4}: equally likely demand rows",
+    "parameters": "coords[i] = (x_i,y_i): coordinates of stop i, given for i in N\nd_ij = |x_i-x_j|+|y_i-y_j|: Manhattan distance between stops i and j\ndemand[r,p]: passengers for OD pair p in row r, given in the OD table\nq = 14: minimum total passengers to serve in at least three rows\nK = 3: minimum number of rows meeting q\nw_r = 1/4: probability of demand row r\nD = 28: distance divisor in the score",
+    "variables": "y_i ∈ {0,1}: 1 if optional stop i∈{3,4} is included in the loop; y_0=y_1=y_2=1\nz_p ∈ {0,1}: 1 if passenger pair p∈P is selected for service\nx_r ∈ {0,1}: 1 if row r meets the 14-passenger threshold\nt_p ≥ 0: shorter-way loop travel distance for selected pair p\nL ≥ 0: loop perimeter\nS ≥ 0: expected total served passenger distance",
+    "objective": "minimize (1/2)L + S/28",
+    "constraints": "Loop is a simple cycle through mandatory stops 0,1,2 and selected optional stops {i∈{3,4}: y_i=1}; consecutive stops linked at Manhattan distance d_ij\nL = sum of Manhattan distances along the selected loop edges\nz_p ≤ y_i and z_p ≤ y_j for p=(i,j)∈P: both endpoints of a served pair must lie on the loop\nt_p is the shorter of the two loop arc distances between endpoints of p, for each selected p\nS = (1/4)∑_{r∈R}∑_{p∈P} demand[r,p] z_p t_p: expected total served passenger distance\n∑_{p∈P} demand[r,p] z_p ≥ 14 x_r for each r∈R\n∑_{r∈R} x_r ≥ 3\ny_i∈{0,1} for i∈{3,4}; y_0=y_1=y_2=1; z_p∈{0,1}; x_r∈{0,1}; t_p≥0; L≥0; S≥0"
+  },
+  "families": {
+    "sets": [
+      "N = {0,1,2,3,4}: candidate stops",
+      "M = {0,1,2}: mandatory stops",
+      "P = {(0,1),(0,3),(0,4),(1,2),(1,4),(2,3),(3,4)}: candidate passenger OD pairs",
+      "R = {1,2,3,4}: equally likely demand rows"
+    ],
+    "parameters": [
+      "coords[i] = (x_i,y_i): coordinates of stop i, given for i in N",
+      "d_ij = |x_i-x_j|+|y_i-y_j|: Manhattan distance between stops i and j",
+      "demand[r,p]: passengers for OD pair p in row r, given in the OD table",
+      "q = 14: minimum total passengers to serve in at least three rows",
+      "K = 3: minimum number of rows meeting q",
+      "w_r = 1/4: probability of demand row r",
+      "D = 28: distance divisor in the score"
+    ],
+    "variables": [
+      "y_i ∈ {0,1}: 1 if optional stop i∈{3,4} is included in the loop; y_0=y_1=y_2=1",
+      "z_p ∈ {0,1}: 1 if passenger pair p∈P is selected for service",
+      "x_r ∈ {0,1}: 1 if row r meets the 14-passenger threshold",
+      "t_p ≥ 0: shorter-way loop travel distance for selected pair p",
+      "L ≥ 0: loop perimeter",
+      "S ≥ 0: expected total served passenger distance"
+    ],
+    "objective": [
+      "minimize (1/2)L + S/28"
+    ],
+    "constraints": [
+      "Loop is a simple cycle through mandatory stops 0,1,2 and selected optional stops {i∈{3,4}: y_i=1}; consecutive stops linked at Manhattan distance d_ij",
+      "L = sum of Manhattan distances along the selected loop edges",
+      "z_p ≤ y_i and z_p ≤ y_j for p=(i,j)∈P: both endpoints of a served pair must lie on the loop",
+      "t_p is the shorter of the two loop arc distances between endpoints of p, for each selected p",
+      "S = (1/4)∑_{r∈R}∑_{p∈P} demand[r,p] z_p t_p: expected total served passenger distance",
+      "∑_{p∈P} demand[r,p] z_p ≥ 14 x_r for each r∈R",
+      "∑_{r∈R} x_r ≥ 3",
+      "y_i∈{0,1} for i∈{3,4}; y_0=y_1=y_2=1; z_p∈{0,1}; x_r∈{0,1}; t_p≥0; L≥0; S≥0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,NUM,NUM,NUM,NUM}: candidate stops M = {NUM,NUM,NUM}: mandatory stops P = {(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM),(NUM,NUM)}: candidate passenger OD pairs R = {NUM,NUM,NUM,NUM}: equally likely demand rows",
+    "parameters": "coords[i] = (x_i,y_i): coordinates of stop i, given for i in N d_ij = |x_i-x_j|+|y_i-y_j|: Manhattan distance between stops i and j demand[r,p]: passengers for OD pair p in row r, given in the OD table q = NUM: minimum total passengers to serve in at least three rows K = NUM: minimum number of rows meeting q w_r = NUM: probability of demand row r D = NUM: distance divisor in the score",
+    "variables": "y_i in BINARY_DOMAIN : 1 if optional stop i in {NUM,NUM} is included in the loop; y_0=y_1=y_2=1 z_p in BINARY_DOMAIN : 1 if passenger pair p in P is selected for service x_r in BINARY_DOMAIN : 1 if row r meets the NUM-passenger threshold t_p >= 0: shorter-way loop travel distance for selected pair p L >= 0: loop perimeter S >= 0: expected total served passenger distance",
+    "objective": "minimize (NUM)L + S/NUM",
+    "constraints": "Loop is a simple cycle through mandatory stops 0,1,NUM and selected optional stops {i in {NUM,NUM}: y_i=1}; consecutive stops linked at Manhattan distance d_ij L = sum of Manhattan distances along the selected loop edges z_p <= y_i and z_p <= y_j for p=(i,j) in P: both endpoints of a served pair must lie on the loop t_p is the shorter of the two loop arc distances between endpoints of p, for each selected p S = (NUM)∑_{r in R}∑_{p in P} demand[r,p] z_p t_p: expected total served passenger distance ∑_{p in P} demand[r,p] z_p >= NUM x_r for each r in R ∑_{r in R} x_r >= NUM y_i in BINARY_DOMAIN for i in {NUM,NUM}; y_0=y_1=y_2=1; z_p in BINARY_DOMAIN ; x_r in BINARY_DOMAIN ; t_p>=0; L>=0; S>=0"
+  }
+}

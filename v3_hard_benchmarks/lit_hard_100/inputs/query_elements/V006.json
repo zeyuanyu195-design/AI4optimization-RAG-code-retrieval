@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "D = {1,2}: cutting days\nW = {11,14,17,19,23,26}: customer strip widths\nS = {20,25,30}: reusable leftover piece widths",
+    "parameters": "c_d: fresh roll purchase cost, c_1=10, c_2=16\nR: fresh roll width, R=50\nn_{d,w}: required count of strips of width w on day d; table given: day 1 [instance values], day 2 [instance values]\nh: overnight charge per saved piece, h=2\nK: rack capacity, K=5\ns: reusable piece width, s in S\nw: customer strip width, w in W",
+    "variables": "x_d: integer number of fresh rolls opened on day d, x_d >= 0\na_{d,w,s}: integer number of fresh rolls on day d cut with at least one strip of width w and one saved piece of width s, a_{d,w,s} >= 0\nb_{d,w}: integer number of fresh rolls on day d cut only into customer strips with no saved piece, b_{d,w} >= 0\ny_s: integer number of saved pieces of width s kept overnight, y_s >= 0\nz_{2,w,s}: integer number of saved pieces of width s cut on day 2 to produce at least one strip of width w, z_{2,w,s} >= 0\nu_{2,w}: integer number of saved pieces on day 2 cut into customer strips with no saved remainder, u_{2,w} >= 0",
+    "objective": "Minimize 10*x_1 + 16*x_2 + 2*(y_20 + y_25 + y_30): total fresh-roll purchasing plus overnight piece charges",
+    "constraints": "x_d = sum_{w,s} a_{d,w,s} + sum_w b_{d,w} for d=1,2: fresh rolls opened equal fresh rolls cut\nFor each d,w: customer strip count from fresh rolls equals n_{d,w}; day 1 uses only fresh rolls, day 2 also uses saved pieces\nsum_s a_{d,w,s} + b_{d,w} >= 1 for each fresh roll pattern used on day d: every opened roll yields at least one customer strip that day\nFor each d,w,s: 11*count_{d,w,s} + s <= 50 when pattern (d,w,s) is used: saved piece fits in the fresh-roll remainder, with lossless cutting and at least one strip of width w\ny_s = sum_w a_{1,w,s} for s in {20,25,30}: day-one saved pieces of width s\ny_20 + y_25 + y_30 <= 5: overnight rack capacity\nsum_s z_{2,w,s} + u_{2,w} equals day-two strips of width w cut from saved pieces; saved-piece cutting must meet any day-two count not met by fresh rolls\nFor each s: sum_w z_{2,w,s} <= y_s: saved pieces of width s used on day two cannot exceed pieces kept\nFor each w,s: 11*count_{2,w,s} + s <= s when using pattern z_{2,w,s} with a saved remainder; otherwise no saved remainder is allowed: saved pieces cannot yield a wider remainder than their own width\nAll x, a, b, y, z, u are nonnegative integers"
+  },
+  "families": {
+    "sets": [
+      "D = {1,2}: cutting days",
+      "W = {11,14,17,19,23,26}: customer strip widths",
+      "S = {20,25,30}: reusable leftover piece widths"
+    ],
+    "parameters": [
+      "c_d: fresh roll purchase cost, c_1=10, c_2=16",
+      "R: fresh roll width, R=50",
+      "n_{d,w}: required count of strips of width w on day d; table given: day 1 [6,4,4,3,5,4], day 2 [4,6,5,5,3,4]",
+      "h: overnight charge per saved piece, h=2",
+      "K: rack capacity, K=5",
+      "s: reusable piece width, s in S",
+      "w: customer strip width, w in W"
+    ],
+    "variables": [
+      "x_d: integer number of fresh rolls opened on day d, x_d >= 0",
+      "a_{d,w,s}: integer number of fresh rolls on day d cut with at least one strip of width w and one saved piece of width s, a_{d,w,s} >= 0",
+      "b_{d,w}: integer number of fresh rolls on day d cut only into customer strips with no saved piece, b_{d,w} >= 0",
+      "y_s: integer number of saved pieces of width s kept overnight, y_s >= 0",
+      "z_{2,w,s}: integer number of saved pieces of width s cut on day 2 to produce at least one strip of width w, z_{2,w,s} >= 0",
+      "u_{2,w}: integer number of saved pieces on day 2 cut into customer strips with no saved remainder, u_{2,w} >= 0"
+    ],
+    "objective": [
+      "Minimize 10*x_1 + 16*x_2 + 2*(y_20 + y_25 + y_30): total fresh-roll purchasing plus overnight piece charges"
+    ],
+    "constraints": [
+      "x_d = sum_{w,s} a_{d,w,s} + sum_w b_{d,w} for d=1,2: fresh rolls opened equal fresh rolls cut",
+      "For each d,w: customer strip count from fresh rolls equals n_{d,w}; day 1 uses only fresh rolls, day 2 also uses saved pieces",
+      "sum_s a_{d,w,s} + b_{d,w} >= 1 for each fresh roll pattern used on day d: every opened roll yields at least one customer strip that day",
+      "For each d,w,s: 11*count_{d,w,s} + s <= 50 when pattern (d,w,s) is used: saved piece fits in the fresh-roll remainder, with lossless cutting and at least one strip of width w",
+      "y_s = sum_w a_{1,w,s} for s in {20,25,30}: day-one saved pieces of width s",
+      "y_20 + y_25 + y_30 <= 5: overnight rack capacity",
+      "sum_s z_{2,w,s} + u_{2,w} equals day-two strips of width w cut from saved pieces; saved-piece cutting must meet any day-two count not met by fresh rolls",
+      "For each s: sum_w z_{2,w,s} <= y_s: saved pieces of width s used on day two cannot exceed pieces kept",
+      "For each w,s: 11*count_{2,w,s} + s <= s when using pattern z_{2,w,s} with a saved remainder; otherwise no saved remainder is allowed: saved pieces cannot yield a wider remainder than their own width",
+      "All x, a, b, y, z, u are nonnegative integers"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "D = {NUM,NUM}: cutting days W = {NUM,NUM,NUM,NUM,NUM,NUM}: customer strip widths S = {NUM,NUM,NUM}: reusable leftover piece widths",
+    "parameters": "c_d: fresh roll purchase cost, c_1=NUM, c_2=NUM R: fresh roll width, R=NUM n_{d,w}: required count of strips of width w on day d; table given: day NUM [instance values], day NUM [instance values] h: overnight charge per saved piece, h=NUM K: rack capacity, K=NUM s: reusable piece width, s in S w: customer strip width, w in W",
+    "variables": "x_d: integer number of fresh rolls opened on day d, x_d >= 0 a_{d,w,s}: integer number of fresh rolls on day d cut with at least one strip of width w and one saved piece of width s, a_{d,w,s} >= 0 b_{d,w}: integer number of fresh rolls on day d cut only into customer strips with no saved piece, b_{d,w} >= 0 y_s: integer number of saved pieces of width s kept overnight, y_s >= 0 z_{NUM,w,s}: integer number of saved pieces of width s cut on day NUM to produce at least one strip of width w, z_{NUM,w,s} >= 0 u_{NUM,w}: integer number of saved pieces on day NUM cut into customer strips with no saved remainder, u_{NUM,w} >= 0",
+    "objective": "Minimize NUM*x_1 + NUM*x_2 + NUM*(y_20 + y_25 + y_30): total fresh-roll purchasing plus overnight piece charges",
+    "constraints": "x_d = sum_{w,s} a_{d,w,s} + sum_w b_{d,w} for d=1,NUM: fresh rolls opened equal fresh rolls cut For each d,w: customer strip count from fresh rolls equals n_{d,w}; day 1 uses only fresh rolls, day NUM also uses saved pieces sum_s a_{d,w,s} + b_{d,w} >= 1 for each fresh roll pattern used on day d: every opened roll yields at least one customer strip that day For each d,w,s: NUM*count_{d,w,s} + s <= NUM when pattern (d,w,s) is used: saved piece fits in the fresh-roll remainder, with lossless cutting and at least one strip of width w y_s = sum_w a_{1,w,s} for s in {NUM,NUM,NUM}: day-one saved pieces of width s y_20 + y_25 + y_30 <= NUM: overnight rack capacity sum_s z_{NUM,w,s} + u_{NUM,w} equals day-two strips of width w cut from saved pieces; saved-piece cutting must meet any day-two count not met by fresh rolls For each s: sum_w z_{NUM,w,s} <= y_s: saved pieces of width s used on day two cannot exceed pieces kept For each w,s: NUM*count_{NUM,w,s} + s <= s when using pattern z_{NUM,w,s} with a saved remainder; otherwise no saved remainder is allowed: saved pieces cannot yield a wider remainder than their own width All x, a, b, y, z, u are nonnegative integers"
+  }
+}

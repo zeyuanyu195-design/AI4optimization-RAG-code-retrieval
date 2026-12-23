@@ -1,0 +1,68 @@
+{
+  "elements": {
+    "sets": "Crew positions in pool, indexed by j=1..8 (at most eight)\nPossible days, indexed by d=1..3\nTasks on day d, indexed by i=1..8 with start time s_{d,i}\nDuty windows, indexed by w=1..5 with start a_w and end b_w",
+    "parameters": "s_{d,i}: start time of task i on day d (minutes), given in the starts table\na_w,b_w: start and end of duty window w (minutes), from windows table: [360,930],[540,1110],[720,1290],[870,1440],[0,1440]\np=120: task duration (minutes)\nL=540: maximum span from first start to final completion within a duty (minutes)\ng_min=130,g_max=360: minimum and maximum gap between consecutive task starts in a duty (minutes)\nc_pool=10000: cost per pool position\nc_hire=40000: cost per additional hired position\nW_all=5: index of the all-day window [0,1440]\nK=8: maximum number of pool positions",
+    "variables": "x_{j,w} binary: pool position j is assigned duty window w\ny_{d,j,i} binary: pool position j performs task i on day d\nh_{d,k} binary: additional position k is hired on day d with an assigned listed window\nH_d >= 0: total additional hiring bill on day d\nZ >= 0: largest additional hiring bill across the three days",
+    "objective": "Minimize 10000 * sum_{j,w} x_{j,w} + Z, where Z = max_d H_d",
+    "constraints": "sum_w x_{j,w} <= 1 for each pool position j (each used position gets one duty window; unused allowed)\nsum_{j,w} x_{j,w} <= 8 (pool has at most eight positions)\nNumber of distinct windows used in the pool is at most 2\nsum_j x_{j,W_all} <= 0.10 * sum_{j,w} x_{j,w} (at most ten percent of pool positions use the all-day window)\nsum_j y_{d,j,i} + sum_k h_{d,k,i} = 1 for every day d and task i (each task performed exactly once)\ny_{d,j,i} <= sum_w x_{j,w} for all d,j,i (a pool person can only perform tasks if assigned a duty window)\nFor each used duty, assigned task starts lie within the person's window [a_w,b_w]\nFor each used duty, max assigned start - min assigned start + 120 <= 540\nFor consecutive assigned task starts within a duty, 130 <= gap <= 360\nH_d = 40000 * sum_k h_{d,k} for each day d (additional hiring cost)\nZ >= H_d for each day d (Z is the maximum additional hiring bill)"
+  },
+  "families": {
+    "sets": [
+      "Crew positions in pool, indexed by j=1..8 (at most eight)",
+      "Possible days, indexed by d=1..3",
+      "Tasks on day d, indexed by i=1..8 with start time s_{d,i}",
+      "Duty windows, indexed by w=1..5 with start a_w and end b_w"
+    ],
+    "parameters": [
+      "s_{d,i}: start time of task i on day d (minutes), given in the starts table",
+      "a_w,b_w: start and end of duty window w (minutes), from windows table: [360,930],[540,1110],[720,1290],[870,1440],[0,1440]",
+      "p=120: task duration (minutes)",
+      "L=540: maximum span from first start to final completion within a duty (minutes)",
+      "g_min=130,g_max=360: minimum and maximum gap between consecutive task starts in a duty (minutes)",
+      "c_pool=10000: cost per pool position",
+      "c_hire=40000: cost per additional hired position",
+      "W_all=5: index of the all-day window [0,1440]",
+      "K=8: maximum number of pool positions"
+    ],
+    "variables": [
+      "x_{j,w} binary: pool position j is assigned duty window w",
+      "y_{d,j,i} binary: pool position j performs task i on day d",
+      "h_{d,k} binary: additional position k is hired on day d with an assigned listed window",
+      "H_d >= 0: total additional hiring bill on day d",
+      "Z >= 0: largest additional hiring bill across the three days"
+    ],
+    "objective": [
+      "Minimize 10000 * sum_{j,w} x_{j,w} + Z, where Z = max_d H_d"
+    ],
+    "constraints": [
+      "sum_w x_{j,w} <= 1 for each pool position j (each used position gets one duty window; unused allowed)",
+      "sum_{j,w} x_{j,w} <= 8 (pool has at most eight positions)",
+      "Number of distinct windows used in the pool is at most 2",
+      "sum_j x_{j,W_all} <= 0.10 * sum_{j,w} x_{j,w} (at most ten percent of pool positions use the all-day window)",
+      "sum_j y_{d,j,i} + sum_k h_{d,k,i} = 1 for every day d and task i (each task performed exactly once)",
+      "y_{d,j,i} <= sum_w x_{j,w} for all d,j,i (a pool person can only perform tasks if assigned a duty window)",
+      "For each used duty, assigned task starts lie within the person's window [a_w,b_w]",
+      "For each used duty, max assigned start - min assigned start + 120 <= 540",
+      "For consecutive assigned task starts within a duty, 130 <= gap <= 360",
+      "H_d = 40000 * sum_k h_{d,k} for each day d (additional hiring cost)",
+      "Z >= H_d for each day d (Z is the maximum additional hiring bill)"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Crew positions in pool, indexed by j=NUM..NUM (at most eight) Possible days, indexed by d=NUM..NUM Tasks on day d, indexed by i=NUM..NUM with start time s_{d,i} Duty windows, indexed by w=NUM..NUM with start a_w and end b_w",
+    "parameters": "s_{d,i}: start time of task i on day d (minutes), given in the starts table a_w,b_w: start and end of duty window w (minutes), from windows table: [NUM],[NUM,NUM],[NUM,NUM],[NUM,NUM],[NUM,NUM] p=NUM: task duration (minutes) L=NUM: maximum span from first start to final completion within a duty (minutes) g_min=NUM,g_max=NUM: minimum and maximum gap between consecutive task starts in a duty (minutes) c_pool=NUM: cost per pool position c_hire=NUM: cost per additional hired position W_all=NUM: index of the all-day window [NUM,NUM] K=NUM: maximum number of pool positions",
+    "variables": "x_{j,w} binary: pool position j is assigned duty window w y_{d,j,i} binary: pool position j performs task i on day d h_{d,k} binary: additional position k is hired on day d with an assigned listed window H_d >= 0: total additional hiring bill on day d Z >= 0: largest additional hiring bill across the three days",
+    "objective": "Minimize NUM * sum_{j,w} x_{j,w} + Z, where Z = max_d H_d",
+    "constraints": "sum_w x_{j,w} <= 1 for each pool position j (each used position gets one duty window; unused allowed) sum_{j,w} x_{j,w} <= NUM (pool has at most eight positions) Number of distinct windows used in the pool is at most COUNT sum_j x_{j,W_all} <= NUM * sum_{j,w} x_{j,w} (at most ten percent of pool positions use the all-day window) sum_j y_{d,j,i} + sum_k h_{d,k,i} = 1 for every day d and task i (each task performed exactly once) y_{d,j,i} <= sum_w x_{j,w} for all d,j,i (a pool person can only perform tasks if assigned a duty window) For each used duty, assigned task starts lie within the person's window [a_w,b_w] For each used duty, max assigned start - min assigned start + NUM <= NUM For consecutive assigned task starts within a duty, NUM <= gap <= NUM H_d = NUM * sum_k h_{d,k} for each day d (additional hiring cost) Z >= H_d for each day d (Z is the maximum additional hiring bill)"
+  }
+}

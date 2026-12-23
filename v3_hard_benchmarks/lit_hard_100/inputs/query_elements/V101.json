@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "N = {0,...,9}: transit nodes\nA: directed baseline arcs (i,j)\nP: candidate express-link projects, each with origin, destination, time, cost\nT: trip groups, each with origin, destination, group size, outside travel time, and latent-demand flag",
+    "parameters": "t_ij: baseline time on arc (i,j) in minutes, given by the always matrix\nFor each project p in P: origin o_p, destination d_p, replacement time tau_p (minutes), and cost c_p\nFor each trip r in T: origin s_r, destination e_r, group size q_r, outside travel time u_r (minutes), and latent flag L_r (boolean)\nfare f = 8 per rider\nlatent-demand threshold: rides if shortest network time <= 0.8 * u_r\npassenger time cost coefficient = 1 per minute",
+    "variables": "y_p in {0,1}: whether project p is built\nx_ij >= 0: shortest-path travel time from node i to node j under built projects, for all ordered node pairs\nz_r in {0,1}: whether trip group r rides (z_r = 1 if always, or if latent and x_{s_r,e_r} <= 0.8 u_r)",
+    "objective": "Minimize sum_{p in P} c_p y_p + sum_{r in T} q_r (x_{s_r,e_r} - f) z_r: project costs plus passenger time costs minus fares",
+    "constraints": "x_ij <= t_ij + (tau_p - t_ij) y_p for each project p with (o_p,d_p)=(i,j), and x_ij <= t_ij for baseline arcs without a project\nx_ij <= x_ik + x_kj for all nodes i,j,k (shortest-path triangle inequalities)\nx_ii = 0 for all nodes i\nFor always trips (L_r = false): z_r = 1\nFor latent trips (L_r = true): z_r = 1 if x_{s_r,e_r} <= 0.8 u_r, otherwise z_r = 0\ny_p in {0,1} for all p in P; z_r in {0,1} for all r in T; x_ij >= 0"
+  },
+  "families": {
+    "sets": [
+      "N = {0,...,9}: transit nodes",
+      "A: directed baseline arcs (i,j)",
+      "P: candidate express-link projects, each with origin, destination, time, cost",
+      "T: trip groups, each with origin, destination, group size, outside travel time, and latent-demand flag"
+    ],
+    "parameters": [
+      "t_ij: baseline time on arc (i,j) in minutes, given by the always matrix",
+      "For each project p in P: origin o_p, destination d_p, replacement time tau_p (minutes), and cost c_p",
+      "For each trip r in T: origin s_r, destination e_r, group size q_r, outside travel time u_r (minutes), and latent flag L_r (boolean)",
+      "fare f = 8 per rider",
+      "latent-demand threshold: rides if shortest network time <= 0.8 * u_r",
+      "passenger time cost coefficient = 1 per minute"
+    ],
+    "variables": [
+      "y_p in {0,1}: whether project p is built",
+      "x_ij >= 0: shortest-path travel time from node i to node j under built projects, for all ordered node pairs",
+      "z_r in {0,1}: whether trip group r rides (z_r = 1 if always, or if latent and x_{s_r,e_r} <= 0.8 u_r)"
+    ],
+    "objective": [
+      "Minimize sum_{p in P} c_p y_p + sum_{r in T} q_r (x_{s_r,e_r} - f) z_r: project costs plus passenger time costs minus fares"
+    ],
+    "constraints": [
+      "x_ij <= t_ij + (tau_p - t_ij) y_p for each project p with (o_p,d_p)=(i,j), and x_ij <= t_ij for baseline arcs without a project",
+      "x_ij <= x_ik + x_kj for all nodes i,j,k (shortest-path triangle inequalities)",
+      "x_ii = 0 for all nodes i",
+      "For always trips (L_r = false): z_r = 1",
+      "For latent trips (L_r = true): z_r = 1 if x_{s_r,e_r} <= 0.8 u_r, otherwise z_r = 0",
+      "y_p in {0,1} for all p in P; z_r in {0,1} for all r in T; x_ij >= 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,...,NUM}: transit nodes A: directed baseline arcs (i,j) P: candidate express-link projects, each with origin, destination, time, cost T: trip groups, each with origin, destination, group size, outside travel time, and latent-demand flag",
+    "parameters": "t_ij: baseline time on arc (i,j) in minutes, given by the always matrix For each project p in P: origin o_p, destination d_p, replacement time tau_p (minutes), and cost c_p For each trip r in T: origin s_r, destination e_r, group size q_r, outside travel time u_r (minutes), and latent flag L_r (boolean) fare f = NUM per rider latent-demand threshold: rides if shortest network time <= NUM * u_r passenger time cost coefficient = NUM per minute",
+    "variables": "y_p in BINARY_DOMAIN : whether project p is built x_ij >= 0: shortest-path travel time from node i to node j under built projects, for all ordered node pairs z_r in BINARY_DOMAIN : whether trip group r rides (z_r = 1 if always, or if latent and x_{s_r,e_r} <= NUM u_r)",
+    "objective": "Minimize sum_{p in P} c_p y_p + sum_{r in T} q_r (x_{s_r,e_r} - f) z_r: project costs plus passenger time costs minus fares",
+    "constraints": "x_ij <= t_ij + (tau_p - t_ij) y_p for each project p with (o_p,d_p)=(i,j), and x_ij <= t_ij for baseline arcs without a project x_ij <= x_ik + x_kj for all nodes i,j,k (shortest-path triangle inequalities) x_ii = 0 for all nodes i For always trips (L_r = false): z_r = 1 For latent trips (L_r = true): z_r = 1 if x_{s_r,e_r} <= NUM u_r, otherwise z_r = 0 y_p in BINARY_DOMAIN for all p in P; z_r in BINARY_DOMAIN for all r in T; x_ij >= 0"
+  }
+}

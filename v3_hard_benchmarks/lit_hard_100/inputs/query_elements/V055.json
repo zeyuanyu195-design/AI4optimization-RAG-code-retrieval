@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "D = {1,2,3} western division clubs\nE = {4,5,6} eastern division clubs\nC = {1,...,6} all clubs\nT = {1,...,6} days\nP = ordered pairs (i,j), i≠j, of clubs that play a game at i's arena; cross-division pairs only, each direction once",
+    "parameters": "lat[i], lon[i] for i in C: arena latitude and longitude in degrees from the arenas table\nR = 3959 miles: earth radius\ndist[i,j] for i,j in C: great-circle distance between arenas i and j in miles, computed from lat/lon with no leg rounding\nhome[i] = arena of club i; away venue for a game at j is arena j",
+    "variables": "x[i,j,t] binary: 1 if club i plays at club j's arena on day t, for (i,j) in P and t in T\nh[i,t] binary: 1 if club i is at home on day t (equals sum over opponents j of x[i,j,t] for home games)\na[i,t] binary: 1 if club i is away on day t\ntravel[i] continuous: total miles traveled by club i over the season including initial home-to-first-venue and final-venue-to-home legs",
+    "objective": "Minimize sum over i in C of travel[i]: total travel miles by all six clubs, where each club starts at home, travels venue to venue between consecutive days, and returns home after day 6, using great-circle distances dist.",
+    "constraints": "For each (i,j) in P: sum over t in T of x[i,j,t] = 1 (each directed cross-division game played exactly once).\nFor each club i and day t: sum over opponents j of x[i,j,t] + sum over opponents j of x[j,i,t] = 1 (each club plays exactly once per day).\nFor each ordered pair of clubs i,j and days t=1..5: x[i,j,t] + x[i,j,t+1] + x[j,i,t] + x[j,i,t+1] <= 1 (no pair meets on consecutive days).\nFor each club i and days t=1..4: h[i,t]+h[i,t+1]+h[i,t+2] <= 2 and a[i,t]+a[i,t+1]+a[i,t+2] <= 2 (no three straight home or away games).\nFor each club i and day t: h[i,t] = sum over j with (i,j) in P of x[i,j,t] and a[i,t] = sum over j with (j,i) in P of x[j,i,t].\ntravel[i] = dist[home_i, venue of first game] + sum over consecutive days of dist[venue day t, venue day t+1] + dist[venue of last game, home_i], expressed linearly in x and dist.\nx[i,j,t], h[i,t], a[i,t] binary; travel[i] >= 0."
+  },
+  "families": {
+    "sets": [
+      "D = {1,2,3} western division clubs",
+      "E = {4,5,6} eastern division clubs",
+      "C = {1,...,6} all clubs",
+      "T = {1,...,6} days",
+      "P = ordered pairs (i,j), i≠j, of clubs that play a game at i's arena; cross-division pairs only, each direction once"
+    ],
+    "parameters": [
+      "lat[i], lon[i] for i in C: arena latitude and longitude in degrees from the arenas table",
+      "R = 3959 miles: earth radius",
+      "dist[i,j] for i,j in C: great-circle distance between arenas i and j in miles, computed from lat/lon with no leg rounding",
+      "home[i] = arena of club i; away venue for a game at j is arena j"
+    ],
+    "variables": [
+      "x[i,j,t] binary: 1 if club i plays at club j's arena on day t, for (i,j) in P and t in T",
+      "h[i,t] binary: 1 if club i is at home on day t (equals sum over opponents j of x[i,j,t] for home games)",
+      "a[i,t] binary: 1 if club i is away on day t",
+      "travel[i] continuous: total miles traveled by club i over the season including initial home-to-first-venue and final-venue-to-home legs"
+    ],
+    "objective": [
+      "Minimize sum over i in C of travel[i]: total travel miles by all six clubs, where each club starts at home, travels venue to venue between consecutive days, and returns home after day 6, using great-circle distances dist."
+    ],
+    "constraints": [
+      "For each (i,j) in P: sum over t in T of x[i,j,t] = 1 (each directed cross-division game played exactly once).",
+      "For each club i and day t: sum over opponents j of x[i,j,t] + sum over opponents j of x[j,i,t] = 1 (each club plays exactly once per day).",
+      "For each ordered pair of clubs i,j and days t=1..5: x[i,j,t] + x[i,j,t+1] + x[j,i,t] + x[j,i,t+1] <= 1 (no pair meets on consecutive days).",
+      "For each club i and days t=1..4: h[i,t]+h[i,t+1]+h[i,t+2] <= 2 and a[i,t]+a[i,t+1]+a[i,t+2] <= 2 (no three straight home or away games).",
+      "For each club i and day t: h[i,t] = sum over j with (i,j) in P of x[i,j,t] and a[i,t] = sum over j with (j,i) in P of x[j,i,t].",
+      "travel[i] = dist[home_i, venue of first game] + sum over consecutive days of dist[venue day t, venue day t+1] + dist[venue of last game, home_i], expressed linearly in x and dist.",
+      "x[i,j,t], h[i,t], a[i,t] binary; travel[i] >= 0."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "D = {NUM,NUM,NUM} western division clubs E = {NUM,NUM,NUM} eastern division clubs C = {NUM,...,NUM} all clubs T = {NUM,...,NUM} days P = ordered pairs (i,j), i≠j, of clubs that play a game at i's arena; cross-division pairs only, each direction once",
+    "parameters": "lat[i], lon[i] for i in C: arena latitude and longitude in degrees from the arenas table R = NUM miles: earth radius dist[i,j] for i,j in C: great-circle distance between arenas i and j in miles, computed from lat/lon with no leg rounding home[i] = arena of club i; away venue for a game at j is arena j",
+    "variables": "x[i,j,t] binary: 1 if club i plays at club j's arena on day t, for (i,j) in P and t in T h[i,t] binary: 1 if club i is at home on day t (equals sum over opponents j of x[i,j,t] for home games) a[i,t] binary: 1 if club i is away on day t travel[i] continuous: total miles traveled by club i over the season including initial home-to-first-venue and final-venue-to-home legs",
+    "objective": "Minimize sum over i in C of travel[i]: total travel miles by all six clubs, where each club starts at home, travels venue to venue between consecutive days, and returns home after day NUM, using great-circle distances dist.",
+    "constraints": "For each (i,j) in P: sum over t in T of x[i,j,t] = 1 (each directed cross-division game played exactly once). For each club i and day t: sum over opponents j of x[i,j,t] + sum over opponents j of x[j,i,t] = 1 (each club plays exactly once per day). For each ordered pair of clubs i,j and days t=1..NUM: x[i,j,t] + x[i,j,t+1] + x[j,i,t] + x[j,i,t+1] <= 1 (no pair meets on consecutive days). For each club i and days t=1..NUM: h[i,t]+h[i,t+1]+h[i,t+NUM] <= NUM and a[i,t]+a[i,t+1]+a[i,t+NUM] <= NUM (no three straight home or away games). For each club i and day t: h[i,t] = sum over j with (i,j) in P of x[i,j,t] and a[i,t] = sum over j with (j,i) in P of x[j,i,t]. travel[i] = dist[home_i, venue of first game] + sum over consecutive days of dist[venue day t, venue day t+1] + dist[venue of last game, home_i], expressed linearly in x and dist. x[i,j,t], h[i,t], a[i,t] binary; travel[i] >= 0."
+  }
+}

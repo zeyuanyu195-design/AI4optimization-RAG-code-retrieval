@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "Tasks i,j ∈ {0,...,6}\nProcessors p ∈ {0,1,2}",
+    "parameters": "work[i]: processing work of task i; work=[instance values]\npred[i]: predecessor task set of task i; pred=[[],[0],[0],[1,2],[1],[2],[instance values]]\nrate[p]: processor speed; rate=[instance values]\ntransfer[(i,j)]: indicated transfer time from task i to task j; entries given for listed pairs, 0 if unlisted\ncross-processor transfer time = 2*transfer[(i,j)]; same-processor transfer time = 0",
+    "variables": "x[i,p] ∈ {0,1}: 1 if task i is assigned to processor p, 0 otherwise\nC[i] ≥ 0: completion time of task i\nS[i] ≥ 0: start time of task i",
+    "objective": "minimize C[6]",
+    "constraints": "∑_p x[i,p] = 1 for each task i (each task assigned to exactly one processor)\nx[0,0] = 1 and C[0] = 0 (task 0 is complete at time zero on processor 0)\nC[i] ≥ S[i] + ∑_p x[i,p] * work[i]/rate[p] for each task i (processing time depends on assigned processor)\nS[j] ≥ C[i] + ∑_{p,q} x[i,p] x[j,q] * (0 if p=q else 2*transfer[(i,j)]) for each predecessor i ∈ pred[j] (wait for all predecessors and transfers; transfers may overlap computation/each other)\nfor each processor p, assigned tasks do not overlap and are non-preemptive (pairwise ordering constraints for tasks assigned to same p)"
+  },
+  "families": {
+    "sets": [
+      "Tasks i,j ∈ {0,...,6}",
+      "Processors p ∈ {0,1,2}"
+    ],
+    "parameters": [
+      "work[i]: processing work of task i; work=[0,6,9,6,12,6,9]",
+      "pred[i]: predecessor task set of task i; pred=[[],[0],[0],[1,2],[1],[2],[3,4,5]]",
+      "rate[p]: processor speed; rate=[1,2,3]",
+      "transfer[(i,j)]: indicated transfer time from task i to task j; entries given for listed pairs, 0 if unlisted",
+      "cross-processor transfer time = 2*transfer[(i,j)]; same-processor transfer time = 0"
+    ],
+    "variables": [
+      "x[i,p] ∈ {0,1}: 1 if task i is assigned to processor p, 0 otherwise",
+      "C[i] ≥ 0: completion time of task i",
+      "S[i] ≥ 0: start time of task i"
+    ],
+    "objective": [
+      "minimize C[6]"
+    ],
+    "constraints": [
+      "∑_p x[i,p] = 1 for each task i (each task assigned to exactly one processor)",
+      "x[0,0] = 1 and C[0] = 0 (task 0 is complete at time zero on processor 0)",
+      "C[i] ≥ S[i] + ∑_p x[i,p] * work[i]/rate[p] for each task i (processing time depends on assigned processor)",
+      "S[j] ≥ C[i] + ∑_{p,q} x[i,p] x[j,q] * (0 if p=q else 2*transfer[(i,j)]) for each predecessor i ∈ pred[j] (wait for all predecessors and transfers; transfers may overlap computation/each other)",
+      "for each processor p, assigned tasks do not overlap and are non-preemptive (pairwise ordering constraints for tasks assigned to same p)"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Tasks i,j in {NUM,...,NUM} Processors p in {NUM,NUM,NUM}",
+    "parameters": "work[i]: processing work of task i; work=[instance values] pred[i]: predecessor task set of task i; pred=[[],[NUM],[NUM],[NUM,NUM],[NUM],[NUM],[instance values]] rate[p]: processor speed; rate=[instance values] transfer[(i,j)]: indicated transfer time from task i to task j; entries given for listed pairs, NUM if unlisted cross-processor transfer time = NUM*transfer[(i,j)]; same-processor transfer time = NUM",
+    "variables": "x[i,p] in BINARY_DOMAIN : 1 if task i is assigned to processor p, 0 otherwise C[i] >= 0: completion time of task i S[i] >= 0: start time of task i",
+    "objective": "minimize C[NUM]",
+    "constraints": "∑_p x[i,p] = 1 for each task i (each task assigned to exactly one processor) x[0,0] = 1 and C[0] = 0 (task 0 is complete at time zero on processor 0) C[i] >= S[i] + ∑_p x[i,p] * work[i]/rate[p] for each task i (processing time depends on assigned processor) S[j] >= C[i] + ∑_{p,q} x[i,p] x[j,q] * (0 if p=q else NUM*transfer[(i,j)]) for each predecessor i in pred[j] (wait for all predecessors and transfers; transfers may overlap computation/each other) for each processor p, assigned tasks do not overlap and are non-preemptive (pairwise ordering constraints for tasks assigned to same p)"
+  }
+}

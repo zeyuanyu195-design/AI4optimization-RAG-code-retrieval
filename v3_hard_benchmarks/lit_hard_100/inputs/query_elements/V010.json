@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "Tasks i,j ∈ {1,...,11}\nWorkstations k ∈ {1,...,7}",
+    "parameters": "t_i: duration of task i (given in task times)\np_ij: precedence relation: task i must precede task j (given in precedence relations)\ns^f_ij: forward changeover time from task i to task j; absent entries are 0 (given in setup times forward)\ns^b_ij: backward reset time from last task i to first task j for the next unit; absent entries are 0 (given in setup times backward)",
+    "variables": "x_ik ∈ {0,1}: 1 if task i is assigned to station k\ny_ij ∈ {0,1}: 1 if task i immediately precedes task j within a station's repeating sequence\nC ≥ 0: cycle time (makespan per unit)",
+    "objective": "minimize C",
+    "constraints": "Σ_k x_ik = 1 for all i: each task assigned to exactly one station\nΣ_i x_ik ≥ 1 for all k: all seven stations are used\nΣ_k k x_ik ≤ Σ_k k x_jk for all precedence pairs (i,j): precedence station order\nΣ_j y_ij = Σ_k x_ik for all i: each task has one successor in its station sequence\nΣ_i y_ij = Σ_k x_jk for all j: each task has one predecessor in its station sequence\ny_ij ≤ Σ_k x_ik and y_ij ≤ Σ_k x_jk for all i,j: sequence links only tasks in the same station\nΣ_i t_i x_ik + Σ_{i,j} s^f_ij y_ij + Σ_{i,j} s^b_ij y_ij ≤ C for all k: station workload including forward changeovers and one backward reset does not exceed cycle time"
+  },
+  "families": {
+    "sets": [
+      "Tasks i,j ∈ {1,...,11}",
+      "Workstations k ∈ {1,...,7}"
+    ],
+    "parameters": [
+      "t_i: duration of task i (given in task times)",
+      "p_ij: precedence relation: task i must precede task j (given in precedence relations)",
+      "s^f_ij: forward changeover time from task i to task j; absent entries are 0 (given in setup times forward)",
+      "s^b_ij: backward reset time from last task i to first task j for the next unit; absent entries are 0 (given in setup times backward)"
+    ],
+    "variables": [
+      "x_ik ∈ {0,1}: 1 if task i is assigned to station k",
+      "y_ij ∈ {0,1}: 1 if task i immediately precedes task j within a station's repeating sequence",
+      "C ≥ 0: cycle time (makespan per unit)"
+    ],
+    "objective": [
+      "minimize C"
+    ],
+    "constraints": [
+      "Σ_k x_ik = 1 for all i: each task assigned to exactly one station",
+      "Σ_i x_ik ≥ 1 for all k: all seven stations are used",
+      "Σ_k k x_ik ≤ Σ_k k x_jk for all precedence pairs (i,j): precedence station order",
+      "Σ_j y_ij = Σ_k x_ik for all i: each task has one successor in its station sequence",
+      "Σ_i y_ij = Σ_k x_jk for all j: each task has one predecessor in its station sequence",
+      "y_ij ≤ Σ_k x_ik and y_ij ≤ Σ_k x_jk for all i,j: sequence links only tasks in the same station",
+      "Σ_i t_i x_ik + Σ_{i,j} s^f_ij y_ij + Σ_{i,j} s^b_ij y_ij ≤ C for all k: station workload including forward changeovers and one backward reset does not exceed cycle time"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Tasks i,j in {NUM,...,NUM} Workstations k in {NUM,...,NUM}",
+    "parameters": "t_i: duration of task i (given in task times) p_ij: precedence relation: task i must precede task j (given in precedence relations) s^f_ij: forward changeover time from task i to task j; absent entries are NUM (given in setup times forward) s^b_ij: backward reset time from last task i to first task j for the next unit; absent entries are NUM (given in setup times backward)",
+    "variables": "x_ik in BINARY_DOMAIN : 1 if task i is assigned to station k y_ij in BINARY_DOMAIN : 1 if task i immediately precedes task j within a station's repeating sequence C >= 0: cycle time (makespan per unit)",
+    "objective": "minimize C",
+    "constraints": "Σ_k x_ik = 1 for all i: each task assigned to exactly one station Σ_i x_ik >= 1 for all k: all seven stations are used Σ_k k x_ik <= Σ_k k x_jk for all precedence pairs (i,j): precedence station order Σ_j y_ij = Σ_k x_ik for all i: each task has one successor in its station sequence Σ_i y_ij = Σ_k x_jk for all j: each task has one predecessor in its station sequence y_ij <= Σ_k x_ik and y_ij <= Σ_k x_jk for all i,j: sequence links only tasks in the same station Σ_i t_i x_ik + Σ_{i,j} s^f_ij y_ij + Σ_{i,j} s^b_ij y_ij <= C for all k: station workload including forward changeovers and one backward reset does not exceed cycle time"
+  }
+}

@@ -1,6 +1,8 @@
 # R3-Fusion (`v4_2`) 完整安装、复现与消融实验使用手册
 
-本文档提供本仓库从零克隆到运行 **无 RAG 基线**、**基础五要素 RAG**、**完整版 `R3-Fusion`（`--preset v3`）** 以及 **3 层 9 模块全量消融实验** 的完整命令行说明，同时支持云端 API（华为云 ModelArts MaaS / DeepSeek 官方 API）与本地 `vLLM` / OpenAI 兼容服务（如开源 `Qwen/Qwen3-8B`）。
+本文档提供本仓库从零克隆到运行 **无 RAG 基线**、**基础五要素 RAG**、**完整版 `R3-Fusion`（`--preset v3`）** 以及 **3 层 9 模块全量消融实验** 的完整命令行说明，同时支持云端 API（华为云 ModelArts MaaS / DeepSeek 官方 API）与本地 `vLLM` / OpenAI 兼容服务（如开源 `Qwen/Qwen3-8B`、`meta-llama/Llama-3.1-8B-Instruct`、`CardinalOperations/ORLM-LLaMA-3-8B`）。
+
+> **多模型 × 六方法统一对比测试快捷入口**：如需在新开源模型上一键运行 **公平原生 Python 无 RAG（`native_no_rag`）**、**`ORLM` 垂域微调（`orlm_copt`）**、**`OptiTree`**、**`ReLoop`**、**`SAC-Opt`**、**`AutoFormulator`** 与 **`R3-Fusion`**（含 566 题净集 `--suite clean566` 及新增高难集 `lit_hard_100`），请直接参阅 **[ccfa_baselines/README.md](ccfa_baselines/README.md)**。
 
 ---
 
@@ -45,6 +47,7 @@ python scripts/setup_benchmarks.py
 | `optibench_sep` | `OptiBench-Sep` | `77` | 含外置表 | `0%` | 题面叙述与外部 CSV 数据分离场景 |
 | `logior` | `LogiOR` | `76` | 纯内联文本 | `0%` | 物流与供应链运筹建模 |
 | `orbench` | `OR-Bench` | `41` | 含超宽外置表 | `0%` | 大规模企业多表联合建模 |
+| `lit_hard_100` | `Lit-Hard-100` | `100` | 内联文本与结构化 JSON | `0%` | 复杂多阶段调度、随机规划与组合优化高难题集 |
 
 ---
 

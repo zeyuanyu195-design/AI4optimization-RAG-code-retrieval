@@ -1,0 +1,86 @@
+{
+  "elements": {
+    "sets": "T = {1,...,48}: hourly periods in the two-day horizon\nK = {0,...,11}: call-history lag indices for response adjustments\nD = {6,12,...,48}: delivery hours (every sixth hour)",
+    "parameters": "Initial inventory: 1000 kg\nInitial status: running for the previous 8 hours\nDelivery quantity: 740 kg at each d in D\nPurchase price: 3 $/kg\nElectricity price c_t: 0.05 $/kWh for t mod 24 in 1..12, 0.02 $/kWh for t mod 24 in 13..24\nReserve payment r_t: base 0.03 $/kWh in first 12 hours of each day, 0 in last 12; replaced by 0.09 $/kWh in hours 3, 9, 27, 33, 48\nReserve commitment bounds when selling: 200 to 1600 kWh, or zero\nNormal/actual output bounds during run: 80 to 160 kg/h\nPower use during run: 1500 kWh + 20 kWh per kg output\nStartup hour: output 5 kg, power use 300 kWh\nOff hour: output 0, power use 0\nMinimum fresh run duration: 6 h; minimum shutdown duration: 8 h; startup duration exactly 4 h\nInventory bounds: 0 to 5000 kg each hour; final inventory at least 1000 kg\nCall fraction bounds: 0 to 1 each hour\nCall allowance: 1 for hours 1-8, 2 for 9-16, 3 for 17-24, 4 for 25-32, 5 for 33-40, 6 for 41-48; common two-day history allowance 6\nAdjustment charge: 0.01 $/kg per absolute adjustment coefficient",
+    "variables": "u_t in {0,1}: run mode indicator in hour t\nv_t in {0,1}: startup mode indicator in hour t\nw_t in {0,1}: shutdown mode indicator in hour t\nx_t >= 0: normal output in hour t (kg)\ny_t >= 0: actual output in hour t (kg)\ne_t >= 0: normal power consumption in hour t (kWh)\na_t >= 0: actual power consumption in hour t (kWh)\np_t >= 0: purchases in hour t (kg)\nI_t >= 0: inventory at end of hour t (kg)\nR_t >= 0: reserve commitment in hour t (kWh)\nz_t in {0,1}: reserve-sale participation indicator in hour t\nf_t in [0,1]: call fraction in hour t\nalpha_k: fixed output adjustment coefficient for lag k (kg per unit fraction)\nbeta_k >= 0: purchase adjustment coefficient for lag k (kg per unit fraction)",
+    "objective": "Minimize M, where M >= total electricity and purchase bill in dollars minus reserve receipts plus 0.01 * sum_k (|alpha_k| + beta_k), over the common two-day call history; M is the worst-case total cost.",
+    "constraints": "Mode transition: u_t - u_{t-1} = v_t - w_t, with initial status running for 8 prior hours; v_t,w_t binary and mutually exclusive via v_t + w_t <= 1\nStartup duration: if v_t=1 then v_{t+1}=v_{t+2}=v_{t+3}=1 (startup lasts exactly 4 h), enforced within horizon\nAfter startup must run: if v_t=1 then u_{t+4}=1 where within horizon\nMinimum fresh run: if u_t=1 and u_{t-1}=0 (excluding initial run) then u_{t+1},...,u_{t+5}=1 within horizon\nMinimum shutdown: if w_t=1 then w_{t+1},...,w_{t+7}=1 within horizon\nOutput and power by mode: if u_t=1 then 80 <= x_t <= 160, 80 <= y_t <= 160, e_t = 1500 + 20 x_t, a_t = 1500 + 20 y_t; if v_t=1 then x_t=y_t=5, e_t=a_t=300; if w_t=1 or off then x_t=y_t=e_t=a_t=0\nInventory balance: I_t = I_{t-1} + y_t + p_t - 740*1_{t in D}, with I_0=1000\nInventory bounds: 0 <= I_t <= 5000 for all t; I_48 >= 1000\nReserve sale bounds: 200 z_t <= R_t <= 1600 z_t; R_t=0 if u_t=0; z_t binary\nCall fractions: 0 <= f_t <= 1 for all t\nResponse rules: y_t = x_t + sum_{k=0}^{11} alpha_k f_{t-k} (available fractions only; current call can only reduce output so alpha_0 <= 0; older calls can only raise output so alpha_k >= 0 for k>=1); p_t = p_t^0 + sum_{k=0}^{11} beta_k f_{t-k} with beta_k >= 0\nReserve response condition: if z_t=1 then e_t - a_t >= f_t R_t\nCall allowance per check: for each hour t, sum of available f_s through t <= allowance(t) where allowance is 1 for hours 1-8, 2 for 9-16, 3 for 17-24, 4 for 25-32, 5 for 33-40, 6 for 41-48; common two-day history total sum_t f_t <= 6\nWorst-case cost: M >= sum_t (c_t a_t + 3 p_t - r_t R_t) + 0.01 * sum_k (|alpha_k| + beta_k) for every call history satisfying the allowance constraints"
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,48}: hourly periods in the two-day horizon",
+      "K = {0,...,11}: call-history lag indices for response adjustments",
+      "D = {6,12,...,48}: delivery hours (every sixth hour)"
+    ],
+    "parameters": [
+      "Initial inventory: 1000 kg",
+      "Initial status: running for the previous 8 hours",
+      "Delivery quantity: 740 kg at each d in D",
+      "Purchase price: 3 $/kg",
+      "Electricity price c_t: 0.05 $/kWh for t mod 24 in 1..12, 0.02 $/kWh for t mod 24 in 13..24",
+      "Reserve payment r_t: base 0.03 $/kWh in first 12 hours of each day, 0 in last 12; replaced by 0.09 $/kWh in hours 3, 9, 27, 33, 48",
+      "Reserve commitment bounds when selling: 200 to 1600 kWh, or zero",
+      "Normal/actual output bounds during run: 80 to 160 kg/h",
+      "Power use during run: 1500 kWh + 20 kWh per kg output",
+      "Startup hour: output 5 kg, power use 300 kWh",
+      "Off hour: output 0, power use 0",
+      "Minimum fresh run duration: 6 h; minimum shutdown duration: 8 h; startup duration exactly 4 h",
+      "Inventory bounds: 0 to 5000 kg each hour; final inventory at least 1000 kg",
+      "Call fraction bounds: 0 to 1 each hour",
+      "Call allowance: 1 for hours 1-8, 2 for 9-16, 3 for 17-24, 4 for 25-32, 5 for 33-40, 6 for 41-48; common two-day history allowance 6",
+      "Adjustment charge: 0.01 $/kg per absolute adjustment coefficient"
+    ],
+    "variables": [
+      "u_t in {0,1}: run mode indicator in hour t",
+      "v_t in {0,1}: startup mode indicator in hour t",
+      "w_t in {0,1}: shutdown mode indicator in hour t",
+      "x_t >= 0: normal output in hour t (kg)",
+      "y_t >= 0: actual output in hour t (kg)",
+      "e_t >= 0: normal power consumption in hour t (kWh)",
+      "a_t >= 0: actual power consumption in hour t (kWh)",
+      "p_t >= 0: purchases in hour t (kg)",
+      "I_t >= 0: inventory at end of hour t (kg)",
+      "R_t >= 0: reserve commitment in hour t (kWh)",
+      "z_t in {0,1}: reserve-sale participation indicator in hour t",
+      "f_t in [0,1]: call fraction in hour t",
+      "alpha_k: fixed output adjustment coefficient for lag k (kg per unit fraction)",
+      "beta_k >= 0: purchase adjustment coefficient for lag k (kg per unit fraction)"
+    ],
+    "objective": [
+      "Minimize M, where M >= total electricity and purchase bill in dollars minus reserve receipts plus 0.01 * sum_k (|alpha_k| + beta_k), over the common two-day call history; M is the worst-case total cost."
+    ],
+    "constraints": [
+      "Mode transition: u_t - u_{t-1} = v_t - w_t, with initial status running for 8 prior hours; v_t,w_t binary and mutually exclusive via v_t + w_t <= 1",
+      "Startup duration: if v_t=1 then v_{t+1}=v_{t+2}=v_{t+3}=1 (startup lasts exactly 4 h), enforced within horizon",
+      "After startup must run: if v_t=1 then u_{t+4}=1 where within horizon",
+      "Minimum fresh run: if u_t=1 and u_{t-1}=0 (excluding initial run) then u_{t+1},...,u_{t+5}=1 within horizon",
+      "Minimum shutdown: if w_t=1 then w_{t+1},...,w_{t+7}=1 within horizon",
+      "Output and power by mode: if u_t=1 then 80 <= x_t <= 160, 80 <= y_t <= 160, e_t = 1500 + 20 x_t, a_t = 1500 + 20 y_t; if v_t=1 then x_t=y_t=5, e_t=a_t=300; if w_t=1 or off then x_t=y_t=e_t=a_t=0",
+      "Inventory balance: I_t = I_{t-1} + y_t + p_t - 740*1_{t in D}, with I_0=1000",
+      "Inventory bounds: 0 <= I_t <= 5000 for all t; I_48 >= 1000",
+      "Reserve sale bounds: 200 z_t <= R_t <= 1600 z_t; R_t=0 if u_t=0; z_t binary",
+      "Call fractions: 0 <= f_t <= 1 for all t",
+      "Response rules: y_t = x_t + sum_{k=0}^{11} alpha_k f_{t-k} (available fractions only; current call can only reduce output so alpha_0 <= 0; older calls can only raise output so alpha_k >= 0 for k>=1); p_t = p_t^0 + sum_{k=0}^{11} beta_k f_{t-k} with beta_k >= 0",
+      "Reserve response condition: if z_t=1 then e_t - a_t >= f_t R_t",
+      "Call allowance per check: for each hour t, sum of available f_s through t <= allowance(t) where allowance is 1 for hours 1-8, 2 for 9-16, 3 for 17-24, 4 for 25-32, 5 for 33-40, 6 for 41-48; common two-day history total sum_t f_t <= 6",
+      "Worst-case cost: M >= sum_t (c_t a_t + 3 p_t - r_t R_t) + 0.01 * sum_k (|alpha_k| + beta_k) for every call history satisfying the allowance constraints"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,...,NUM}: hourly periods in the two-day horizon K = {NUM,...,NUM}: call-history lag indices for response adjustments D = {NUM,NUM,...,NUM}: delivery hours (every sixth hour)",
+    "parameters": "Initial inventory: NUM kg Initial status: running for the previous NUM hours Delivery quantity: NUM kg at each d in D Purchase price: NUM $/kg Electricity price c_t: NUM $/kWh for t mod NUM in NUM..NUM, NUM $/kWh for t mod NUM in NUM..NUM Reserve payment r_t: base NUM $/kWh in first NUM hours of each day, NUM in last NUM; replaced by NUM $/kWh in hours NUM, NUM, NUM, NUM, NUM Reserve commitment bounds when selling: NUM to NUM kWh, or zero Normal/actual output bounds during run: NUM to NUM kg/h Power use during run: NUM kWh + NUM kWh per kg output Startup hour: output NUM kg, power use NUM kWh Off hour: output NUM, power use NUM Minimum fresh run duration: NUM h; minimum shutdown duration: NUM h; startup duration exactly COUNT h Inventory bounds: NUM to NUM kg each hour; final inventory at least COUNT kg Call fraction bounds: NUM to NUM each hour Call allowance: NUM for hours NUM-NUM, NUM for NUM-NUM, NUM for NUM-NUM, NUM for NUM-NUM, NUM for NUM-NUM, NUM for NUM-NUM; common two-day history allowance NUM Adjustment charge: NUM $/kg per absolute adjustment coefficient",
+    "variables": "u_t in BINARY_DOMAIN : run mode indicator in hour t v_t in BINARY_DOMAIN : startup mode indicator in hour t w_t in BINARY_DOMAIN : shutdown mode indicator in hour t x_t >= 0: normal output in hour t (kg) y_t >= 0: actual output in hour t (kg) e_t >= 0: normal power consumption in hour t (kWh) a_t >= 0: actual power consumption in hour t (kWh) p_t >= 0: purchases in hour t (kg) I_t >= 0: inventory at end of hour t (kg) R_t >= 0: reserve commitment in hour t (kWh) z_t in BINARY_DOMAIN : reserve-sale participation indicator in hour t f_t in [0,1]: call fraction in hour t alpha_k: fixed output adjustment coefficient for lag k (kg per unit fraction) beta_k >= 0: purchase adjustment coefficient for lag k (kg per unit fraction)",
+    "objective": "Minimize M, where M >= total electricity and purchase bill in dollars minus reserve receipts plus NUM * sum_k (|alpha_k| + beta_k), over the common two-day call history; M is the worst-case total cost.",
+    "constraints": "Mode transition: u_t - u_{t-1} = v_t - w_t, with initial status running for NUM prior hours; v_t,w_t binary and mutually exclusive via v_t + w_t <= 1 Startup duration: if v_t=1 then v_{t+1}=v_{t+NUM}=v_{t+NUM}=1 (startup lasts exactly COUNT h), enforced within horizon After startup must run: if v_t=1 then u_{t+NUM}=1 where within horizon Minimum fresh run: if u_t=1 and u_{t-1}=0 (excluding initial run) then u_{t+1},...,u_{t+NUM}=1 within horizon Minimum shutdown: if w_t=1 then w_{t+1},...,w_{t+NUM}=1 within horizon Output and power by mode: if u_t=1 then NUM <= x_t <= NUM, NUM <= y_t <= NUM, e_t = NUM + NUM x_t, a_t = NUM + NUM y_t; if v_t=1 then x_t=y_t=NUM, e_t=a_t=NUM; if w_t=1 or off then x_t=y_t=e_t=a_t=0 Inventory balance: I_t = I_{t-1} + y_t + p_t - NUM*1_{t in D}, with I_0=NUM Inventory bounds: 0 <= I_t <= NUM for all t; I_48 >= NUM Reserve sale bounds: NUM z_t <= R_t <= NUM z_t; R_t=0 if u_t=0; z_t binary Call fractions: 0 <= f_t <= 1 for all t Response rules: y_t = x_t + sum_{k=0}^{NUM} alpha_k f_{t-k} (available fractions only; current call can only reduce output so alpha_0 <= 0; older calls can only raise output so alpha_k >= 0 for k>=1); p_t = p_t^0 + sum_{k=0}^{NUM} beta_k f_{t-k} with beta_k >= 0 Reserve response condition: if z_t=1 then e_t - a_t >= f_t R_t Call allowance per check: for each hour t, sum of available f_s through t <= allowance(t) where allowance is 1 for hours 1-NUM, NUM for NUM-NUM, NUM for NUM-NUM, NUM for NUM-NUM, NUM for NUM-NUM, NUM for NUM-NUM; common two-day history total sum_t f_t <= NUM Worst-case cost: M >= sum_t (c_t a_t + NUM p_t - r_t R_t) + NUM * sum_k (|alpha_k| + beta_k) for every call history satisfying the allowance constraints"
+  }
+}

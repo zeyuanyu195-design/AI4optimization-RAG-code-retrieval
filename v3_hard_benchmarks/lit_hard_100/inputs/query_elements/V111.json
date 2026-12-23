@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "T = {1,...,15}: decision time steps\nL = {0,1}: available lane indices",
+    "parameters": "Initial lane l0 = 0 at step 0\nBlocked lane-step pairs: lane 0 blocked at steps 3, 5, 12; lane 1 blocked at step 9\nSwitch penalty = 5 per lane change\nLane-1 occupancy penalty = 1 per step spent in lane 1\nMaximum number of lane changes = 4",
+    "variables": "x_t ∈ {0,1}: lane occupied at step t, for t ∈ T\ns_t ∈ {0,1}: indicator that a lane switch occurs at step t (x_t ≠ x_{t-1}), with x_0 = 0",
+    "objective": "Minimize sum_{t=1}^{15} [ (x_t - x_{t-1})^2 + 5 s_t + x_t ], where x_0 = 0",
+    "constraints": "x_t ∈ {0,1} for all t ∈ T\ns_t ≥ x_t - x_{t-1} and s_t ≥ x_{t-1} - x_t for all t ∈ T\nsum_{t=1}^{15} s_t ≤ 4\nx_3 = 1, x_5 = 1, x_12 = 1 (lane 0 blocked at steps 3, 5, 12)\nx_9 = 0 (lane 1 blocked at step 9)"
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,15}: decision time steps",
+      "L = {0,1}: available lane indices"
+    ],
+    "parameters": [
+      "Initial lane l0 = 0 at step 0",
+      "Blocked lane-step pairs: lane 0 blocked at steps 3, 5, 12; lane 1 blocked at step 9",
+      "Switch penalty = 5 per lane change",
+      "Lane-1 occupancy penalty = 1 per step spent in lane 1",
+      "Maximum number of lane changes = 4"
+    ],
+    "variables": [
+      "x_t ∈ {0,1}: lane occupied at step t, for t ∈ T",
+      "s_t ∈ {0,1}: indicator that a lane switch occurs at step t (x_t ≠ x_{t-1}), with x_0 = 0"
+    ],
+    "objective": [
+      "Minimize sum_{t=1}^{15} [ (x_t - x_{t-1})^2 + 5 s_t + x_t ], where x_0 = 0"
+    ],
+    "constraints": [
+      "x_t ∈ {0,1} for all t ∈ T",
+      "s_t ≥ x_t - x_{t-1} and s_t ≥ x_{t-1} - x_t for all t ∈ T",
+      "sum_{t=1}^{15} s_t ≤ 4",
+      "x_3 = 1, x_5 = 1, x_12 = 1 (lane 0 blocked at steps 3, 5, 12)",
+      "x_9 = 0 (lane 1 blocked at step 9)"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,...,NUM}: decision time steps L = BINARY_DOMAIN : available lane indices",
+    "parameters": "Initial lane l0 = NUM at step NUM Blocked lane-step pairs: lane NUM blocked at steps NUM, NUM, NUM; lane NUM blocked at step NUM Switch penalty = NUM per lane change Lane-NUM occupancy penalty = NUM per step spent in lane NUM Maximum number of lane changes = NUM",
+    "variables": "x_t in BINARY_DOMAIN : lane occupied at step t, for t in T s_t in BINARY_DOMAIN : indicator that a lane switch occurs at step t (x_t ≠ x_{t-1}), with x_0 = 0",
+    "objective": "Minimize sum_{t=NUM}^{NUM} [ (x_t - x_{t-NUM})^NUM + NUM s_t + x_t ], where x_0 = NUM",
+    "constraints": "x_t in BINARY_DOMAIN for all t in T s_t >= x_t - x_{t-1} and s_t >= x_{t-1} - x_t for all t in T sum_{t=1}^{NUM} s_t <= NUM x_3 = 1, x_5 = 1, x_12 = 1 (lane 0 blocked at steps NUM, NUM, NUM) x_9 = 0 (lane 1 blocked at step NUM)"
+  }
+}

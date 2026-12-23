@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "I = {1,...,7}: sites to be served\nK = {1,2}: drones/bases",
+    "parameters": "p_i = (x_i, y_i): coordinates of site i (from sites table)\nb_k = (x_k, y_k): coordinates of base k (from bases table)\ns_i: service duration at site i (from service table)\nT_k: maximum trip duration for drone k; T_1 = 30, T_2 = 50\nd(a,b) = |x_a - x_b| + |y_a - y_b|: Manhattan distance",
+    "variables": "x_{i,k} in {0,1}: 1 if site i is assigned to drone k\ny_{t,k} in {0,1}: 1 if trip t of drone k is used\nz_{i,t,k} in {0,1}: 1 if site i is served on trip t by drone k\nu_{i,t,k} >= 0: position/order of site i within trip t of drone k (for subtour elimination)",
+    "objective": "Minimize C: makespan, i.e., the time when both drones have finished all trips and returned to their bases",
+    "constraints": "sum_k x_{i,k} = 1 for all i in I: each site served exactly once\nz_{i,t,k} <= y_{t,k} for all i,t,k: sites only on used trips\nsum_t z_{i,t,k} = x_{i,k} for all i,k: assigned site served on exactly one trip of its drone\nsum_i z_{i,t,k} >= y_{t,k} for all t,k: a used trip visits at least one site\nTrip duration: d(b_k,p_i)*z_{i,t,k} terms plus service and return legs; sum_i z_{i,t,k}(s_i + d(b_k,p_i)) + return path length <= T_k*y_{t,k} for each t,k (trip length bounded by T_k when used)\nC >= sum_{i,t} z_{i,t,k}(s_i + d(b_k,p_i)) + return path length for each k: makespan bounds each drone's total time\nSubtour elimination within each trip via u_{i,t,k} ordering constraints\nx_{i,k}, y_{t,k}, z_{i,t,k} binary; u_{i,t,k} >= 0"
+  },
+  "families": {
+    "sets": [
+      "I = {1,...,7}: sites to be served",
+      "K = {1,2}: drones/bases"
+    ],
+    "parameters": [
+      "p_i = (x_i, y_i): coordinates of site i (from sites table)",
+      "b_k = (x_k, y_k): coordinates of base k (from bases table)",
+      "s_i: service duration at site i (from service table)",
+      "T_k: maximum trip duration for drone k; T_1 = 30, T_2 = 50",
+      "d(a,b) = |x_a - x_b| + |y_a - y_b|: Manhattan distance"
+    ],
+    "variables": [
+      "x_{i,k} in {0,1}: 1 if site i is assigned to drone k",
+      "y_{t,k} in {0,1}: 1 if trip t of drone k is used",
+      "z_{i,t,k} in {0,1}: 1 if site i is served on trip t by drone k",
+      "u_{i,t,k} >= 0: position/order of site i within trip t of drone k (for subtour elimination)"
+    ],
+    "objective": [
+      "Minimize C: makespan, i.e., the time when both drones have finished all trips and returned to their bases"
+    ],
+    "constraints": [
+      "sum_k x_{i,k} = 1 for all i in I: each site served exactly once",
+      "z_{i,t,k} <= y_{t,k} for all i,t,k: sites only on used trips",
+      "sum_t z_{i,t,k} = x_{i,k} for all i,k: assigned site served on exactly one trip of its drone",
+      "sum_i z_{i,t,k} >= y_{t,k} for all t,k: a used trip visits at least one site",
+      "Trip duration: d(b_k,p_i)*z_{i,t,k} terms plus service and return legs; sum_i z_{i,t,k}(s_i + d(b_k,p_i)) + return path length <= T_k*y_{t,k} for each t,k (trip length bounded by T_k when used)",
+      "C >= sum_{i,t} z_{i,t,k}(s_i + d(b_k,p_i)) + return path length for each k: makespan bounds each drone's total time",
+      "Subtour elimination within each trip via u_{i,t,k} ordering constraints",
+      "x_{i,k}, y_{t,k}, z_{i,t,k} binary; u_{i,t,k} >= 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {NUM,...,NUM}: sites to be served K = {NUM,NUM}: drones/bases",
+    "parameters": "p_i = (x_i, y_i): coordinates of site i (from sites table) b_k = (x_k, y_k): coordinates of base k (from bases table) s_i: service duration at site i (from service table) T_k: maximum trip duration for drone k; T_1 = NUM, T_2 = NUM d(a,b) = |x_a - x_b| + |y_a - y_b|: Manhattan distance",
+    "variables": "x_{i,k} in BINARY_DOMAIN : 1 if site i is assigned to drone k y_{t,k} in BINARY_DOMAIN : 1 if trip t of drone k is used z_{i,t,k} in BINARY_DOMAIN : 1 if site i is served on trip t by drone k u_{i,t,k} >= 0: position/order of site i within trip t of drone k (for subtour elimination)",
+    "objective": "Minimize C: makespan, i.e., the time when both drones have finished all trips and returned to their bases",
+    "constraints": "sum_k x_{i,k} = 1 for all i in I: each site served exactly once z_{i,t,k} <= y_{t,k} for all i,t,k: sites only on used trips sum_t z_{i,t,k} = x_{i,k} for all i,k: assigned site served on exactly one trip of its drone sum_i z_{i,t,k} >= y_{t,k} for all t,k: a used trip visits at least one site Trip duration: d(b_k,p_i)*z_{i,t,k} terms plus service and return legs; sum_i z_{i,t,k}(s_i + d(b_k,p_i)) + return path length <= T_k*y_{t,k} for each t,k (trip length bounded by T_k when used) C >= sum_{i,t} z_{i,t,k}(s_i + d(b_k,p_i)) + return path length for each k: makespan bounds each drone's total time Subtour elimination within each trip via u_{i,t,k} ordering constraints x_{i,k}, y_{t,k}, z_{i,t,k} binary; u_{i,t,k} >= 0"
+  }
+}

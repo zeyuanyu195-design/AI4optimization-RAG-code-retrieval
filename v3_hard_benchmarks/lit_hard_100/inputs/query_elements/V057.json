@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "States i ∈ {1,2,3}\nActions a ∈ {1,2,3,4}\nPriors p ∈ {1,2,3,4,5}",
+    "parameters": "u[i,a]: receiver payoff for state i and action a, given by payoff table\nr[i,a]: counselor reward for state i and action a, given by reward table\nq[p,i]: relative frequency of state i under prior p, rows of priors table (sum to 12)",
+    "variables": "x[i,a]: probability counselor recommends action a in state i; x[i,a] ≥ 0, ∑_a x[i,a] = 1\nz: smallest expected counselor reward across priors, free scalar",
+    "objective": "maximize z, the minimum expected counselor reward over the five priors",
+    "constraints": "∑_a x[i,a] = 1 for each state i\nFor each prior p and action a with positive recommendation probability, following a gives the receiver at least as high a conditional expected payoff as any alternative action: for each p,i,a,b, if x[i,a] > 0 then ∑_{i'} q[p,i'] x[i',a] u[i',a] ≥ ∑_{i'} q[p,i'] x[i',a] u[i',b]; ties may follow the recommendation\nz ≤ ∑_i ∑_a q[p,i] x[i,a] r[i,a] / 12 for each prior p"
+  },
+  "families": {
+    "sets": [
+      "States i ∈ {1,2,3}",
+      "Actions a ∈ {1,2,3,4}",
+      "Priors p ∈ {1,2,3,4,5}"
+    ],
+    "parameters": [
+      "u[i,a]: receiver payoff for state i and action a, given by payoff table",
+      "r[i,a]: counselor reward for state i and action a, given by reward table",
+      "q[p,i]: relative frequency of state i under prior p, rows of priors table (sum to 12)"
+    ],
+    "variables": [
+      "x[i,a]: probability counselor recommends action a in state i; x[i,a] ≥ 0, ∑_a x[i,a] = 1",
+      "z: smallest expected counselor reward across priors, free scalar"
+    ],
+    "objective": [
+      "maximize z, the minimum expected counselor reward over the five priors"
+    ],
+    "constraints": [
+      "∑_a x[i,a] = 1 for each state i",
+      "For each prior p and action a with positive recommendation probability, following a gives the receiver at least as high a conditional expected payoff as any alternative action: for each p,i,a,b, if x[i,a] > 0 then ∑_{i'} q[p,i'] x[i',a] u[i',a] ≥ ∑_{i'} q[p,i'] x[i',a] u[i',b]; ties may follow the recommendation",
+      "z ≤ ∑_i ∑_a q[p,i] x[i,a] r[i,a] / 12 for each prior p"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "States i in {NUM,NUM,NUM} Actions a in {NUM,NUM,NUM,NUM} Priors p in {NUM,NUM,NUM,NUM,NUM}",
+    "parameters": "u[i,a]: receiver payoff for state i and action a, given by payoff table r[i,a]: counselor reward for state i and action a, given by reward table q[p,i]: relative frequency of state i under prior p, rows of priors table (sum to NUM)",
+    "variables": "x[i,a]: probability counselor recommends action a in state i; x[i,a] >= 0, ∑_a x[i,a] = 1 z: smallest expected counselor reward across priors, free scalar",
+    "objective": "maximize z, the minimum expected counselor reward over the five priors",
+    "constraints": "∑_a x[i,a] = 1 for each state i For each prior p and action a with positive recommendation probability, following a gives the receiver at least as high a conditional expected payoff as any alternative action: for each p,i,a,b, if x[i,a] > 0 then ∑_{i'} q[p,i'] x[i',a] u[i',a] >= ∑_{i'} q[p,i'] x[i',a] u[i',b]; ties may follow the recommendation z <= ∑_i ∑_a q[p,i] x[i,a] r[i,a] / NUM for each prior p"
+  }
+}

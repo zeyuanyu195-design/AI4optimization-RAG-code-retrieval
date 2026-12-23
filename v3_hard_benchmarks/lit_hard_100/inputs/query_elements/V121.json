@@ -1,0 +1,68 @@
+{
+  "elements": {
+    "sets": "t ∈ {1,...,24}: hourly periods",
+    "parameters": "D_t: residual electric demand in period t (kW), from residual_kW\nH_t: heat demand in period t (kW), from heat_kW\nc_t: electricity price in period t (yuan/kWh), from yuan_per_kWh\nPgrid_max = 1000: maximum grid purchase (kW)\nPboiler_max = 300: maximum boiler heat output (kW)\neta_boiler = 0.99: boiler efficiency\nEtank_cap = 180: tank capacity (kWh)\nEtank_init = Etank_final = 90: initial and final tank level (kWh)\nDeltaEtank_max = 90: maximum tank level change per hour (kWh)\nEbatt_cap = 200: battery capacity (kWh)\nEbatt_init = Ebatt_final = 100: initial and final battery level (kWh)\nPch_max = Pdis_max = 100: maximum external charge/discharge power (kW)\neta_ch = eta_dis = 0.9: battery charge and discharge efficiencies",
+    "variables": "g_t ≥ 0: grid purchase in period t (kW)\nq_t ∈ [0,300]: boiler heat output in period t (kW)\np_t ≥ 0: boiler electric input in period t (kW), with p_t = q_t/0.99\ns_t: tank heat level at end of period t (kWh), 0 ≤ s_t ≤ 180\nu_t ≥ 0: battery external charge power in period t (kW), 0 ≤ u_t ≤ 100\nv_t ≥ 0: battery external discharge power in period t (kW), 0 ≤ v_t ≤ 100\nb_t: battery energy level at end of period t (kWh), 0 ≤ b_t ≤ 200",
+    "objective": "Minimize total electricity cost: min Σ_t c_t · g_t (yuan), where g_t is the grid purchase in hour t",
+    "constraints": "Electricity balance: g_t = D_t + p_t + u_t − v_t for all t\nBoiler heat output: q_t = 0.99 · p_t, 0 ≤ q_t ≤ 300 for all t\nHeat balance: q_t = H_t + (s_t − s_{t−1}) for all t, with s_0 = 90 and s_24 = 90\nTank bounds and ramp: 0 ≤ s_t ≤ 180 and |s_t − s_{t−1}| ≤ 90 for all t\nBattery dynamics: b_t = b_{t−1} + 0.9·u_t − v_t/0.9 for all t, with b_0 = 100 and b_24 = 100\nBattery bounds and external power limits: 0 ≤ b_t ≤ 200, 0 ≤ u_t ≤ 100, 0 ≤ v_t ≤ 100 for all t\nGrid purchase limit: 0 ≤ g_t ≤ 1000 for all t\nAll flows continuous and nonnegative"
+  },
+  "families": {
+    "sets": [
+      "t ∈ {1,...,24}: hourly periods"
+    ],
+    "parameters": [
+      "D_t: residual electric demand in period t (kW), from residual_kW",
+      "H_t: heat demand in period t (kW), from heat_kW",
+      "c_t: electricity price in period t (yuan/kWh), from yuan_per_kWh",
+      "Pgrid_max = 1000: maximum grid purchase (kW)",
+      "Pboiler_max = 300: maximum boiler heat output (kW)",
+      "eta_boiler = 0.99: boiler efficiency",
+      "Etank_cap = 180: tank capacity (kWh)",
+      "Etank_init = Etank_final = 90: initial and final tank level (kWh)",
+      "DeltaEtank_max = 90: maximum tank level change per hour (kWh)",
+      "Ebatt_cap = 200: battery capacity (kWh)",
+      "Ebatt_init = Ebatt_final = 100: initial and final battery level (kWh)",
+      "Pch_max = Pdis_max = 100: maximum external charge/discharge power (kW)",
+      "eta_ch = eta_dis = 0.9: battery charge and discharge efficiencies"
+    ],
+    "variables": [
+      "g_t ≥ 0: grid purchase in period t (kW)",
+      "q_t ∈ [0,300]: boiler heat output in period t (kW)",
+      "p_t ≥ 0: boiler electric input in period t (kW), with p_t = q_t/0.99",
+      "s_t: tank heat level at end of period t (kWh), 0 ≤ s_t ≤ 180",
+      "u_t ≥ 0: battery external charge power in period t (kW), 0 ≤ u_t ≤ 100",
+      "v_t ≥ 0: battery external discharge power in period t (kW), 0 ≤ v_t ≤ 100",
+      "b_t: battery energy level at end of period t (kWh), 0 ≤ b_t ≤ 200"
+    ],
+    "objective": [
+      "Minimize total electricity cost: min Σ_t c_t · g_t (yuan), where g_t is the grid purchase in hour t"
+    ],
+    "constraints": [
+      "Electricity balance: g_t = D_t + p_t + u_t − v_t for all t",
+      "Boiler heat output: q_t = 0.99 · p_t, 0 ≤ q_t ≤ 300 for all t",
+      "Heat balance: q_t = H_t + (s_t − s_{t−1}) for all t, with s_0 = 90 and s_24 = 90",
+      "Tank bounds and ramp: 0 ≤ s_t ≤ 180 and |s_t − s_{t−1}| ≤ 90 for all t",
+      "Battery dynamics: b_t = b_{t−1} + 0.9·u_t − v_t/0.9 for all t, with b_0 = 100 and b_24 = 100",
+      "Battery bounds and external power limits: 0 ≤ b_t ≤ 200, 0 ≤ u_t ≤ 100, 0 ≤ v_t ≤ 100 for all t",
+      "Grid purchase limit: 0 ≤ g_t ≤ 1000 for all t",
+      "All flows continuous and nonnegative"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "t in {NUM,...,NUM}: hourly periods",
+    "parameters": "D_t: residual electric demand in period t (kW), from residual_kW H_t: heat demand in period t (kW), from heat_kW c_t: electricity price in period t (yuan/kWh), from yuan_per_kWh Pgrid_max = NUM: maximum grid purchase (kW) Pboiler_max = NUM: maximum boiler heat output (kW) eta_boiler = NUM: boiler efficiency Etank_cap = NUM: tank capacity (kWh) Etank_init = Etank_final = NUM: initial and final tank level (kWh) DeltaEtank_max = NUM: maximum tank level change per hour (kWh) Ebatt_cap = NUM: battery capacity (kWh) Ebatt_init = Ebatt_final = NUM: initial and final battery level (kWh) Pch_max = Pdis_max = NUM: maximum external charge/discharge power (kW) eta_ch = eta_dis = NUM: battery charge and discharge efficiencies",
+    "variables": "g_t >= 0: grid purchase in period t (kW) q_t in [NUM]: boiler heat output in period t (kW) p_t >= 0: boiler electric input in period t (kW), with p_t = q_t/NUM s_t: tank heat level at end of period t (kWh), 0 <= s_t <= NUM u_t >= 0: battery external charge power in period t (kW), 0 <= u_t <= NUM v_t >= 0: battery external discharge power in period t (kW), 0 <= v_t <= NUM b_t: battery energy level at end of period t (kWh), 0 <= b_t <= NUM",
+    "objective": "Minimize total electricity cost: min Σ_t c_t · g_t (yuan), where g_t is the grid purchase in hour t",
+    "constraints": "Electricity balance: g_t = D_t + p_t + u_t - v_t for all t Boiler heat output: q_t = NUM · p_t, 0 <= q_t <= NUM for all t Heat balance: q_t = H_t + (s_t - s_{t-1}) for all t, with s_0 = NUM and s_24 = NUM Tank bounds and ramp: 0 <= s_t <= NUM and |s_t - s_{t-1}| <= NUM for all t Battery dynamics: b_t = b_{t-1} + NUM·u_t - v_t/NUM for all t, with b_0 = NUM and b_24 = NUM Battery bounds and external power limits: 0 <= b_t <= NUM, 0 <= u_t <= NUM, 0 <= v_t <= NUM for all t Grid purchase limit: 0 <= g_t <= NUM for all t All flows continuous and nonnegative"
+  }
+}

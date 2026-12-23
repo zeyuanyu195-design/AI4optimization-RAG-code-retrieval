@@ -1,0 +1,75 @@
+{
+  "elements": {
+    "sets": "t ∈ {1,...,24}: hourly periods in the planning day\ne: electric energy stream/store\nh: heat energy stream/store",
+    "parameters": "D^e_t: known electricity demand in period t (electricity units), given by electric[t]\nD^h_t: known heat demand in period t (heat units), given by heat[t]\np_t: electricity purchase price in period t (cost per electricity unit), given by price[t]\ng_t: gas-heat purchase rate in period t (cost per heat unit), given by gasheat[t]\nη_eb = 0.95: electric boiler heat output per electricity unit consumed\nη_c = 0.9: storage charging efficiency (stock increase per input unit)\nη_d = 0.9: storage discharging efficiency (output units per stock decrease)\nE0 = 200: initial electric store stock\nH0 = 200: initial heat store stock\nEmin = 100, Emax = 900: electric store stock bounds\nHmin = 100, Hmax = 900: heat store stock bounds\nCmax = 125: maximum hourly charging input for each store\nDmax = 125: maximum hourly discharging output for each store\nBmax = 125: maximum hourly electricity input to the electric boiler",
+    "variables": "x_t ≥ 0: electricity purchased in period t (electricity units)\ny_t ≥ 0: heat purchased from gas in period t (heat units)\nb_t ∈ [0,125]: electricity consumed by the electric boiler in period t (electricity units)\nc^e_t ∈ [0,125]: charging input to the electric store in period t\nd^e_t ∈ [0,125]: discharging output from the electric store in period t\nc^h_t ∈ [0,125]: charging input to the heat store in period t\nd^h_t ∈ [0,125]: discharging output from the heat store in period t\nE_t: electric store stock at end of period t (electricity units), 100 ≤ E_t ≤ 900\nH_t: heat store stock at end of period t (heat units), 100 ≤ H_t ≤ 900",
+    "objective": "Minimize ∑_t (p_t x_t + g_t y_t): total electricity and gas-heat purchase cost over the day",
+    "constraints": "Electricity balance: x_t + d^e_t = D^e_t + b_t + c^e_t for all t\nHeat balance: y_t + 0.95 b_t + d^h_t = D^h_t + c^h_t for all t\nElectric store dynamics: E_t = E_{t-1} + 0.9 c^e_t − d^e_t / 0.9 for all t, with E_0 = 200\nHeat store dynamics: H_t = H_{t-1} + 0.9 c^h_t − d^h_t / 0.9 for all t, with H_0 = 200\nElectric store bounds: 100 ≤ E_t ≤ 900 for all t\nHeat store bounds: 100 ≤ H_t ≤ 900 for all t\nTerminal stocks: E_24 = 200 and H_24 = 200\nCharging and discharging bounds: 0 ≤ c^e_t, d^e_t, c^h_t, d^h_t ≤ 125 for all t\nBoiler capacity: 0 ≤ b_t ≤ 125 for all t\nNo exports: x_t ≥ 0 and y_t ≥ 0 for all t"
+  },
+  "families": {
+    "sets": [
+      "t ∈ {1,...,24}: hourly periods in the planning day",
+      "e: electric energy stream/store",
+      "h: heat energy stream/store"
+    ],
+    "parameters": [
+      "D^e_t: known electricity demand in period t (electricity units), given by electric[t]",
+      "D^h_t: known heat demand in period t (heat units), given by heat[t]",
+      "p_t: electricity purchase price in period t (cost per electricity unit), given by price[t]",
+      "g_t: gas-heat purchase rate in period t (cost per heat unit), given by gasheat[t]",
+      "η_eb = 0.95: electric boiler heat output per electricity unit consumed",
+      "η_c = 0.9: storage charging efficiency (stock increase per input unit)",
+      "η_d = 0.9: storage discharging efficiency (output units per stock decrease)",
+      "E0 = 200: initial electric store stock",
+      "H0 = 200: initial heat store stock",
+      "Emin = 100, Emax = 900: electric store stock bounds",
+      "Hmin = 100, Hmax = 900: heat store stock bounds",
+      "Cmax = 125: maximum hourly charging input for each store",
+      "Dmax = 125: maximum hourly discharging output for each store",
+      "Bmax = 125: maximum hourly electricity input to the electric boiler"
+    ],
+    "variables": [
+      "x_t ≥ 0: electricity purchased in period t (electricity units)",
+      "y_t ≥ 0: heat purchased from gas in period t (heat units)",
+      "b_t ∈ [0,125]: electricity consumed by the electric boiler in period t (electricity units)",
+      "c^e_t ∈ [0,125]: charging input to the electric store in period t",
+      "d^e_t ∈ [0,125]: discharging output from the electric store in period t",
+      "c^h_t ∈ [0,125]: charging input to the heat store in period t",
+      "d^h_t ∈ [0,125]: discharging output from the heat store in period t",
+      "E_t: electric store stock at end of period t (electricity units), 100 ≤ E_t ≤ 900",
+      "H_t: heat store stock at end of period t (heat units), 100 ≤ H_t ≤ 900"
+    ],
+    "objective": [
+      "Minimize ∑_t (p_t x_t + g_t y_t): total electricity and gas-heat purchase cost over the day"
+    ],
+    "constraints": [
+      "Electricity balance: x_t + d^e_t = D^e_t + b_t + c^e_t for all t",
+      "Heat balance: y_t + 0.95 b_t + d^h_t = D^h_t + c^h_t for all t",
+      "Electric store dynamics: E_t = E_{t-1} + 0.9 c^e_t − d^e_t / 0.9 for all t, with E_0 = 200",
+      "Heat store dynamics: H_t = H_{t-1} + 0.9 c^h_t − d^h_t / 0.9 for all t, with H_0 = 200",
+      "Electric store bounds: 100 ≤ E_t ≤ 900 for all t",
+      "Heat store bounds: 100 ≤ H_t ≤ 900 for all t",
+      "Terminal stocks: E_24 = 200 and H_24 = 200",
+      "Charging and discharging bounds: 0 ≤ c^e_t, d^e_t, c^h_t, d^h_t ≤ 125 for all t",
+      "Boiler capacity: 0 ≤ b_t ≤ 125 for all t",
+      "No exports: x_t ≥ 0 and y_t ≥ 0 for all t"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "t in {NUM,...,NUM}: hourly periods in the planning day e: electric energy stream/store h: heat energy stream/store",
+    "parameters": "D^e_t: known electricity demand in period t (electricity units), given by electric[t] D^h_t: known heat demand in period t (heat units), given by heat[t] p_t: electricity purchase price in period t (cost per electricity unit), given by price[t] g_t: gas-heat purchase rate in period t (cost per heat unit), given by gasheat[t] η_eb = NUM: electric boiler heat output per electricity unit consumed η_c = NUM: storage charging efficiency (stock increase per input unit) η_d = NUM: storage discharging efficiency (output units per stock decrease) E0 = NUM: initial electric store stock H0 = NUM: initial heat store stock Emin = NUM, Emax = NUM: electric store stock bounds Hmin = NUM, Hmax = NUM: heat store stock bounds Cmax = NUM: maximum hourly charging input for each store Dmax = NUM: maximum hourly discharging output for each store Bmax = NUM: maximum hourly electricity input to the electric boiler",
+    "variables": "x_t >= 0: electricity purchased in period t (electricity units) y_t >= 0: heat purchased from gas in period t (heat units) b_t in [NUM]: electricity consumed by the electric boiler in period t (electricity units) c^e_t in [NUM]: charging input to the electric store in period t d^e_t in [NUM]: discharging output from the electric store in period t c^h_t in [NUM]: charging input to the heat store in period t d^h_t in [NUM]: discharging output from the heat store in period t E_t: electric store stock at end of period t (electricity units), NUM <= E_t <= NUM H_t: heat store stock at end of period t (heat units), NUM <= H_t <= NUM",
+    "objective": "Minimize ∑_t (p_t x_t + g_t y_t): total electricity and gas-heat purchase cost over the day",
+    "constraints": "Electricity balance: x_t + d^e_t = D^e_t + b_t + c^e_t for all t Heat balance: y_t + NUM b_t + d^h_t = D^h_t + c^h_t for all t Electric store dynamics: E_t = E_{t-1} + NUM c^e_t - d^e_t / NUM for all t, with E_0 = NUM Heat store dynamics: H_t = H_{t-1} + NUM c^h_t - d^h_t / NUM for all t, with H_0 = NUM Electric store bounds: NUM <= E_t <= NUM for all t Heat store bounds: NUM <= H_t <= NUM for all t Terminal stocks: E_24 = NUM and H_24 = NUM Charging and discharging bounds: 0 <= c^e_t, d^e_t, c^h_t, d^h_t <= NUM for all t Boiler capacity: 0 <= b_t <= NUM for all t No exports: x_t >= 0 and y_t >= 0 for all t"
+  }
+}

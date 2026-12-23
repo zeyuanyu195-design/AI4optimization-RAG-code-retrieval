@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "N = {0,...,12}: stations/nodes in the radial grid\nE: original radial lines (parent edges), indexed by child station i in {1,...,12}\nT = {1,...,7}: possible tie lines\nOutages: one per original line e in E",
+    "parameters": "parent[i]: upstream neighbor of station i for i=1..12; given by parent list\nimportance[i]: importance weight of child end i of failed line, for i=1..12; given by importance list\nFor tie t: endpoints a_t,b_t; control-box mile marker m_t; test time s_t minutes; from ties table\nTravel time between boxes p and q = |m_p - m_q| minutes\nCrew starts at mile marker 0 before any outage is known\nOrder pi: a single permutation of the seven ties, fixed before outage realization",
+    "variables": "pi: permutation/order of ties T, common to all outage scenarios\nFor outage e and tie t: x[e,t] = 1 if tie t is tested before or at the successful test in outage e, else 0\nFor outage e and tie t: y[e,t] = 1 if tie t is the first successful reconnecting tie in outage e, else 0\nCompletion time C_e for outage e: total travel and testing minutes up to and including the successful test",
+    "objective": "Minimize sum over outages e of importance[e] * C_e, where C_e is determined by the common tie order pi and the first successful tie for outage e",
+    "constraints": "Exactly one tie is the first successful reconnecting tie for each outage e: sum_t y[e,t] = 1\nA tie can be successful only if it is tested before or at the success: y[e,t] <= x[e,t]\nTests follow the common order pi: for each outage e, the tested ties form a prefix of pi up to the successful tie\nC_e equals cumulative travel from mile marker 0 through the tested ties in pi order plus cumulative test times, ending at the successful tie\nNo return travel is charged after completion\nA failed test leaves the grid unchanged; only the first tie whose addition reconnects the two islands counts as success"
+  },
+  "families": {
+    "sets": [
+      "N = {0,...,12}: stations/nodes in the radial grid",
+      "E: original radial lines (parent edges), indexed by child station i in {1,...,12}",
+      "T = {1,...,7}: possible tie lines",
+      "Outages: one per original line e in E"
+    ],
+    "parameters": [
+      "parent[i]: upstream neighbor of station i for i=1..12; given by parent list",
+      "importance[i]: importance weight of child end i of failed line, for i=1..12; given by importance list",
+      "For tie t: endpoints a_t,b_t; control-box mile marker m_t; test time s_t minutes; from ties table",
+      "Travel time between boxes p and q = |m_p - m_q| minutes",
+      "Crew starts at mile marker 0 before any outage is known",
+      "Order pi: a single permutation of the seven ties, fixed before outage realization"
+    ],
+    "variables": [
+      "pi: permutation/order of ties T, common to all outage scenarios",
+      "For outage e and tie t: x[e,t] = 1 if tie t is tested before or at the successful test in outage e, else 0",
+      "For outage e and tie t: y[e,t] = 1 if tie t is the first successful reconnecting tie in outage e, else 0",
+      "Completion time C_e for outage e: total travel and testing minutes up to and including the successful test"
+    ],
+    "objective": [
+      "Minimize sum over outages e of importance[e] * C_e, where C_e is determined by the common tie order pi and the first successful tie for outage e"
+    ],
+    "constraints": [
+      "Exactly one tie is the first successful reconnecting tie for each outage e: sum_t y[e,t] = 1",
+      "A tie can be successful only if it is tested before or at the success: y[e,t] <= x[e,t]",
+      "Tests follow the common order pi: for each outage e, the tested ties form a prefix of pi up to the successful tie",
+      "C_e equals cumulative travel from mile marker 0 through the tested ties in pi order plus cumulative test times, ending at the successful tie",
+      "No return travel is charged after completion",
+      "A failed test leaves the grid unchanged; only the first tie whose addition reconnects the two islands counts as success"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,...,NUM}: stations/nodes in the radial grid E: original radial lines (parent edges), indexed by child station i in {NUM,...,NUM} T = {NUM,...,NUM}: possible tie lines Outages: one per original line e in E",
+    "parameters": "parent[i]: upstream neighbor of station i for i=NUM..NUM; given by parent list importance[i]: importance weight of child end i of failed line, for i=NUM..NUM; given by importance list For tie t: endpoints a_t,b_t; control-box mile marker m_t; test time s_t minutes; from ties table Travel time between boxes p and q = |m_p - m_q| minutes Crew starts at mile marker NUM before any outage is known Order pi: a single permutation of the seven ties, fixed before outage realization",
+    "variables": "pi: permutation/order of ties T, common to all outage scenarios For outage e and tie t: x[e,t] = 1 if tie t is tested before or at the successful test in outage e, else 0 For outage e and tie t: y[e,t] = 1 if tie t is the first successful reconnecting tie in outage e, else 0 Completion time C_e for outage e: total travel and testing minutes up to and including the successful test",
+    "objective": "Minimize sum over outages e of importance[e] * C_e, where C_e is determined by the common tie order pi and the first successful tie for outage e",
+    "constraints": "Exactly one tie is the first successful reconnecting tie for each outage e: sum_t y[e,t] = 1 A tie can be successful only if it is tested before or at the success: y[e,t] <= x[e,t] Tests follow the common order pi: for each outage e, the tested ties form a prefix of pi up to the successful tie C_e equals cumulative travel from mile marker 0 through the tested ties in pi order plus cumulative test times, ending at the successful tie No return travel is charged after completion A failed test leaves the grid unchanged; only the first tie whose addition reconnects the two islands counts as success"
+  }
+}

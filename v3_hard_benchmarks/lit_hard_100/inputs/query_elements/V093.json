@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "N = {0,...,11}: set of city nodes (ordered-pair origins/destinations)\nA_L ⊆ N×N: existing directed low-stress links with travel times\nA_O ⊆ N×N: candidate optional directed bicycle links with travel times",
+    "parameters": "t^L_ij ∈ integer_{≥0}: existing low-stress travel time in minutes for (i,j) ∈ A_L (given in low table)\nt^O_ij ∈ integer_{≥0}: optional link travel time in minutes for (i,j) ∈ A_O (given in optional table)\nw_ij ≥ 0: accessibility weight for ordered pair (i,j) ∈ N×N (given in weights matrix)\nK = 4: maximum number of optional links that can be constructed\na(τ): accessibility function, a(τ)=1−τ/36 for 0≤τ≤18, a(τ)=1/2−(τ−18)/72 for 18<τ≤54, a(τ)=0 for τ>54",
+    "variables": "y_ij ∈ {0,1}: equals 1 if optional directed link (i,j) ∈ A_O is constructed, 0 otherwise\nd_ij ≥ 0: shortest directed travel time in minutes from i to j after construction, for each ordered pair (i,j) ∈ N×N",
+    "objective": "Maximize Σ_{i∈N} Σ_{j∈N} w_ij · a(d_ij): total weighted accessibility over all ordered pairs after construction.",
+    "constraints": "Σ_{(i,j)∈A_O} y_ij ≤ K: at most four optional links are constructed.\nd_ij ≤ t^L_ij for (i,j)∈A_L and d_ij ≤ t^O_ij·y_ij for (i,j)∈A_O: each direct link can be used only if existing or, for optional links, constructed.\nd_ij ≤ d_ik + d_kj for all i,j,k∈N: shortest-path triangle inequalities (directed travel times).\nd_ii = 0 for all i∈N: zero self-travel time.\ny_ij ∈ {0,1} for (i,j)∈A_O; d_ij ≥ 0 for all i,j∈N."
+  },
+  "families": {
+    "sets": [
+      "N = {0,...,11}: set of city nodes (ordered-pair origins/destinations)",
+      "A_L ⊆ N×N: existing directed low-stress links with travel times",
+      "A_O ⊆ N×N: candidate optional directed bicycle links with travel times"
+    ],
+    "parameters": [
+      "t^L_ij ∈ ℤ_{≥0}: existing low-stress travel time in minutes for (i,j) ∈ A_L (given in low table)",
+      "t^O_ij ∈ ℤ_{≥0}: optional link travel time in minutes for (i,j) ∈ A_O (given in optional table)",
+      "w_ij ≥ 0: accessibility weight for ordered pair (i,j) ∈ N×N (given in weights matrix)",
+      "K = 4: maximum number of optional links that can be constructed",
+      "a(τ): accessibility function, a(τ)=1−τ/36 for 0≤τ≤18, a(τ)=1/2−(τ−18)/72 for 18<τ≤54, a(τ)=0 for τ>54"
+    ],
+    "variables": [
+      "y_ij ∈ {0,1}: equals 1 if optional directed link (i,j) ∈ A_O is constructed, 0 otherwise",
+      "d_ij ≥ 0: shortest directed travel time in minutes from i to j after construction, for each ordered pair (i,j) ∈ N×N"
+    ],
+    "objective": [
+      "Maximize Σ_{i∈N} Σ_{j∈N} w_ij · a(d_ij): total weighted accessibility over all ordered pairs after construction."
+    ],
+    "constraints": [
+      "Σ_{(i,j)∈A_O} y_ij ≤ K: at most four optional links are constructed.",
+      "d_ij ≤ t^L_ij for (i,j)∈A_L and d_ij ≤ t^O_ij·y_ij for (i,j)∈A_O: each direct link can be used only if existing or, for optional links, constructed.",
+      "d_ij ≤ d_ik + d_kj for all i,j,k∈N: shortest-path triangle inequalities (directed travel times).",
+      "d_ii = 0 for all i∈N: zero self-travel time.",
+      "y_ij ∈ {0,1} for (i,j)∈A_O; d_ij ≥ 0 for all i,j∈N."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,...,NUM}: set of city nodes (ordered-pair origins/destinations) A_L ⊆ N×N: existing directed low-stress links with travel times A_O ⊆ N×N: candidate optional directed bicycle links with travel times",
+    "parameters": "t^L_ij in integer_{>=NUM}: existing low-stress travel time in minutes for (i,j) in A_L (given in low table) t^O_ij in integer_{>=NUM}: optional link travel time in minutes for (i,j) in A_O (given in optional table) w_ij >= NUM: accessibility weight for ordered pair (i,j) in N×N (given in weights matrix) K = NUM: maximum number of optional links that can be constructed a(τ): accessibility function, a(τ)=NUM-τ/NUM for NUM<=τ<=NUM, a(τ)=NUM-(τ-NUM)/NUM for NUM<τ<=NUM, a(τ)=NUM for τ>NUM",
+    "variables": "y_ij in BINARY_DOMAIN : equals 1 if optional directed link (i,j) in A_O is constructed, 0 otherwise d_ij >= 0: shortest directed travel time in minutes from i to j after construction, for each ordered pair (i,j) in N×N",
+    "objective": "Maximize Σ_{i in N} Σ_{j in N} w_ij · a(d_ij): total weighted accessibility over all ordered pairs after construction.",
+    "constraints": "Σ_{(i,j) in A_O} y_ij <= K: at most four optional links are constructed. d_ij <= t^L_ij for (i,j) in A_L and d_ij <= t^O_ij·y_ij for (i,j) in A_O: each direct link can be used only if existing or, for optional links, constructed. d_ij <= d_ik + d_kj for all i,j,k in N: shortest-path triangle inequalities (directed travel times). d_ii = 0 for all i in N: zero self-travel time. y_ij in BINARY_DOMAIN for (i,j) in A_O; d_ij >= 0 for all i,j in N."
+  }
+}

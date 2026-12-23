@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "Generating units i ∈ {1,2}\nHours t ∈ {1,2,3,4}",
+    "parameters": "max_i: maximum online power of unit i; max=[6,4]\nmin_i: minimum online power of unit i; min=[2,1]\nmarginal_i: marginal generation cost per unit; marginal=[2,6]\nfixed_i: fixed cost per online hour; fixed=[7,4]\nstart_i: start charge when switching on; start=[10,3]\nramp_i: limit on absolute power change between consecutive online hours; ramp=[2,3]\nstart_stop_limit_i: output bound immediately after starting or before stopping; start_stop_limit=[3,4]\ndemand_t: minimum total online power in hour t; demand=[instance values]\nreserve_requirement: at least 2 units of unused online capacity each hour",
+    "variables": "u_{i,t} ∈ {0,1}: whether unit i is online in hour t\nv_{i,t} ∈ {0,1}: whether unit i starts in hour t\nw_{i,t} ∈ {0,1}: whether unit i stops in hour t\np_{i,t} ≥ 0: continuous power output of unit i in hour t, with p_{i,t}=0 if u_{i,t}=0",
+    "objective": "Minimize sum_{i,t} (fixed_i u_{i,t} + marginal_i p_{i,t} + start_i v_{i,t})",
+    "constraints": "p_{i,t} ≥ min_i u_{i,t} and p_{i,t} ≤ max_i u_{i,t} for all i,t\nsum_i p_{i,t} ≥ demand_t for all t\nsum_i (max_i u_{i,t} - p_{i,t}) ≥ 2 for all t\nu_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t} for t=2,3,4, with v_{i,t},w_{i,t} ∈ {0,1}\nv_{i,1} = w_{i,1} = 0 for all i\nu_{i,t+1} = u_{i,t} whenever v_{i,t}=1 or w_{i,t}=1, for t=1,2,3\n|p_{i,t} - p_{i,t-1}| ≤ ramp_i whenever u_{i,t}=u_{i,t-1}=1, for t=2,3,4\np_{i,t} ≤ start_stop_limit_i if v_{i,t}=1 or w_{i,t}=1"
+  },
+  "families": {
+    "sets": [
+      "Generating units i ∈ {1,2}",
+      "Hours t ∈ {1,2,3,4}"
+    ],
+    "parameters": [
+      "max_i: maximum online power of unit i; max=[6,4]",
+      "min_i: minimum online power of unit i; min=[2,1]",
+      "marginal_i: marginal generation cost per unit; marginal=[2,6]",
+      "fixed_i: fixed cost per online hour; fixed=[7,4]",
+      "start_i: start charge when switching on; start=[10,3]",
+      "ramp_i: limit on absolute power change between consecutive online hours; ramp=[2,3]",
+      "start_stop_limit_i: output bound immediately after starting or before stopping; start_stop_limit=[3,4]",
+      "demand_t: minimum total online power in hour t; demand=[4,2,5,7]",
+      "reserve_requirement: at least 2 units of unused online capacity each hour"
+    ],
+    "variables": [
+      "u_{i,t} ∈ {0,1}: whether unit i is online in hour t",
+      "v_{i,t} ∈ {0,1}: whether unit i starts in hour t",
+      "w_{i,t} ∈ {0,1}: whether unit i stops in hour t",
+      "p_{i,t} ≥ 0: continuous power output of unit i in hour t, with p_{i,t}=0 if u_{i,t}=0"
+    ],
+    "objective": [
+      "Minimize sum_{i,t} (fixed_i u_{i,t} + marginal_i p_{i,t} + start_i v_{i,t})"
+    ],
+    "constraints": [
+      "p_{i,t} ≥ min_i u_{i,t} and p_{i,t} ≤ max_i u_{i,t} for all i,t",
+      "sum_i p_{i,t} ≥ demand_t for all t",
+      "sum_i (max_i u_{i,t} - p_{i,t}) ≥ 2 for all t",
+      "u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t} for t=2,3,4, with v_{i,t},w_{i,t} ∈ {0,1}",
+      "v_{i,1} = w_{i,1} = 0 for all i",
+      "u_{i,t+1} = u_{i,t} whenever v_{i,t}=1 or w_{i,t}=1, for t=1,2,3",
+      "|p_{i,t} - p_{i,t-1}| ≤ ramp_i whenever u_{i,t}=u_{i,t-1}=1, for t=2,3,4",
+      "p_{i,t} ≤ start_stop_limit_i if v_{i,t}=1 or w_{i,t}=1"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Generating units i in {NUM,NUM} Hours t in {NUM,NUM,NUM,NUM}",
+    "parameters": "max_i: maximum online power of unit i; max=[NUM,NUM] min_i: minimum online power of unit i; min=[NUM,NUM] marginal_i: marginal generation cost per unit; marginal=[NUM,NUM] fixed_i: fixed cost per online hour; fixed=[NUM,NUM] start_i: start charge when switching on; start=[NUM,NUM] ramp_i: limit on absolute power change between consecutive online hours; ramp=[NUM,NUM] start_stop_limit_i: output bound immediately after starting or before stopping; start_stop_limit=[NUM,NUM] demand_t: minimum total online power in hour t; demand=[instance values] reserve_requirement: at least COUNT units of unused online capacity each hour",
+    "variables": "u_{i,t} in BINARY_DOMAIN : whether unit i is online in hour t v_{i,t} in BINARY_DOMAIN : whether unit i starts in hour t w_{i,t} in BINARY_DOMAIN : whether unit i stops in hour t p_{i,t} >= 0: continuous power output of unit i in hour t, with p_{i,t}=0 if u_{i,t}=0",
+    "objective": "Minimize sum_{i,t} (fixed_i u_{i,t} + marginal_i p_{i,t} + start_i v_{i,t})",
+    "constraints": "p_{i,t} >= min_i u_{i,t} and p_{i,t} <= max_i u_{i,t} for all i,t sum_i p_{i,t} >= demand_t for all t sum_i (max_i u_{i,t} - p_{i,t}) >= NUM for all t u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t} for t=NUM,NUM,NUM, with v_{i,t},w_{i,t} in BINARY_DOMAIN v_{i,1} = w_{i,1} = 0 for all i u_{i,t+1} = u_{i,t} whenever v_{i,t}=1 or w_{i,t}=1, for t=1,NUM,NUM |p_{i,t} - p_{i,t-1}| <= ramp_i whenever u_{i,t}=u_{i,t-1}=1, for t=NUM,NUM,NUM p_{i,t} <= start_stop_limit_i if v_{i,t}=1 or w_{i,t}=1"
+  }
+}

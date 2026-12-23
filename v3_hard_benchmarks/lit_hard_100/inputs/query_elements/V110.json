@@ -1,0 +1,67 @@
+{
+  "elements": {
+    "sets": "N = {0,1,...,8}: depot 0 and customers 1..8\nK: set of dispatched trucks, size to be determined",
+    "parameters": "d[i][j]: distance/time between nodes i and j (given matrix)\nq[i]: demand of customer i, q[0]=0 (given)\ne[i]: preferred start time at customer i, e[0]=0 (given)\nQ = 85: strict upper bound on route demand\nc_fixed = 400: fixed cost per truck\nc_dist = 2: cost per distance unit\ns = 6: service duration\nL = 50: latest allowed arrival offset after e[i]\nw = 10: waiting allowance before e[i]",
+    "variables": "x[k][i][j] ∈ {0,1}: truck k travels arc i→j\ny[k][i] ∈ {0,1}: truck k serves customer i\nu[k] ∈ {0,1}: truck k is used\na[k][i] ≥ 0: arrival time of truck k at node i\nb[k][i] ≥ 0: service start time at node i\np[k][i] ≥ 0: satisfaction score at customer i",
+    "objective": "Minimize 400 * sum_k u[k] + 2 * sum_k sum_i sum_j d[i][j] * x[k][i][j]",
+    "constraints": "sum_k y[k][i] = 1 for each customer i=1..8\nsum_i q[i] * y[k][i] < 85 for each truck k\nsum_j x[k][0][j] = u[k] and sum_i x[k][i][0] = u[k] for each k\nsum_j x[k][i][j] = y[k][i] and sum_j x[k][j][i] = y[k][i] for each k, i=1..8\na[k][j] ≥ a[k][i] + s + d[i][j] - M(1 - x[k][i][j]) for each k and arc i→j\nb[k][i] = max(a[k][i], e[i] - 10) for served customers\na[k][i] ≤ e[i] + 50 for served customers\np[k][i] ≤ 10, p[k][i] ≤ 10 - (e[i] - a[k][i]) when a[k][i] < e[i], p[k][i] ≤ 10 - (a[k][i] - e[i] - 40) when a[k][i] > e[i] + 40, p[k][i] ≥ 0\nsum_k sum_i p[k][i] ≥ 45\na[k][0] = 0 for each used truck\nx, y, u binary; a, b, p nonnegative"
+  },
+  "families": {
+    "sets": [
+      "N = {0,1,...,8}: depot 0 and customers 1..8",
+      "K: set of dispatched trucks, size to be determined"
+    ],
+    "parameters": [
+      "d[i][j]: distance/time between nodes i and j (given matrix)",
+      "q[i]: demand of customer i, q[0]=0 (given)",
+      "e[i]: preferred start time at customer i, e[0]=0 (given)",
+      "Q = 85: strict upper bound on route demand",
+      "c_fixed = 400: fixed cost per truck",
+      "c_dist = 2: cost per distance unit",
+      "s = 6: service duration",
+      "L = 50: latest allowed arrival offset after e[i]",
+      "w = 10: waiting allowance before e[i]"
+    ],
+    "variables": [
+      "x[k][i][j] ∈ {0,1}: truck k travels arc i→j",
+      "y[k][i] ∈ {0,1}: truck k serves customer i",
+      "u[k] ∈ {0,1}: truck k is used",
+      "a[k][i] ≥ 0: arrival time of truck k at node i",
+      "b[k][i] ≥ 0: service start time at node i",
+      "p[k][i] ≥ 0: satisfaction score at customer i"
+    ],
+    "objective": [
+      "Minimize 400 * sum_k u[k] + 2 * sum_k sum_i sum_j d[i][j] * x[k][i][j]"
+    ],
+    "constraints": [
+      "sum_k y[k][i] = 1 for each customer i=1..8",
+      "sum_i q[i] * y[k][i] < 85 for each truck k",
+      "sum_j x[k][0][j] = u[k] and sum_i x[k][i][0] = u[k] for each k",
+      "sum_j x[k][i][j] = y[k][i] and sum_j x[k][j][i] = y[k][i] for each k, i=1..8",
+      "a[k][j] ≥ a[k][i] + s + d[i][j] - M(1 - x[k][i][j]) for each k and arc i→j",
+      "b[k][i] = max(a[k][i], e[i] - 10) for served customers",
+      "a[k][i] ≤ e[i] + 50 for served customers",
+      "p[k][i] ≤ 10, p[k][i] ≤ 10 - (e[i] - a[k][i]) when a[k][i] < e[i], p[k][i] ≤ 10 - (a[k][i] - e[i] - 40) when a[k][i] > e[i] + 40, p[k][i] ≥ 0",
+      "sum_k sum_i p[k][i] ≥ 45",
+      "a[k][0] = 0 for each used truck",
+      "x, y, u binary; a, b, p nonnegative"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,NUM,...,NUM}: depot NUM and customers NUM..NUM K: set of dispatched trucks, size to be determined",
+    "parameters": "d[i][j]: distance/time between nodes i and j (given matrix) q[i]: demand of customer i, q[NUM]=NUM (given) e[i]: preferred start time at customer i, e[NUM]=NUM (given) Q = NUM: strict upper bound on route demand c_fixed = NUM: fixed cost per truck c_dist = NUM: cost per distance unit s = NUM: service duration L = NUM: latest allowed arrival offset after e[i] w = NUM: waiting allowance before e[i]",
+    "variables": "x[k][i][j] in BINARY_DOMAIN : truck k travels arc i→j y[k][i] in BINARY_DOMAIN : truck k serves customer i u[k] in BINARY_DOMAIN : truck k is used a[k][i] >= 0: arrival time of truck k at node i b[k][i] >= 0: service start time at node i p[k][i] >= 0: satisfaction score at customer i",
+    "objective": "Minimize NUM * sum_k u[k] + NUM * sum_k sum_i sum_j d[i][j] * x[k][i][j]",
+    "constraints": "sum_k y[k][i] = 1 for each customer i=1..NUM sum_i q[i] * y[k][i] < NUM for each truck k sum_j x[k][0][j] = u[k] and sum_i x[k][i][0] = u[k] for each k sum_j x[k][i][j] = y[k][i] and sum_j x[k][j][i] = y[k][i] for each k, i=1..NUM a[k][j] >= a[k][i] + s + d[i][j] - M(1 - x[k][i][j]) for each k and arc i→j b[k][i] = max(a[k][i], e[i] - NUM) for served customers a[k][i] <= e[i] + NUM for served customers p[k][i] <= NUM, p[k][i] <= NUM - (e[i] - a[k][i]) when a[k][i] < e[i], p[k][i] <= NUM - (a[k][i] - e[i] - NUM) when a[k][i] > e[i] + NUM, p[k][i] >= 0 sum_k sum_i p[k][i] >= NUM a[k][0] = 0 for each used truck x, y, u binary; a, b, p nonnegative"
+  }
+}

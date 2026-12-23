@@ -1,0 +1,76 @@
+{
+  "elements": {
+    "sets": "C: customers, indexed i,j ∈ {1,...,7}\nB: potential batches, indexed b\nS: rack spaces, indexed s ∈ {1,...,4}",
+    "parameters": "x_i, y_i: grid coordinates of customer i (from customers table)\nr_i: rack spaces required by customer i (from customers table)\np_i: oven processing time of customer i, minutes (from customers table)\nd_i: promised completion time of customer i, minutes (from customers table)\nw_i: penalty per late minute for customer i (from customers table)\nc_batch = 10: fixed cost per batch\nc_travel = 1: cost per grid unit driven\nc_late = 1: multiplier on positive delay penalties\nh = 1: handover time per customer, minutes\nsetup = 3: batch setup time, minutes\ncap_items = 3: maximum items per rack\ncap_spaces = 4: rack space capacity",
+    "variables": "z_b ∈ {0,1}: 1 if batch b is used\na_{i,b} ∈ {0,1}: 1 if customer i is assigned to batch b\nT_b ≥ 0: start time of batch b setup, minutes\nF_b ≥ 0: return time of batch b to origin, minutes\nu_{i,j,b} ∈ {0,1}: 1 if customer i immediately precedes j on batch b tour\nu_{0,j,b} ∈ {0,1}: 1 if j is first customer on batch b tour\nu_{i,0,b} ∈ {0,1}: 1 if i is last customer on batch b tour\nC_i ≥ 0: completion time of customer i, minutes\nL_i ≥ 0: lateness of customer i, minutes",
+    "objective": "Minimize 10·Σ_b z_b + Σ_b Σ_{i,j∈C∪{0}, i≠j} dist(i,j)·u_{i,j,b} + Σ_i w_i·L_i, where dist is Manhattan distance and node 0 is the origin",
+    "constraints": "Σ_b a_{i,b} = 1 for all i ∈ C: each customer served exactly once\na_{i,b} ≤ z_b for all i ∈ C, b ∈ B: assignment only to used batches\nΣ_i a_{i,b} ≤ 3 for all b ∈ B: at most three items per batch\nΣ_i r_i·a_{i,b} ≤ 4 for all b ∈ B: rack space capacity\nΣ_{j∈C∪{0}, j≠i} u_{i,j,b} = a_{i,b} for all i ∈ C, b ∈ B: one outgoing arc per assigned customer\nΣ_{i∈C∪{0}, i≠j} u_{i,j,b} = a_{j,b} for all j ∈ C, b ∈ B: one incoming arc per assigned customer\nΣ_{j∈C} u_{0,j,b} = z_b for all b ∈ B: tour leaves origin if batch used\nΣ_{i∈C} u_{i,0,b} = z_b for all b ∈ B: tour returns to origin if batch used\nF_b ≥ T_b + 3 + max_i(p_i·a_{i,b}) + Σ_{i,j∈C∪{0}, i≠j} dist(i,j)·u_{i,j,b} + Σ_i h·a_{i,b} for all b ∈ B: batch return time\nC_i ≥ F_b - dist(i,0) - h + M·(1 - a_{i,b}) for all i ∈ C, b ∈ B: completion time link to batch return (M sufficiently large)\nL_i ≥ C_i - d_i for all i ∈ C: lateness definition\nT_b ≥ F_b' for all consecutive batches b' before b: next setup starts after previous return (batch sequencing)\nz_b, a_{i,b}, u_{i,j,b} ∈ {0,1}; T_b, F_b, C_i, L_i ≥ 0"
+  },
+  "families": {
+    "sets": [
+      "C: customers, indexed i,j ∈ {1,...,7}",
+      "B: potential batches, indexed b",
+      "S: rack spaces, indexed s ∈ {1,...,4}"
+    ],
+    "parameters": [
+      "x_i, y_i: grid coordinates of customer i (from customers table)",
+      "r_i: rack spaces required by customer i (from customers table)",
+      "p_i: oven processing time of customer i, minutes (from customers table)",
+      "d_i: promised completion time of customer i, minutes (from customers table)",
+      "w_i: penalty per late minute for customer i (from customers table)",
+      "c_batch = 10: fixed cost per batch",
+      "c_travel = 1: cost per grid unit driven",
+      "c_late = 1: multiplier on positive delay penalties",
+      "h = 1: handover time per customer, minutes",
+      "setup = 3: batch setup time, minutes",
+      "cap_items = 3: maximum items per rack",
+      "cap_spaces = 4: rack space capacity"
+    ],
+    "variables": [
+      "z_b ∈ {0,1}: 1 if batch b is used",
+      "a_{i,b} ∈ {0,1}: 1 if customer i is assigned to batch b",
+      "T_b ≥ 0: start time of batch b setup, minutes",
+      "F_b ≥ 0: return time of batch b to origin, minutes",
+      "u_{i,j,b} ∈ {0,1}: 1 if customer i immediately precedes j on batch b tour",
+      "u_{0,j,b} ∈ {0,1}: 1 if j is first customer on batch b tour",
+      "u_{i,0,b} ∈ {0,1}: 1 if i is last customer on batch b tour",
+      "C_i ≥ 0: completion time of customer i, minutes",
+      "L_i ≥ 0: lateness of customer i, minutes"
+    ],
+    "objective": [
+      "Minimize 10·Σ_b z_b + Σ_b Σ_{i,j∈C∪{0}, i≠j} dist(i,j)·u_{i,j,b} + Σ_i w_i·L_i, where dist is Manhattan distance and node 0 is the origin"
+    ],
+    "constraints": [
+      "Σ_b a_{i,b} = 1 for all i ∈ C: each customer served exactly once",
+      "a_{i,b} ≤ z_b for all i ∈ C, b ∈ B: assignment only to used batches",
+      "Σ_i a_{i,b} ≤ 3 for all b ∈ B: at most three items per batch",
+      "Σ_i r_i·a_{i,b} ≤ 4 for all b ∈ B: rack space capacity",
+      "Σ_{j∈C∪{0}, j≠i} u_{i,j,b} = a_{i,b} for all i ∈ C, b ∈ B: one outgoing arc per assigned customer",
+      "Σ_{i∈C∪{0}, i≠j} u_{i,j,b} = a_{j,b} for all j ∈ C, b ∈ B: one incoming arc per assigned customer",
+      "Σ_{j∈C} u_{0,j,b} = z_b for all b ∈ B: tour leaves origin if batch used",
+      "Σ_{i∈C} u_{i,0,b} = z_b for all b ∈ B: tour returns to origin if batch used",
+      "F_b ≥ T_b + 3 + max_i(p_i·a_{i,b}) + Σ_{i,j∈C∪{0}, i≠j} dist(i,j)·u_{i,j,b} + Σ_i h·a_{i,b} for all b ∈ B: batch return time",
+      "C_i ≥ F_b - dist(i,0) - h + M·(1 - a_{i,b}) for all i ∈ C, b ∈ B: completion time link to batch return (M sufficiently large)",
+      "L_i ≥ C_i - d_i for all i ∈ C: lateness definition",
+      "T_b ≥ F_b' for all consecutive batches b' before b: next setup starts after previous return (batch sequencing)",
+      "z_b, a_{i,b}, u_{i,j,b} ∈ {0,1}; T_b, F_b, C_i, L_i ≥ 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "C: customers, indexed i,j in {NUM,...,NUM} B: potential batches, indexed b S: rack spaces, indexed s in {NUM,...,NUM}",
+    "parameters": "x_i, y_i: grid coordinates of customer i (from customers table) r_i: rack spaces required by customer i (from customers table) p_i: oven processing time of customer i, minutes (from customers table) d_i: promised completion time of customer i, minutes (from customers table) w_i: penalty per late minute for customer i (from customers table) c_batch = NUM: fixed cost per batch c_travel = NUM: cost per grid unit driven c_late = NUM: multiplier on positive delay penalties h = NUM: handover time per customer, minutes setup = NUM: batch setup time, minutes cap_items = NUM: maximum items per rack cap_spaces = NUM: rack space capacity",
+    "variables": "z_b in BINARY_DOMAIN : 1 if batch b is used a_{i,b} in BINARY_DOMAIN : 1 if customer i is assigned to batch b T_b >= 0: start time of batch b setup, minutes F_b >= 0: return time of batch b to origin, minutes u_{i,j,b} in BINARY_DOMAIN : 1 if customer i immediately precedes j on batch b tour u_{0,j,b} in BINARY_DOMAIN : 1 if j is first customer on batch b tour u_{i,0,b} in BINARY_DOMAIN : 1 if i is last customer on batch b tour C_i >= 0: completion time of customer i, minutes L_i >= 0: lateness of customer i, minutes",
+    "objective": "Minimize NUM·Σ_b z_b + Σ_b Σ_{i,j in C∪{NUM}, i≠j} dist(i,j)·u_{i,j,b} + Σ_i w_i·L_i, where dist is Manhattan distance and node NUM is the origin",
+    "constraints": "Σ_b a_{i,b} = 1 for all i in C: each customer served exactly once a_{i,b} <= z_b for all i in C, b in B: assignment only to used batches Σ_i a_{i,b} <= NUM for all b in B: at most three items per batch Σ_i r_i·a_{i,b} <= NUM for all b in B: rack space capacity Σ_{j in C∪{0}, j≠i} u_{i,j,b} = a_{i,b} for all i in C, b in B: one outgoing arc per assigned customer Σ_{i in C∪{0}, i≠j} u_{i,j,b} = a_{j,b} for all j in C, b in B: one incoming arc per assigned customer Σ_{j in C} u_{0,j,b} = z_b for all b in B: tour leaves origin if batch used Σ_{i in C} u_{i,0,b} = z_b for all b in B: tour returns to origin if batch used F_b >= T_b + NUM + max_i(p_i·a_{i,b}) + Σ_{i,j in C∪{0}, i≠j} dist(i,j)·u_{i,j,b} + Σ_i h·a_{i,b} for all b in B: batch return time C_i >= F_b - dist(i,0) - h + M·(1 - a_{i,b}) for all i in C, b in B: completion time link to batch return (M sufficiently large) L_i >= C_i - d_i for all i in C: lateness definition T_b >= F_b' for all consecutive batches b' before b: next setup starts after previous return (batch sequencing) z_b, a_{i,b}, u_{i,j,b} in BINARY_DOMAIN ; T_b, F_b, C_i, L_i >= 0"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "N = {0,1,2,3,4,5}: road network nodes\nA: directed edges (i,j) with travel time t_ij\nS: demand scenarios\nK = {0,1,2,3,4,5}: candidate base nodes",
+    "parameters": "t_ij: travel time in seconds per unit flow on edge (i,j), given in edges table\nd_sn: demand at node n in scenario s, given in demands table\nF = 2000: penalty coefficient per unit of largest edge flow\nP = 2: number of bases to select",
+    "variables": "y_k ∈ {0,1}: 1 if node k is selected as a response base\nx_sij ≥ 0: flow on directed edge (i,j) in scenario s\nz_sn ≥ 0: local service (flow originating at node n) in scenario s\nu_s ≥ 0: largest flow on any single directed edge in scenario s\nC: largest scenario cost across all scenarios",
+    "objective": "minimize C, where C ≥ sum_{(i,j) in A} t_ij x_sij + F u_s for every scenario s",
+    "constraints": "sum_k y_k = P: select exactly two bases\nz_sn + sum_{i:(i,n) in A} x_sin = d_sn + sum_{j:(n,j) in A} x_snj for all s,n: demand satisfaction and flow conservation\nz_sn ≤ d_sn y_n for all s,n: local service only at selected bases\nsum_{n} z_sn ≤ sum_n d_sn for all s: total base-originated flow bounded by scenario demand\nx_sij ≤ u_s for all s,(i,j): u_s bounds every edge flow\nC ≥ sum_{(i,j)} t_ij x_sij + F u_s for all s: C bounds each scenario cost"
+  },
+  "families": {
+    "sets": [
+      "N = {0,1,2,3,4,5}: road network nodes",
+      "A: directed edges (i,j) with travel time t_ij",
+      "S: demand scenarios",
+      "K = {0,1,2,3,4,5}: candidate base nodes"
+    ],
+    "parameters": [
+      "t_ij: travel time in seconds per unit flow on edge (i,j), given in edges table",
+      "d_sn: demand at node n in scenario s, given in demands table",
+      "F = 2000: penalty coefficient per unit of largest edge flow",
+      "P = 2: number of bases to select"
+    ],
+    "variables": [
+      "y_k ∈ {0,1}: 1 if node k is selected as a response base",
+      "x_sij ≥ 0: flow on directed edge (i,j) in scenario s",
+      "z_sn ≥ 0: local service (flow originating at node n) in scenario s",
+      "u_s ≥ 0: largest flow on any single directed edge in scenario s",
+      "C: largest scenario cost across all scenarios"
+    ],
+    "objective": [
+      "minimize C, where C ≥ sum_{(i,j) in A} t_ij x_sij + F u_s for every scenario s"
+    ],
+    "constraints": [
+      "sum_k y_k = P: select exactly two bases",
+      "z_sn + sum_{i:(i,n) in A} x_sin = d_sn + sum_{j:(n,j) in A} x_snj for all s,n: demand satisfaction and flow conservation",
+      "z_sn ≤ d_sn y_n for all s,n: local service only at selected bases",
+      "sum_{n} z_sn ≤ sum_n d_sn for all s: total base-originated flow bounded by scenario demand",
+      "x_sij ≤ u_s for all s,(i,j): u_s bounds every edge flow",
+      "C ≥ sum_{(i,j)} t_ij x_sij + F u_s for all s: C bounds each scenario cost"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,NUM,NUM,NUM,NUM,NUM}: road network nodes A: directed edges (i,j) with travel time t_ij S: demand scenarios K = {NUM,NUM,NUM,NUM,NUM,NUM}: candidate base nodes",
+    "parameters": "t_ij: travel time in seconds per unit flow on edge (i,j), given in edges table d_sn: demand at node n in scenario s, given in demands table F = NUM: penalty coefficient per unit of largest edge flow P = NUM: number of bases to select",
+    "variables": "y_k in BINARY_DOMAIN : 1 if node k is selected as a response base x_sij >= 0: flow on directed edge (i,j) in scenario s z_sn >= 0: local service (flow originating at node n) in scenario s u_s >= 0: largest flow on any single directed edge in scenario s C: largest scenario cost across all scenarios",
+    "objective": "minimize C, where C >= sum_{(i,j) in A} t_ij x_sij + F u_s for every scenario s",
+    "constraints": "sum_k y_k = P: select exactly two bases z_sn + sum_{i:(i,n) in A} x_sin = d_sn + sum_{j:(n,j) in A} x_snj for all s,n: demand satisfaction and flow conservation z_sn <= d_sn y_n for all s,n: local service only at selected bases sum_{n} z_sn <= sum_n d_sn for all s: total base-originated flow bounded by scenario demand x_sij <= u_s for all s,(i,j): u_s bounds every edge flow C >= sum_{(i,j)} t_ij x_sij + F u_s for all s: C bounds each scenario cost"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "D = {1,...,5}: days in the posting horizon\nT = {1,2}: towns\nS = {idle, town 1, town 2}: daily posting states",
+    "parameters": "daily_means[d][t]: specified mean demand at town t on day d, given by the table [[5,1],[1,1],[1,5],[1,1],[5,1]]\ndeployment_fee = 25: one-time cost if ever deployed\nservice_credit = 1: credit per posted day\ncross_service_cost = 7: cost per unit served to the non-host town\noutsourcing_cost = 10: cost per unit of unmet demand\nservice_capacity = 6: maximum divisible service units per day\ndemand_deviation_bound = 1: daily demand deviates from mean by at most one\nmad_bound = 0.5: expected absolute deviation at most 0.5",
+    "variables": "x_d in {idle, town 1, town 2}: posting state on day d\ny in {0,1}: whether the clinic is ever deployed\ns_dt >= 0: service units allocated to town t on day d\nu_dt >= 0: outsourced unmet demand for town t on day d\nD_dt: random demand at town t on day d, with distribution chosen adversarially within the given restrictions",
+    "objective": "minimize 25*y - sum_d 1[x_d != idle] + sup over joint demand laws satisfying the mean, deviation, and MAD restrictions of E[ sum_d sum_t (7*s_dt*1[t != host(x_d)] + 10*u_dt) ]",
+    "constraints": "x_d = idle or x_d in {town 1, town 2} for each d\nif x_d != x_{d+1} and both are towns, then an idle day must intervene between them\ny >= 1[x_d != idle] for each d\nsum_t s_dt <= 6 if x_d != idle, and sum_t s_dt = 0 if x_d = idle, for each d\ns_d,host(x_d) + u_d,host(x_d) = D_d,host(x_d) for each d when x_d is a town\ns_d,t + u_d,t = D_d,t for the non-host town t on each posted day d\nu_dt = D_dt on idle days\nE[D_dt] = daily_means[d][t] for all d,t\n|D_dt - daily_means[d][t]| <= 1 for all d,t\nE[|D_dt - daily_means[d][t]|] <= 0.5 for all d,t"
+  },
+  "families": {
+    "sets": [
+      "D = {1,...,5}: days in the posting horizon",
+      "T = {1,2}: towns",
+      "S = {idle, town 1, town 2}: daily posting states"
+    ],
+    "parameters": [
+      "daily_means[d][t]: specified mean demand at town t on day d, given by the table [[5,1],[1,1],[1,5],[1,1],[5,1]]",
+      "deployment_fee = 25: one-time cost if ever deployed",
+      "service_credit = 1: credit per posted day",
+      "cross_service_cost = 7: cost per unit served to the non-host town",
+      "outsourcing_cost = 10: cost per unit of unmet demand",
+      "service_capacity = 6: maximum divisible service units per day",
+      "demand_deviation_bound = 1: daily demand deviates from mean by at most one",
+      "mad_bound = 0.5: expected absolute deviation at most 0.5"
+    ],
+    "variables": [
+      "x_d in {idle, town 1, town 2}: posting state on day d",
+      "y in {0,1}: whether the clinic is ever deployed",
+      "s_dt >= 0: service units allocated to town t on day d",
+      "u_dt >= 0: outsourced unmet demand for town t on day d",
+      "D_dt: random demand at town t on day d, with distribution chosen adversarially within the given restrictions"
+    ],
+    "objective": [
+      "minimize 25*y - sum_d 1[x_d != idle] + sup over joint demand laws satisfying the mean, deviation, and MAD restrictions of E[ sum_d sum_t (7*s_dt*1[t != host(x_d)] + 10*u_dt) ]"
+    ],
+    "constraints": [
+      "x_d = idle or x_d in {town 1, town 2} for each d",
+      "if x_d != x_{d+1} and both are towns, then an idle day must intervene between them",
+      "y >= 1[x_d != idle] for each d",
+      "sum_t s_dt <= 6 if x_d != idle, and sum_t s_dt = 0 if x_d = idle, for each d",
+      "s_d,host(x_d) + u_d,host(x_d) = D_d,host(x_d) for each d when x_d is a town",
+      "s_d,t + u_d,t = D_d,t for the non-host town t on each posted day d",
+      "u_dt = D_dt on idle days",
+      "E[D_dt] = daily_means[d][t] for all d,t",
+      "|D_dt - daily_means[d][t]| <= 1 for all d,t",
+      "E[|D_dt - daily_means[d][t]|] <= 0.5 for all d,t"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "D = {NUM,...,NUM}: days in the posting horizon T = {NUM,NUM}: towns S = {idle, town NUM, town NUM}: daily posting states",
+    "parameters": "daily_means[d][t]: specified mean demand at town t on day d, given by the table [[NUM,NUM],[NUM,NUM],[NUM,NUM],[NUM,NUM],[NUM,NUM]] deployment_fee = NUM: one-time cost if ever deployed service_credit = NUM: credit per posted day cross_service_cost = NUM: cost per unit served to the non-host town outsourcing_cost = NUM: cost per unit of unmet demand service_capacity = NUM: maximum divisible service units per day demand_deviation_bound = NUM: daily demand deviates from mean by at most one mad_bound = NUM: expected absolute deviation at most COUNT",
+    "variables": "x_d in {idle, town 1, town NUM}: posting state on day d y in BINARY_DOMAIN : whether the clinic is ever deployed s_dt >= 0: service units allocated to town t on day d u_dt >= 0: outsourced unmet demand for town t on day d D_dt: random demand at town t on day d, with distribution chosen adversarially within the given restrictions",
+    "objective": "minimize NUM*y - sum_d NUM[x_d != idle] + sup over joint demand laws satisfying the mean, deviation, and MAD restrictions of E[ sum_d sum_t (NUM*s_dt*NUM[t != host(x_d)] + NUM*u_dt) ]",
+    "constraints": "x_d = idle or x_d in {town 1, town NUM} for each d if x_d != x_{d+1} and both are towns, then an idle day must intervene between them y >= 1[x_d != idle] for each d sum_t s_dt <= NUM if x_d != idle, and sum_t s_dt = 0 if x_d = idle, for each d s_d,host(x_d) + u_d,host(x_d) = D_d,host(x_d) for each d when x_d is a town s_d,t + u_d,t = D_d,t for the non-host town t on each posted day d u_dt = D_dt on idle days E[D_dt] = daily_means[d][t] for all d,t |D_dt - daily_means[d][t]| <= 1 for all d,t E[|D_dt - daily_means[d][t]|] <= NUM for all d,t"
+  }
+}

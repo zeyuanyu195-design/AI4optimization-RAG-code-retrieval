@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "Tasks i,j ∈ {1,...,18}\nRobots r ∈ {a,b,c,d,e,f,g}",
+    "parameters": "duration_quarters[i]: processing time in quarter-hour ticks (given by array index i)\npred[i]: set of mandatory predecessor tasks for task i\neligible[i]: set of robots allowed for task i\nfixed_start[i]: task i already started at tick 0 on its robot for i ∈ {1,2,6,14}\nrelease[i]: earliest start tick; 0 for tasks 1,2,6,14, 2 for task 4, 1 otherwise",
+    "variables": "start[i] ∈ integer: integer start tick of task i\nx[i,r] ∈ {0,1}: 1 if task i is assigned to eligible robot r\nCmax ≥ 0: makespan in ticks (completion time of last task)",
+    "objective": "Minimize Cmax/4 hours, where Cmax is the last completion tick from tick zero",
+    "constraints": "∑_{r∈eligible[i]} x[i,r] = 1 for all i\nstart[i] ≥ release[i] for all i\nstart[i] = fixed_start[i] for i ∈ {1,2,6,14}\nstart[j] + duration_quarters[j] ≤ start[i] for all i, j ∈ pred[i]\nFor each robot r and tasks i≠j with x[i,r]=x[j,r]=1: start[i]+duration_quarters[i] ≤ start[j] or start[j]+duration_quarters[j] ≤ start[i]\nstart[i] + duration_quarters[i] ≤ Cmax for all i"
+  },
+  "families": {
+    "sets": [
+      "Tasks i,j ∈ {1,...,18}",
+      "Robots r ∈ {a,b,c,d,e,f,g}"
+    ],
+    "parameters": [
+      "duration_quarters[i]: processing time in quarter-hour ticks (given by array index i)",
+      "pred[i]: set of mandatory predecessor tasks for task i",
+      "eligible[i]: set of robots allowed for task i",
+      "fixed_start[i]: task i already started at tick 0 on its robot for i ∈ {1,2,6,14}",
+      "release[i]: earliest start tick; 0 for tasks 1,2,6,14, 2 for task 4, 1 otherwise"
+    ],
+    "variables": [
+      "start[i] ∈ ℤ: integer start tick of task i",
+      "x[i,r] ∈ {0,1}: 1 if task i is assigned to eligible robot r",
+      "Cmax ≥ 0: makespan in ticks (completion time of last task)"
+    ],
+    "objective": [
+      "Minimize Cmax/4 hours, where Cmax is the last completion tick from tick zero"
+    ],
+    "constraints": [
+      "∑_{r∈eligible[i]} x[i,r] = 1 for all i",
+      "start[i] ≥ release[i] for all i",
+      "start[i] = fixed_start[i] for i ∈ {1,2,6,14}",
+      "start[j] + duration_quarters[j] ≤ start[i] for all i, j ∈ pred[i]",
+      "For each robot r and tasks i≠j with x[i,r]=x[j,r]=1: start[i]+duration_quarters[i] ≤ start[j] or start[j]+duration_quarters[j] ≤ start[i]",
+      "start[i] + duration_quarters[i] ≤ Cmax for all i"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Tasks i,j in {NUM,...,NUM} Robots r in {a,b,c,d,e,f,g}",
+    "parameters": "duration_quarters[i]: processing time in quarter-hour ticks (given by array index i) pred[i]: set of mandatory predecessor tasks for task i eligible[i]: set of robots allowed for task i fixed_start[i]: task i already started at tick NUM on its robot for i in {NUM,NUM,NUM,NUM} release[i]: earliest start tick; NUM for tasks NUM,NUM,NUM,NUM, NUM for task NUM, NUM otherwise",
+    "variables": "start[i] in integer: integer start tick of task i x[i,r] in BINARY_DOMAIN : 1 if task i is assigned to eligible robot r Cmax >= 0: makespan in ticks (completion time of last task)",
+    "objective": "Minimize Cmax/NUM hours, where Cmax is the last completion tick from tick zero",
+    "constraints": "∑_{r in eligible[i]} x[i,r] = 1 for all i start[i] >= release[i] for all i start[i] = fixed_start[i] for i in {1,NUM,NUM,NUM} start[j] + duration_quarters[j] <= start[i] for all i, j in pred[i] For each robot r and tasks i≠j with x[i,r]=x[j,r]=1: start[i]+duration_quarters[i] <= start[j] or start[j]+duration_quarters[j] <= start[i] start[i] + duration_quarters[i] <= Cmax for all i"
+  }
+}

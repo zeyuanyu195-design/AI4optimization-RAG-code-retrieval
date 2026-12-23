@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "P = {1,...,7}: people to assign\nH = {1,2,3,4}: homes\nH0 = {0,1,2,3,4}: locations, where 0 is the community",
+    "parameters": "f_p: binary priority flag of person p (given in data)\npref_p: preferred home of person p (given in data)\nloc_p: current location of person p, 0 = community (given in data)\nw_p: days waiting for person p (given in data)\ncap_h: places available at home h, cap = [instance values] for h = 1..4, counting stayers\nscore(p,h): score for assigning person p to home h, derived from the rules: 0 if h = loc_p; if h = pref_p then 0.10*w_p for f_p=1 or 0.15*w_p for f_p=0, plus 30 if loc_p=0; if loc_p=0 and h != pref_p then 30 + 0.10*w_p + 100 for f_p=1 or -500 for f_p=0; if loc_p>0 and h != pref_p and h != loc_p then -1000",
+    "variables": "x_{p,h}: binary, 1 if person p is assigned to home h in {1,2,3,4}, 0 otherwise",
+    "objective": "Maximize sum over p in P and h in H of score(p,h) * x_{p,h}, the total assignment score.",
+    "constraints": "sum_{h in H} x_{p,h} = 1 for each p in P: every person is assigned to exactly one home.\nsum_{p in P} x_{p,h} <= cap_h for each h in H: home capacity includes stayers.\nx_{p,h} = 0 for each p with loc_p > 0 and h = 0: people currently in a home may not return to the community (community is not an assignment destination).\nx_{p,h} in {0,1} for all p in P, h in H."
+  },
+  "families": {
+    "sets": [
+      "P = {1,...,7}: people to assign",
+      "H = {1,2,3,4}: homes",
+      "H0 = {0,1,2,3,4}: locations, where 0 is the community"
+    ],
+    "parameters": [
+      "f_p: binary priority flag of person p (given in data)",
+      "pref_p: preferred home of person p (given in data)",
+      "loc_p: current location of person p, 0 = community (given in data)",
+      "w_p: days waiting for person p (given in data)",
+      "cap_h: places available at home h, cap = [2,1,0,2] for h = 1..4, counting stayers",
+      "score(p,h): score for assigning person p to home h, derived from the rules: 0 if h = loc_p; if h = pref_p then 0.10*w_p for f_p=1 or 0.15*w_p for f_p=0, plus 30 if loc_p=0; if loc_p=0 and h != pref_p then 30 + 0.10*w_p + 100 for f_p=1 or -500 for f_p=0; if loc_p>0 and h != pref_p and h != loc_p then -1000"
+    ],
+    "variables": [
+      "x_{p,h}: binary, 1 if person p is assigned to home h in {1,2,3,4}, 0 otherwise"
+    ],
+    "objective": [
+      "Maximize sum over p in P and h in H of score(p,h) * x_{p,h}, the total assignment score."
+    ],
+    "constraints": [
+      "sum_{h in H} x_{p,h} = 1 for each p in P: every person is assigned to exactly one home.",
+      "sum_{p in P} x_{p,h} <= cap_h for each h in H: home capacity includes stayers.",
+      "x_{p,h} = 0 for each p with loc_p > 0 and h = 0: people currently in a home may not return to the community (community is not an assignment destination).",
+      "x_{p,h} in {0,1} for all p in P, h in H."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {NUM,...,NUM}: people to assign H = {NUM,NUM,NUM,NUM}: homes H0 = {NUM,NUM,NUM,NUM,NUM}: locations, where NUM is the community",
+    "parameters": "f_p: binary priority flag of person p (given in data) pref_p: preferred home of person p (given in data) loc_p: current location of person p, NUM = community (given in data) w_p: days waiting for person p (given in data) cap_h: places available at home h, cap = [instance values] for h = NUM..NUM, counting stayers score(p,h): score for assigning person p to home h, derived from the rules: NUM if h = loc_p; if h = pref_p then NUM*w_p for f_p=NUM or NUM*w_p for f_p=NUM, plus NUM if loc_p=NUM; if loc_p=NUM and h != pref_p then NUM + NUM*w_p + NUM for f_p=NUM or -NUM for f_p=NUM; if loc_p>NUM and h != pref_p and h != loc_p then -NUM",
+    "variables": "x_{p,h}: binary, 1 if person p is assigned to home h in {1,NUM,NUM,NUM}, 0 otherwise",
+    "objective": "Maximize sum over p in P and h in H of score(p,h) * x_{p,h}, the total assignment score.",
+    "constraints": "sum_{h in H} x_{p,h} = 1 for each p in P: every person is assigned to exactly one home. sum_{p in P} x_{p,h} <= cap_h for each h in H: home capacity includes stayers. x_{p,h} = 0 for each p with loc_p > 0 and h = 0: people currently in a home may not return to the community (community is not an assignment destination). x_{p,h} in BINARY_DOMAIN for all p in P, h in H."
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "Customers I = {1,...,9}\nDepots/vehicle classes K = {1,2}\nVehicle types indexed by k",
+    "parameters": "Coordinates (x_i, y_i) for i in {0,...,9}, point 0 is the depot\nNominal demand d_i for customer i (d_0 = 0)\nMaximum demand deviation δ_i for customer i\nManhattan distance c_ij = |x_i - x_j| + |y_i - y_j|\nVehicle capacity Q_k for class k: Q_1 = 12, Q_2 = 19\nFleet size F_k: F_1 = 3, F_2 = 2\nFixed dispatch fee f_k: f_1 = 16, f_2 = 30\nTravel cost per distance unit u_k: u_1 = 2, u_2 = 3\nTotal deviation budget B = 1.5",
+    "variables": "Assignment x_{ik} ∈ {0,1}: customer i assigned to a tour of vehicle class k\nVehicle use y_{kr} ∈ {0,1}: the r-th vehicle of class k is used, r = 1,...,F_k\nRoute/order variables defining each used vehicle's tour over its assigned customers\nDeviation fraction e_i ∈ [0,1]: realized excess demand fraction for customer i",
+    "objective": "Minimize sum_{k,r} f_k y_{kr} + sum_{k,r} u_k * (tour length of vehicle r of class k), i.e. total dispatch fees plus travel costs over all used vehicles",
+    "constraints": "Each customer assigned exactly once: sum_k x_{ik} = 1 for all i ∈ I\nFleet limits: sum_r y_{kr} ≤ F_k for each k\nVehicle r of class k may serve customers only if used: x_{ik} ≤ y_{kr} for each i and each vehicle slot r of class k, with each customer linked to at most one vehicle slot\nRobust capacity for every admissible deviation: for each used vehicle v, sum_{i assigned to v} (d_i + e_i δ_i) ≤ Q_k for all e_i ∈ [0,1] with sum_i e_i ≤ B\nWorst-case capacity condition equivalent to nominal load plus the maximum deviation allocation under budget B not exceeding Q_k\nDeviation bounds: 0 ≤ e_i ≤ 1 and sum_i e_i ≤ 1.5\nBinary/integer domains for assignment and vehicle-use variables"
+  },
+  "families": {
+    "sets": [
+      "Customers I = {1,...,9}",
+      "Depots/vehicle classes K = {1,2}",
+      "Vehicle types indexed by k"
+    ],
+    "parameters": [
+      "Coordinates (x_i, y_i) for i in {0,...,9}, point 0 is the depot",
+      "Nominal demand d_i for customer i (d_0 = 0)",
+      "Maximum demand deviation δ_i for customer i",
+      "Manhattan distance c_ij = |x_i - x_j| + |y_i - y_j|",
+      "Vehicle capacity Q_k for class k: Q_1 = 12, Q_2 = 19",
+      "Fleet size F_k: F_1 = 3, F_2 = 2",
+      "Fixed dispatch fee f_k: f_1 = 16, f_2 = 30",
+      "Travel cost per distance unit u_k: u_1 = 2, u_2 = 3",
+      "Total deviation budget B = 1.5"
+    ],
+    "variables": [
+      "Assignment x_{ik} ∈ {0,1}: customer i assigned to a tour of vehicle class k",
+      "Vehicle use y_{kr} ∈ {0,1}: the r-th vehicle of class k is used, r = 1,...,F_k",
+      "Route/order variables defining each used vehicle's tour over its assigned customers",
+      "Deviation fraction e_i ∈ [0,1]: realized excess demand fraction for customer i"
+    ],
+    "objective": [
+      "Minimize sum_{k,r} f_k y_{kr} + sum_{k,r} u_k * (tour length of vehicle r of class k), i.e. total dispatch fees plus travel costs over all used vehicles"
+    ],
+    "constraints": [
+      "Each customer assigned exactly once: sum_k x_{ik} = 1 for all i ∈ I",
+      "Fleet limits: sum_r y_{kr} ≤ F_k for each k",
+      "Vehicle r of class k may serve customers only if used: x_{ik} ≤ y_{kr} for each i and each vehicle slot r of class k, with each customer linked to at most one vehicle slot",
+      "Robust capacity for every admissible deviation: for each used vehicle v, sum_{i assigned to v} (d_i + e_i δ_i) ≤ Q_k for all e_i ∈ [0,1] with sum_i e_i ≤ B",
+      "Worst-case capacity condition equivalent to nominal load plus the maximum deviation allocation under budget B not exceeding Q_k",
+      "Deviation bounds: 0 ≤ e_i ≤ 1 and sum_i e_i ≤ 1.5",
+      "Binary/integer domains for assignment and vehicle-use variables"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Customers I = {NUM,...,NUM} Depots/vehicle classes K = {NUM,NUM} Vehicle types indexed by k",
+    "parameters": "Coordinates (x_i, y_i) for i in {NUM,...,NUM}, point NUM is the depot Nominal demand d_i for customer i (d_0 = NUM) Maximum demand deviation δ_i for customer i Manhattan distance c_ij = |x_i - x_j| + |y_i - y_j| Vehicle capacity Q_k for class k: Q_1 = NUM, Q_2 = NUM Fleet size F_k: F_1 = NUM, F_2 = NUM Fixed dispatch fee f_k: f_1 = NUM, f_2 = NUM Travel cost per distance unit u_k: u_1 = NUM, u_2 = NUM Total deviation budget B = NUM",
+    "variables": "Assignment x_{ik} in BINARY_DOMAIN : customer i assigned to a tour of vehicle class k Vehicle use y_{kr} in BINARY_DOMAIN : the r-th vehicle of class k is used, r = 1,...,F_k Route/order variables defining each used vehicle's tour over its assigned customers Deviation fraction e_i in [0,1]: realized excess demand fraction for customer i",
+    "objective": "Minimize sum_{k,r} f_k y_{kr} + sum_{k,r} u_k * (tour length of vehicle r of class k), i.e. total dispatch fees plus travel costs over all used vehicles",
+    "constraints": "Each customer assigned exactly once: sum_k x_{ik} = 1 for all i in I Fleet limits: sum_r y_{kr} <= F_k for each k Vehicle r of class k may serve customers only if used: x_{ik} <= y_{kr} for each i and each vehicle slot r of class k, with each customer linked to at most one vehicle slot Robust capacity for every admissible deviation: for each used vehicle v, sum_{i assigned to v} (d_i + e_i δ_i) <= Q_k for all e_i in [0,1] with sum_i e_i <= B Worst-case capacity condition equivalent to nominal load plus the maximum deviation allocation under budget B not exceeding Q_k Deviation bounds: 0 <= e_i <= 1 and sum_i e_i <= NUM Binary/integer domains for assignment and vehicle-use variables"
+  }
+}

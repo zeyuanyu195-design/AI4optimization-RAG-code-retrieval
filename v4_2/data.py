@@ -14,12 +14,21 @@ RUNS = {
     "miplib": ROOT / "v3_miplib_high",
     "logior": ROOT / "v3_hard_benchmarks/logior",
     "orbench": ROOT / "v3_hard_benchmarks/orbench",
+    "lit_hard_100": ROOT / "v3_hard_benchmarks/lit_hard_100",
     "mamo": ROOT / "v3_hard_benchmarks/mamo",
     "optibench_sep": ROOT / "v3_hard_benchmarks/optibench_sep",
     "industryor": ROOT / "v3_cross_benchmarks/industryor",
     "optmath": ROOT / "v3_cross_benchmarks/optmath",
-    "industryor_avail_84": ROOT / "v3_avail_benchmarks/industryor_avail_84",
-    "mamo_complexlp_avail_123": ROOT / "v3_avail_benchmarks/mamo_complexlp_avail_123",
+    "industryor_avail_84": (
+        ROOT / "v3_avail_benchmarks/industryor_avail_84"
+        if (ROOT / "v3_avail_benchmarks/industryor_avail_84").is_dir()
+        else ROOT / "v3_avail_benchmarks/industryor_pure_81"
+    ),
+    "mamo_complexlp_avail_123": (
+        ROOT / "v3_avail_benchmarks/mamo_complexlp_avail_123"
+        if (ROOT / "v3_avail_benchmarks/mamo_complexlp_avail_123").is_dir()
+        else ROOT / "v3_avail_benchmarks/mamo_complexlp_pure_113"
+    ),
     "combined_avail_207": ROOT / "v3_avail_benchmarks/combined_avail_207",
     "industryor_pure_81": ROOT / "v3_avail_benchmarks/industryor_pure_81",
     "mamo_complexlp_pure_113": ROOT / "v3_avail_benchmarks/mamo_complexlp_pure_113",

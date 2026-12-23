@@ -1,0 +1,66 @@
+{
+  "elements": {
+    "sets": "T = {0,8,16,24,32}: dispatch epochs (minutes)\nB = {1,2}: batch types arriving independently with equal probability at each epoch\nO: one-unit orders (coordinates) in the realized current batch\nD: available drivers at origin (up to 3)\nR: routes dispatched at an epoch, each assigned to one driver and serving up to 3 current orders",
+    "parameters": "Arrival epochs t in T: 0,8,16,24,32 minutes\nBatch type b in B with probability p_b = 1/2 independently at each epoch\nBatch 1 coordinates: (4,0), (-4,0)\nBatch 2 coordinates: (0,5), (-5,0), (0,2)\nTravel time = Manhattan distance in minutes\nDelivery deadline: each order must be delivered within 16 minutes of its release epoch\nDriver capacity: at most 3 orders per route\nNumber of drivers initially available at origin: 3\nA driver returning exactly at a dispatch time is available for that dispatch",
+    "variables": "x_{r,o} ∈ {0,1}: order o is assigned to route r at its dispatch epoch\ny_r ∈ {0,1}: route r is used by an available driver at its dispatch epoch\nz_{r,d} ∈ {0,1}: route r is assigned to driver d\nRoute sequence/order for each used route, determining delivery times τ_o for each order o\nDriver availability state over time, determined by route return times",
+    "objective": "Minimize expected total elapsed time from release to delivery over all orders: E[Σ_o (τ_o - release_o)], where the expectation is over independent batch arrivals at epochs 0,8,16,24,32.",
+    "constraints": "Each current order is assigned to exactly one route dispatched at its release epoch: Σ_r x_{r,o} = 1 for every realized order o\nRoute capacity: Σ_o x_{r,o} ≤ 3 for each route r\nA route is used only if assigned to an available driver: y_r ≤ Σ_d z_{r,d} and Σ_d z_{r,d} ≤ 1 for each route r\nDriver capacity per dispatch: Σ_r z_{r,d} ≤ 1 for each driver d at each epoch\nDelivery deadline: τ_o - release_o ≤ 16 for every order o\nDelivery time equals cumulative Manhattan travel along the assigned route from origin: τ_o = Σ_{o' before or at o on route r} ManhattanDistance(o'_{prev}, o') / speed, with origin as initial point\nDriver return time equals route completion time; a driver is available at epoch t if its previous return time ≤ t\nAt most 3 drivers are available at any dispatch epoch, with availability determined by prior route returns"
+  },
+  "families": {
+    "sets": [
+      "T = {0,8,16,24,32}: dispatch epochs (minutes)",
+      "B = {1,2}: batch types arriving independently with equal probability at each epoch",
+      "O: one-unit orders (coordinates) in the realized current batch",
+      "D: available drivers at origin (up to 3)",
+      "R: routes dispatched at an epoch, each assigned to one driver and serving up to 3 current orders"
+    ],
+    "parameters": [
+      "Arrival epochs t in T: 0,8,16,24,32 minutes",
+      "Batch type b in B with probability p_b = 1/2 independently at each epoch",
+      "Batch 1 coordinates: (4,0), (-4,0)",
+      "Batch 2 coordinates: (0,5), (-5,0), (0,2)",
+      "Travel time = Manhattan distance in minutes",
+      "Delivery deadline: each order must be delivered within 16 minutes of its release epoch",
+      "Driver capacity: at most 3 orders per route",
+      "Number of drivers initially available at origin: 3",
+      "A driver returning exactly at a dispatch time is available for that dispatch"
+    ],
+    "variables": [
+      "x_{r,o} ∈ {0,1}: order o is assigned to route r at its dispatch epoch",
+      "y_r ∈ {0,1}: route r is used by an available driver at its dispatch epoch",
+      "z_{r,d} ∈ {0,1}: route r is assigned to driver d",
+      "Route sequence/order for each used route, determining delivery times τ_o for each order o",
+      "Driver availability state over time, determined by route return times"
+    ],
+    "objective": [
+      "Minimize expected total elapsed time from release to delivery over all orders: E[Σ_o (τ_o - release_o)], where the expectation is over independent batch arrivals at epochs 0,8,16,24,32."
+    ],
+    "constraints": [
+      "Each current order is assigned to exactly one route dispatched at its release epoch: Σ_r x_{r,o} = 1 for every realized order o",
+      "Route capacity: Σ_o x_{r,o} ≤ 3 for each route r",
+      "A route is used only if assigned to an available driver: y_r ≤ Σ_d z_{r,d} and Σ_d z_{r,d} ≤ 1 for each route r",
+      "Driver capacity per dispatch: Σ_r z_{r,d} ≤ 1 for each driver d at each epoch",
+      "Delivery deadline: τ_o - release_o ≤ 16 for every order o",
+      "Delivery time equals cumulative Manhattan travel along the assigned route from origin: τ_o = Σ_{o' before or at o on route r} ManhattanDistance(o'_{prev}, o') / speed, with origin as initial point",
+      "Driver return time equals route completion time; a driver is available at epoch t if its previous return time ≤ t",
+      "At most 3 drivers are available at any dispatch epoch, with availability determined by prior route returns"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,NUM,NUM,NUM,NUM}: dispatch epochs (minutes) B = {NUM,NUM}: batch types arriving independently with equal probability at each epoch O: one-unit orders (coordinates) in the realized current batch D: available drivers at origin (up to NUM) R: routes dispatched at an epoch, each assigned to one driver and serving up to NUM current orders",
+    "parameters": "Arrival epochs t in T: NUM,NUM,NUM,NUM,NUM minutes Batch type b in B with probability p_b = NUM independently at each epoch Batch NUM coordinates: (NUM,NUM), (-NUM,NUM) Batch NUM coordinates: (NUM,NUM), (-NUM,NUM), (NUM,NUM) Travel time = Manhattan distance in minutes Delivery deadline: each order must be delivered within NUM minutes of its release epoch Driver capacity: at most COUNT orders per route Number of drivers initially available at origin: NUM A driver returning exactly at a dispatch time is available for that dispatch",
+    "variables": "x_{r,o} in BINARY_DOMAIN : order o is assigned to route r at its dispatch epoch y_r in BINARY_DOMAIN : route r is used by an available driver at its dispatch epoch z_{r,d} in BINARY_DOMAIN : route r is assigned to driver d Route sequence/order for each used route, determining delivery times τ_o for each order o Driver availability state over time, determined by route return times",
+    "objective": "Minimize expected total elapsed time from release to delivery over all orders: E[Σ_o (τ_o - release_o)], where the expectation is over independent batch arrivals at epochs NUM,NUM,NUM,NUM,NUM.",
+    "constraints": "Each current order is assigned to exactly one route dispatched at its release epoch: Σ_r x_{r,o} = 1 for every realized order o Route capacity: Σ_o x_{r,o} <= NUM for each route r A route is used only if assigned to an available driver: y_r <= Σ_d z_{r,d} and Σ_d z_{r,d} <= 1 for each route r Driver capacity per dispatch: Σ_r z_{r,d} <= 1 for each driver d at each epoch Delivery deadline: τ_o - release_o <= NUM for every order o Delivery time equals cumulative Manhattan travel along the assigned route from origin: τ_o = Σ_{o' before or at o on route r} ManhattanDistance(o'_{prev}, o') / speed, with origin as initial point Driver return time equals route completion time; a driver is available at epoch t if its previous return time <= t At most COUNT drivers are available at any dispatch epoch, with availability determined by prior route returns"
+  }
+}

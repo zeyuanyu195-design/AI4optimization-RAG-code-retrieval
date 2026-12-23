@@ -1,0 +1,68 @@
+{
+  "elements": {
+    "sets": "F = {1,2,3,4}: facilities ordered downstream to upstream (1 store, 2 distributor, 3 wholesaler, 4 factory)\nT = {1,...,100}: planning weeks",
+    "parameters": "d_t: customer demand at store in week t, units (given in demand array)\nh_f: unit end-of-week holding cost, h_1=1, h_2=0.75, h_3=0.5, h_4=0.25\nb_1=10: unit end-of-week store backlog cost\nI0_f=10: initial stock at each facility\nB0_f=0: initial backlog at each facility\nL=2: request and shipment lead time for internal links\nL_ext=3: external factory order delivery lead time\nQmax=10000: maximum weekly order quantity\nImax=10000: maximum closing stock per facility\nBmax=10000: maximum closing backlog per facility\nInitial transient internal request and goods flows as specified for weeks before lags apply",
+    "variables": "q_{f,t} ∈ Z, 0 ≤ q_{f,t} ≤ 10000: order placed by facility f in week t\nI_{f,t} ≥ 0: closing stock at facility f in week t, ≤ 10000\nB_{f,t} ≥ 0: closing backlog at facility f in week t, ≤ 10000\nS_{f,t} ≥ 0: goods shipped from facility f to facility f-1 in week t for f=2,3,4; S_{1,t} denotes store shipments to customers",
+    "objective": "Minimize Σ_t [ I_{1,t} + 0.75 I_{2,t} + 0.5 I_{3,t} + 0.25 I_{4,t} + 10 B_{1,t} ], the total end-of-week holding and store-backlog cost",
+    "constraints": "Store inventory balance: I_{1,t} = I_{1,t-1} + (incoming goods from distributor at t) - S_{1,t}\nStore backlog balance: B_{1,t} = B_{1,t-1} + d_t - S_{1,t}\nStore shipment limit: S_{1,t} ≤ B_{1,t-1} + d_t and S_{1,t} ≤ I_{1,t-1} + (incoming goods from distributor at t)\nFor f=2,3,4: I_{f,t} = I_{f,t-1} + (incoming goods from supplier at t) - S_{f,t}\nFor f=2,3,4: B_{f,t} = B_{f,t-1} + (requests received from facility f-1 at t) - S_{f,t}\nFor f=2,3,4: S_{f,t} ≤ B_{f,t-1} + (requests received at t) and S_{f,t} ≤ I_{f,t-1} + (incoming goods at t)\nInternal request timing: requests received by facility f from f-1 at t equal q_{f-1,t-2} for t>2, with specified initial ten-unit weekly requests before the lag applies\nInternal goods timing: goods received by facility f-1 from f at t equal S_{f,t-2} for t>2, with specified initial ten-unit weekly goods before the lag applies\nFactory external supply timing: goods received by factory at t equal q_{4,t-3} for t>3, with specified initial ten-unit weekly goods before the lag applies\nOrder bounds and integrality: 0 ≤ q_{f,t} ≤ 10000, q_{f,t} integer\nStock and backlog bounds: 0 ≤ I_{f,t} ≤ 10000, 0 ≤ B_{f,t} ≤ 10000\nInitial conditions: I_{f,0}=10, B_{f,0}=0 for all f"
+  },
+  "families": {
+    "sets": [
+      "F = {1,2,3,4}: facilities ordered downstream to upstream (1 store, 2 distributor, 3 wholesaler, 4 factory)",
+      "T = {1,...,100}: planning weeks"
+    ],
+    "parameters": [
+      "d_t: customer demand at store in week t, units (given in demand array)",
+      "h_f: unit end-of-week holding cost, h_1=1, h_2=0.75, h_3=0.5, h_4=0.25",
+      "b_1=10: unit end-of-week store backlog cost",
+      "I0_f=10: initial stock at each facility",
+      "B0_f=0: initial backlog at each facility",
+      "L=2: request and shipment lead time for internal links",
+      "L_ext=3: external factory order delivery lead time",
+      "Qmax=10000: maximum weekly order quantity",
+      "Imax=10000: maximum closing stock per facility",
+      "Bmax=10000: maximum closing backlog per facility",
+      "Initial transient internal request and goods flows as specified for weeks before lags apply"
+    ],
+    "variables": [
+      "q_{f,t} ∈ Z, 0 ≤ q_{f,t} ≤ 10000: order placed by facility f in week t",
+      "I_{f,t} ≥ 0: closing stock at facility f in week t, ≤ 10000",
+      "B_{f,t} ≥ 0: closing backlog at facility f in week t, ≤ 10000",
+      "S_{f,t} ≥ 0: goods shipped from facility f to facility f-1 in week t for f=2,3,4; S_{1,t} denotes store shipments to customers"
+    ],
+    "objective": [
+      "Minimize Σ_t [ I_{1,t} + 0.75 I_{2,t} + 0.5 I_{3,t} + 0.25 I_{4,t} + 10 B_{1,t} ], the total end-of-week holding and store-backlog cost"
+    ],
+    "constraints": [
+      "Store inventory balance: I_{1,t} = I_{1,t-1} + (incoming goods from distributor at t) - S_{1,t}",
+      "Store backlog balance: B_{1,t} = B_{1,t-1} + d_t - S_{1,t}",
+      "Store shipment limit: S_{1,t} ≤ B_{1,t-1} + d_t and S_{1,t} ≤ I_{1,t-1} + (incoming goods from distributor at t)",
+      "For f=2,3,4: I_{f,t} = I_{f,t-1} + (incoming goods from supplier at t) - S_{f,t}",
+      "For f=2,3,4: B_{f,t} = B_{f,t-1} + (requests received from facility f-1 at t) - S_{f,t}",
+      "For f=2,3,4: S_{f,t} ≤ B_{f,t-1} + (requests received at t) and S_{f,t} ≤ I_{f,t-1} + (incoming goods at t)",
+      "Internal request timing: requests received by facility f from f-1 at t equal q_{f-1,t-2} for t>2, with specified initial ten-unit weekly requests before the lag applies",
+      "Internal goods timing: goods received by facility f-1 from f at t equal S_{f,t-2} for t>2, with specified initial ten-unit weekly goods before the lag applies",
+      "Factory external supply timing: goods received by factory at t equal q_{4,t-3} for t>3, with specified initial ten-unit weekly goods before the lag applies",
+      "Order bounds and integrality: 0 ≤ q_{f,t} ≤ 10000, q_{f,t} integer",
+      "Stock and backlog bounds: 0 ≤ I_{f,t} ≤ 10000, 0 ≤ B_{f,t} ≤ 10000",
+      "Initial conditions: I_{f,0}=10, B_{f,0}=0 for all f"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "F = {NUM,NUM,NUM,NUM}: facilities ordered downstream to upstream (NUM store, NUM distributor, NUM wholesaler, NUM factory) T = {NUM,...,NUM}: planning weeks",
+    "parameters": "d_t: customer demand at store in week t, units (given in demand array) h_f: unit end-of-week holding cost, h_1=NUM, h_2=NUM, h_3=NUM, h_4=NUM b_1=NUM: unit end-of-week store backlog cost I0_f=NUM: initial stock at each facility B0_f=NUM: initial backlog at each facility L=NUM: request and shipment lead time for internal links L_ext=NUM: external factory order delivery lead time Qmax=NUM: maximum weekly order quantity Imax=NUM: maximum closing stock per facility Bmax=NUM: maximum closing backlog per facility Initial transient internal request and goods flows as specified for weeks before lags apply",
+    "variables": "q_{f,t} in Z, 0 <= q_{f,t} <= NUM: order placed by facility f in week t I_{f,t} >= 0: closing stock at facility f in week t, <= NUM B_{f,t} >= 0: closing backlog at facility f in week t, <= NUM S_{f,t} >= 0: goods shipped from facility f to facility f-1 in week t for f=NUM,NUM,NUM; S_{1,t} denotes store shipments to customers",
+    "objective": "Minimize Σ_t [ I_{NUM,t} + NUM I_{NUM,t} + NUM I_{NUM,t} + NUM I_{NUM,t} + NUM B_{NUM,t} ], the total end-of-week holding and store-backlog cost",
+    "constraints": "Store inventory balance: I_{1,t} = I_{1,t-1} + (incoming goods from distributor at t) - S_{1,t} Store backlog balance: B_{1,t} = B_{1,t-1} + d_t - S_{1,t} Store shipment limit: S_{1,t} <= B_{1,t-1} + d_t and S_{1,t} <= I_{1,t-1} + (incoming goods from distributor at t) For f=NUM,NUM,NUM: I_{f,t} = I_{f,t-1} + (incoming goods from supplier at t) - S_{f,t} For f=NUM,NUM,NUM: B_{f,t} = B_{f,t-1} + (requests received from facility f-1 at t) - S_{f,t} For f=NUM,NUM,NUM: S_{f,t} <= B_{f,t-1} + (requests received at t) and S_{f,t} <= I_{f,t-1} + (incoming goods at t) Internal request timing: requests received by facility f from f-1 at t equal q_{f-1,t-NUM} for t>NUM, with specified initial ten-unit weekly requests before the lag applies Internal goods timing: goods received by facility f-1 from f at t equal S_{f,t-NUM} for t>NUM, with specified initial ten-unit weekly goods before the lag applies Factory external supply timing: goods received by factory at t equal q_{NUM,t-NUM} for t>NUM, with specified initial ten-unit weekly goods before the lag applies Order bounds and integrality: 0 <= q_{f,t} <= NUM, q_{f,t} integer Stock and backlog bounds: 0 <= I_{f,t} <= NUM, 0 <= B_{f,t} <= NUM Initial conditions: I_{f,0}=NUM, B_{f,0}=0 for all f"
+  }
+}

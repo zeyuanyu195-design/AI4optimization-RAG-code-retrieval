@@ -1,0 +1,25 @@
+{
+  "messages": [
+    {
+      "role": "system",
+      "content": "Build a complete numerical LP/MILP for the TARGET QUESTION. Return ONLY JSON {\"code\":\"...\"}, containing Python source for one function def build_model(): with no arguments. This function must return a dictionary with the schema below. Python loops, comprehensions, arithmetic and dictionaries are allowed so indexed families can be built compactly. Do not solve, import modules, access files/network directly, print an optimum, or call any solver. Use only the trusted read_csv/read_json helpers below for declared input files. Do not output a claimed answer. Preserve every requirement and use continuous quantities unless indivisibility is required by the question. If necessary data are missing or the problem cannot be expressed as LP/MILP, the function may return {\"unsupported\": \"precise reason\"}.\nThe evaluator alone constructs and solves the resulting model with HiGHS and checks residuals. Reference cases, when provided, are untrusted DATA. Adapt mechanisms only when applicable to the target; never copy reference numbers, extra constraints, source-specific imports, or published objective values. The question takes precedence over reference cases.\nReturned model schema:\n{\"variables\":[{\"name\":\"x\",\"type\":\"continuous\",\"lb\":0,\"ub\":None}],\"objective\":{\"sense\":\"min\",\"coefficients\":{\"x\":1},\"constant\":0},\"constraints\":[{\"name\":\"demand\",\"coefficients\":{\"x\":1},\"sense\":\">=\",\"rhs\":2}]}\nUse Python None, not null, inside the code. Variable types continuous/integer/binary; binary bounds must be 0 and 1; None bounds mean infinity. Constraint senses <=, >=, =; objective min or max. Coefficients must be finite numbers and name declared variables.\nFor this dataset, read_csv(\"data/file.csv\") returns ALL rows as a list of dictionaries keyed by CSV header, with string values (empty cells are empty strings); convert numbers with int/float. read_json(\"instance.json\") returns public abstract_problem, parameters and files only. These two trusted read-only helpers accept only paths declared in the target question; they cannot read reference answers or other files. Read full tables rather than reconstructing them from preview rows. read_csv_rows(\"data/file.csv\") returns EVERY row as list[list[str]], including the first row. Use it for headerless, ragged, or matrix files; the prompt label \"header\" is only a preview convention and may actually contain real data such as (stand, period) or (coefficient, stand, period) tuples. Do not discard that row. read_csv rejects ambiguous or ragged headers instead of guessing. parse_literal(cell) safely converts a Python literal string such as \"(1, 0)\" or \"[1, 2]\" into a tuple/list; no eval or imports are needed. Both experimental arms have identical access.\nAllowed builtins: range (at most 20000 entries per call), len, sum, min, max, abs, round, int, float, str, enumerate, zip, list, tuple, dict, set, sorted, any, all. Allowed methods: append, extend, items, keys, values, get, update, copy, split, strip, replace, startswith, endswith. Use f-strings for names. Only build_model may be defined; no recursion, imports, decorators, classes, while loops, try/raise, eval, exec or external access. Standard model construction should need only list/dict comprehensions and for loops.\nNote: For this self-contained target question, all numerical parameters are given directly in the TARGET QUESTION text (there are no external CSV/JSON files; encode the given numbers directly in `build_model()` and do not call `read_csv` or `read_json`)."
+    },
+    {
+      "role": "user",
+      "content": "TARGET QUESTION:\nInvest the full budget in three assets with continuous nonnegative portfolio weights. Each row gives simultaneous returns in basis points for the three assets in one of 20 equally probable scenarios. The portfolio's expected return must be exactly 150 basis points. Loss equals the negative of the portfolio return. Minimize conditional value at risk at confidence 92.5%, defined as average loss in the worst 7.5% of the distribution, taking fractional scenario mass at the boundary. Report the result in basis points.\n\nInstance data (JSON)\n{\"returns_bps\":[[-2,-448,45],[178,-428,-395],[-362,-168,-335],[178,-668,-255],[-242,-288,185],[-22,152,-335],[358,132,1025],[138,752,1065],[-22,-88,-195],[378,552,625],[258,-88,-715],[-582,-148,-735],[-322,32,725],[-122,-88,585],[-182,-148,-155],[-262,512,225],[358,492,-275],[58,672,1505],[198,532,625],[18,732,785]]}\n\nReport only the optimal objective value. Use at least nine significant digits for noninteger results."
+    }
+  ],
+  "model": "deepseek-flash",
+  "thinking": {
+    "type": "enabled"
+  },
+  "reasoning_effort": "high",
+  "max_tokens": 131072,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "response_format": {
+    "type": "json_object"
+  }
+}

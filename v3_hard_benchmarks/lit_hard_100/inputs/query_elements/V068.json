@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "Shops i∈{1,2,3}\nPeriods t∈{1,2,3,4}\nDemand scenarios s∈{1,2}\nPossible delivery subsets S⊆{1,2,3} for a trip",
+    "parameters": "Depot location (0,0); shop locations (x_i,y_i) from xy table: shop1=(1,0), shop2=(2,1), shop3=(0,2)\nManhattan distance d_ij between depot/shops; trip cost c(S)=round-trip length through depot and shops in S, with c(∅)=0 for skipping\nJoint demand vector D_{s,t}=(D_{s,t,1},D_{s,t,2},D_{s,t,3}) from demand table; scenario probability p_s=0.5\nInitial net inventory B_{i,0}=1 for each shop\nTruck capacity Q=4\nPost-delivery net inventory upper bound U=3\nHolding cost h=1 per unit positive stock after each period\nBacklog cost b=12 per unit backlog after each period",
+    "variables": "Delivery quantity q_{i,t}∈integer_≥0 units to shop i at start of period t before demand is revealed\nTrip selection y_{S,t}∈{0,1} for choosing delivery subset S in period t, with ∑_S y_{S,t}≤1\nNet inventory balance B_{i,t}∈integer after demand in period t; positive is stock, negative is backlog\nPositive stock P_{i,t}=max(B_{i,t},0) and backlog N_{i,t}=max(-B_{i,t},0) after period t",
+    "objective": "Minimize expected total cost E[∑_{t=1}^4 (∑_S c(S)y_{S,t} + ∑_i (h P_{i,t} + b N_{i,t}))], including terminal holding/backlog cost after period 4",
+    "constraints": "Pre-demand net balance before delivery in period t is B_{i,t-1}; delivery clears backlog first, so post-delivery net inventory is B_{i,t-1}+q_{i,t}\nPost-delivery net inventory bound: B_{i,t-1}+q_{i,t}≤U=3 for all i,t\nTruck capacity: ∑_i q_{i,t}≤Q=4 for all t\nTrip consistency: q_{i,t}≤Q∑_{S∋i} y_{S,t} for all i,t, and ∑_S y_{S,t}≤1 for all t\nNet balance after demand: B_{i,t}=B_{i,t-1}+q_{i,t}-D_{s,t,i} under realized scenario s\nCost linearization: P_{i,t}≥B_{i,t}, P_{i,t}≥0, N_{i,t}≥-B_{i,t}, N_{i,t}≥0\nNonanticipativity: q_{i,t} and y_{S,t} depend only on demand history observed before period t, not on future or current-period demand realization"
+  },
+  "families": {
+    "sets": [
+      "Shops i∈{1,2,3}",
+      "Periods t∈{1,2,3,4}",
+      "Demand scenarios s∈{1,2}",
+      "Possible delivery subsets S⊆{1,2,3} for a trip"
+    ],
+    "parameters": [
+      "Depot location (0,0); shop locations (x_i,y_i) from xy table: shop1=(1,0), shop2=(2,1), shop3=(0,2)",
+      "Manhattan distance d_ij between depot/shops; trip cost c(S)=round-trip length through depot and shops in S, with c(∅)=0 for skipping",
+      "Joint demand vector D_{s,t}=(D_{s,t,1},D_{s,t,2},D_{s,t,3}) from demand table; scenario probability p_s=0.5",
+      "Initial net inventory B_{i,0}=1 for each shop",
+      "Truck capacity Q=4",
+      "Post-delivery net inventory upper bound U=3",
+      "Holding cost h=1 per unit positive stock after each period",
+      "Backlog cost b=12 per unit backlog after each period"
+    ],
+    "variables": [
+      "Delivery quantity q_{i,t}∈ℤ_≥0 units to shop i at start of period t before demand is revealed",
+      "Trip selection y_{S,t}∈{0,1} for choosing delivery subset S in period t, with ∑_S y_{S,t}≤1",
+      "Net inventory balance B_{i,t}∈ℤ after demand in period t; positive is stock, negative is backlog",
+      "Positive stock P_{i,t}=max(B_{i,t},0) and backlog N_{i,t}=max(-B_{i,t},0) after period t"
+    ],
+    "objective": [
+      "Minimize expected total cost E[∑_{t=1}^4 (∑_S c(S)y_{S,t} + ∑_i (h P_{i,t} + b N_{i,t}))], including terminal holding/backlog cost after period 4"
+    ],
+    "constraints": [
+      "Pre-demand net balance before delivery in period t is B_{i,t-1}; delivery clears backlog first, so post-delivery net inventory is B_{i,t-1}+q_{i,t}",
+      "Post-delivery net inventory bound: B_{i,t-1}+q_{i,t}≤U=3 for all i,t",
+      "Truck capacity: ∑_i q_{i,t}≤Q=4 for all t",
+      "Trip consistency: q_{i,t}≤Q∑_{S∋i} y_{S,t} for all i,t, and ∑_S y_{S,t}≤1 for all t",
+      "Net balance after demand: B_{i,t}=B_{i,t-1}+q_{i,t}-D_{s,t,i} under realized scenario s",
+      "Cost linearization: P_{i,t}≥B_{i,t}, P_{i,t}≥0, N_{i,t}≥-B_{i,t}, N_{i,t}≥0",
+      "Nonanticipativity: q_{i,t} and y_{S,t} depend only on demand history observed before period t, not on future or current-period demand realization"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Shops i in {NUM,NUM,NUM} Periods t in {NUM,NUM,NUM,NUM} Demand scenarios s in {NUM,NUM} Possible delivery subsets S⊆{NUM,NUM,NUM} for a trip",
+    "parameters": "Depot location (NUM,NUM); shop locations (x_i,y_i) from xy table: shop1=(NUM,NUM), shop2=(NUM,NUM), shop3=(NUM,NUM) Manhattan distance d_ij between depot/shops; trip cost c(S)=round-trip length through depot and shops in S, with c(∅)=NUM for skipping Joint demand vector D_{s,t}=(D_{s,t,NUM},D_{s,t,NUM},D_{s,t,NUM}) from demand table; scenario probability p_s=NUM Initial net inventory B_{i,NUM}=NUM for each shop Truck capacity Q=NUM Post-delivery net inventory upper bound U=NUM Holding cost h=NUM per unit positive stock after each period Backlog cost b=NUM per unit backlog after each period",
+    "variables": "Delivery quantity q_{i,t} in integer_>=0 units to shop i at start of period t before demand is revealed Trip selection y_{S,t} in BINARY_DOMAIN for choosing delivery subset S in period t, with ∑_S y_{S,t}<=1 Net inventory balance B_{i,t} in integer after demand in period t; positive is stock, negative is backlog Positive stock P_{i,t}=max(B_{i,t},0) and backlog N_{i,t}=max(-B_{i,t},0) after period t",
+    "objective": "Minimize expected total cost E[∑_{t=NUM}^NUM (∑_S c(S)y_{S,t} + ∑_i (h P_{i,t} + b N_{i,t}))], including terminal holding/backlog cost after period NUM",
+    "constraints": "Pre-demand net balance before delivery in period t is B_{i,t-1}; delivery clears backlog first, so post-delivery net inventory is B_{i,t-1}+q_{i,t} Post-delivery net inventory bound: B_{i,t-1}+q_{i,t}<=U=NUM for all i,t Truck capacity: ∑_i q_{i,t}<=Q=NUM for all t Trip consistency: q_{i,t}<=Q∑_{S∋i} y_{S,t} for all i,t, and ∑_S y_{S,t}<=1 for all t Net balance after demand: B_{i,t}=B_{i,t-1}+q_{i,t}-D_{s,t,i} under realized scenario s Cost linearization: P_{i,t}>=B_{i,t}, P_{i,t}>=0, N_{i,t}>=-B_{i,t}, N_{i,t}>=0 Nonanticipativity: q_{i,t} and y_{S,t} depend only on demand history observed before period t, not on future or current-period demand realization"
+  }
+}

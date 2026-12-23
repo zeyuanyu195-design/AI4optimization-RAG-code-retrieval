@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "T={1,...,5} review periods.\nI={1,2,3} accounts.\nS={0,1}^3 beginning-of-period active/inactive states, with s_i=1 meaning account i is active.\nA={0,1,2,3} actions, where 0 means support no account and a=i>0 means support account i.",
+    "parameters": "p=0.01: probability that an inactive supported account becomes active by period end.\nq=0.10: probability that active account 3 becomes inactive by period end.\nFor i=1,2, f_i(s_i'|s_i,a)=1 if s_i=1 and s_i'=1; =p if s_i=0, a=i, s_i'=1; =1-p if s_i=0, a=i, s_i'=0; =1 if s_i=0, a≠i, s_i'=0; otherwise 0.\nFor i=3, f_3(s_3'|s_3,a)=1-q if s_3=1,s_3'=1; =q if s_3=1,s_3'=0; =p if s_3=0,a=3,s_3'=1; =1-p if s_3=0,a=3,s_3'=0; =1 if s_3=0,a≠3,s_3'=0; otherwise 0.\nP(s'|s,a)=∏_{i=1}^3 f_i(s_i'|s_i,a): transition probability from beginning state s to end/next beginning state s' under action a, with independent account changes.\nR(s,a)=Σ_{s'∈S} P(s'|s,a) Σ_{i=1}^3 s_i': expected end-of-period active credits in period t from beginning state s and action a.",
+    "variables": "x_{t,s,a} ≥ 0: expected probability/occupancy measure that the process is in beginning state s at period t and chooses action a; randomization is represented by splitting occupancy across actions.",
+    "objective": "Maximize expected total credits over five periods: maximize Σ_{t=1}^{5} Σ_{s∈S} Σ_{a∈A} R(s,a) x_{t,s,a}.",
+    "constraints": "Initial condition: for all s∈S, Σ_{a∈A} x_{1,s,a}=1 if s=(0,0,0), and 0 otherwise.\nState-action flow for t=2,...,5 and s∈S: Σ_{a∈A} x_{t,s,a}=Σ_{s0∈S} Σ_{a0∈A} x_{t-1,s0,a0} P(s|s0,a0).\nNonnegativity: x_{t,s,a} ≥ 0 for all t∈T, s∈S, a∈A."
+  },
+  "families": {
+    "sets": [
+      "T={1,...,5} review periods.",
+      "I={1,2,3} accounts.",
+      "S={0,1}^3 beginning-of-period active/inactive states, with s_i=1 meaning account i is active.",
+      "A={0,1,2,3} actions, where 0 means support no account and a=i>0 means support account i."
+    ],
+    "parameters": [
+      "p=0.01: probability that an inactive supported account becomes active by period end.",
+      "q=0.10: probability that active account 3 becomes inactive by period end.",
+      "For i=1,2, f_i(s_i'|s_i,a)=1 if s_i=1 and s_i'=1; =p if s_i=0, a=i, s_i'=1; =1-p if s_i=0, a=i, s_i'=0; =1 if s_i=0, a≠i, s_i'=0; otherwise 0.",
+      "For i=3, f_3(s_3'|s_3,a)=1-q if s_3=1,s_3'=1; =q if s_3=1,s_3'=0; =p if s_3=0,a=3,s_3'=1; =1-p if s_3=0,a=3,s_3'=0; =1 if s_3=0,a≠3,s_3'=0; otherwise 0.",
+      "P(s'|s,a)=∏_{i=1}^3 f_i(s_i'|s_i,a): transition probability from beginning state s to end/next beginning state s' under action a, with independent account changes.",
+      "R(s,a)=Σ_{s'∈S} P(s'|s,a) Σ_{i=1}^3 s_i': expected end-of-period active credits in period t from beginning state s and action a."
+    ],
+    "variables": [
+      "x_{t,s,a} ≥ 0: expected probability/occupancy measure that the process is in beginning state s at period t and chooses action a; randomization is represented by splitting occupancy across actions."
+    ],
+    "objective": [
+      "Maximize expected total credits over five periods: maximize Σ_{t=1}^{5} Σ_{s∈S} Σ_{a∈A} R(s,a) x_{t,s,a}."
+    ],
+    "constraints": [
+      "Initial condition: for all s∈S, Σ_{a∈A} x_{1,s,a}=1 if s=(0,0,0), and 0 otherwise.",
+      "State-action flow for t=2,...,5 and s∈S: Σ_{a∈A} x_{t,s,a}=Σ_{s0∈S} Σ_{a0∈A} x_{t-1,s0,a0} P(s|s0,a0).",
+      "Nonnegativity: x_{t,s,a} ≥ 0 for all t∈T, s∈S, a∈A."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T={NUM,...,NUM} review periods. I={NUM,NUM,NUM} accounts. S= BINARY_DOMAIN ^NUM beginning-of-period active/inactive states, with s_i=NUM meaning account i is active. A={NUM,NUM,NUM,NUM} actions, where NUM means support no account and a=i>NUM means support account i.",
+    "parameters": "p=NUM: probability that an inactive supported account becomes active by period end. q=NUM: probability that active account NUM becomes inactive by period end. For i=NUM,NUM, f_i(s_i'|s_i,a)=NUM if s_i=NUM and s_i'=NUM; =p if s_i=NUM, a=i, s_i'=NUM; =NUM-p if s_i=NUM, a=i, s_i'=NUM; =NUM if s_i=NUM, a≠i, s_i'=NUM; otherwise NUM. For i=NUM, f_3(s_3'|s_3,a)=NUM-q if s_3=NUM,s_3'=NUM; =q if s_3=NUM,s_3'=NUM; =p if s_3=NUM,a=NUM,s_3'=NUM; =NUM-p if s_3=NUM,a=NUM,s_3'=NUM; =NUM if s_3=NUM,a≠NUM,s_3'=NUM; otherwise NUM. P(s'|s,a)=∏_{i=NUM}^NUM f_i(s_i'|s_i,a): transition probability from beginning state s to end/next beginning state s' under action a, with independent account changes. R(s,a)=Σ_{s' in S} P(s'|s,a) Σ_{i=NUM}^NUM s_i': expected end-of-period active credits in period t from beginning state s and action a.",
+    "variables": "x_{t,s,a} >= 0: expected probability/occupancy measure that the process is in beginning state s at period t and chooses action a; randomization is represented by splitting occupancy across actions.",
+    "objective": "Maximize expected total credits over five periods: maximize Σ_{t=NUM}^{NUM} Σ_{s in S} Σ_{a in A} R(s,a) x_{t,s,a}.",
+    "constraints": "Initial condition: for all s in S, Σ_{a in A} x_{1,s,a}=1 if s=(0,0,0), and 0 otherwise. State-action flow for t=NUM,...,NUM and s in S: Σ_{a in A} x_{t,s,a}=Σ_{s0 in S} Σ_{a0 in A} x_{t-1,s0,a0} P(s|s0,a0). Nonnegativity: x_{t,s,a} >= 0 for all t in T, s in S, a in A."
+  }
+}

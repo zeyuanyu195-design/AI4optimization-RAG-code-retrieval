@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "I = {0,1,2}: freight classes\nS = {0,...,17}: demand/capacity scenarios, each with probability 1/18\nL = {AC,AB,BC}: legs",
+    "parameters": "demand[s][i]: demand for class i in scenario s\np_i: revenue per accepted booking, p = (11,7,6)\nq_i: penalty per presented but unshipped unit, q = (30,24,20)\nw[s][i]: weight per shipped unit of class i in scenario s\nv[s][i]: volume per shipped unit of class i in scenario s\ncap[s]: capacity row [AC weight, AB weight, BC weight, AC volume, AB volume, BC volume] in scenario s; all six limits are doubled\nshowups[s][k][i]: presented quantity for class i when accepted count is k in scenario s",
+    "variables": "x_i ∈ {0,1,...,5}: integer booking ceiling for class i, chosen before the scenario\na_i(s) = min(demand[s][i], x_i): accepted bookings for class i in scenario s\nu_i(s) = showups[s][a_i(s)][i]: presented units for class i in scenario s\ny_i(s): shipped units of class i in scenario s, 0 ≤ y_i(s) ≤ u_i(s)\nz(s): units of class 0 shipped via B in scenario s, 0 ≤ z(s) ≤ y_0(s); y_0(s)-z(s) ships directly AC",
+    "objective": "Maximize expected net revenue: (1/18) Σ_s [ Σ_i p_i a_i(s) − Σ_i q_i (u_i(s) − y_i(s)) ].",
+    "constraints": "a_i(s) = min(demand[s][i], x_i) for all i,s.\nu_i(s) = showups[s][a_i(s)][i] for all i,s.\n0 ≤ y_i(s) ≤ u_i(s) for all i,s.\n0 ≤ z(s) ≤ y_0(s) for all s.\nAB weight: w[s][1] y_1(s) + w[s][0] z(s) ≤ 2 cap[s][1] for all s.\nBC weight: w[s][2] y_2(s) + w[s][0] z(s) ≤ 2 cap[s][2] for all s.\nAC weight: w[s][0] (y_0(s) − z(s)) ≤ 2 cap[s][0] for all s.\nAB volume: v[s][1] y_1(s) + v[s][0] z(s) ≤ 2 cap[s][4] for all s.\nBC volume: v[s][2] y_2(s) + v[s][0] z(s) ≤ 2 cap[s][5] for all s.\nAC volume: v[s][0] (y_0(s) − z(s)) ≤ 2 cap[s][3] for all s.\nx_i integer, 0 ≤ x_i ≤ 5 for all i."
+  },
+  "families": {
+    "sets": [
+      "I = {0,1,2}: freight classes",
+      "S = {0,...,17}: demand/capacity scenarios, each with probability 1/18",
+      "L = {AC,AB,BC}: legs"
+    ],
+    "parameters": [
+      "demand[s][i]: demand for class i in scenario s",
+      "p_i: revenue per accepted booking, p = (11,7,6)",
+      "q_i: penalty per presented but unshipped unit, q = (30,24,20)",
+      "w[s][i]: weight per shipped unit of class i in scenario s",
+      "v[s][i]: volume per shipped unit of class i in scenario s",
+      "cap[s]: capacity row [AC weight, AB weight, BC weight, AC volume, AB volume, BC volume] in scenario s; all six limits are doubled",
+      "showups[s][k][i]: presented quantity for class i when accepted count is k in scenario s"
+    ],
+    "variables": [
+      "x_i ∈ {0,1,...,5}: integer booking ceiling for class i, chosen before the scenario",
+      "a_i(s) = min(demand[s][i], x_i): accepted bookings for class i in scenario s",
+      "u_i(s) = showups[s][a_i(s)][i]: presented units for class i in scenario s",
+      "y_i(s): shipped units of class i in scenario s, 0 ≤ y_i(s) ≤ u_i(s)",
+      "z(s): units of class 0 shipped via B in scenario s, 0 ≤ z(s) ≤ y_0(s); y_0(s)-z(s) ships directly AC"
+    ],
+    "objective": [
+      "Maximize expected net revenue: (1/18) Σ_s [ Σ_i p_i a_i(s) − Σ_i q_i (u_i(s) − y_i(s)) ]."
+    ],
+    "constraints": [
+      "a_i(s) = min(demand[s][i], x_i) for all i,s.",
+      "u_i(s) = showups[s][a_i(s)][i] for all i,s.",
+      "0 ≤ y_i(s) ≤ u_i(s) for all i,s.",
+      "0 ≤ z(s) ≤ y_0(s) for all s.",
+      "AB weight: w[s][1] y_1(s) + w[s][0] z(s) ≤ 2 cap[s][1] for all s.",
+      "BC weight: w[s][2] y_2(s) + w[s][0] z(s) ≤ 2 cap[s][2] for all s.",
+      "AC weight: w[s][0] (y_0(s) − z(s)) ≤ 2 cap[s][0] for all s.",
+      "AB volume: v[s][1] y_1(s) + v[s][0] z(s) ≤ 2 cap[s][4] for all s.",
+      "BC volume: v[s][2] y_2(s) + v[s][0] z(s) ≤ 2 cap[s][5] for all s.",
+      "AC volume: v[s][0] (y_0(s) − z(s)) ≤ 2 cap[s][3] for all s.",
+      "x_i integer, 0 ≤ x_i ≤ 5 for all i."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {NUM,NUM,NUM}: freight classes S = {NUM,...,NUM}: demand/capacity scenarios, each with probability NUM L = {AC,AB,BC}: legs",
+    "parameters": "demand[s][i]: demand for class i in scenario s p_i: revenue per accepted booking, p = (NUM,NUM,NUM) q_i: penalty per presented but unshipped unit, q = (NUM,NUM,NUM) w[s][i]: weight per shipped unit of class i in scenario s v[s][i]: volume per shipped unit of class i in scenario s cap[s]: capacity row [AC weight, AB weight, BC weight, AC volume, AB volume, BC volume] in scenario s; all six limits are doubled showups[s][k][i]: presented quantity for class i when accepted count is k in scenario s",
+    "variables": "x_i in {0,1,...,NUM}: integer booking ceiling for class i, chosen before the scenario a_i(s) = min(demand[s][i], x_i): accepted bookings for class i in scenario s u_i(s) = showups[s][a_i(s)][i]: presented units for class i in scenario s y_i(s): shipped units of class i in scenario s, 0 <= y_i(s) <= u_i(s) z(s): units of class 0 shipped via B in scenario s, 0 <= z(s) <= y_0(s); y_0(s)-z(s) ships directly AC",
+    "objective": "Maximize expected net revenue: (NUM) Σ_s [ Σ_i p_i a_i(s) - Σ_i q_i (u_i(s) - y_i(s)) ].",
+    "constraints": "a_i(s) = min(demand[s][i], x_i) for all i,s. u_i(s) = showups[s][a_i(s)][i] for all i,s. 0 <= y_i(s) <= u_i(s) for all i,s. 0 <= z(s) <= y_0(s) for all s. AB weight: w[s][1] y_1(s) + w[s][0] z(s) <= NUM cap[s][1] for all s. BC weight: w[s][NUM] y_2(s) + w[s][0] z(s) <= NUM cap[s][NUM] for all s. AC weight: w[s][0] (y_0(s) - z(s)) <= NUM cap[s][0] for all s. AB volume: v[s][1] y_1(s) + v[s][0] z(s) <= NUM cap[s][NUM] for all s. BC volume: v[s][NUM] y_2(s) + v[s][0] z(s) <= NUM cap[s][NUM] for all s. AC volume: v[s][0] (y_0(s) - z(s)) <= NUM cap[s][NUM] for all s. x_i integer, 0 <= x_i <= NUM for all i."
+  }
+}

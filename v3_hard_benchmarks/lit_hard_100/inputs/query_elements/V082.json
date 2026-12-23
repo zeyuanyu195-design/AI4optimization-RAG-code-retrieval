@@ -1,0 +1,53 @@
+{
+  "elements": {
+    "sets": "Orders i,j ∈ {1,...,8}\nMachines k ∈ {1,2,3}\nPositions r ∈ {1,...,8} on each machine",
+    "parameters": "p[k][i]: processing time of order i on machine k (given in times table)\nw[i]: weight (holding cost per unit elapsed time) of order i (given in weight list)\nAll orders are available at time 0",
+    "variables": "x[i][k][r] ∈ {0,1}: 1 if order i is assigned to machine k at position r\nC[i] ≥ 0: completion time of order i\nT[i] ≥ 0: elapsed time until order i finishes (equals C[i] since release is 0)",
+    "objective": "Minimize ∑_i w[i] * C[i], the total weighted completion time (total charge)",
+    "constraints": "∑_{k,r} x[i][k][r] = 1 for all i (each order assigned once)\n∑_i x[i][k][r] ≤ 1 for all k,r (at most one order per position per machine)\n∑_i x[i][k][r] ≤ ∑_i x[i][k][r-1] for all k, r≥2 (positions on a machine are filled consecutively)\nC[i] = ∑_{k,r} x[i][k][r] * (∑_{s≤r} ∑_j p[k][j] x[j][k][s]) for all i (completion time equals cumulative processing on the assigned machine up to its position)\nx[i][k][r] ∈ {0,1}; C[i] ≥ 0"
+  },
+  "families": {
+    "sets": [
+      "Orders i,j ∈ {1,...,8}",
+      "Machines k ∈ {1,2,3}",
+      "Positions r ∈ {1,...,8} on each machine"
+    ],
+    "parameters": [
+      "p[k][i]: processing time of order i on machine k (given in times table)",
+      "w[i]: weight (holding cost per unit elapsed time) of order i (given in weight list)",
+      "All orders are available at time 0"
+    ],
+    "variables": [
+      "x[i][k][r] ∈ {0,1}: 1 if order i is assigned to machine k at position r",
+      "C[i] ≥ 0: completion time of order i",
+      "T[i] ≥ 0: elapsed time until order i finishes (equals C[i] since release is 0)"
+    ],
+    "objective": [
+      "Minimize ∑_i w[i] * C[i], the total weighted completion time (total charge)"
+    ],
+    "constraints": [
+      "∑_{k,r} x[i][k][r] = 1 for all i (each order assigned once)",
+      "∑_i x[i][k][r] ≤ 1 for all k,r (at most one order per position per machine)",
+      "∑_i x[i][k][r] ≤ ∑_i x[i][k][r-1] for all k, r≥2 (positions on a machine are filled consecutively)",
+      "C[i] = ∑_{k,r} x[i][k][r] * (∑_{s≤r} ∑_j p[k][j] x[j][k][s]) for all i (completion time equals cumulative processing on the assigned machine up to its position)",
+      "x[i][k][r] ∈ {0,1}; C[i] ≥ 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Orders i,j in {NUM,...,NUM} Machines k in {NUM,NUM,NUM} Positions r in {NUM,...,NUM} on each machine",
+    "parameters": "p[k][i]: processing time of order i on machine k (given in times table) w[i]: weight (holding cost per unit elapsed time) of order i (given in weight list) All orders are available at time NUM",
+    "variables": "x[i][k][r] in BINARY_DOMAIN : 1 if order i is assigned to machine k at position r C[i] >= 0: completion time of order i T[i] >= 0: elapsed time until order i finishes (equals C[i] since release is 0)",
+    "objective": "Minimize ∑_i w[i] * C[i], the total weighted completion time (total charge)",
+    "constraints": "∑_{k,r} x[i][k][r] = 1 for all i (each order assigned once) ∑_i x[i][k][r] <= 1 for all k,r (at most one order per position per machine) ∑_i x[i][k][r] <= ∑_i x[i][k][r-1] for all k, r>=NUM (positions on a machine are filled consecutively) C[i] = ∑_{k,r} x[i][k][r] * (∑_{s<=r} ∑_j p[k][j] x[j][k][s]) for all i (completion time equals cumulative processing on the assigned machine up to its position) x[i][k][r] in BINARY_DOMAIN ; C[i] >= 0"
+  }
+}

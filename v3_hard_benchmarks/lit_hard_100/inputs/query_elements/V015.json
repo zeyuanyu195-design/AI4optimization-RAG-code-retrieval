@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "P = {1,...,8}: service posts, ordered by mile marker\nD = {1,...,8}: demand points\nK = {0,1,2,3}: number of additional berths installed at a post (capacity 1+K)\nS = {0} ∪ P: service-day scenarios, where 0 means no closure and p∈P means post p closes",
+    "parameters": "milePost[i]: mile marker of post i, given by [instance values]\nmileDemand[j]: mile marker of demand point j, given by [instance values]\ncharge[i]: installation charge at post i, given by [instance values]\ndist[i,j] = |milePost[i] − mileDemand[j]|: trip cost from post i to demand point j\ncapacityBase = 1: normal berths per post\ncapacityExtra = 1: berths added per expanded post\nnumExpansions = 3: exactly three posts receive one additional berth",
+    "variables": "x[i] ∈ {0,1}: 1 if one additional berth is installed at post i\ny[s,j,i] ∈ {0,1}: 1 if demand point j is assigned to post i in scenario s, for s∈S, j∈D, i∈P\nz ≥ 0: largest total trip cost over all service-day scenarios under optimal reassignment",
+    "objective": "minimize sum_i charge[i]·x[i] + z",
+    "constraints": "sum_i x[i] = 3\nsum_i y[s,j,i] = 1 for all s∈S, j∈D\nsum_j y[s,j,i] ≤ 1 + x[i] for all s∈S, i∈P with i≠s\nsum_j y[s,j,i] = 0 for all s∈P and i=s\nsum_{j,i} dist[i,j]·y[s,j,i] ≤ z for all s∈S\nx[i] ∈ {0,1} for all i∈P\ny[s,j,i] ∈ {0,1} for all s∈S, j∈D, i∈P"
+  },
+  "families": {
+    "sets": [
+      "P = {1,...,8}: service posts, ordered by mile marker",
+      "D = {1,...,8}: demand points",
+      "K = {0,1,2,3}: number of additional berths installed at a post (capacity 1+K)",
+      "S = {0} ∪ P: service-day scenarios, where 0 means no closure and p∈P means post p closes"
+    ],
+    "parameters": [
+      "milePost[i]: mile marker of post i, given by [1,3,5,9,11,13,15,16]",
+      "mileDemand[j]: mile marker of demand point j, given by [2,4,6,7,8,10,12,14]",
+      "charge[i]: installation charge at post i, given by [2,3,2,2,1,4,3,1]",
+      "dist[i,j] = |milePost[i] − mileDemand[j]|: trip cost from post i to demand point j",
+      "capacityBase = 1: normal berths per post",
+      "capacityExtra = 1: berths added per expanded post",
+      "numExpansions = 3: exactly three posts receive one additional berth"
+    ],
+    "variables": [
+      "x[i] ∈ {0,1}: 1 if one additional berth is installed at post i",
+      "y[s,j,i] ∈ {0,1}: 1 if demand point j is assigned to post i in scenario s, for s∈S, j∈D, i∈P",
+      "z ≥ 0: largest total trip cost over all service-day scenarios under optimal reassignment"
+    ],
+    "objective": [
+      "minimize sum_i charge[i]·x[i] + z"
+    ],
+    "constraints": [
+      "sum_i x[i] = 3",
+      "sum_i y[s,j,i] = 1 for all s∈S, j∈D",
+      "sum_j y[s,j,i] ≤ 1 + x[i] for all s∈S, i∈P with i≠s",
+      "sum_j y[s,j,i] = 0 for all s∈P and i=s",
+      "sum_{j,i} dist[i,j]·y[s,j,i] ≤ z for all s∈S",
+      "x[i] ∈ {0,1} for all i∈P",
+      "y[s,j,i] ∈ {0,1} for all s∈S, j∈D, i∈P"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {NUM,...,NUM}: service posts, ordered by mile marker D = {NUM,...,NUM}: demand points K = {NUM,NUM,NUM,NUM}: number of additional berths installed at a post (capacity NUM+K) S = {NUM} ∪ P: service-day scenarios, where NUM means no closure and p in P means post p closes",
+    "parameters": "milePost[i]: mile marker of post i, given by [instance values] mileDemand[j]: mile marker of demand point j, given by [instance values] charge[i]: installation charge at post i, given by [instance values] dist[i,j] = |milePost[i] - mileDemand[j]|: trip cost from post i to demand point j capacityBase = NUM: normal berths per post capacityExtra = NUM: berths added per expanded post numExpansions = NUM: exactly three posts receive one additional berth",
+    "variables": "x[i] in BINARY_DOMAIN : 1 if one additional berth is installed at post i y[s,j,i] in BINARY_DOMAIN : 1 if demand point j is assigned to post i in scenario s, for s in S, j in D, i in P z >= 0: largest total trip cost over all service-day scenarios under optimal reassignment",
+    "objective": "minimize sum_i charge[i]·x[i] + z",
+    "constraints": "sum_i x[i] = NUM sum_i y[s,j,i] = 1 for all s in S, j in D sum_j y[s,j,i] <= 1 + x[i] for all s in S, i in P with i≠s sum_j y[s,j,i] = 0 for all s in P and i=s sum_{j,i} dist[i,j]·y[s,j,i] <= z for all s in S x[i] in BINARY_DOMAIN for all i in P y[s,j,i] in BINARY_DOMAIN for all s in S, j in D, i in P"
+  }
+}

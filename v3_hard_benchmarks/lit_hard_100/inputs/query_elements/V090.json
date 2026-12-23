@@ -1,0 +1,57 @@
+{
+  "elements": {
+    "sets": "B = {0,...,11}: block indices\nD = {1,...,4}: districts\nS = {1,...,8}: demand scenarios (equally likely)",
+    "parameters": "grid[b] = (row, col) coordinates of block b; given in table\nactive[b,s] = 1 if block b has a customer in scenario s, else 0; given by keys in demand[s]\ncust[b,s] = (x,y) customer location for active block b in scenario s; given in table\ndepot = (20,15)\nadj[b,b'] = 1 if blocks b and b' share a side; derived from grid\nscenario probability p_s = 1/8",
+    "variables": "x[b,d] ∈ {0,1}: 1 if block b is assigned to district d\ny[d] ∈ {0,1}: 1 if district d is used\nT[d,s] ≥ 0: optimal Manhattan depot tour length for district d in scenario s",
+    "objective": "minimize (1/8) * Σ_{s∈S} Σ_{d∈D} T[d,s], the expected total tour distance in whole distance units",
+    "constraints": "Σ_{d∈D} x[b,d] = 1 for all b∈B\nΣ_{b∈B} x[b,d] ≤ 4 for all d∈D\nΣ_{b∈B} x[b,d] ≥ 2 y[d] for all d∈D\nx[b,d] ≤ y[d] for all b∈B, d∈D\nx[b,d] + x[b',d] ≤ 1 + adj[b,b'] for all nonadjacent b,b' and all d∈D (district connectivity via shared sides)\nT[d,s] ≥ Manhattan depot tour length visiting {cust[b,s] : x[b,d]=1, active[b,s]=1} for all d,s (optimized after demand is known)"
+  },
+  "families": {
+    "sets": [
+      "B = {0,...,11}: block indices",
+      "D = {1,...,4}: districts",
+      "S = {1,...,8}: demand scenarios (equally likely)"
+    ],
+    "parameters": [
+      "grid[b] = (row, col) coordinates of block b; given in table",
+      "active[b,s] = 1 if block b has a customer in scenario s, else 0; given by keys in demand[s]",
+      "cust[b,s] = (x,y) customer location for active block b in scenario s; given in table",
+      "depot = (20,15)",
+      "adj[b,b'] = 1 if blocks b and b' share a side; derived from grid",
+      "scenario probability p_s = 1/8"
+    ],
+    "variables": [
+      "x[b,d] ∈ {0,1}: 1 if block b is assigned to district d",
+      "y[d] ∈ {0,1}: 1 if district d is used",
+      "T[d,s] ≥ 0: optimal Manhattan depot tour length for district d in scenario s"
+    ],
+    "objective": [
+      "minimize (1/8) * Σ_{s∈S} Σ_{d∈D} T[d,s], the expected total tour distance in whole distance units"
+    ],
+    "constraints": [
+      "Σ_{d∈D} x[b,d] = 1 for all b∈B",
+      "Σ_{b∈B} x[b,d] ≤ 4 for all d∈D",
+      "Σ_{b∈B} x[b,d] ≥ 2 y[d] for all d∈D",
+      "x[b,d] ≤ y[d] for all b∈B, d∈D",
+      "x[b,d] + x[b',d] ≤ 1 + adj[b,b'] for all nonadjacent b,b' and all d∈D (district connectivity via shared sides)",
+      "T[d,s] ≥ Manhattan depot tour length visiting {cust[b,s] : x[b,d]=1, active[b,s]=1} for all d,s (optimized after demand is known)"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "B = {NUM,...,NUM}: block indices D = {NUM,...,NUM}: districts S = {NUM,...,NUM}: demand scenarios (equally likely)",
+    "parameters": "grid[b] = (row, col) coordinates of block b; given in table active[b,s] = NUM if block b has a customer in scenario s, else NUM; given by keys in demand[s] cust[b,s] = (x,y) customer location for active block b in scenario s; given in table depot = (NUM,NUM) adj[b,b'] = NUM if blocks b and b' share a side; derived from grid scenario probability p_s = NUM",
+    "variables": "x[b,d] in BINARY_DOMAIN : 1 if block b is assigned to district d y[d] in BINARY_DOMAIN : 1 if district d is used T[d,s] >= 0: optimal Manhattan depot tour length for district d in scenario s",
+    "objective": "minimize (NUM) * Σ_{s in S} Σ_{d in D} T[d,s], the expected total tour distance in whole distance units",
+    "constraints": "Σ_{d in D} x[b,d] = 1 for all b in B Σ_{b in B} x[b,d] <= NUM for all d in D Σ_{b in B} x[b,d] >= NUM y[d] for all d in D x[b,d] <= y[d] for all b in B, d in D x[b,d] + x[b',d] <= 1 + adj[b,b'] for all nonadjacent b,b' and all d in D (district connectivity via shared sides) T[d,s] >= Manhattan depot tour length visiting {cust[b,s] : x[b,d]=1, active[b,s]=1} for all d,s (optimized after demand is known)"
+  }
+}

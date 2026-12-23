@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "I = {1,...,9}: students\nS = {1,2,3,4}: schools\nO = {1,2,3,4}: inspection outcomes, one per school losing one original seat\nL = {1,2,3}: preference positions",
+    "parameters": "pref[i][l]: school ranked at position l by student i (from preferences array)\nprio[s][i]: priority rank of student i at school s (from priorities array; lower is better)\norig_s = 2: original seats at each school\nextra_s = 1 if school s receives an extra protected seat; exactly two schools have extra_s=1\nloss_o = school losing one original seat in outcome o; the four outcomes correspond to distinct schools\ncap[s][o] = orig_s + extra_s - 1{loss_o = s}: surviving capacity of school s in outcome o\nrank[i][s] = one-based position of s in student i's preference list, or 10 if unassigned",
+    "variables": "x[i][s][o] ∈ {0,1}: student i is assigned to school s in outcome o\nu[i][o] ∈ {0,1}: student i is unassigned in outcome o\nextra_s ∈ {0,1}: school s receives an extra protected seat\nloss[s][o] ∈ {0,1}: school s loses one original seat in outcome o",
+    "objective": "Minimize (1/4) * sum_o sum_i (sum_s rank[i][s] * x[i][s][o] + 10 * u[i][o]) + max_o sum_i (sum_s rank[i][s] * x[i][s][o] + 10 * u[i][o])",
+    "constraints": "For each i,o: sum_s x[i][s][o] + u[i][o] = 1\nFor each s,o: sum_i x[i][s][o] <= 2 + extra_s - loss[s][o]\nFor each o: sum_s loss[s][o] = 1\nFor each s: sum_o loss[s][o] = 1\nsum_s extra_s = 2\nFor each i,s,o and each school t preferred by i to s: x[i][s][o] <= 1 - u[i][o] and if seat at t is available or can be freed by displacing a lower-priority student, then x[i][s][o] is forbidden; equivalently no student may improve by taking a preferred listed school with an empty seat or by displacing someone it ranks lower\nAll x, u, extra, loss are binary; capacities are nonnegative"
+  },
+  "families": {
+    "sets": [
+      "I = {1,...,9}: students",
+      "S = {1,2,3,4}: schools",
+      "O = {1,2,3,4}: inspection outcomes, one per school losing one original seat",
+      "L = {1,2,3}: preference positions"
+    ],
+    "parameters": [
+      "pref[i][l]: school ranked at position l by student i (from preferences array)",
+      "prio[s][i]: priority rank of student i at school s (from priorities array; lower is better)",
+      "orig_s = 2: original seats at each school",
+      "extra_s = 1 if school s receives an extra protected seat; exactly two schools have extra_s=1",
+      "loss_o = school losing one original seat in outcome o; the four outcomes correspond to distinct schools",
+      "cap[s][o] = orig_s + extra_s - 1{loss_o = s}: surviving capacity of school s in outcome o",
+      "rank[i][s] = one-based position of s in student i's preference list, or 10 if unassigned"
+    ],
+    "variables": [
+      "x[i][s][o] ∈ {0,1}: student i is assigned to school s in outcome o",
+      "u[i][o] ∈ {0,1}: student i is unassigned in outcome o",
+      "extra_s ∈ {0,1}: school s receives an extra protected seat",
+      "loss[s][o] ∈ {0,1}: school s loses one original seat in outcome o"
+    ],
+    "objective": [
+      "Minimize (1/4) * sum_o sum_i (sum_s rank[i][s] * x[i][s][o] + 10 * u[i][o]) + max_o sum_i (sum_s rank[i][s] * x[i][s][o] + 10 * u[i][o])"
+    ],
+    "constraints": [
+      "For each i,o: sum_s x[i][s][o] + u[i][o] = 1",
+      "For each s,o: sum_i x[i][s][o] <= 2 + extra_s - loss[s][o]",
+      "For each o: sum_s loss[s][o] = 1",
+      "For each s: sum_o loss[s][o] = 1",
+      "sum_s extra_s = 2",
+      "For each i,s,o and each school t preferred by i to s: x[i][s][o] <= 1 - u[i][o] and if seat at t is available or can be freed by displacing a lower-priority student, then x[i][s][o] is forbidden; equivalently no student may improve by taking a preferred listed school with an empty seat or by displacing someone it ranks lower",
+      "All x, u, extra, loss are binary; capacities are nonnegative"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {NUM,...,NUM}: students S = {NUM,NUM,NUM,NUM}: schools O = {NUM,NUM,NUM,NUM}: inspection outcomes, one per school losing one original seat L = {NUM,NUM,NUM}: preference positions",
+    "parameters": "pref[i][l]: school ranked at position l by student i (from preferences array) prio[s][i]: priority rank of student i at school s (from priorities array; lower is better) orig_s = NUM: original seats at each school extra_s = NUM if school s receives an extra protected seat; exactly two schools have extra_s=NUM loss_o = school losing one original seat in outcome o; the four outcomes correspond to distinct schools cap[s][o] = orig_s + extra_s - NUM{loss_o = s}: surviving capacity of school s in outcome o rank[i][s] = one-based position of s in student i's preference list, or NUM if unassigned",
+    "variables": "x[i][s][o] in BINARY_DOMAIN : student i is assigned to school s in outcome o u[i][o] in BINARY_DOMAIN : student i is unassigned in outcome o extra_s in BINARY_DOMAIN : school s receives an extra protected seat loss[s][o] in BINARY_DOMAIN : school s loses one original seat in outcome o",
+    "objective": "Minimize (NUM) * sum_o sum_i (sum_s rank[i][s] * x[i][s][o] + NUM * u[i][o]) + max_o sum_i (sum_s rank[i][s] * x[i][s][o] + NUM * u[i][o])",
+    "constraints": "For each i,o: sum_s x[i][s][o] + u[i][o] = 1 For each s,o: sum_i x[i][s][o] <= NUM + extra_s - loss[s][o] For each o: sum_s loss[s][o] = 1 For each s: sum_o loss[s][o] = 1 sum_s extra_s = NUM For each i,s,o and each school t preferred by i to s: x[i][s][o] <= 1 - u[i][o] and if seat at t is available or can be freed by displacing a lower-priority student, then x[i][s][o] is forbidden; equivalently no student may improve by taking a preferred listed school with an empty seat or by displacing someone it ranks lower All x, u, extra, loss are binary; capacities are nonnegative"
+  }
+}

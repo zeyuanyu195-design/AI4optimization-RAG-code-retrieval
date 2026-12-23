@@ -1,0 +1,74 @@
+{
+  "elements": {
+    "sets": "B={A,B,C}: buses in chain order\nL={1=(A,B),2=(B,C)}: transmission lines\nS={1,2,3}: wind scenarios",
+    "parameters": "p_s=1/3 for s∈S: probability of wind scenario s\nW_s: available wind at bus B, with W=(25,50,75) for s=1,2,3\nGbar_A=Gbar_C=50: conventional generation capacity at A and C\nFbar_1=25, Fbar_2=50: real-time flow magnitude limits on lines 1 and 2\nK=50: flow-angle coefficient (signed flow = K times receiving-minus-sending angle)\nDmax=100: demand cap at bus B\nc_A=10, c_B=1, c_C=20: real-time generation costs per unit at A,B,C\nV=1000: value per unit of served load\nr_A=1, r_B=0.1, r_C=2: output deviation charges per unit at A,B,C\nrS=0.001, rF1=0.001, rF2=0.001, rTheta=0.001: deviation charges per unit for sales, line flows, and angles\nthetaRef=0: reference angle at bus A",
+    "variables": "ghat_i for i∈B: filed financial schedule of output/generation at bus i, free sign\nshat: filed sales at bus B, free sign\nfhat_l for l∈L: filed signed line flow, free sign; positive along stated chain\nthetahat_i for i∈B: filed voltage angle, with thetahat_A=0\ng_{i,s}, i∈B,s∈S: real-time generation; continuous, 0≤g_{A,s},g_{C,s}≤50, 0≤g_{B,s}≤W_s\ns_s: real-time served load at B, 0≤s_s≤100\nf_{l,s}, l∈L,s∈S: real-time signed line flow; -25≤f_{1,s}≤25, -50≤f_{2,s}≤50\ntheta_{i,s}, i∈B,s∈S: real-time voltage angle; theta_{A,s}=0\ndg_{i,s}≥0: auxiliary absolute output deviation |g_{i,s}-ghat_i|\nds_s≥0: auxiliary sales deviation |s_s-shat|\ndf_{l,s}≥0: auxiliary flow deviation |f_{l,s}-fhat_l|\ndtheta_{i,s}≥0: auxiliary angle deviation |theta_{i,s}-thetahat_i|",
+    "objective": "min Σ_{s∈S} p_s [ Σ_{i∈B} c_i g_{i,s} - V s_s + Σ_{i∈B} r_i dg_{i,s} + rS ds_s + Σ_{l∈L} rF_l df_{l,s} + Σ_{i∈B} rTheta dtheta_{i,s} ]: expected production and deviation charges less value of demand served",
+    "constraints": "ghat_A - fhat_1 = 0; ghat_B + fhat_1 - fhat_2 = shat; ghat_C + fhat_2 = 0: day-ahead bus balances\nfhat_1 = K(thetahat_B - thetahat_A); fhat_2 = K(thetahat_C - thetahat_B); thetahat_A=0: day-ahead flow-angle rules and reference angle\ng_{A,s} - f_{1,s}=0; g_{B,s}+f_{1,s}-f_{2,s}=s_s; g_{C,s}+f_{2,s}=0 for all s: real-time bus balances\nf_{1,s}=K(theta_{B,s}-theta_{A,s}); f_{2,s}=K(theta_{C,s}-theta_{B,s}); theta_{A,s}=0 for all s: real-time flow-angle rules and reference angle\n0≤g_{A,s},g_{C,s}≤50; 0≤g_{B,s}≤W_s; 0≤s_s≤100; |f_{1,s}|≤25; |f_{2,s}|≤50 for all s: real-time operating bounds and curtailment\ndg_{i,s}≥g_{i,s}-ghat_i and dg_{i,s}≥ghat_i-g_{i,s} for all i,s: output deviation linking\nds_s≥s_s-shat and ds_s≥shat-s_s for all s: sales deviation linking\ndf_{l,s}≥f_{l,s}-fhat_l and df_{l,s}≥fhat_l-f_{l,s} for all l,s: flow deviation linking\ndtheta_{i,s}≥theta_{i,s}-thetahat_i and dtheta_{i,s}≥thetahat_i-theta_{i,s} for all i,s: angle deviation linking"
+  },
+  "families": {
+    "sets": [
+      "B={A,B,C}: buses in chain order",
+      "L={1=(A,B),2=(B,C)}: transmission lines",
+      "S={1,2,3}: wind scenarios"
+    ],
+    "parameters": [
+      "p_s=1/3 for s∈S: probability of wind scenario s",
+      "W_s: available wind at bus B, with W=(25,50,75) for s=1,2,3",
+      "Gbar_A=Gbar_C=50: conventional generation capacity at A and C",
+      "Fbar_1=25, Fbar_2=50: real-time flow magnitude limits on lines 1 and 2",
+      "K=50: flow-angle coefficient (signed flow = K times receiving-minus-sending angle)",
+      "Dmax=100: demand cap at bus B",
+      "c_A=10, c_B=1, c_C=20: real-time generation costs per unit at A,B,C",
+      "V=1000: value per unit of served load",
+      "r_A=1, r_B=0.1, r_C=2: output deviation charges per unit at A,B,C",
+      "rS=0.001, rF1=0.001, rF2=0.001, rTheta=0.001: deviation charges per unit for sales, line flows, and angles",
+      "thetaRef=0: reference angle at bus A"
+    ],
+    "variables": [
+      "ghat_i for i∈B: filed financial schedule of output/generation at bus i, free sign",
+      "shat: filed sales at bus B, free sign",
+      "fhat_l for l∈L: filed signed line flow, free sign; positive along stated chain",
+      "thetahat_i for i∈B: filed voltage angle, with thetahat_A=0",
+      "g_{i,s}, i∈B,s∈S: real-time generation; continuous, 0≤g_{A,s},g_{C,s}≤50, 0≤g_{B,s}≤W_s",
+      "s_s: real-time served load at B, 0≤s_s≤100",
+      "f_{l,s}, l∈L,s∈S: real-time signed line flow; -25≤f_{1,s}≤25, -50≤f_{2,s}≤50",
+      "theta_{i,s}, i∈B,s∈S: real-time voltage angle; theta_{A,s}=0",
+      "dg_{i,s}≥0: auxiliary absolute output deviation |g_{i,s}-ghat_i|",
+      "ds_s≥0: auxiliary sales deviation |s_s-shat|",
+      "df_{l,s}≥0: auxiliary flow deviation |f_{l,s}-fhat_l|",
+      "dtheta_{i,s}≥0: auxiliary angle deviation |theta_{i,s}-thetahat_i|"
+    ],
+    "objective": [
+      "min Σ_{s∈S} p_s [ Σ_{i∈B} c_i g_{i,s} - V s_s + Σ_{i∈B} r_i dg_{i,s} + rS ds_s + Σ_{l∈L} rF_l df_{l,s} + Σ_{i∈B} rTheta dtheta_{i,s} ]: expected production and deviation charges less value of demand served"
+    ],
+    "constraints": [
+      "ghat_A - fhat_1 = 0; ghat_B + fhat_1 - fhat_2 = shat; ghat_C + fhat_2 = 0: day-ahead bus balances",
+      "fhat_1 = K(thetahat_B - thetahat_A); fhat_2 = K(thetahat_C - thetahat_B); thetahat_A=0: day-ahead flow-angle rules and reference angle",
+      "g_{A,s} - f_{1,s}=0; g_{B,s}+f_{1,s}-f_{2,s}=s_s; g_{C,s}+f_{2,s}=0 for all s: real-time bus balances",
+      "f_{1,s}=K(theta_{B,s}-theta_{A,s}); f_{2,s}=K(theta_{C,s}-theta_{B,s}); theta_{A,s}=0 for all s: real-time flow-angle rules and reference angle",
+      "0≤g_{A,s},g_{C,s}≤50; 0≤g_{B,s}≤W_s; 0≤s_s≤100; |f_{1,s}|≤25; |f_{2,s}|≤50 for all s: real-time operating bounds and curtailment",
+      "dg_{i,s}≥g_{i,s}-ghat_i and dg_{i,s}≥ghat_i-g_{i,s} for all i,s: output deviation linking",
+      "ds_s≥s_s-shat and ds_s≥shat-s_s for all s: sales deviation linking",
+      "df_{l,s}≥f_{l,s}-fhat_l and df_{l,s}≥fhat_l-f_{l,s} for all l,s: flow deviation linking",
+      "dtheta_{i,s}≥theta_{i,s}-thetahat_i and dtheta_{i,s}≥thetahat_i-theta_{i,s} for all i,s: angle deviation linking"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "B={A,B,C}: buses in chain order L={NUM=(A,B),NUM=(B,C)}: transmission lines S={NUM,NUM,NUM}: wind scenarios",
+    "parameters": "p_s=NUM for s in S: probability of wind scenario s W_s: available wind at bus B, with W=(NUM,NUM,NUM) for s=NUM,NUM,NUM Gbar_A=Gbar_C=NUM: conventional generation capacity at A and C Fbar_1=NUM, Fbar_2=NUM: real-time flow magnitude limits on lines NUM and NUM K=NUM: flow-angle coefficient (signed flow = K times receiving-minus-sending angle) Dmax=NUM: demand cap at bus B c_A=NUM, c_B=NUM, c_C=NUM: real-time generation costs per unit at A,B,C V=NUM: value per unit of served load r_A=NUM, r_B=NUM, r_C=NUM: output deviation charges per unit at A,B,C rS=NUM, rF1=NUM, rF2=NUM, rTheta=NUM: deviation charges per unit for sales, line flows, and angles thetaRef=NUM: reference angle at bus A",
+    "variables": "ghat_i for i in B: filed financial schedule of output/generation at bus i, free sign shat: filed sales at bus B, free sign fhat_l for l in L: filed signed line flow, free sign; positive along stated chain thetahat_i for i in B: filed voltage angle, with thetahat_A=0 g_{i,s}, i in B,s in S: real-time generation; continuous, 0<=g_{A,s},g_{C,s}<=NUM, 0<=g_{B,s}<=W_s s_s: real-time served load at B, 0<=s_s<=NUM f_{l,s}, l in L,s in S: real-time signed line flow; -NUM<=f_{1,s}<=NUM, -NUM<=f_{NUM,s}<=NUM theta_{i,s}, i in B,s in S: real-time voltage angle; theta_{A,s}=0 dg_{i,s}>=0: auxiliary absolute output deviation |g_{i,s}-ghat_i| ds_s>=0: auxiliary sales deviation |s_s-shat| df_{l,s}>=0: auxiliary flow deviation |f_{l,s}-fhat_l| dtheta_{i,s}>=0: auxiliary angle deviation |theta_{i,s}-thetahat_i|",
+    "objective": "min Σ_{s in S} p_s [ Σ_{i in B} c_i g_{i,s} - V s_s + Σ_{i in B} r_i dg_{i,s} + rS ds_s + Σ_{l in L} rF_l df_{l,s} + Σ_{i in B} rTheta dtheta_{i,s} ]: expected production and deviation charges less value of demand served",
+    "constraints": "ghat_A - fhat_1 = 0; ghat_B + fhat_1 - fhat_2 = shat; ghat_C + fhat_2 = 0: day-ahead bus balances fhat_1 = K(thetahat_B - thetahat_A); fhat_2 = K(thetahat_C - thetahat_B); thetahat_A=0: day-ahead flow-angle rules and reference angle g_{A,s} - f_{1,s}=0; g_{B,s}+f_{1,s}-f_{NUM,s}=s_s; g_{C,s}+f_{NUM,s}=0 for all s: real-time bus balances f_{1,s}=K(theta_{B,s}-theta_{A,s}); f_{NUM,s}=K(theta_{C,s}-theta_{B,s}); theta_{A,s}=0 for all s: real-time flow-angle rules and reference angle 0<=g_{A,s},g_{C,s}<=NUM; 0<=g_{B,s}<=W_s; 0<=s_s<=NUM; |f_{1,s}|<=NUM; |f_{NUM,s}|<=NUM for all s: real-time operating bounds and curtailment dg_{i,s}>=g_{i,s}-ghat_i and dg_{i,s}>=ghat_i-g_{i,s} for all i,s: output deviation linking ds_s>=s_s-shat and ds_s>=shat-s_s for all s: sales deviation linking df_{l,s}>=f_{l,s}-fhat_l and df_{l,s}>=fhat_l-f_{l,s} for all l,s: flow deviation linking dtheta_{i,s}>=theta_{i,s}-thetahat_i and dtheta_{i,s}>=thetahat_i-theta_{i,s} for all i,s: angle deviation linking"
+  }
+}

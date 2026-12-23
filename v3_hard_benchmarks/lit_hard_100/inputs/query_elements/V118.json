@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "S = {1,...,20}: equally probable return scenarios, each with probability 1/20\nA = {1,2,3}: investable assets",
+    "parameters": "r_{s,a}: return in basis points of asset a in scenario s (given in returns_bps table)\np_s = 1/20: probability of scenario s\nmu = 150: required expected portfolio return in basis points\nalpha = 0.925: CVaR confidence level\nbeta = 1 - alpha = 0.075: worst-scenario tail probability\nk = beta * |S| = 1.5: fractional scenario mass in the tail",
+    "variables": "w_a >= 0: continuous portfolio weight of asset a (fraction of budget), sum_a w_a = 1\nR_s = sum_a r_{s,a} w_a: portfolio return in scenario s (bps)\nL_s = -R_s: portfolio loss in scenario s (bps)\neta: VaR threshold (bps) for loss at confidence alpha\nu_s in [0,1]: fraction of scenario s mass counted in the tail\nz_s in {0,1}: indicator that scenario s is fully in the tail",
+    "objective": "Minimize CVaR = eta + (1/(beta*|S|)) * sum_s u_s * L_s, equivalently eta + (1/(k)) * sum_s u_s * L_s with k=1.5; business meaning: average loss in the worst 7.5% of scenarios (bps), allowing fractional boundary mass",
+    "constraints": "sum_a w_a = 1: full budget invested\nsum_s p_s * R_s = 150: expected portfolio return exactly 150 bps\nR_s = sum_a r_{s,a} w_a for all s: scenario return definition\nL_s = -R_s for all s: loss definition\nu_s <= z_s for all s: only fully-tail scenarios can receive full mass\nu_s <= beta*|S| * z_s + (1 - z_s) * 0 for all s, i.e. u_s <= k z_s: tail mass cap per scenario\nsum_s u_s = k = 1.5: exactly the worst 7.5% mass is counted, with fractional boundary scenario\nL_s - eta <= M * (1 - z_s) for all s: scenarios outside the tail need not exceed eta (big-M linearization); alternatively eta >= L_s - M(1-z_s)\nw_a >= 0 for all a: continuous nonnegative weights"
+  },
+  "families": {
+    "sets": [
+      "S = {1,...,20}: equally probable return scenarios, each with probability 1/20",
+      "A = {1,2,3}: investable assets"
+    ],
+    "parameters": [
+      "r_{s,a}: return in basis points of asset a in scenario s (given in returns_bps table)",
+      "p_s = 1/20: probability of scenario s",
+      "mu = 150: required expected portfolio return in basis points",
+      "alpha = 0.925: CVaR confidence level",
+      "beta = 1 - alpha = 0.075: worst-scenario tail probability",
+      "k = beta * |S| = 1.5: fractional scenario mass in the tail"
+    ],
+    "variables": [
+      "w_a >= 0: continuous portfolio weight of asset a (fraction of budget), sum_a w_a = 1",
+      "R_s = sum_a r_{s,a} w_a: portfolio return in scenario s (bps)",
+      "L_s = -R_s: portfolio loss in scenario s (bps)",
+      "eta: VaR threshold (bps) for loss at confidence alpha",
+      "u_s in [0,1]: fraction of scenario s mass counted in the tail",
+      "z_s in {0,1}: indicator that scenario s is fully in the tail"
+    ],
+    "objective": [
+      "Minimize CVaR = eta + (1/(beta*|S|)) * sum_s u_s * L_s, equivalently eta + (1/(k)) * sum_s u_s * L_s with k=1.5; business meaning: average loss in the worst 7.5% of scenarios (bps), allowing fractional boundary mass"
+    ],
+    "constraints": [
+      "sum_a w_a = 1: full budget invested",
+      "sum_s p_s * R_s = 150: expected portfolio return exactly 150 bps",
+      "R_s = sum_a r_{s,a} w_a for all s: scenario return definition",
+      "L_s = -R_s for all s: loss definition",
+      "u_s <= z_s for all s: only fully-tail scenarios can receive full mass",
+      "u_s <= beta*|S| * z_s + (1 - z_s) * 0 for all s, i.e. u_s <= k z_s: tail mass cap per scenario",
+      "sum_s u_s = k = 1.5: exactly the worst 7.5% mass is counted, with fractional boundary scenario",
+      "L_s - eta <= M * (1 - z_s) for all s: scenarios outside the tail need not exceed eta (big-M linearization); alternatively eta >= L_s - M(1-z_s)",
+      "w_a >= 0 for all a: continuous nonnegative weights"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "S = {NUM,...,NUM}: equally probable return scenarios, each with probability NUM A = {NUM,NUM,NUM}: investable assets",
+    "parameters": "r_{s,a}: return in basis points of asset a in scenario s (given in returns_bps table) p_s = NUM: probability of scenario s mu = NUM: required expected portfolio return in basis points alpha = NUM: CVaR confidence level beta = NUM - alpha = NUM: worst-scenario tail probability k = beta * |S| = NUM: fractional scenario mass in the tail",
+    "variables": "w_a >= 0: continuous portfolio weight of asset a (fraction of budget), sum_a w_a = 1 R_s = sum_a r_{s,a} w_a: portfolio return in scenario s (bps) L_s = -R_s: portfolio loss in scenario s (bps) eta: VaR threshold (bps) for loss at confidence alpha u_s in [0,1]: fraction of scenario s mass counted in the tail z_s in BINARY_DOMAIN : indicator that scenario s is fully in the tail",
+    "objective": "Minimize CVaR = eta + (NUM/(beta*|S|)) * sum_s u_s * L_s, equivalently eta + (NUM/(k)) * sum_s u_s * L_s with k=NUM; business meaning: average loss in the worst NUM% of scenarios (bps), allowing fractional boundary mass",
+    "constraints": "sum_a w_a = 1: full budget invested sum_s p_s * R_s = NUM: expected portfolio return exactly COUNT bps R_s = sum_a r_{s,a} w_a for all s: scenario return definition L_s = -R_s for all s: loss definition u_s <= z_s for all s: only fully-tail scenarios can receive full mass u_s <= beta*|S| * z_s + (1 - z_s) * 0 for all s, i.e. u_s <= k z_s: tail mass cap per scenario sum_s u_s = k = NUM: exactly the worst NUM% mass is counted, with fractional boundary scenario L_s - eta <= M * (1 - z_s) for all s: scenarios outside the tail need not exceed eta (big-M linearization); alternatively eta >= L_s - M(1-z_s) w_a >= 0 for all a: continuous nonnegative weights"
+  }
+}

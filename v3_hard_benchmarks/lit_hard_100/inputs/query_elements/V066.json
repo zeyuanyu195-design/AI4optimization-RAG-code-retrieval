@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "T: set of trips, indexed by i\nB: set of available buses, indexed by b",
+    "parameters": "For trip i: start minute s_i, position p_i, battery consumption c_i (units over two-minute service); given by [[instance values],[instance values],[instance values],[instance values],[instance values],[instance values],[instance values],[instance values],[instance values],[instance values]]\nBattery capacity Q = 9 units\nInitial battery level at position 0 at time 0 is 9 units\nCharger position L = 4; charging rate 1 unit per minute, no cost, no queue\nTravel time per unit distance = 1 minute; battery use per unit distance = 1 unit; travel cost per unit distance = 1 dollar\nDispatch cost per used bus = 30 dollars\nHorizon end time H = 57 minutes; all buses must return to position 0 by H",
+    "variables": "x_{i,b} binary: 1 if trip i is assigned to bus b, 0 otherwise\ny_b binary: 1 if bus b is dispatched (used), 0 otherwise\ne_{i,b} continuous battery level of bus b immediately before starting trip i (if assigned)\nr_b continuous battery level of bus b on return to position 0 at end of horizon\nt_{i,b} continuous start time of trip i by bus b, equal to s_i when assigned",
+    "objective": "Minimize total cost = sum over b of 30*y_b + total travel distance cost (1 dollar per unit distance) for all initial, inter-trip, charging-detour and final legs",
+    "constraints": "sum over b of x_{i,b} = 1 for each trip i (each trip served exactly once)\nx_{i,b} <= y_b for all i,b (only dispatched buses can serve trips)\nt_{i,b} = s_i when x_{i,b}=1; trip i occupies its bus for 2 minutes ending at p_i\nFor consecutive assigned trips i then j on bus b, the bus travels from p_i to p_j (directly or via charger at 4), arriving by s_j; travel time and battery use equal distance, with charging allowed at position 4 at 1 unit per minute up to capacity 9\nInitial leg: bus b starts at position 0 at time 0 with battery 9, travels to first trip position (directly or via charger) in time for its start, battery never negative\nFinal leg: after last trip, bus b travels from last position to position 0 (directly or via charger) and arrives by time 57, battery never negative\nBattery level e_{i,b} and all intermediate levels remain between 0 and 9; charging only at position 4 and only up to capacity 9\nWaiting is allowed at any position and costs nothing; no queuing at charger\nAll times are within [0,57]"
+  },
+  "families": {
+    "sets": [
+      "T: set of trips, indexed by i",
+      "B: set of available buses, indexed by b"
+    ],
+    "parameters": [
+      "For trip i: start minute s_i, position p_i, battery consumption c_i (units over two-minute service); given by [[4,1,3],[9,5,3],[11,2,2],[15,4,4],[20,1,3],[24,5,2],[31,3,4],[32,1,4],[38,2,3],[45,5,4]]",
+      "Battery capacity Q = 9 units",
+      "Initial battery level at position 0 at time 0 is 9 units",
+      "Charger position L = 4; charging rate 1 unit per minute, no cost, no queue",
+      "Travel time per unit distance = 1 minute; battery use per unit distance = 1 unit; travel cost per unit distance = 1 dollar",
+      "Dispatch cost per used bus = 30 dollars",
+      "Horizon end time H = 57 minutes; all buses must return to position 0 by H"
+    ],
+    "variables": [
+      "x_{i,b} binary: 1 if trip i is assigned to bus b, 0 otherwise",
+      "y_b binary: 1 if bus b is dispatched (used), 0 otherwise",
+      "e_{i,b} continuous battery level of bus b immediately before starting trip i (if assigned)",
+      "r_b continuous battery level of bus b on return to position 0 at end of horizon",
+      "t_{i,b} continuous start time of trip i by bus b, equal to s_i when assigned"
+    ],
+    "objective": [
+      "Minimize total cost = sum over b of 30*y_b + total travel distance cost (1 dollar per unit distance) for all initial, inter-trip, charging-detour and final legs"
+    ],
+    "constraints": [
+      "sum over b of x_{i,b} = 1 for each trip i (each trip served exactly once)",
+      "x_{i,b} <= y_b for all i,b (only dispatched buses can serve trips)",
+      "t_{i,b} = s_i when x_{i,b}=1; trip i occupies its bus for 2 minutes ending at p_i",
+      "For consecutive assigned trips i then j on bus b, the bus travels from p_i to p_j (directly or via charger at 4), arriving by s_j; travel time and battery use equal distance, with charging allowed at position 4 at 1 unit per minute up to capacity 9",
+      "Initial leg: bus b starts at position 0 at time 0 with battery 9, travels to first trip position (directly or via charger) in time for its start, battery never negative",
+      "Final leg: after last trip, bus b travels from last position to position 0 (directly or via charger) and arrives by time 57, battery never negative",
+      "Battery level e_{i,b} and all intermediate levels remain between 0 and 9; charging only at position 4 and only up to capacity 9",
+      "Waiting is allowed at any position and costs nothing; no queuing at charger",
+      "All times are within [0,57]"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T: set of trips, indexed by i B: set of available buses, indexed by b",
+    "parameters": "For trip i: start minute s_i, position p_i, battery consumption c_i (units over two-minute service); given by [[instance values],[instance values],[instance values],[instance values],[instance values],[instance values],[instance values],[instance values],[instance values],[instance values]] Battery capacity Q = NUM units Initial battery level at position NUM at time NUM is NUM units Charger position L = NUM; charging rate NUM unit per minute, no cost, no queue Travel time per unit distance = NUM minute; battery use per unit distance = NUM unit; travel cost per unit distance = NUM dollar Dispatch cost per used bus = NUM dollars Horizon end time H = NUM minutes; all buses must return to position NUM by H",
+    "variables": "x_{i,b} binary: 1 if trip i is assigned to bus b, 0 otherwise y_b binary: 1 if bus b is dispatched (used), 0 otherwise e_{i,b} continuous battery level of bus b immediately before starting trip i (if assigned) r_b continuous battery level of bus b on return to position 0 at end of horizon t_{i,b} continuous start time of trip i by bus b, equal to s_i when assigned",
+    "objective": "Minimize total cost = sum over b of NUM*y_b + total travel distance cost (NUM dollar per unit distance) for all initial, inter-trip, charging-detour and final legs",
+    "constraints": "sum over b of x_{i,b} = 1 for each trip i (each trip served exactly once) x_{i,b} <= y_b for all i,b (only dispatched buses can serve trips) t_{i,b} = s_i when x_{i,b}=1; trip i occupies its bus for NUM minutes ending at p_i For consecutive assigned trips i then j on bus b, the bus travels from p_i to p_j (directly or via charger at NUM), arriving by s_j; travel time and battery use equal distance, with charging allowed at position NUM at 1 unit per minute up to capacity NUM Initial leg: bus b starts at position 0 at time 0 with battery NUM, travels to first trip position (directly or via charger) in time for its start, battery never negative Final leg: after last trip, bus b travels from last position to position 0 (directly or via charger) and arrives by time NUM, battery never negative Battery level e_{i,b} and all intermediate levels remain between 0 and NUM; charging only at position NUM and only up to capacity NUM Waiting is allowed at any position and costs nothing; no queuing at charger All times are within [0,NUM]"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "H = {1,...,24}: hourly periods\nC: calibration records for hydrogen production (power, output)\nM = {off, standby, production}: operating modes",
+    "parameters": "price_h: spot electricity price in hour h (EUR/MWh)\nwind_h: available wind power in hour h (MW)\ncurve_c = (p_c, kg_c): calibration power draw (MW) and hydrogen output (kg/h) at record c\neta: hydrogen selling price = 2.1 EUR/kg\nKmax: daily hydrogen contract limit = 379.01463765641824 kg\ndraw_off = 0, draw_standby = 0.01, draw_prod_min = 0.15, draw_prod_max = 1 MW\nstart_cost = 50 EUR for leaving off for standby or production",
+    "variables": "mode_{h,m} ∈ {0,1}: whether hour h operates in mode m\ndraw_h ≥ 0: power diverted to the hydrogen plant in hour h (MW)\nprod_h ≥ 0: hydrogen produced in hour h (kg)\nstart_h ≥ 0: start charge incurred in hour h (EUR)\nsell_h ≥ 0: electricity sold in hour h (MW)",
+    "objective": "maximize sum_h price_h * sell_h + eta * sum_h prod_h - sum_h start_h",
+    "constraints": "sum_m mode_{h,m} = 1 for all h\ndraw_h = 0.01*mode_{h,standby} + d_h, with 0.15*mode_{h,production} ≤ d_h ≤ 1*mode_{h,production} for all h\nprod_h = 0 if mode_{h,off}=1 or mode_{h,standby}=1; if mode_{h,production}=1, prod_h is given by piecewise-linear interpolation of curve over draw_h, without interpolating across modes\nsell_h = wind_h - draw_h for all h; sell_h ≥ 0\nsum_h prod_h ≤ Kmax\nstart_h ≥ 50*(mode_{h,standby}+mode_{h,production} - mode_{h-1,off}) for h≥2; start_1 = 0"
+  },
+  "families": {
+    "sets": [
+      "H = {1,...,24}: hourly periods",
+      "C: calibration records for hydrogen production (power, output)",
+      "M = {off, standby, production}: operating modes"
+    ],
+    "parameters": [
+      "price_h: spot electricity price in hour h (EUR/MWh)",
+      "wind_h: available wind power in hour h (MW)",
+      "curve_c = (p_c, kg_c): calibration power draw (MW) and hydrogen output (kg/h) at record c",
+      "eta: hydrogen selling price = 2.1 EUR/kg",
+      "Kmax: daily hydrogen contract limit = 379.01463765641824 kg",
+      "draw_off = 0, draw_standby = 0.01, draw_prod_min = 0.15, draw_prod_max = 1 MW",
+      "start_cost = 50 EUR for leaving off for standby or production"
+    ],
+    "variables": [
+      "mode_{h,m} ∈ {0,1}: whether hour h operates in mode m",
+      "draw_h ≥ 0: power diverted to the hydrogen plant in hour h (MW)",
+      "prod_h ≥ 0: hydrogen produced in hour h (kg)",
+      "start_h ≥ 0: start charge incurred in hour h (EUR)",
+      "sell_h ≥ 0: electricity sold in hour h (MW)"
+    ],
+    "objective": [
+      "maximize sum_h price_h * sell_h + eta * sum_h prod_h - sum_h start_h"
+    ],
+    "constraints": [
+      "sum_m mode_{h,m} = 1 for all h",
+      "draw_h = 0.01*mode_{h,standby} + d_h, with 0.15*mode_{h,production} ≤ d_h ≤ 1*mode_{h,production} for all h",
+      "prod_h = 0 if mode_{h,off}=1 or mode_{h,standby}=1; if mode_{h,production}=1, prod_h is given by piecewise-linear interpolation of curve over draw_h, without interpolating across modes",
+      "sell_h = wind_h - draw_h for all h; sell_h ≥ 0",
+      "sum_h prod_h ≤ Kmax",
+      "start_h ≥ 50*(mode_{h,standby}+mode_{h,production} - mode_{h-1,off}) for h≥2; start_1 = 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "H = {NUM,...,NUM}: hourly periods C: calibration records for hydrogen production (power, output) M = {off, standby, production}: operating modes",
+    "parameters": "price_h: spot electricity price in hour h (EUR/MWh) wind_h: available wind power in hour h (MW) curve_c = (p_c, kg_c): calibration power draw (MW) and hydrogen output (kg/h) at record c eta: hydrogen selling price = NUM EUR/kg Kmax: daily hydrogen contract limit = NUM kg draw_off = NUM, draw_standby = NUM, draw_prod_min = NUM, draw_prod_max = NUM MW start_cost = NUM EUR for leaving off for standby or production",
+    "variables": "mode_{h,m} in BINARY_DOMAIN : whether hour h operates in mode m draw_h >= 0: power diverted to the hydrogen plant in hour h (MW) prod_h >= 0: hydrogen produced in hour h (kg) start_h >= 0: start charge incurred in hour h (EUR) sell_h >= 0: electricity sold in hour h (MW)",
+    "objective": "maximize sum_h price_h * sell_h + eta * sum_h prod_h - sum_h start_h",
+    "constraints": "sum_m mode_{h,m} = 1 for all h draw_h = NUM*mode_{h,standby} + d_h, with NUM*mode_{h,production} <= d_h <= 1*mode_{h,production} for all h prod_h = 0 if mode_{h,off}=1 or mode_{h,standby}=1; if mode_{h,production}=1, prod_h is given by piecewise-linear interpolation of curve over draw_h, without interpolating across modes sell_h = wind_h - draw_h for all h; sell_h >= 0 sum_h prod_h <= Kmax start_h >= NUM*(mode_{h,standby}+mode_{h,production} - mode_{h-1,off}) for h>=NUM; start_1 = 0"
+  }
+}

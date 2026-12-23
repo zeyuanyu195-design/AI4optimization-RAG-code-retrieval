@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "N = {0,1,...,8}: ports, with 0 the depot and 1..8 the customer ports\nS = {1,2}: ships\nK = {1,2,3,4}: service positions on each ship's route",
+    "parameters": "d[i][j]: directed distance in nautical miles from port i to port j, given by the arcs matrix\nservice_time = 0.5 hours per visited port\nT_max = 16 hours per ship\nv_min = 14 knots, v_max = 20 knots\nfuel_rate(v) = 0.0036 v^2 - 0.1015 v + 0.8848: fuel consumption per nautical mile at speed v",
+    "variables": "x[s][i][j][k] binary: 1 if ship s sails from i to j on its k-th leg\ny[s][i] binary: 1 if ship s visits customer port i\nv[s][k] continuous speed in knots for ship s on leg k, 14 <= v[s][k] <= 20\nt[s][k] continuous arrival/elapsed time at the k-th served port of ship s, in hours",
+    "objective": "Minimize sum over s,k,i,j of d[i][j] * (0.0036 v[s][k]^2 - 0.1015 v[s][k] + 0.8848) * x[s][i][j][k]: total fuel consumed by both ships",
+    "constraints": "sum_{s in S} y[s][i] = 1 for each i in {1,...,8}: every customer port is visited exactly once\nsum_{i in N} y[s][i] = 4 for each s in S: each ship serves exactly four customer ports\nsum_{j in N} x[s][i][j][k] = sum_{j in N} x[s][j][i][k+1] for each s,k and i in {1,...,8}: route continuity at served ports\nsum_{j in N} x[s][0][j][1] = 1 and sum_{i in N} x[s][i][0][5] = 1 for each s: each ship starts and ends at the depot\nx[s][i][j][k] <= y[s][i] and x[s][i][j][k] <= y[s][j] where applicable: legs only connect visited ports\nt[s][k+1] >= t[s][k] + 0.5 + d[i][j]/v[s][k] - M(1 - x[s][i][j][k]) for each s,k,i,j: time propagation including service and sailing\nt[s][4] + 0.5 + d[i][0]/v[s][4] <= 16 for each s and last port i: each ship returns within 16 hours"
+  },
+  "families": {
+    "sets": [
+      "N = {0,1,...,8}: ports, with 0 the depot and 1..8 the customer ports",
+      "S = {1,2}: ships",
+      "K = {1,2,3,4}: service positions on each ship's route"
+    ],
+    "parameters": [
+      "d[i][j]: directed distance in nautical miles from port i to port j, given by the arcs matrix",
+      "service_time = 0.5 hours per visited port",
+      "T_max = 16 hours per ship",
+      "v_min = 14 knots, v_max = 20 knots",
+      "fuel_rate(v) = 0.0036 v^2 - 0.1015 v + 0.8848: fuel consumption per nautical mile at speed v"
+    ],
+    "variables": [
+      "x[s][i][j][k] binary: 1 if ship s sails from i to j on its k-th leg",
+      "y[s][i] binary: 1 if ship s visits customer port i",
+      "v[s][k] continuous speed in knots for ship s on leg k, 14 <= v[s][k] <= 20",
+      "t[s][k] continuous arrival/elapsed time at the k-th served port of ship s, in hours"
+    ],
+    "objective": [
+      "Minimize sum over s,k,i,j of d[i][j] * (0.0036 v[s][k]^2 - 0.1015 v[s][k] + 0.8848) * x[s][i][j][k]: total fuel consumed by both ships"
+    ],
+    "constraints": [
+      "sum_{s in S} y[s][i] = 1 for each i in {1,...,8}: every customer port is visited exactly once",
+      "sum_{i in N} y[s][i] = 4 for each s in S: each ship serves exactly four customer ports",
+      "sum_{j in N} x[s][i][j][k] = sum_{j in N} x[s][j][i][k+1] for each s,k and i in {1,...,8}: route continuity at served ports",
+      "sum_{j in N} x[s][0][j][1] = 1 and sum_{i in N} x[s][i][0][5] = 1 for each s: each ship starts and ends at the depot",
+      "x[s][i][j][k] <= y[s][i] and x[s][i][j][k] <= y[s][j] where applicable: legs only connect visited ports",
+      "t[s][k+1] >= t[s][k] + 0.5 + d[i][j]/v[s][k] - M(1 - x[s][i][j][k]) for each s,k,i,j: time propagation including service and sailing",
+      "t[s][4] + 0.5 + d[i][0]/v[s][4] <= 16 for each s and last port i: each ship returns within 16 hours"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,NUM,...,NUM}: ports, with NUM the depot and NUM..NUM the customer ports S = {NUM,NUM}: ships K = {NUM,NUM,NUM,NUM}: service positions on each ship's route",
+    "parameters": "d[i][j]: directed distance in nautical miles from port i to port j, given by the arcs matrix service_time = NUM hours per visited port T_max = NUM hours per ship v_min = NUM knots, v_max = NUM knots fuel_rate(v) = NUM v^NUM - NUM v + NUM: fuel consumption per nautical mile at speed v",
+    "variables": "x[s][i][j][k] binary: 1 if ship s sails from i to j on its k-th leg y[s][i] binary: 1 if ship s visits customer port i v[s][k] continuous speed in knots for ship s on leg k, NUM <= v[s][k] <= NUM t[s][k] continuous arrival/elapsed time at the k-th served port of ship s, in hours",
+    "objective": "Minimize sum over s,k,i,j of d[i][j] * (NUM v[s][k]^NUM - NUM v[s][k] + NUM) * x[s][i][j][k]: total fuel consumed by both ships",
+    "constraints": "sum_{s in S} y[s][i] = 1 for each i in {1,...,NUM}: every customer port is visited exactly once sum_{i in N} y[s][i] = NUM for each s in S: each ship serves exactly four customer ports sum_{j in N} x[s][i][j][k] = sum_{j in N} x[s][j][i][k+1] for each s,k and i in {1,...,NUM}: route continuity at served ports sum_{j in N} x[s][0][j][1] = 1 and sum_{i in N} x[s][i][0][NUM] = 1 for each s: each ship starts and ends at the depot x[s][i][j][k] <= y[s][i] and x[s][i][j][k] <= y[s][j] where applicable: legs only connect visited ports t[s][k+1] >= t[s][k] + NUM + d[i][j]/v[s][k] - M(1 - x[s][i][j][k]) for each s,k,i,j: time propagation including service and sailing t[s][NUM] + NUM + d[i][0]/v[s][NUM] <= NUM for each s and last port i: each ship returns within NUM hours"
+  }
+}

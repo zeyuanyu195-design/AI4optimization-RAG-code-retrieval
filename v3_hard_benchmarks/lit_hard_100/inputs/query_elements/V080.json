@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "Items i∈{0,1,2}\nDispatch options o∈{0,1,2,3}\nFacilities f∈{0,1}\nDelay scenarios s∈{0,1,2}\nUnits grouped by item i",
+    "parameters": "Demand d_i: required units of item i, d=(1,1,2)\nFacility of option f_o: f_0=f_1=0, f_2=f_3=1\nFacility fee F_f: F_0=2, F_1=4\nShipping fee c_{i,o} for item i on option o, given by shipping table\nStock availability a_{i,f} by item and facility, given by stock table\nExcluded item-option pairs E={(1,2),(0,3)}\nFacility capacity C_f=3 units for each facility\nScenario probabilities p_s=(0,1/4,3/4)\nDeviation in days δ_{s,o} for scenario s and option o, given by deviation_days table\nLate-day penalty L=9 per unit-day; early-day penalty E=1 per unit-day",
+    "variables": "x_{i,o}∈integer_+: number of units of item i assigned to option o\ny_o∈{0,1}: indicates option o is used by at least two units\nz_{s,o}∈{0,1}: indicates option o has at least one unit in scenario s (delay-cost linearization)",
+    "objective": "Minimize expected total cost: ∑_i∑_o (F_{f_o}+c_{i,o}) x_{i,o} - 0.75∑_i∑_o c_{i,o} x_{i,o} y_o + ∑_s p_s ∑_o D_{s,o} z_{s,o}, where D_{s,o}=9 max(δ_{s,o},0)+1 max(-δ_{s,o},0)",
+    "constraints": "∑_o x_{i,o}=d_i for each item i\nx_{i,o}=0 for each excluded pair (i,o)∈E\n∑_i x_{i,o}≤C_{f_o} for each facility f (equivalently per option group)\n∑_i x_{i,o}≤M y_o for each option o, where M is the total number of units\ny_o≤∑_i x_{i,o} for each option o\nx_{i,o}≤M z_{s,o} for each option o and scenario s\nz_{s,o}≤∑_i x_{i,o} for each option o and scenario s\nx_{i,o}∈integer_+, y_o∈{0,1}, z_{s,o}∈{0,1}"
+  },
+  "families": {
+    "sets": [
+      "Items i∈{0,1,2}",
+      "Dispatch options o∈{0,1,2,3}",
+      "Facilities f∈{0,1}",
+      "Delay scenarios s∈{0,1,2}",
+      "Units grouped by item i"
+    ],
+    "parameters": [
+      "Demand d_i: required units of item i, d=(1,1,2)",
+      "Facility of option f_o: f_0=f_1=0, f_2=f_3=1",
+      "Facility fee F_f: F_0=2, F_1=4",
+      "Shipping fee c_{i,o} for item i on option o, given by shipping table",
+      "Stock availability a_{i,f} by item and facility, given by stock table",
+      "Excluded item-option pairs E={(1,2),(0,3)}",
+      "Facility capacity C_f=3 units for each facility",
+      "Scenario probabilities p_s=(0,1/4,3/4)",
+      "Deviation in days δ_{s,o} for scenario s and option o, given by deviation_days table",
+      "Late-day penalty L=9 per unit-day; early-day penalty E=1 per unit-day"
+    ],
+    "variables": [
+      "x_{i,o}∈ℤ_+: number of units of item i assigned to option o",
+      "y_o∈{0,1}: indicates option o is used by at least two units",
+      "z_{s,o}∈{0,1}: indicates option o has at least one unit in scenario s (delay-cost linearization)"
+    ],
+    "objective": [
+      "Minimize expected total cost: ∑_i∑_o (F_{f_o}+c_{i,o}) x_{i,o} - 0.75∑_i∑_o c_{i,o} x_{i,o} y_o + ∑_s p_s ∑_o D_{s,o} z_{s,o}, where D_{s,o}=9 max(δ_{s,o},0)+1 max(-δ_{s,o},0)"
+    ],
+    "constraints": [
+      "∑_o x_{i,o}=d_i for each item i",
+      "x_{i,o}=0 for each excluded pair (i,o)∈E",
+      "∑_i x_{i,o}≤C_{f_o} for each facility f (equivalently per option group)",
+      "∑_i x_{i,o}≤M y_o for each option o, where M is the total number of units",
+      "y_o≤∑_i x_{i,o} for each option o",
+      "x_{i,o}≤M z_{s,o} for each option o and scenario s",
+      "z_{s,o}≤∑_i x_{i,o} for each option o and scenario s",
+      "x_{i,o}∈ℤ_+, y_o∈{0,1}, z_{s,o}∈{0,1}"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Items i in {NUM,NUM,NUM} Dispatch options o in {NUM,NUM,NUM,NUM} Facilities f in BINARY_DOMAIN Delay scenarios s in {NUM,NUM,NUM} Units grouped by item i",
+    "parameters": "Demand d_i: required units of item i, d=(NUM,NUM,NUM) Facility of option f_o: f_0=f_1=NUM, f_2=f_3=NUM Facility fee F_f: F_0=NUM, F_1=NUM Shipping fee c_{i,o} for item i on option o, given by shipping table Stock availability a_{i,f} by item and facility, given by stock table Excluded item-option pairs E={(NUM,NUM),(NUM,NUM)} Facility capacity C_f=NUM units for each facility Scenario probabilities p_s=(NUM,NUM,NUM) Deviation in days δ_{s,o} for scenario s and option o, given by deviation_days table Late-day penalty L=NUM per unit-day; early-day penalty E=NUM per unit-day",
+    "variables": "x_{i,o} in integer_+: number of units of item i assigned to option o y_o in BINARY_DOMAIN : indicates option o is used by at least two units z_{s,o} in BINARY_DOMAIN : indicates option o has at least one unit in scenario s (delay-cost linearization)",
+    "objective": "Minimize expected total cost: ∑_i∑_o (F_{f_o}+c_{i,o}) x_{i,o} - NUM∑_i∑_o c_{i,o} x_{i,o} y_o + ∑_s p_s ∑_o D_{s,o} z_{s,o}, where D_{s,o}=NUM max(δ_{s,o},NUM)NUM max(-δ_{s,o},NUM)",
+    "constraints": "∑_o x_{i,o}=d_i for each item i x_{i,o}=0 for each excluded pair (i,o) in E ∑_i x_{i,o}<=C_{f_o} for each facility f (equivalently per option group) ∑_i x_{i,o}<=M y_o for each option o, where M is the total number of units y_o<=∑_i x_{i,o} for each option o x_{i,o}<=M z_{s,o} for each option o and scenario s z_{s,o}<=∑_i x_{i,o} for each option o and scenario s x_{i,o} in integer_+, y_o in BINARY_DOMAIN , z_{s,o} in BINARY_DOMAIN"
+  }
+}

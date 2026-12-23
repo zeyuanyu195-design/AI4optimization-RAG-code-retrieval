@@ -1,0 +1,70 @@
+{
+  "elements": {
+    "sets": "I = {1,2,3}: generator units\nD = {1,...,6}: days in the scheduling horizon\nS = {1,...,64}: failure-day scenario rows, each with equal weight 1/64\nT = {1,...,7}: possible failure day for a unit, where 7 means no failure during the horizon",
+    "parameters": "demand[d]: hourly demand on day d, given as [instance values]\ncap[i]: generation capacity of unit i, given as [instance values]\nrate[i]: generation cost per unit for unit i, given as [instance values]\npenalty = 500: cost per unit of unserved demand (shedding)\npreventive[i]: preventive maintenance cost for unit i, given as [instance values]\ncorrective[i]: corrective repair cost for unit i, given as [instance values]\nfailure[s,i]: failure day of unit i in scenario row s, from the failure_days table; value 7 means no failure in the horizon\nweight[s] = 1/64: probability weight of scenario row s\ntie_limit = 70: maximum combined output of units 1 and 2 through the common tie",
+    "variables": "x[i] in {1,...,7}: scheduled preventive maintenance day for unit i, where 7 means deferral beyond the horizon\nmaint_cost[s]: maintenance cost realized in scenario s, depending on x and failure[s]\ngen[s,d,i] >= 0: continuous generation of unit i on day d in scenario s\nshed[s,d] >= 0: unserved demand (load shedding) on day d in scenario s\ncorrective_count[s]: number of units with corrective repair in scenario s\navailable[s,d,i] in {0,1}: indicator that unit i is available to generate on day d in scenario s",
+    "objective": "Minimize (1/64) * sum_{s in S} [ maint_cost[s] + sum_{d in D} ( penalty * shed[s,d] + sum_{i in I} rate[i] * gen[s,d,i] ) ], the expected total of maintenance, generation, and shedding cost over the 64 equally weighted scenario rows.",
+    "constraints": "At most six scenario rows may have two or more corrective repairs: sum_{s in S} 1{corrective_count[s] >= 2} <= 6.\nFor each scenario s and day d, demand must be met by available generation plus shedding: sum_{i in I} gen[s,d,i] + shed[s,d] = demand[d].\nFor each scenario s, day d, and unit i, generation is bounded by available capacity: 0 <= gen[s,d,i] <= cap[i] * available[s,d,i].\nFor each scenario s and day d, the common tie limits units 1 and 2: gen[s,d,1] + gen[s,d,2] <= tie_limit.\nUnit 3 is local and is not subject to the common tie limit.\nFor each scenario s and unit i, if failure[s,i] <= 6 and failure[s,i] <= x[i], then the unit incurs corrective cost corrective[i] and is unavailable on days failure[s,i] and failure[s,i]+1 (if within D), so available[s,d,i]=0 for those days.\nFor each scenario s and unit i, if failure[s,i] <= 6 and x[i] < failure[s,i], then preventive maintenance prevents failure, the unit incurs preventive cost preventive[i], and it is unavailable only on day x[i].\nFor each scenario s and unit i, if failure[s,i] = 7 and x[i] = 7, the healthy deferred unit incurs no maintenance cost and is available every day.\nFor each scenario s and unit i, if failure[s,i] = 7 and x[i] <= 6, the unit undergoes preventive maintenance at cost preventive[i] and is unavailable only on day x[i].\nFor each scenario s and unit i with failure[s,i] <= 6 and x[i] = 7, the unit fails during the horizon, incurs corrective cost corrective[i], and is unavailable on days failure[s,i] and failure[s,i]+1 (if within D).\nmaint_cost[s] equals the sum over units of the applicable preventive or corrective cost determined by x[i], failure[s,i], and the above timing rules.\ncorrective_count[s] equals the number of units i for which failure[s,i] <= 6 and failure[s,i] <= x[i], or equivalently the number of units requiring corrective rather than preventive repair in scenario s."
+  },
+  "families": {
+    "sets": [
+      "I = {1,2,3}: generator units",
+      "D = {1,...,6}: days in the scheduling horizon",
+      "S = {1,...,64}: failure-day scenario rows, each with equal weight 1/64",
+      "T = {1,...,7}: possible failure day for a unit, where 7 means no failure during the horizon"
+    ],
+    "parameters": [
+      "demand[d]: hourly demand on day d, given as [108,129,82,118,83,141]",
+      "cap[i]: generation capacity of unit i, given as [48,55,77]",
+      "rate[i]: generation cost per unit for unit i, given as [12,21,47]",
+      "penalty = 500: cost per unit of unserved demand (shedding)",
+      "preventive[i]: preventive maintenance cost for unit i, given as [420,500,450]",
+      "corrective[i]: corrective repair cost for unit i, given as [1900,2200,2000]",
+      "failure[s,i]: failure day of unit i in scenario row s, from the failure_days table; value 7 means no failure in the horizon",
+      "weight[s] = 1/64: probability weight of scenario row s",
+      "tie_limit = 70: maximum combined output of units 1 and 2 through the common tie"
+    ],
+    "variables": [
+      "x[i] in {1,...,7}: scheduled preventive maintenance day for unit i, where 7 means deferral beyond the horizon",
+      "maint_cost[s]: maintenance cost realized in scenario s, depending on x and failure[s]",
+      "gen[s,d,i] >= 0: continuous generation of unit i on day d in scenario s",
+      "shed[s,d] >= 0: unserved demand (load shedding) on day d in scenario s",
+      "corrective_count[s]: number of units with corrective repair in scenario s",
+      "available[s,d,i] in {0,1}: indicator that unit i is available to generate on day d in scenario s"
+    ],
+    "objective": [
+      "Minimize (1/64) * sum_{s in S} [ maint_cost[s] + sum_{d in D} ( penalty * shed[s,d] + sum_{i in I} rate[i] * gen[s,d,i] ) ], the expected total of maintenance, generation, and shedding cost over the 64 equally weighted scenario rows."
+    ],
+    "constraints": [
+      "At most six scenario rows may have two or more corrective repairs: sum_{s in S} 1{corrective_count[s] >= 2} <= 6.",
+      "For each scenario s and day d, demand must be met by available generation plus shedding: sum_{i in I} gen[s,d,i] + shed[s,d] = demand[d].",
+      "For each scenario s, day d, and unit i, generation is bounded by available capacity: 0 <= gen[s,d,i] <= cap[i] * available[s,d,i].",
+      "For each scenario s and day d, the common tie limits units 1 and 2: gen[s,d,1] + gen[s,d,2] <= tie_limit.",
+      "Unit 3 is local and is not subject to the common tie limit.",
+      "For each scenario s and unit i, if failure[s,i] <= 6 and failure[s,i] <= x[i], then the unit incurs corrective cost corrective[i] and is unavailable on days failure[s,i] and failure[s,i]+1 (if within D), so available[s,d,i]=0 for those days.",
+      "For each scenario s and unit i, if failure[s,i] <= 6 and x[i] < failure[s,i], then preventive maintenance prevents failure, the unit incurs preventive cost preventive[i], and it is unavailable only on day x[i].",
+      "For each scenario s and unit i, if failure[s,i] = 7 and x[i] = 7, the healthy deferred unit incurs no maintenance cost and is available every day.",
+      "For each scenario s and unit i, if failure[s,i] = 7 and x[i] <= 6, the unit undergoes preventive maintenance at cost preventive[i] and is unavailable only on day x[i].",
+      "For each scenario s and unit i with failure[s,i] <= 6 and x[i] = 7, the unit fails during the horizon, incurs corrective cost corrective[i], and is unavailable on days failure[s,i] and failure[s,i]+1 (if within D).",
+      "maint_cost[s] equals the sum over units of the applicable preventive or corrective cost determined by x[i], failure[s,i], and the above timing rules.",
+      "corrective_count[s] equals the number of units i for which failure[s,i] <= 6 and failure[s,i] <= x[i], or equivalently the number of units requiring corrective rather than preventive repair in scenario s."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {NUM,NUM,NUM}: generator units D = {NUM,...,NUM}: days in the scheduling horizon S = {NUM,...,NUM}: failure-day scenario rows, each with equal weight NUM T = {NUM,...,NUM}: possible failure day for a unit, where NUM means no failure during the horizon",
+    "parameters": "demand[d]: hourly demand on day d, given as [instance values] cap[i]: generation capacity of unit i, given as [instance values] rate[i]: generation cost per unit for unit i, given as [instance values] penalty = NUM: cost per unit of unserved demand (shedding) preventive[i]: preventive maintenance cost for unit i, given as [instance values] corrective[i]: corrective repair cost for unit i, given as [instance values] failure[s,i]: failure day of unit i in scenario row s, from the failure_days table; value NUM means no failure in the horizon weight[s] = NUM: probability weight of scenario row s tie_limit = NUM: maximum combined output of units NUM and NUM through the common tie",
+    "variables": "x[i] in {1,...,NUM}: scheduled preventive maintenance day for unit i, where NUM means deferral beyond the horizon maint_cost[s]: maintenance cost realized in scenario s, depending on x and failure[s] gen[s,d,i] >= 0: continuous generation of unit i on day d in scenario s shed[s,d] >= 0: unserved demand (load shedding) on day d in scenario s corrective_count[s]: number of units with corrective repair in scenario s available[s,d,i] in BINARY_DOMAIN : indicator that unit i is available to generate on day d in scenario s",
+    "objective": "Minimize (NUM) * sum_{s in S} [ maint_cost[s] + sum_{d in D} ( penalty * shed[s,d] + sum_{i in I} rate[i] * gen[s,d,i] ) ], the expected total of maintenance, generation, and shedding cost over the NUM equally weighted scenario rows.",
+    "constraints": "At most six scenario rows may have two or more corrective repairs: sum_{s in S} 1{corrective_count[s] >= NUM} <= NUM. For each scenario s and day d, demand must be met by available generation plus shedding: sum_{i in I} gen[s,d,i] + shed[s,d] = demand[d]. For each scenario s, day d, and unit i, generation is bounded by available capacity: 0 <= gen[s,d,i] <= cap[i] * available[s,d,i]. For each scenario s and day d, the common tie limits units 1 and NUM: gen[s,d,1] + gen[s,d,NUM] <= tie_limit. Unit NUM is local and is not subject to the common tie limit. For each scenario s and unit i, if failure[s,i] <= NUM and failure[s,i] <= x[i], then the unit incurs corrective cost corrective[i] and is unavailable on days failure[s,i] and failure[s,i]+1 (if within D), so available[s,d,i]=0 for those days. For each scenario s and unit i, if failure[s,i] <= NUM and x[i] < failure[s,i], then preventive maintenance prevents failure, the unit incurs preventive cost preventive[i], and it is unavailable only on day x[i]. For each scenario s and unit i, if failure[s,i] = NUM and x[i] = NUM, the healthy deferred unit incurs no maintenance cost and is available every day. For each scenario s and unit i, if failure[s,i] = NUM and x[i] <= NUM, the unit undergoes preventive maintenance at cost preventive[i] and is unavailable only on day x[i]. For each scenario s and unit i with failure[s,i] <= NUM and x[i] = NUM, the unit fails during the horizon, incurs corrective cost corrective[i], and is unavailable on days failure[s,i] and failure[s,i]+1 (if within D). maint_cost[s] equals the sum over units of the applicable preventive or corrective cost determined by x[i], failure[s,i], and the above timing rules. corrective_count[s] equals the number of units i for which failure[s,i] <= NUM and failure[s,i] <= x[i], or equivalently the number of units requiring corrective rather than preventive repair in scenario s."
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "elements": {
+    "sets": "Customer segments s = 0..9\nProducts i = 0..199\nResources r = 0..99",
+    "parameters": "arrivals[s]: expected customer volume for segment s (given)\nprice[i]: unit price of product i (given)\nweight[i]: attraction weight of product i (given)\nsegment[i]: segment owning product i (given)\nuses[i,r] ∈ {0,1}: whether product i requires resource r (given resource lists)\ncapacity = 10 units per resource over the season\nnoPurchaseWeight = 1",
+    "variables": "x[i] ≥ 0: expected volume of customers of segment segment[i] shown product i (continuous display split)\nz[s] ≥ 0: expected volume of segment s customers shown no purchase (display nothing / no-buy option)",
+    "objective": "Maximize total expected revenue: sum_i price[i] * weight[i] * x[i] / (1 + sum_{j: segment[j]=segment[i]} weight[j] * x[j] / arrivals[segment[i]]) — equivalently, for each segment, expected revenue from display mix with purchase probabilities weight[i]/(1+total displayed weight).",
+    "constraints": "For each segment s: sum_{i: segment[i]=s} x[i] + z[s] = arrivals[s] (split expected volume across displays and no-purchase)\nFor each resource r: sum_i uses[i,r] * weight[i] * x[i] / (1 + sum_{j: segment[j]=segment[i]} weight[j] * x[j] / arrivals[segment[i]]) ≤ 10 (expected resource consumption within capacity)\nx[i] ≥ 0, z[s] ≥ 0"
+  },
+  "families": {
+    "sets": [
+      "Customer segments s = 0..9",
+      "Products i = 0..199",
+      "Resources r = 0..99"
+    ],
+    "parameters": [
+      "arrivals[s]: expected customer volume for segment s (given)",
+      "price[i]: unit price of product i (given)",
+      "weight[i]: attraction weight of product i (given)",
+      "segment[i]: segment owning product i (given)",
+      "uses[i,r] ∈ {0,1}: whether product i requires resource r (given resource lists)",
+      "capacity = 10 units per resource over the season",
+      "noPurchaseWeight = 1"
+    ],
+    "variables": [
+      "x[i] ≥ 0: expected volume of customers of segment segment[i] shown product i (continuous display split)",
+      "z[s] ≥ 0: expected volume of segment s customers shown no purchase (display nothing / no-buy option)"
+    ],
+    "objective": [
+      "Maximize total expected revenue: sum_i price[i] * weight[i] * x[i] / (1 + sum_{j: segment[j]=segment[i]} weight[j] * x[j] / arrivals[segment[i]]) — equivalently, for each segment, expected revenue from display mix with purchase probabilities weight[i]/(1+total displayed weight)."
+    ],
+    "constraints": [
+      "For each segment s: sum_{i: segment[i]=s} x[i] + z[s] = arrivals[s] (split expected volume across displays and no-purchase)",
+      "For each resource r: sum_i uses[i,r] * weight[i] * x[i] / (1 + sum_{j: segment[j]=segment[i]} weight[j] * x[j] / arrivals[segment[i]]) ≤ 10 (expected resource consumption within capacity)",
+      "x[i] ≥ 0, z[s] ≥ 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Customer segments s = NUM..NUM Products i = NUM..NUM Resources r = NUM..NUM",
+    "parameters": "arrivals[s]: expected customer volume for segment s (given) price[i]: unit price of product i (given) weight[i]: attraction weight of product i (given) segment[i]: segment owning product i (given) uses[i,r] in BINARY_DOMAIN : whether product i requires resource r (given resource lists) capacity = NUM units per resource over the season noPurchaseWeight = NUM",
+    "variables": "x[i] >= 0: expected volume of customers of segment segment[i] shown product i (continuous display split) z[s] >= 0: expected volume of segment s customers shown no purchase (display nothing / no-buy option)",
+    "objective": "Maximize total expected revenue: sum_i price[i] * weight[i] * x[i] / (NUM + sum_{j: segment[j]=segment[i]} weight[j] * x[j] / arrivals[segment[i]]) — equivalently, for each segment, expected revenue from display mix with purchase probabilities weight[i]/(NUM+total displayed weight).",
+    "constraints": "For each segment s: sum_{i: segment[i]=s} x[i] + z[s] = arrivals[s] (split expected volume across displays and no-purchase) For each resource r: sum_i uses[i,r] * weight[i] * x[i] / (1 + sum_{j: segment[j]=segment[i]} weight[j] * x[j] / arrivals[segment[i]]) <= NUM (expected resource consumption within capacity) x[i] >= 0, z[s] >= 0"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "elements": {
+    "sets": "Consignments I = {0,...,8}\nDeparture slots J = {0,1,2}\nAdvanceable consignments A = {5,6,7,8} (release hour 15)",
+    "parameters": "r_i: normal release hour of consignment i; r = [instance values]\nw_i: cargo spaces required by consignment i; w = [instance values]\nf_i: delivery fee of consignment i; f = [instance values]\nd_j: departure hour of slot j; d = [instance values]\nc_j: cargo capacity of slot j; c = [instance values]\ng_j: fixed operating cost of slot j; g = [instance values]\np = 2: advance charge per advanced consignment\nT = 16: latest allowed trip finish hour\nK = 2: maximum number of consignments advanced by one hour",
+    "variables": "x_ij in {0,1}: consignment i is assigned to slot j\ny_j in {0,1}: slot j operates\na_i in {0,1}: consignment i (i in A) is advanced by one hour\nz_i in {0,1}: consignment i is delivered",
+    "objective": "Maximize sum_i f_i z_i - sum_j g_j y_j - p sum_{i in A} a_i (delivery revenue less operating and advance charges)",
+    "constraints": "sum_j x_ij = z_i for all i (each delivered consignment travels at most once)\nsum_i w_i x_ij <= c_j y_j for all j (slot capacity and operation link)\nsum_i x_ij <= 1 for all j (at most one shuttle per slot)\nx_ij <= 1 if d_j >= r_i - a_i and d_j + 1 <= T, else x_ij = 0 for all i,j (release, advance and one-hour trip finish by hour 16)\na_i = 0 for i not in A; a_i in {0,1} for i in A (only hour-15 releases may advance)\nsum_{i in A} a_i <= K (at most two advances)\ny_j, z_i in {0,1}"
+  },
+  "families": {
+    "sets": [
+      "Consignments I = {0,...,8}",
+      "Departure slots J = {0,1,2}",
+      "Advanceable consignments A = {5,6,7,8} (release hour 15)"
+    ],
+    "parameters": [
+      "r_i: normal release hour of consignment i; r = [0,0,0,14,14,15,15,15,15]",
+      "w_i: cargo spaces required by consignment i; w = [2,1,2,2,1,2,2,1,1]",
+      "f_i: delivery fee of consignment i; f = [3,6,7,12,6,9,15,14,10]",
+      "d_j: departure hour of slot j; d = [0,14,15]",
+      "c_j: cargo capacity of slot j; c = [3,3,3]",
+      "g_j: fixed operating cost of slot j; g = [2,5,8]",
+      "p = 2: advance charge per advanced consignment",
+      "T = 16: latest allowed trip finish hour",
+      "K = 2: maximum number of consignments advanced by one hour"
+    ],
+    "variables": [
+      "x_ij in {0,1}: consignment i is assigned to slot j",
+      "y_j in {0,1}: slot j operates",
+      "a_i in {0,1}: consignment i (i in A) is advanced by one hour",
+      "z_i in {0,1}: consignment i is delivered"
+    ],
+    "objective": [
+      "Maximize sum_i f_i z_i - sum_j g_j y_j - p sum_{i in A} a_i (delivery revenue less operating and advance charges)"
+    ],
+    "constraints": [
+      "sum_j x_ij = z_i for all i (each delivered consignment travels at most once)",
+      "sum_i w_i x_ij <= c_j y_j for all j (slot capacity and operation link)",
+      "sum_i x_ij <= 1 for all j (at most one shuttle per slot)",
+      "x_ij <= 1 if d_j >= r_i - a_i and d_j + 1 <= T, else x_ij = 0 for all i,j (release, advance and one-hour trip finish by hour 16)",
+      "a_i = 0 for i not in A; a_i in {0,1} for i in A (only hour-15 releases may advance)",
+      "sum_{i in A} a_i <= K (at most two advances)",
+      "y_j, z_i in {0,1}"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Consignments I = {NUM,...,NUM} Departure slots J = {NUM,NUM,NUM} Advanceable consignments A = {NUM,NUM,NUM,NUM} (release hour NUM)",
+    "parameters": "r_i: normal release hour of consignment i; r = [instance values] w_i: cargo spaces required by consignment i; w = [instance values] f_i: delivery fee of consignment i; f = [instance values] d_j: departure hour of slot j; d = [instance values] c_j: cargo capacity of slot j; c = [instance values] g_j: fixed operating cost of slot j; g = [instance values] p = NUM: advance charge per advanced consignment T = NUM: latest allowed trip finish hour K = NUM: maximum number of consignments advanced by one hour",
+    "variables": "x_ij in BINARY_DOMAIN : consignment i is assigned to slot j y_j in BINARY_DOMAIN : slot j operates a_i in BINARY_DOMAIN : consignment i (i in A) is advanced by one hour z_i in BINARY_DOMAIN : consignment i is delivered",
+    "objective": "Maximize sum_i f_i z_i - sum_j g_j y_j - p sum_{i in A} a_i (delivery revenue less operating and advance charges)",
+    "constraints": "sum_j x_ij = z_i for all i (each delivered consignment travels at most once) sum_i w_i x_ij <= c_j y_j for all j (slot capacity and operation link) sum_i x_ij <= 1 for all j (at most one shuttle per slot) x_ij <= 1 if d_j >= r_i - a_i and d_j + 1 <= T, else x_ij = 0 for all i,j (release, advance and one-hour trip finish by hour NUM) a_i = 0 for i not in A; a_i in BINARY_DOMAIN for i in A (only hour-NUM releases may advance) sum_{i in A} a_i <= K (at most two advances) y_j, z_i in BINARY_DOMAIN"
+  }
+}

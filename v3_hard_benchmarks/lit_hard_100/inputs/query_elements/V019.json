@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "N = {1,...,11}: depot and customer points\nO = {1,...,5}: orders/parcels\nV: vehicles, with |V| = 1 since no second trips are allowed",
+    "parameters": "c[i][j]: Euclidean distance between points i and j, computed from coordinates\nt[i][j] = ceil(c[i][j]/25): driving time in whole minutes from i to j\ns = 4: service time in minutes at each non-depot stop\nq[o]: parcel size for order o, q = [instance values]\nr[o]: earliest collection start at the pickup of order o, r = [instance values]\nd[o]: delivery deadline at the destination of order o, d = [instance values]\np[o]: lateness charge per minute for order o, p = [instance values]\nQ = 6: van capacity in units\nM: large constant for time and precedence linearization",
+    "variables": "x[i][j] ∈ {0,1}: 1 if the van travels directly from point i to point j\ny[i] ≥ 0: arrival time at point i\nu[i] ≥ 0: start-of-service time at point i\nL[o] ≥ 0: lateness minutes for order o at its destination\nT ≥ 0: total driving minutes including return to depot",
+    "objective": "Minimize T + sum_o p[o] * L[o], the driving-minute cost plus total lateness charges",
+    "constraints": "sum_{j≠i} x[i][j] = 1 for all i ∈ N; sum_{j≠i} x[j][i] = 1 for all i ∈ N; departure from and return to depot 1\nsum_{i,j ∈ S} x[i][j] ≤ |S| - 1 for all proper nonempty subsets S of customer points, eliminating subtours\nu[1] = 0; y[j] ≥ u[i] + s + t[i][j] - M(1 - x[i][j]) for all i,j with j ≠ 1; y[1] ≥ u[i] + s + t[i][1] - M(1 - x[i][1])\nu[i] ≥ y[i] for all i; u[i] ≥ r[o] if i is the pickup of order o\nu[dest(o)] ≥ u[pickup(o)] + s + t[pickup(o)][dest(o)] for each order o, ensuring collection before delivery\nLoad on each leg between consecutive stops is at most Q = 6; each parcel remains aboard from its pickup until its delivery\nL[o] ≥ u[dest(o)] - d[o] for each order o; L[o] ≥ 0\nT = sum_{i,j} t[i][j] * x[i][j]"
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,11}: depot and customer points",
+      "O = {1,...,5}: orders/parcels",
+      "V: vehicles, with |V| = 1 since no second trips are allowed"
+    ],
+    "parameters": [
+      "c[i][j]: Euclidean distance between points i and j, computed from coordinates",
+      "t[i][j] = ceil(c[i][j]/25): driving time in whole minutes from i to j",
+      "s = 4: service time in minutes at each non-depot stop",
+      "q[o]: parcel size for order o, q = [2,4,2,3,1]",
+      "r[o]: earliest collection start at the pickup of order o, r = [0,25,45,70,20]",
+      "d[o]: delivery deadline at the destination of order o, d = [140,175,200,160,115]",
+      "p[o]: lateness charge per minute for order o, p = [7,3,6,5,2]",
+      "Q = 6: van capacity in units",
+      "M: large constant for time and precedence linearization"
+    ],
+    "variables": [
+      "x[i][j] ∈ {0,1}: 1 if the van travels directly from point i to point j",
+      "y[i] ≥ 0: arrival time at point i",
+      "u[i] ≥ 0: start-of-service time at point i",
+      "L[o] ≥ 0: lateness minutes for order o at its destination",
+      "T ≥ 0: total driving minutes including return to depot"
+    ],
+    "objective": [
+      "Minimize T + sum_o p[o] * L[o], the driving-minute cost plus total lateness charges"
+    ],
+    "constraints": [
+      "sum_{j≠i} x[i][j] = 1 for all i ∈ N; sum_{j≠i} x[j][i] = 1 for all i ∈ N; departure from and return to depot 1",
+      "sum_{i,j ∈ S} x[i][j] ≤ |S| - 1 for all proper nonempty subsets S of customer points, eliminating subtours",
+      "u[1] = 0; y[j] ≥ u[i] + s + t[i][j] - M(1 - x[i][j]) for all i,j with j ≠ 1; y[1] ≥ u[i] + s + t[i][1] - M(1 - x[i][1])",
+      "u[i] ≥ y[i] for all i; u[i] ≥ r[o] if i is the pickup of order o",
+      "u[dest(o)] ≥ u[pickup(o)] + s + t[pickup(o)][dest(o)] for each order o, ensuring collection before delivery",
+      "Load on each leg between consecutive stops is at most Q = 6; each parcel remains aboard from its pickup until its delivery",
+      "L[o] ≥ u[dest(o)] - d[o] for each order o; L[o] ≥ 0",
+      "T = sum_{i,j} t[i][j] * x[i][j]"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,...,NUM}: depot and customer points O = {NUM,...,NUM}: orders/parcels V: vehicles, with |V| = NUM since no second trips are allowed",
+    "parameters": "c[i][j]: Euclidean distance between points i and j, computed from coordinates t[i][j] = ceil(c[i][j]/NUM): driving time in whole minutes from i to j s = NUM: service time in minutes at each non-depot stop q[o]: parcel size for order o, q = [instance values] r[o]: earliest collection start at the pickup of order o, r = [instance values] d[o]: delivery deadline at the destination of order o, d = [instance values] p[o]: lateness charge per minute for order o, p = [instance values] Q = NUM: van capacity in units M: large constant for time and precedence linearization",
+    "variables": "x[i][j] in BINARY_DOMAIN : 1 if the van travels directly from point i to point j y[i] >= 0: arrival time at point i u[i] >= 0: start-of-service time at point i L[o] >= 0: lateness minutes for order o at its destination T >= 0: total driving minutes including return to depot",
+    "objective": "Minimize T + sum_o p[o] * L[o], the driving-minute cost plus total lateness charges",
+    "constraints": "sum_{j≠i} x[i][j] = 1 for all i in N; sum_{j≠i} x[j][i] = 1 for all i in N; departure from and return to depot 1 sum_{i,j in S} x[i][j] <= |S| - 1 for all proper nonempty subsets S of customer points, eliminating subtours u[1] = 0; y[j] >= u[i] + s + t[i][j] - M(1 - x[i][j]) for all i,j with j ≠ 1; y[1] >= u[i] + s + t[i][1] - M(1 - x[i][1]) u[i] >= y[i] for all i; u[i] >= r[o] if i is the pickup of order o u[dest(o)] >= u[pickup(o)] + s + t[pickup(o)][dest(o)] for each order o, ensuring collection before delivery Load on each leg between consecutive stops is at most Q = NUM; each parcel remains aboard from its pickup until its delivery L[o] >= u[dest(o)] - d[o] for each order o; L[o] >= 0 T = sum_{i,j} t[i][j] * x[i][j]"
+  }
+}

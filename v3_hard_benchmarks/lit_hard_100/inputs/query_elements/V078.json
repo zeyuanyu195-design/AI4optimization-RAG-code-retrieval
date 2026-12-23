@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "T = {1,2,3}: planning periods\nH: set of admissible error histories e = (e_1,e_2,e_3)",
+    "parameters": "d_t = 5 + e_t: demand in period t, units\ne_t ∈ [−2,2]: demand error in period t\nΣ_t |e_t| ≤ 4: total absolute error budget\nc = 2: purchase cost per unit ordered\np = 5: revenue per unit fulfilled by end of horizon\nh = 1: holding cost per unit in stock at period close\nb = 5: backlog cost per unit at period close\nInitial inventory/backlog = 0",
+    "variables": "q_t: baseline order quantity in period t (continuous, q_t ≥ 0)\na_{t,s}: coefficient of earlier error e_s in the period-t order, for s < t (continuous, free sign)\nQ_t(e) = q_t + Σ_{s<t} a_{t,s} e_s: period-t order as function of earlier errors\nI_t(e): net inventory (stock if positive, backlog if negative) after fulfilling demand in period t\nF_t(e): cumulative units fulfilled by end of period t\nS_t(e) = max(I_t(e),0): stock at period close\nB_t(e) = max(−I_t(e),0): backlog at period close",
+    "objective": "Maximize the guaranteed total profit: max min_{e ∈ H} [ 5 F_3(e) − 2 Σ_t Q_t(e) − Σ_t (1·S_t(e) + 5·B_t(e)) ]",
+    "constraints": "Q_t(e) = q_t + Σ_{s=1}^{t−1} a_{t,s} e_s for all t, e ∈ H (order rule uses only earlier errors)\nQ_t(e) ≥ 0 for all t, e ∈ H (nonnegative orders for every allowed history)\nI_0(e) = 0 for all e ∈ H (start empty)\nF_t(e) = F_{t−1}(e) + min( max(I_{t−1}(e),0) + Q_t(e), d_t ) for all t, e ∈ H with F_0 = 0 (fill outstanding orders as soon as possible)\nI_t(e) = I_{t−1}(e) + Q_t(e) − d_t for all t, e ∈ H (net stock/backlog carried forward)\nS_t(e) ≥ I_t(e), S_t(e) ≥ 0, B_t(e) ≥ −I_t(e), B_t(e) ≥ 0 for all t, e ∈ H (stock and backlog definitions)\ne_t ∈ [−2,2] and Σ_t |e_t| ≤ 4 for all e ∈ H (admissible error histories)\nq_t ≥ 0, a_{t,s} free for all t and s < t"
+  },
+  "families": {
+    "sets": [
+      "T = {1,2,3}: planning periods",
+      "H: set of admissible error histories e = (e_1,e_2,e_3)"
+    ],
+    "parameters": [
+      "d_t = 5 + e_t: demand in period t, units",
+      "e_t ∈ [−2,2]: demand error in period t",
+      "Σ_t |e_t| ≤ 4: total absolute error budget",
+      "c = 2: purchase cost per unit ordered",
+      "p = 5: revenue per unit fulfilled by end of horizon",
+      "h = 1: holding cost per unit in stock at period close",
+      "b = 5: backlog cost per unit at period close",
+      "Initial inventory/backlog = 0"
+    ],
+    "variables": [
+      "q_t: baseline order quantity in period t (continuous, q_t ≥ 0)",
+      "a_{t,s}: coefficient of earlier error e_s in the period-t order, for s < t (continuous, free sign)",
+      "Q_t(e) = q_t + Σ_{s<t} a_{t,s} e_s: period-t order as function of earlier errors",
+      "I_t(e): net inventory (stock if positive, backlog if negative) after fulfilling demand in period t",
+      "F_t(e): cumulative units fulfilled by end of period t",
+      "S_t(e) = max(I_t(e),0): stock at period close",
+      "B_t(e) = max(−I_t(e),0): backlog at period close"
+    ],
+    "objective": [
+      "Maximize the guaranteed total profit: max min_{e ∈ H} [ 5 F_3(e) − 2 Σ_t Q_t(e) − Σ_t (1·S_t(e) + 5·B_t(e)) ]"
+    ],
+    "constraints": [
+      "Q_t(e) = q_t + Σ_{s=1}^{t−1} a_{t,s} e_s for all t, e ∈ H (order rule uses only earlier errors)",
+      "Q_t(e) ≥ 0 for all t, e ∈ H (nonnegative orders for every allowed history)",
+      "I_0(e) = 0 for all e ∈ H (start empty)",
+      "F_t(e) = F_{t−1}(e) + min( max(I_{t−1}(e),0) + Q_t(e), d_t ) for all t, e ∈ H with F_0 = 0 (fill outstanding orders as soon as possible)",
+      "I_t(e) = I_{t−1}(e) + Q_t(e) − d_t for all t, e ∈ H (net stock/backlog carried forward)",
+      "S_t(e) ≥ I_t(e), S_t(e) ≥ 0, B_t(e) ≥ −I_t(e), B_t(e) ≥ 0 for all t, e ∈ H (stock and backlog definitions)",
+      "e_t ∈ [−2,2] and Σ_t |e_t| ≤ 4 for all e ∈ H (admissible error histories)",
+      "q_t ≥ 0, a_{t,s} free for all t and s < t"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,NUM,NUM}: planning periods H: set of admissible error histories e = (e_1,e_2,e_3)",
+    "parameters": "d_t = NUM + e_t: demand in period t, units e_t in [-NUM,NUM]: demand error in period t Σ_t |e_t| <= NUM: total absolute error budget c = NUM: purchase cost per unit ordered p = NUM: revenue per unit fulfilled by end of horizon h = NUM: holding cost per unit in stock at period close b = NUM: backlog cost per unit at period close Initial inventory/backlog = NUM",
+    "variables": "q_t: baseline order quantity in period t (continuous, q_t >= 0) a_{t,s}: coefficient of earlier error e_s in the period-t order, for s < t (continuous, free sign) Q_t(e) = q_t + Σ_{s<t} a_{t,s} e_s: period-t order as function of earlier errors I_t(e): net inventory (stock if positive, backlog if negative) after fulfilling demand in period t F_t(e): cumulative units fulfilled by end of period t S_t(e) = max(I_t(e),0): stock at period close B_t(e) = max(-I_t(e),0): backlog at period close",
+    "objective": "Maximize the guaranteed total profit: max min_{e in H} [ NUM F_3(e) - NUM Σ_t Q_t(e) - Σ_t (NUM·S_t(e) + NUM·B_t(e)) ]",
+    "constraints": "Q_t(e) = q_t + Σ_{s=1}^{t-1} a_{t,s} e_s for all t, e in H (order rule uses only earlier errors) Q_t(e) >= 0 for all t, e in H (nonnegative orders for every allowed history) I_0(e) = 0 for all e in H (start empty) F_t(e) = F_{t-1}(e) + min( max(I_{t-1}(e),0) + Q_t(e), d_t ) for all t, e in H with F_0 = 0 (fill outstanding orders as soon as possible) I_t(e) = I_{t-1}(e) + Q_t(e) - d_t for all t, e in H (net stock/backlog carried forward) S_t(e) >= I_t(e), S_t(e) >= 0, B_t(e) >= -I_t(e), B_t(e) >= 0 for all t, e in H (stock and backlog definitions) e_t in [-NUM,NUM] and Σ_t |e_t| <= NUM for all e in H (admissible error histories) q_t >= 0, a_{t,s} free for all t and s < t"
+  }
+}

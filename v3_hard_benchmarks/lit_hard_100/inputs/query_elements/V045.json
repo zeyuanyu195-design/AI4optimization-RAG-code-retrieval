@@ -1,0 +1,65 @@
+{
+  "elements": {
+    "sets": "N = {1,...,12}: customer orders\nV = {1,2,3,4}: identical vans\nNodes = {0} ∪ N, where 0 is the depot",
+    "parameters": "d_ij: Euclidean travel time/distance between nodes i and j, d_ij = sqrt((x_i-x_j)^2+(y_i-y_j)^2)\nq_i: demand of customer i (from rows)\n[a_i,b_i]: service time window of customer i (from rows)\ns_i: service duration at customer i (from rows)\nr_i: release time of order i (from rows)\nQ = 20: van capacity\nT = 24: shift end time\np_i = 10*d_0i: penalty for skipping order i",
+    "variables": "x_ijv ∈ {0,1}: 1 if van v travels directly from node i to node j\ny_iv ∈ {0,1}: 1 if van v serves customer i\nz_i ∈ {0,1}: 1 if order i is skipped\nt_iv ≥ 0: start-of-service time at customer i by van v\nu_iv ≥ 0: load carried by van v after serving customer i",
+    "objective": "Minimize sum_v sum_{i≠j} d_ij x_ijv + sum_i p_i z_i: total travel distance including depot returns plus ten times direct depot distance for each skipped order",
+    "constraints": "sum_{j≠i} x_ijv = y_iv for all i∈N, v∈V; sum_{j≠0} x_0jv = sum_{i∈N} x_i0v for all v∈V: flow conservation and depot departure/return\nsum_{v∈V} y_iv + z_i = 1 for all i∈N: each order served at most once or skipped\nsum_{i∈N} q_i y_iv ≤ Q for all v∈V: van capacity\nt_iv ≥ r_i for all i∈N, v∈V: order must be released before service starts\na_i ≤ t_iv ≤ b_i for all i∈N, v∈V with y_iv=1: service within time window\nt_jv ≥ t_iv + s_i + d_ij - M(1-x_ijv) for all i,j, v: travel and service time linkage\nt_i0 ≤ T for all i∈N, v∈V: return to depot by time 24\nu_jv ≥ u_iv + q_j - M(1-x_ijv) for all i,j, v: load consistency\nu_iv ≤ Q y_iv for all i∈N, v∈V: load bounded by capacity\nx_ijv, y_iv, z_i ∈ {0,1}; t_iv, u_iv ≥ 0"
+  },
+  "families": {
+    "sets": [
+      "N = {1,...,12}: customer orders",
+      "V = {1,2,3,4}: identical vans",
+      "Nodes = {0} ∪ N, where 0 is the depot"
+    ],
+    "parameters": [
+      "d_ij: Euclidean travel time/distance between nodes i and j, d_ij = sqrt((x_i-x_j)^2+(y_i-y_j)^2)",
+      "q_i: demand of customer i (from rows)",
+      "[a_i,b_i]: service time window of customer i (from rows)",
+      "s_i: service duration at customer i (from rows)",
+      "r_i: release time of order i (from rows)",
+      "Q = 20: van capacity",
+      "T = 24: shift end time",
+      "p_i = 10*d_0i: penalty for skipping order i"
+    ],
+    "variables": [
+      "x_ijv ∈ {0,1}: 1 if van v travels directly from node i to node j",
+      "y_iv ∈ {0,1}: 1 if van v serves customer i",
+      "z_i ∈ {0,1}: 1 if order i is skipped",
+      "t_iv ≥ 0: start-of-service time at customer i by van v",
+      "u_iv ≥ 0: load carried by van v after serving customer i"
+    ],
+    "objective": [
+      "Minimize sum_v sum_{i≠j} d_ij x_ijv + sum_i p_i z_i: total travel distance including depot returns plus ten times direct depot distance for each skipped order"
+    ],
+    "constraints": [
+      "sum_{j≠i} x_ijv = y_iv for all i∈N, v∈V; sum_{j≠0} x_0jv = sum_{i∈N} x_i0v for all v∈V: flow conservation and depot departure/return",
+      "sum_{v∈V} y_iv + z_i = 1 for all i∈N: each order served at most once or skipped",
+      "sum_{i∈N} q_i y_iv ≤ Q for all v∈V: van capacity",
+      "t_iv ≥ r_i for all i∈N, v∈V: order must be released before service starts",
+      "a_i ≤ t_iv ≤ b_i for all i∈N, v∈V with y_iv=1: service within time window",
+      "t_jv ≥ t_iv + s_i + d_ij - M(1-x_ijv) for all i,j, v: travel and service time linkage",
+      "t_i0 ≤ T for all i∈N, v∈V: return to depot by time 24",
+      "u_jv ≥ u_iv + q_j - M(1-x_ijv) for all i,j, v: load consistency",
+      "u_iv ≤ Q y_iv for all i∈N, v∈V: load bounded by capacity",
+      "x_ijv, y_iv, z_i ∈ {0,1}; t_iv, u_iv ≥ 0"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {NUM,...,NUM}: customer orders V = {NUM,NUM,NUM,NUM}: identical vans Nodes = {NUM} ∪ N, where NUM is the depot",
+    "parameters": "d_ij: Euclidean travel time/distance between nodes i and j, d_ij = sqrt((x_i-x_j)^NUM+(y_i-y_j)^NUM) q_i: demand of customer i (from rows) [a_i,b_i]: service time window of customer i (from rows) s_i: service duration at customer i (from rows) r_i: release time of order i (from rows) Q = NUM: van capacity T = NUM: shift end time p_i = NUM*d_0i: penalty for skipping order i",
+    "variables": "x_ijv in BINARY_DOMAIN : 1 if van v travels directly from node i to node j y_iv in BINARY_DOMAIN : 1 if van v serves customer i z_i in BINARY_DOMAIN : 1 if order i is skipped t_iv >= 0: start-of-service time at customer i by van v u_iv >= 0: load carried by van v after serving customer i",
+    "objective": "Minimize sum_v sum_{i≠j} d_ij x_ijv + sum_i p_i z_i: total travel distance including depot returns plus ten times direct depot distance for each skipped order",
+    "constraints": "sum_{j≠i} x_ijv = y_iv for all i in N, v in V; sum_{j≠0} x_0jv = sum_{i in N} x_i0v for all v in V: flow conservation and depot departure/return sum_{v in V} y_iv + z_i = 1 for all i in N: each order served at most once or skipped sum_{i in N} q_i y_iv <= Q for all v in V: van capacity t_iv >= r_i for all i in N, v in V: order must be released before service starts a_i <= t_iv <= b_i for all i in N, v in V with y_iv=1: service within time window t_jv >= t_iv + s_i + d_ij - M(1-x_ijv) for all i,j, v: travel and service time linkage t_i0 <= T for all i in N, v in V: return to depot by time NUM u_jv >= u_iv + q_j - M(1-x_ijv) for all i,j, v: load consistency u_iv <= Q y_iv for all i in N, v in V: load bounded by capacity x_ijv, y_iv, z_i in BINARY_DOMAIN ; t_iv, u_iv >= 0"
+  }
+}

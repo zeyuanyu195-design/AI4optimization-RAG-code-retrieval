@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "I = {1,...,6}: customer delivery addresses; K = {1,2}: couriers; V = {0}∪I: depot 0 and all locations.\nD ⊆ V×V: listed discount connections; A = {(i,j): i,j∈I, i<j}: possible address pairs.",
+    "parameters": "r_i: customer receipt for delivering address i, for i∈I (JSON receipts).\nf_i: courier fee for delivering address i, for i∈I (JSON fees).\nc_{ij}: symmetric travel cost between distinct locations i,j∈V; c_{ij}=0.5 if {i,j}∈D, otherwise 1; c_{ii}=0.\nm_i = r_i - f_i: platform margin per delivered address i.\nM: sufficiently large positive constant for linear disjunctions.",
+    "variables": "x_{k,i} ∈ {0,1}: 1 if address i is offered to courier k.\nb_{k,0} ∈ {0,1}, b_{k,i} ∈ {0,1}, b_{k,ij} ∈ {0,1}: courier k's selected response is empty, singleton i, or pair {i,j}; exactly one is selected.\ny_{k,i} ∈ {0,1}: 1 if courier k accepts and delivers address i; y_{k,i}=b_{k,i}+∑_{j<i}b_{k,ji}+∑_{j>i}b_{k,ij}.\nz_{k,ij} ∈ {0,1}: 1 if courier k accepts both i and j; z_{k,ij}=b_{k,ij}.\nC_k ≥ 0: courier k travel cost; Π_k: courier k profit.",
+    "objective": "Maximize ∑_{k∈K}∑_{i∈I} (r_i - f_i) y_{k,i}, the total platform margin from deliveries after couriers' independent responses.",
+    "constraints": "Offer limits: ∑_{i∈I} x_{k,i} ≤ 2 for each k∈K; and ∑_{k∈K} x_{k,i} ≤ 1 for each i∈I, so no address is offered twice.\nResponse selection: b_{k,0}+∑_{i∈I} b_{k,i}+∑_{i<j} b_{k,ij}=1 for each k∈K.\nAcceptance consistency: y_{k,i}=b_{k,i}+∑_{j<i}b_{k,ji}+∑_{j>i}b_{k,ij}; z_{k,ij}=b_{k,ij}; and y_{k,i} ≤ x_{k,i} for all k,i.\nTravel cost: C_k = ∑_{i∈I} 2c_{0i} y_{k,i} + ∑_{i<j}(c_{ij}-c_{0i}-c_{0j}) z_{k,ij} for each k.\nCourier profit: Π_k = ∑_{i∈I} f_i y_{k,i} - C_k for each k.\nCourier optimality: Π_k ≥ 0; Π_k ≥ f_i - 2c_{0i} - M(1-x_{k,i}) for all k,i; Π_k ≥ f_i+f_j-c_{0i}-c_{0j}-c_{ij} - M(2-x_{k,i}-x_{k,j}) for all k,i<j.\nTie-break: for each k, among available accepted subsets A⊆{i:x_{k,i}=1}, |A|≤2, attaining the maximum Π_k, the selected b_k has maximum platform margin ∑_{i∈A}(r_i-f_i); equivalently b_k maximizes (Π_k, ∑_{i∈I}(r_i-f_i)y_{k,i}) lexicographically, linearizable by big-M over the finite singleton/pair alternatives."
+  },
+  "families": {
+    "sets": [
+      "I = {1,...,6}: customer delivery addresses; K = {1,2}: couriers; V = {0}∪I: depot 0 and all locations.",
+      "D ⊆ V×V: listed discount connections; A = {(i,j): i,j∈I, i<j}: possible address pairs."
+    ],
+    "parameters": [
+      "r_i: customer receipt for delivering address i, for i∈I (JSON receipts).",
+      "f_i: courier fee for delivering address i, for i∈I (JSON fees).",
+      "c_{ij}: symmetric travel cost between distinct locations i,j∈V; c_{ij}=0.5 if {i,j}∈D, otherwise 1; c_{ii}=0.",
+      "m_i = r_i - f_i: platform margin per delivered address i.",
+      "M: sufficiently large positive constant for linear disjunctions."
+    ],
+    "variables": [
+      "x_{k,i} ∈ {0,1}: 1 if address i is offered to courier k.",
+      "b_{k,0} ∈ {0,1}, b_{k,i} ∈ {0,1}, b_{k,ij} ∈ {0,1}: courier k's selected response is empty, singleton i, or pair {i,j}; exactly one is selected.",
+      "y_{k,i} ∈ {0,1}: 1 if courier k accepts and delivers address i; y_{k,i}=b_{k,i}+∑_{j<i}b_{k,ji}+∑_{j>i}b_{k,ij}.",
+      "z_{k,ij} ∈ {0,1}: 1 if courier k accepts both i and j; z_{k,ij}=b_{k,ij}.",
+      "C_k ≥ 0: courier k travel cost; Π_k: courier k profit."
+    ],
+    "objective": [
+      "Maximize ∑_{k∈K}∑_{i∈I} (r_i - f_i) y_{k,i}, the total platform margin from deliveries after couriers' independent responses."
+    ],
+    "constraints": [
+      "Offer limits: ∑_{i∈I} x_{k,i} ≤ 2 for each k∈K; and ∑_{k∈K} x_{k,i} ≤ 1 for each i∈I, so no address is offered twice.",
+      "Response selection: b_{k,0}+∑_{i∈I} b_{k,i}+∑_{i<j} b_{k,ij}=1 for each k∈K.",
+      "Acceptance consistency: y_{k,i}=b_{k,i}+∑_{j<i}b_{k,ji}+∑_{j>i}b_{k,ij}; z_{k,ij}=b_{k,ij}; and y_{k,i} ≤ x_{k,i} for all k,i.",
+      "Travel cost: C_k = ∑_{i∈I} 2c_{0i} y_{k,i} + ∑_{i<j}(c_{ij}-c_{0i}-c_{0j}) z_{k,ij} for each k.",
+      "Courier profit: Π_k = ∑_{i∈I} f_i y_{k,i} - C_k for each k.",
+      "Courier optimality: Π_k ≥ 0; Π_k ≥ f_i - 2c_{0i} - M(1-x_{k,i}) for all k,i; Π_k ≥ f_i+f_j-c_{0i}-c_{0j}-c_{ij} - M(2-x_{k,i}-x_{k,j}) for all k,i<j.",
+      "Tie-break: for each k, among available accepted subsets A⊆{i:x_{k,i}=1}, |A|≤2, attaining the maximum Π_k, the selected b_k has maximum platform margin ∑_{i∈A}(r_i-f_i); equivalently b_k maximizes (Π_k, ∑_{i∈I}(r_i-f_i)y_{k,i}) lexicographically, linearizable by big-M over the finite singleton/pair alternatives."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {NUM,...,NUM}: customer delivery addresses; K = {NUM,NUM}: couriers; V = {NUM}∪I: depot NUM and all locations. D ⊆ V×V: listed discount connections; A = {(i,j): i,j in I, i<j}: possible address pairs.",
+    "parameters": "r_i: customer receipt for delivering address i, for i in I (JSON receipts). f_i: courier fee for delivering address i, for i in I (JSON fees). c_{ij}: symmetric travel cost between distinct locations i,j in V; c_{ij}=NUM if {i,j} in D, otherwise NUM; c_{ii}=NUM. m_i = r_i - f_i: platform margin per delivered address i. M: sufficiently large positive constant for linear disjunctions.",
+    "variables": "x_{k,i} in BINARY_DOMAIN : 1 if address i is offered to courier k. b_{k,0} in BINARY_DOMAIN , b_{k,i} in BINARY_DOMAIN , b_{k,ij} in BINARY_DOMAIN : courier k's selected response is empty, singleton i, or pair {i,j}; exactly one is selected. y_{k,i} in BINARY_DOMAIN : 1 if courier k accepts and delivers address i; y_{k,i}=b_{k,i}+∑_{j<i}b_{k,ji}+∑_{j>i}b_{k,ij}. z_{k,ij} in BINARY_DOMAIN : 1 if courier k accepts both i and j; z_{k,ij}=b_{k,ij}. C_k >= 0: courier k travel cost; Π_k: courier k profit.",
+    "objective": "Maximize ∑_{k in K}∑_{i in I} (r_i - f_i) y_{k,i}, the total platform margin from deliveries after couriers' independent responses.",
+    "constraints": "Offer limits: ∑_{i in I} x_{k,i} <= NUM for each k in K; and ∑_{k in K} x_{k,i} <= 1 for each i in I, so no address is offered twice. Response selection: b_{k,0}+∑_{i in I} b_{k,i}+∑_{i<j} b_{k,ij}=1 for each k in K. Acceptance consistency: y_{k,i}=b_{k,i}+∑_{j<i}b_{k,ji}+∑_{j>i}b_{k,ij}; z_{k,ij}=b_{k,ij}; and y_{k,i} <= x_{k,i} for all k,i. Travel cost: C_k = ∑_{i in I} 2c_{0i} y_{k,i} + ∑_{i<j}(c_{ij}-c_{0i}-c_{0j}) z_{k,ij} for each k. Courier profit: Π_k = ∑_{i in I} f_i y_{k,i} - C_k for each k. Courier optimality: Π_k >= 0; Π_k >= f_i - 2c_{0i} - M(1-x_{k,i}) for all k,i; Π_k >= f_i+f_j-c_{0i}-c_{0j}-c_{ij} - M(NUM-x_{k,i}-x_{k,j}) for all k,i<j. Tie-break: for each k, among available accepted subsets A⊆{i:x_{k,i}=1}, |A|<=NUM, attaining the maximum Π_k, the selected b_k has maximum platform margin ∑_{i in A}(r_i-f_i); equivalently b_k maximizes (Π_k, ∑_{i in I}(r_i-f_i)y_{k,i}) lexicographically, linearizable by big-M over the finite singleton/pair alternatives."
+  }
+}

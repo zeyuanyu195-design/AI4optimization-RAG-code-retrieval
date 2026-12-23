@@ -1,0 +1,50 @@
+{
+  "elements": {
+    "sets": "S = {1,...,6}: microservices\nH = {1,...,4}: hosts\nD = {1,2}: resource dimensions",
+    "parameters": "need[s,d]: units of resource d required by service s; given by needs table\ncap[d] = 4: capacity of each host in resource dimension d\ntraffic[i,j]: directed traffic from service i to service j; given by traffic table\ndelay[h,k]: directed delay from host h to host k in hundredths of a millisecond; given by delay table, with delay[h,h]=0",
+    "variables": "x[s,h] ∈ {0,1}: 1 if service s is assigned to host h, 0 otherwise",
+    "objective": "Minimize Σ_{i∈S} Σ_{j∈S} traffic[i,j] * Σ_{h∈H} Σ_{k∈H} delay[h,k] * x[i,h] * x[j,k] / 100, the total traffic-weighted delay in traffic units times milliseconds",
+    "constraints": "Σ_{h∈H} x[s,h] = 1 for all s∈S: each service is assigned to exactly one host\nΣ_{s∈S} need[s,d] * x[s,h] ≤ cap[d] = 4 for all h∈H and d∈D: host capacity in each resource dimension\nx[s,h] ∈ {0,1} for all s∈S, h∈H: indivisible assignments"
+  },
+  "families": {
+    "sets": [
+      "S = {1,...,6}: microservices",
+      "H = {1,...,4}: hosts",
+      "D = {1,2}: resource dimensions"
+    ],
+    "parameters": [
+      "need[s,d]: units of resource d required by service s; given by needs table",
+      "cap[d] = 4: capacity of each host in resource dimension d",
+      "traffic[i,j]: directed traffic from service i to service j; given by traffic table",
+      "delay[h,k]: directed delay from host h to host k in hundredths of a millisecond; given by delay table, with delay[h,h]=0"
+    ],
+    "variables": [
+      "x[s,h] ∈ {0,1}: 1 if service s is assigned to host h, 0 otherwise"
+    ],
+    "objective": [
+      "Minimize Σ_{i∈S} Σ_{j∈S} traffic[i,j] * Σ_{h∈H} Σ_{k∈H} delay[h,k] * x[i,h] * x[j,k] / 100, the total traffic-weighted delay in traffic units times milliseconds"
+    ],
+    "constraints": [
+      "Σ_{h∈H} x[s,h] = 1 for all s∈S: each service is assigned to exactly one host",
+      "Σ_{s∈S} need[s,d] * x[s,h] ≤ cap[d] = 4 for all h∈H and d∈D: host capacity in each resource dimension",
+      "x[s,h] ∈ {0,1} for all s∈S, h∈H: indivisible assignments"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "S = {NUM,...,NUM}: microservices H = {NUM,...,NUM}: hosts D = {NUM,NUM}: resource dimensions",
+    "parameters": "need[s,d]: units of resource d required by service s; given by needs table cap[d] = NUM: capacity of each host in resource dimension d traffic[i,j]: directed traffic from service i to service j; given by traffic table delay[h,k]: directed delay from host h to host k in hundredths of a millisecond; given by delay table, with delay[h,h]=NUM",
+    "variables": "x[s,h] in BINARY_DOMAIN : 1 if service s is assigned to host h, 0 otherwise",
+    "objective": "Minimize Σ_{i in S} Σ_{j in S} traffic[i,j] * Σ_{h in H} Σ_{k in H} delay[h,k] * x[i,h] * x[j,k] / NUM, the total traffic-weighted delay in traffic units times milliseconds",
+    "constraints": "Σ_{h in H} x[s,h] = 1 for all s in S: each service is assigned to exactly one host Σ_{s in S} need[s,d] * x[s,h] <= cap[d] = NUM for all h in H and d in D: host capacity in each resource dimension x[s,h] in BINARY_DOMAIN for all s in S, h in H: indivisible assignments"
+  }
+}

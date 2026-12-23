@@ -1,0 +1,56 @@
+{
+  "elements": {
+    "sets": "R = {1,...,6}: data-center rows\nS = {1,...,4}: power supplies\nJ: contract requests, indexed j\nJ_r ⊆ J: requests permitted in row r",
+    "parameters": "feeds[r] = {s1,s2}: the two supplies feeding row r; given by feeds table\nstart_j, end_j: contract start and end times; given by requests table\nwatts_j: power draw of request j, in watts; given by requests table\nvalue_j: total contract value of request j; given by requests table\npermitted rows P_j: rows allowed for request j; given by requests table\nN = 120: normal per-supply capacity, in watts\nC = 180: post-contingency per-supply capacity, in watts",
+    "variables": "x[j,r] ∈ {0,1}: 1 if request j is accepted and assigned to row r (r ∈ P_j)\ny[j] ∈ {0,1}: 1 if request j is accepted",
+    "objective": "Maximize Σ_j value_j · y_j, the total accepted contract value.",
+    "constraints": "Σ_{r ∈ P_j} x[j,r] = y[j] for all j: each accepted request is assigned to exactly one permitted row; y_j = 0 means rejected.\nΣ_j watts_j · y_j · 1[r ∈ P_j and row r is fed by supply s] / 2 ≤ 120 for every supply s at every time: normal-service supply capacity, accounting for rack lifetimes [start_j, end_j).\nFor every supply failure f and every surviving supply s, at every time: normal half-draws of unaffected racks plus full draw of affected racks on s ≤ 180; equivalently Σ_j watts_j · y_j · q_{j,s,f} ≤ 180, where q_{j,s,f} is the load coefficient of request j on supply s under failure f.\nx[j,r] ∈ {0,1}, y[j] ∈ {0,1}."
+  },
+  "families": {
+    "sets": [
+      "R = {1,...,6}: data-center rows",
+      "S = {1,...,4}: power supplies",
+      "J: contract requests, indexed j",
+      "J_r ⊆ J: requests permitted in row r"
+    ],
+    "parameters": [
+      "feeds[r] = {s1,s2}: the two supplies feeding row r; given by feeds table",
+      "start_j, end_j: contract start and end times; given by requests table",
+      "watts_j: power draw of request j, in watts; given by requests table",
+      "value_j: total contract value of request j; given by requests table",
+      "permitted rows P_j: rows allowed for request j; given by requests table",
+      "N = 120: normal per-supply capacity, in watts",
+      "C = 180: post-contingency per-supply capacity, in watts"
+    ],
+    "variables": [
+      "x[j,r] ∈ {0,1}: 1 if request j is accepted and assigned to row r (r ∈ P_j)",
+      "y[j] ∈ {0,1}: 1 if request j is accepted"
+    ],
+    "objective": [
+      "Maximize Σ_j value_j · y_j, the total accepted contract value."
+    ],
+    "constraints": [
+      "Σ_{r ∈ P_j} x[j,r] = y[j] for all j: each accepted request is assigned to exactly one permitted row; y_j = 0 means rejected.",
+      "Σ_j watts_j · y_j · 1[r ∈ P_j and row r is fed by supply s] / 2 ≤ 120 for every supply s at every time: normal-service supply capacity, accounting for rack lifetimes [start_j, end_j).",
+      "For every supply failure f and every surviving supply s, at every time: normal half-draws of unaffected racks plus full draw of affected racks on s ≤ 180; equivalently Σ_j watts_j · y_j · q_{j,s,f} ≤ 180, where q_{j,s,f} is the load coefficient of request j on supply s under failure f.",
+      "x[j,r] ∈ {0,1}, y[j] ∈ {0,1}."
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "R = {NUM,...,NUM}: data-center rows S = {NUM,...,NUM}: power supplies J: contract requests, indexed j J_r ⊆ J: requests permitted in row r",
+    "parameters": "feeds[r] = {s1,s2}: the two supplies feeding row r; given by feeds table start_j, end_j: contract start and end times; given by requests table watts_j: power draw of request j, in watts; given by requests table value_j: total contract value of request j; given by requests table permitted rows P_j: rows allowed for request j; given by requests table N = NUM: normal per-supply capacity, in watts C = NUM: post-contingency per-supply capacity, in watts",
+    "variables": "x[j,r] in BINARY_DOMAIN : 1 if request j is accepted and assigned to row r (r in P_j) y[j] in BINARY_DOMAIN : 1 if request j is accepted",
+    "objective": "Maximize Σ_j value_j · y_j, the total accepted contract value.",
+    "constraints": "Σ_{r in P_j} x[j,r] = y[j] for all j: each accepted request is assigned to exactly one permitted row; y_j = 0 means rejected. Σ_j watts_j · y_j · 1[r in P_j and row r is fed by supply s] / NUM <= NUM for every supply s at every time: normal-service supply capacity, accounting for rack lifetimes [start_j, end_j). For every supply failure f and every surviving supply s, at every time: normal half-draws of unaffected racks plus full draw of affected racks on s <= NUM; equivalently Σ_j watts_j · y_j · q_{j,s,f} <= NUM, where q_{j,s,f} is the load coefficient of request j on supply s under failure f. x[j,r] in BINARY_DOMAIN , y[j] in BINARY_DOMAIN ."
+  }
+}

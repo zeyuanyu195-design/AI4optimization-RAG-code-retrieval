@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "I = {1,2,3}: emergency cost estimates (rows of tau)\nJ = {1,2,3,4,5}: transmission lines\nS ⊆ J: availability state, where line j is available if j ∈ S",
+    "parameters": "tau[i][j]: coefficient added to estimate i when line j is available; given by the tau matrix in the instance data\nbase[i]: base value of emergency cost estimate i; base = [instance values]\np_j^max: upper bound on expected availability of line j; (0.8, 0.825, 0.85, 0.875, 0.9) for j=1..5\nDown limit: at most three lines may be down, equivalently at least two lines are available",
+    "variables": "q[S]: probability of availability state S, for S ⊆ J with |S| ≥ 2; q[S] ≥ 0, ∑_S q[S] = 1\na_j: expected availability of line j, a_j = ∑_{S: j∈S} q[S]; 0 ≤ a_j ≤ p_j^max\nc_i(S): emergency cost estimate i in state S, c_i(S) = base[i] + ∑_{j∈S} tau[i][j]\nL(S): actual loss in state S, L(S) = max_i c_i(S)",
+    "objective": "Maximize expected loss: max ∑_S q[S] · max_i ( base[i] + ∑_{j∈S} tau[i][j] ), subject to the availability bounds and the at-most-three-down restriction",
+    "constraints": "∑_{S ⊆ J, |S| ≥ 2} q[S] = 1; q[S] ≥ 0 for all admissible states S\nFor each line j: ∑_{S: j∈S} q[S] ≤ p_j^max, with p^max = (0.8, 0.825, 0.85, 0.875, 0.9)\nOnly states S with |S| ≥ 2 are admissible, enforcing at most three lines down\nFor each state S and estimate i: c_i(S) = base[i] + ∑_{j∈S} tau[i][j]\nFor each state S: L(S) ≥ c_i(S) for all i, and L(S) equals the largest estimate in the expected-loss objective"
+  },
+  "families": {
+    "sets": [
+      "I = {1,2,3}: emergency cost estimates (rows of tau)",
+      "J = {1,2,3,4,5}: transmission lines",
+      "S ⊆ J: availability state, where line j is available if j ∈ S"
+    ],
+    "parameters": [
+      "tau[i][j]: coefficient added to estimate i when line j is available; given by the tau matrix in the instance data",
+      "base[i]: base value of emergency cost estimate i; base = [26, 28, 24]",
+      "p_j^max: upper bound on expected availability of line j; (0.8, 0.825, 0.85, 0.875, 0.9) for j=1..5",
+      "Down limit: at most three lines may be down, equivalently at least two lines are available"
+    ],
+    "variables": [
+      "q[S]: probability of availability state S, for S ⊆ J with |S| ≥ 2; q[S] ≥ 0, ∑_S q[S] = 1",
+      "a_j: expected availability of line j, a_j = ∑_{S: j∈S} q[S]; 0 ≤ a_j ≤ p_j^max",
+      "c_i(S): emergency cost estimate i in state S, c_i(S) = base[i] + ∑_{j∈S} tau[i][j]",
+      "L(S): actual loss in state S, L(S) = max_i c_i(S)"
+    ],
+    "objective": [
+      "Maximize expected loss: max ∑_S q[S] · max_i ( base[i] + ∑_{j∈S} tau[i][j] ), subject to the availability bounds and the at-most-three-down restriction"
+    ],
+    "constraints": [
+      "∑_{S ⊆ J, |S| ≥ 2} q[S] = 1; q[S] ≥ 0 for all admissible states S",
+      "For each line j: ∑_{S: j∈S} q[S] ≤ p_j^max, with p^max = (0.8, 0.825, 0.85, 0.875, 0.9)",
+      "Only states S with |S| ≥ 2 are admissible, enforcing at most three lines down",
+      "For each state S and estimate i: c_i(S) = base[i] + ∑_{j∈S} tau[i][j]",
+      "For each state S: L(S) ≥ c_i(S) for all i, and L(S) equals the largest estimate in the expected-loss objective"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "I = {NUM,NUM,NUM}: emergency cost estimates (rows of tau) J = {NUM,NUM,NUM,NUM,NUM}: transmission lines S ⊆ J: availability state, where line j is available if j in S",
+    "parameters": "tau[i][j]: coefficient added to estimate i when line j is available; given by the tau matrix in the instance data base[i]: base value of emergency cost estimate i; base = [instance values] p_j^max: upper bound on expected availability of line j; (NUM, NUM, NUM, NUM, NUM) for j=NUM..NUM Down limit: at most three lines may be down, equivalently at least two lines are available",
+    "variables": "q[S]: probability of availability state S, for S ⊆ J with |S| >= NUM; q[S] >= 0, ∑_S q[S] = 1 a_j: expected availability of line j, a_j = ∑_{S: j in S} q[S]; 0 <= a_j <= p_j^max c_i(S): emergency cost estimate i in state S, c_i(S) = base[i] + ∑_{j in S} tau[i][j] L(S): actual loss in state S, L(S) = max_i c_i(S)",
+    "objective": "Maximize expected loss: max ∑_S q[S] · max_i ( base[i] + ∑_{j in S} tau[i][j] ), subject to the availability bounds and the at-most-three-down restriction",
+    "constraints": "∑_{S ⊆ J, |S| >= NUM} q[S] = 1; q[S] >= 0 for all admissible states S For each line j: ∑_{S: j in S} q[S] <= p_j^max, with p^max = (NUM, NUM, NUM, NUM, NUM) Only states S with |S| >= NUM are admissible, enforcing at most three lines down For each state S and estimate i: c_i(S) = base[i] + ∑_{j in S} tau[i][j] For each state S: L(S) >= c_i(S) for all i, and L(S) equals the largest estimate in the expected-loss objective"
+  }
+}

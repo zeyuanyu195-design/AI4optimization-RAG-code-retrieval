@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "J = {1,2,3}: jobs\nM = {1,2,3}: machines\nS_j = {1,2}: first-stage machine options for job j\nT: transporter",
+    "parameters": "p[j][m]: processing time of job j on machine m; processing = [[instance values],[instance values],[instance values]]\npos[m]: position of machine m; pos[1]=1, pos[2]=4, pos[3]=6\npos[0]=0: initial position of jobs and transporter\none transporter available, carrying one job at a time\nempty and loaded travel time between positions a,b equals |pos[a]-pos[b]|\nloading and unloading times are zero\nall jobs available at time 0 at position 0",
+    "variables": "x[j][m] ∈ {0,1}: job j is assigned first-stage machine m ∈ {1,2}\nC[j][m] ≥ 0: completion time of job j on machine m\nA[j][m] ≥ 0: arrival time of job j at machine m\nu[j][m][k][n] ∈ {0,1}: transporter trip from m to n carrying job j precedes trip from k to l carrying job k (ordering variables for transporter trips)\nsequencing variables for each machine: order of jobs processed on that machine",
+    "objective": "minimize Cmax = max_{j∈J} C[j][3], the makespan (last job completion time)",
+    "constraints": "Assignment: sum_{m∈{1,2}} x[j][m] = 1 for each job j\nFirst-stage processing: C[j][m] ≥ A[j][m] + p[j][m] for assigned m, and C[j][m] ≥ A[j][m] + p[j][m]·x[j][m] for m∈{1,2}\nSecond-stage processing: C[j][3] ≥ A[j][3] + p[j][3] for all j\nMachine capacity: for each machine m, processing intervals of jobs assigned to m do not overlap\nTransporter capacity: at most one job is carried at any time; consecutive transporter trips satisfy start_{next} ≥ end_{previous} + |pos[next_from]-pos[previous_to]|\nArrival linkage: A[j][m] equals the completion time of the transporter trip delivering job j to machine m\nPrecedence: A[j][3] ≥ C[j][m] for the assigned first-stage machine m of job j\nInitial availability: all jobs are at position 0 at time 0; transporter starts at position 0 at time 0\nNo return trip required after final delivery"
+  },
+  "families": {
+    "sets": [
+      "J = {1,2,3}: jobs",
+      "M = {1,2,3}: machines",
+      "S_j = {1,2}: first-stage machine options for job j",
+      "T: transporter"
+    ],
+    "parameters": [
+      "p[j][m]: processing time of job j on machine m; processing = [[4,2,3],[2,5,4],[3,3,2]]",
+      "pos[m]: position of machine m; pos[1]=1, pos[2]=4, pos[3]=6",
+      "pos[0]=0: initial position of jobs and transporter",
+      "one transporter available, carrying one job at a time",
+      "empty and loaded travel time between positions a,b equals |pos[a]-pos[b]|",
+      "loading and unloading times are zero",
+      "all jobs available at time 0 at position 0"
+    ],
+    "variables": [
+      "x[j][m] ∈ {0,1}: job j is assigned first-stage machine m ∈ {1,2}",
+      "C[j][m] ≥ 0: completion time of job j on machine m",
+      "A[j][m] ≥ 0: arrival time of job j at machine m",
+      "u[j][m][k][n] ∈ {0,1}: transporter trip from m to n carrying job j precedes trip from k to l carrying job k (ordering variables for transporter trips)",
+      "sequencing variables for each machine: order of jobs processed on that machine"
+    ],
+    "objective": [
+      "minimize Cmax = max_{j∈J} C[j][3], the makespan (last job completion time)"
+    ],
+    "constraints": [
+      "Assignment: sum_{m∈{1,2}} x[j][m] = 1 for each job j",
+      "First-stage processing: C[j][m] ≥ A[j][m] + p[j][m] for assigned m, and C[j][m] ≥ A[j][m] + p[j][m]·x[j][m] for m∈{1,2}",
+      "Second-stage processing: C[j][3] ≥ A[j][3] + p[j][3] for all j",
+      "Machine capacity: for each machine m, processing intervals of jobs assigned to m do not overlap",
+      "Transporter capacity: at most one job is carried at any time; consecutive transporter trips satisfy start_{next} ≥ end_{previous} + |pos[next_from]-pos[previous_to]|",
+      "Arrival linkage: A[j][m] equals the completion time of the transporter trip delivering job j to machine m",
+      "Precedence: A[j][3] ≥ C[j][m] for the assigned first-stage machine m of job j",
+      "Initial availability: all jobs are at position 0 at time 0; transporter starts at position 0 at time 0",
+      "No return trip required after final delivery"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "J = {NUM,NUM,NUM}: jobs M = {NUM,NUM,NUM}: machines S_j = {NUM,NUM}: first-stage machine options for job j T: transporter",
+    "parameters": "p[j][m]: processing time of job j on machine m; processing = [[instance values],[instance values],[instance values]] pos[m]: position of machine m; pos[NUM]=NUM, pos[NUM]=NUM, pos[NUM]=NUM pos[NUM]=NUM: initial position of jobs and transporter one transporter available, carrying one job at a time empty and loaded travel time between positions a,b equals |pos[a]-pos[b]| loading and unloading times are zero all jobs available at time NUM at position NUM",
+    "variables": "x[j][m] in BINARY_DOMAIN : job j is assigned first-stage machine m in {1,NUM} C[j][m] >= 0: completion time of job j on machine m A[j][m] >= 0: arrival time of job j at machine m u[j][m][k][n] in BINARY_DOMAIN : transporter trip from m to n carrying job j precedes trip from k to l carrying job k (ordering variables for transporter trips) sequencing variables for each machine: order of jobs processed on that machine",
+    "objective": "minimize Cmax = max_{j in J} C[j][NUM], the makespan (last job completion time)",
+    "constraints": "Assignment: sum_{m in {1,NUM}} x[j][m] = 1 for each job j First-stage processing: C[j][m] >= A[j][m] + p[j][m] for assigned m, and C[j][m] >= A[j][m] + p[j][m]·x[j][m] for m in {1,NUM} Second-stage processing: C[j][NUM] >= A[j][NUM] + p[j][NUM] for all j Machine capacity: for each machine m, processing intervals of jobs assigned to m do not overlap Transporter capacity: at most one job is carried at any time; consecutive transporter trips satisfy start_{next} >= end_{previous} + |pos[next_from]-pos[previous_to]| Arrival linkage: A[j][m] equals the completion time of the transporter trip delivering job j to machine m Precedence: A[j][NUM] >= C[j][m] for the assigned first-stage machine m of job j Initial availability: all jobs are at position 0 at time 0; transporter starts at position 0 at time 0 No return trip required after final delivery"
+  }
+}

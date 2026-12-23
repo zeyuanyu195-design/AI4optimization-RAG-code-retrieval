@@ -1,0 +1,76 @@
+{
+  "elements": {
+    "sets": "T = {1,...,8} hours\nS = {1,2,3} continuation scenarios, each equally likely\nN = {A,B} buses",
+    "parameters": "d_{n,t,s}: demand at bus n in hour t under continuation scenario s; common hours t=1..4 use common data, hours t=5..8 use continuation s data\np_t: generation cost per unit at A in hour t; p=[instance values]\nc_B = 4: generation cost per unit at B\nv = 40: value/cost per unit of unmet demand\nw = 2: cost per unit of discarded excess energy\nG_A^min=2, G_A^max=6: generation bounds at A\nG_B^min=1, G_B^max=5: generation bounds at B\nline capacity = 3 in either direction\nbattery initial content = 2, final content after hour 8 = 2\nbattery content bounds = [0,4]\ncharge/discharge power limit = 2 grid-side units per hour\ncharge efficiency = 0.9; discharge efficiency = 0.9\nbattery grid-side throughput cost = 0.2 per unit drawn or delivered\nscenario probability = 1/3 for each s in S",
+    "variables": "gA_{t,s} >= 0: generation at A in hour t under scenario s, with 2 <= gA_{t,s} <= 6\ngB_{t,s} >= 0: generation at B in hour t under scenario s, with 1 <= gB_{t,s} <= 5\nuA_{t,s} >= 0: unmet demand at A in hour t under scenario s\nuB_{t,s} >= 0: unmet demand at B in hour t under scenario s\nxA_{t,s} >= 0: excess discarded at A in hour t under scenario s\nxB_{t,s} >= 0: excess discarded at B in hour t under scenario s\nf_{t,s}: line flow from A to B in hour t under scenario s, with -3 <= f_{t,s} <= 3\nch_{t,s} >= 0: grid-side battery charging draw at A in hour t under scenario s, 0 <= ch_{t,s} <= 2\ndis_{t,s} >= 0: grid-side battery delivery at A in hour t under scenario s, 0 <= dis_{t,s} <= 2\ne_{t,s}: battery energy content after hour t under scenario s, 0 <= e_{t,s} <= 4, e_{0,s}=2, e_{8,s}=2\nNon-anticipativity: ch_{t,s}, dis_{t,s}, e_{t,s}, gA_{t,s}, gB_{t,s}, f_{t,s}, uA_{t,s}, uB_{t,s}, xA_{t,s}, xB_{t,s} must be identical across all s for t=1..4",
+    "objective": "Minimize expected total cost: (1/3) * sum_{s in S} sum_{t=1..8} [ p_t*gA_{t,s} + 4*gB_{t,s} + 40*(uA_{t,s}+uB_{t,s}) + 2*(xA_{t,s}+xB_{t,s}) + 0.2*(ch_{t,s}+dis_{t,s}) ]",
+    "constraints": "Power balance at A: gA_{t,s} + dis_{t,s} + (inflow from line) = d_{A,t,s} - uA_{t,s} + ch_{t,s} + xA_{t,s} + (outflow to line); equivalently gA_{t,s} + dis_{t,s} = d_{A,t,s} - uA_{t,s} + ch_{t,s} + xA_{t,s} + f_{t,s}\nPower balance at B: gB_{t,s} = d_{B,t,s} - uB_{t,s} + xB_{t,s} - f_{t,s}\nLine capacity: -3 <= f_{t,s} <= 3\nBattery content dynamics: e_{t,s} = e_{t-1,s} + 0.9*ch_{t,s} - dis_{t,s}/0.9\nBattery content bounds: 0 <= e_{t,s} <= 4 for all t, with e_{0,s}=2 and e_{8,s}=2\nBattery charge/discharge exclusivity and limits: 0 <= ch_{t,s} <= 2, 0 <= dis_{t,s} <= 2, and ch_{t,s}*dis_{t,s}=0 (linearized by ch_{t,s} <= 2*z_{t,s}, dis_{t,s} <= 2*(1-z_{t,s}) with binary z_{t,s})\nGeneration bounds: 2 <= gA_{t,s} <= 6, 1 <= gB_{t,s} <= 5\nNonnegative unmet and discarded: uA_{t,s}, uB_{t,s}, xA_{t,s}, xB_{t,s} >= 0\nNon-anticipativity for t=1..4: all decision variables in hour t are equal across scenarios s"
+  },
+  "families": {
+    "sets": [
+      "T = {1,...,8} hours",
+      "S = {1,2,3} continuation scenarios, each equally likely",
+      "N = {A,B} buses"
+    ],
+    "parameters": [
+      "d_{n,t,s}: demand at bus n in hour t under continuation scenario s; common hours t=1..4 use common data, hours t=5..8 use continuation s data",
+      "p_t: generation cost per unit at A in hour t; p=[3,1,6,2,7,5,2,4]",
+      "c_B = 4: generation cost per unit at B",
+      "v = 40: value/cost per unit of unmet demand",
+      "w = 2: cost per unit of discarded excess energy",
+      "G_A^min=2, G_A^max=6: generation bounds at A",
+      "G_B^min=1, G_B^max=5: generation bounds at B",
+      "line capacity = 3 in either direction",
+      "battery initial content = 2, final content after hour 8 = 2",
+      "battery content bounds = [0,4]",
+      "charge/discharge power limit = 2 grid-side units per hour",
+      "charge efficiency = 0.9; discharge efficiency = 0.9",
+      "battery grid-side throughput cost = 0.2 per unit drawn or delivered",
+      "scenario probability = 1/3 for each s in S"
+    ],
+    "variables": [
+      "gA_{t,s} >= 0: generation at A in hour t under scenario s, with 2 <= gA_{t,s} <= 6",
+      "gB_{t,s} >= 0: generation at B in hour t under scenario s, with 1 <= gB_{t,s} <= 5",
+      "uA_{t,s} >= 0: unmet demand at A in hour t under scenario s",
+      "uB_{t,s} >= 0: unmet demand at B in hour t under scenario s",
+      "xA_{t,s} >= 0: excess discarded at A in hour t under scenario s",
+      "xB_{t,s} >= 0: excess discarded at B in hour t under scenario s",
+      "f_{t,s}: line flow from A to B in hour t under scenario s, with -3 <= f_{t,s} <= 3",
+      "ch_{t,s} >= 0: grid-side battery charging draw at A in hour t under scenario s, 0 <= ch_{t,s} <= 2",
+      "dis_{t,s} >= 0: grid-side battery delivery at A in hour t under scenario s, 0 <= dis_{t,s} <= 2",
+      "e_{t,s}: battery energy content after hour t under scenario s, 0 <= e_{t,s} <= 4, e_{0,s}=2, e_{8,s}=2",
+      "Non-anticipativity: ch_{t,s}, dis_{t,s}, e_{t,s}, gA_{t,s}, gB_{t,s}, f_{t,s}, uA_{t,s}, uB_{t,s}, xA_{t,s}, xB_{t,s} must be identical across all s for t=1..4"
+    ],
+    "objective": [
+      "Minimize expected total cost: (1/3) * sum_{s in S} sum_{t=1..8} [ p_t*gA_{t,s} + 4*gB_{t,s} + 40*(uA_{t,s}+uB_{t,s}) + 2*(xA_{t,s}+xB_{t,s}) + 0.2*(ch_{t,s}+dis_{t,s}) ]"
+    ],
+    "constraints": [
+      "Power balance at A: gA_{t,s} + dis_{t,s} + (inflow from line) = d_{A,t,s} - uA_{t,s} + ch_{t,s} + xA_{t,s} + (outflow to line); equivalently gA_{t,s} + dis_{t,s} = d_{A,t,s} - uA_{t,s} + ch_{t,s} + xA_{t,s} + f_{t,s}",
+      "Power balance at B: gB_{t,s} = d_{B,t,s} - uB_{t,s} + xB_{t,s} - f_{t,s}",
+      "Line capacity: -3 <= f_{t,s} <= 3",
+      "Battery content dynamics: e_{t,s} = e_{t-1,s} + 0.9*ch_{t,s} - dis_{t,s}/0.9",
+      "Battery content bounds: 0 <= e_{t,s} <= 4 for all t, with e_{0,s}=2 and e_{8,s}=2",
+      "Battery charge/discharge exclusivity and limits: 0 <= ch_{t,s} <= 2, 0 <= dis_{t,s} <= 2, and ch_{t,s}*dis_{t,s}=0 (linearized by ch_{t,s} <= 2*z_{t,s}, dis_{t,s} <= 2*(1-z_{t,s}) with binary z_{t,s})",
+      "Generation bounds: 2 <= gA_{t,s} <= 6, 1 <= gB_{t,s} <= 5",
+      "Nonnegative unmet and discarded: uA_{t,s}, uB_{t,s}, xA_{t,s}, xB_{t,s} >= 0",
+      "Non-anticipativity for t=1..4: all decision variables in hour t are equal across scenarios s"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "T = {NUM,...,NUM} hours S = {NUM,NUM,NUM} continuation scenarios, each equally likely N = {A,B} buses",
+    "parameters": "d_{n,t,s}: demand at bus n in hour t under continuation scenario s; common hours t=NUM..NUM use common data, hours t=NUM..NUM use continuation s data p_t: generation cost per unit at A in hour t; p=[instance values] c_B = NUM: generation cost per unit at B v = NUM: value/cost per unit of unmet demand w = NUM: cost per unit of discarded excess energy G_A^min=NUM, G_A^max=NUM: generation bounds at A G_B^min=NUM, G_B^max=NUM: generation bounds at B line capacity = NUM in either direction battery initial content = NUM, final content after hour NUM = NUM battery content bounds = [NUM,NUM] charge/discharge power limit = NUM grid-side units per hour charge efficiency = NUM; discharge efficiency = NUM battery grid-side throughput cost = NUM per unit drawn or delivered scenario probability = NUM for each s in S",
+    "variables": "gA_{t,s} >= 0: generation at A in hour t under scenario s, with NUM <= gA_{t,s} <= NUM gB_{t,s} >= 0: generation at B in hour t under scenario s, with 1 <= gB_{t,s} <= NUM uA_{t,s} >= 0: unmet demand at A in hour t under scenario s uB_{t,s} >= 0: unmet demand at B in hour t under scenario s xA_{t,s} >= 0: excess discarded at A in hour t under scenario s xB_{t,s} >= 0: excess discarded at B in hour t under scenario s f_{t,s}: line flow from A to B in hour t under scenario s, with -NUM <= f_{t,s} <= NUM ch_{t,s} >= 0: grid-side battery charging draw at A in hour t under scenario s, 0 <= ch_{t,s} <= NUM dis_{t,s} >= 0: grid-side battery delivery at A in hour t under scenario s, 0 <= dis_{t,s} <= NUM e_{t,s}: battery energy content after hour t under scenario s, 0 <= e_{t,s} <= NUM, e_{0,s}=NUM, e_{NUM,s}=NUM Non-anticipativity: ch_{t,s}, dis_{t,s}, e_{t,s}, gA_{t,s}, gB_{t,s}, f_{t,s}, uA_{t,s}, uB_{t,s}, xA_{t,s}, xB_{t,s} must be identical across all s for t=1..NUM",
+    "objective": "Minimize expected total cost: (NUM) * sum_{s in S} sum_{t=NUM..NUM} [ p_t*gA_{t,s} + NUM*gB_{t,s} + NUM*(uA_{t,s}+uB_{t,s}) + NUM*(xA_{t,s}+xB_{t,s}) + NUM*(ch_{t,s}+dis_{t,s}) ]",
+    "constraints": "Power balance at A: gA_{t,s} + dis_{t,s} + (inflow from line) = d_{A,t,s} - uA_{t,s} + ch_{t,s} + xA_{t,s} + (outflow to line); equivalently gA_{t,s} + dis_{t,s} = d_{A,t,s} - uA_{t,s} + ch_{t,s} + xA_{t,s} + f_{t,s} Power balance at B: gB_{t,s} = d_{B,t,s} - uB_{t,s} + xB_{t,s} - f_{t,s} Line capacity: -NUM <= f_{t,s} <= NUM Battery content dynamics: e_{t,s} = e_{t-1,s} + NUM*ch_{t,s} - dis_{t,s}/NUM Battery content bounds: 0 <= e_{t,s} <= NUM for all t, with e_{0,s}=NUM and e_{NUM,s}=NUM Battery charge/discharge exclusivity and limits: 0 <= ch_{t,s} <= NUM, 0 <= dis_{t,s} <= NUM, and ch_{t,s}*dis_{t,s}=0 (linearized by ch_{t,s} <= NUM*z_{t,s}, dis_{t,s} <= NUM*(1-z_{t,s}) with binary z_{t,s}) Generation bounds: NUM <= gA_{t,s} <= NUM, 1 <= gB_{t,s} <= NUM Nonnegative unmet and discarded: uA_{t,s}, uB_{t,s}, xA_{t,s}, xB_{t,s} >= 0 Non-anticipativity for t=1..NUM: all decision variables in hour t are equal across scenarios s"
+  }
+}

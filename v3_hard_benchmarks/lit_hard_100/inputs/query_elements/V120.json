@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "P = {0,1,2,3,4,5,6,7,8}: all route points, with 0 start and 8 end\nS = {1,2,3,4,5,6,7}: optional observation stations\nE = {0,1,...,39}: surface elements to cover",
+    "parameters": "d[i,j] = Euclidean distance between points i and j, for i,j in P\nvisible[i] subset of E: elements covered by visiting point i, for i in P\ncoverage requirement: at least 99% of 40 elements = at least 39.6 elements, so at least 40 elements must be covered\nstart point = 0; end point = 8",
+    "variables": "x[i,j] binary: 1 if the route travels directly from point i to point j, for i,j in P, i != j\ny[i] binary: 1 if optional station i in S is visited, for i in S\nz[e] binary: 1 if element e in E is covered by at least one visited station, for e in E\nu[i] continuous route-order variable for points i in P, used to eliminate subtours",
+    "objective": "Minimize sum_{i in P} sum_{j in P, j != i} d[i,j] * x[i,j], the total Euclidean travel distance of the inspection route",
+    "constraints": "sum_{j in P, j != 0} x[0,j] = 1; sum_{i in P, i != 0} x[i,0] = 0: route starts at point 0\nsum_{i in P, i != 8} x[i,8] = 1; sum_{j in P, j != 8} x[8,j] = 0: route finishes at point 8\nFor each optional station k in S: sum_{i in P, i != k} x[i,k] = y[k] and sum_{j in P, j != k} x[k,j] = y[k]: a visited station has one entry and one exit; an unvisited station has none\nFor each point k in P: sum_{i in P, i != k} x[i,k] = sum_{j in P, j != k} x[k,j]: flow conservation at every point\nFor each e in E: z[e] <= sum_{i in S: e in visible[i]} y[i]: an element is covered only if at least one station that sees it is visited\nsum_{e in E} z[e] >= 40: cover at least 99% of the 40 elements, which requires all 40 elements\nu[i] - u[j] + (|P|) * x[i,j] <= |P| - 1 for i,j in P, i != j, i,j not in {0,8}: subtour elimination for the route through visited points\nx[i,j] binary for all i,j in P, i != j; y[i] binary for i in S; z[e] binary for e in E"
+  },
+  "families": {
+    "sets": [
+      "P = {0,1,2,3,4,5,6,7,8}: all route points, with 0 start and 8 end",
+      "S = {1,2,3,4,5,6,7}: optional observation stations",
+      "E = {0,1,...,39}: surface elements to cover"
+    ],
+    "parameters": [
+      "d[i,j] = Euclidean distance between points i and j, for i,j in P",
+      "visible[i] subset of E: elements covered by visiting point i, for i in P",
+      "coverage requirement: at least 99% of 40 elements = at least 39.6 elements, so at least 40 elements must be covered",
+      "start point = 0; end point = 8"
+    ],
+    "variables": [
+      "x[i,j] binary: 1 if the route travels directly from point i to point j, for i,j in P, i != j",
+      "y[i] binary: 1 if optional station i in S is visited, for i in S",
+      "z[e] binary: 1 if element e in E is covered by at least one visited station, for e in E",
+      "u[i] continuous route-order variable for points i in P, used to eliminate subtours"
+    ],
+    "objective": [
+      "Minimize sum_{i in P} sum_{j in P, j != i} d[i,j] * x[i,j], the total Euclidean travel distance of the inspection route"
+    ],
+    "constraints": [
+      "sum_{j in P, j != 0} x[0,j] = 1; sum_{i in P, i != 0} x[i,0] = 0: route starts at point 0",
+      "sum_{i in P, i != 8} x[i,8] = 1; sum_{j in P, j != 8} x[8,j] = 0: route finishes at point 8",
+      "For each optional station k in S: sum_{i in P, i != k} x[i,k] = y[k] and sum_{j in P, j != k} x[k,j] = y[k]: a visited station has one entry and one exit; an unvisited station has none",
+      "For each point k in P: sum_{i in P, i != k} x[i,k] = sum_{j in P, j != k} x[k,j]: flow conservation at every point",
+      "For each e in E: z[e] <= sum_{i in S: e in visible[i]} y[i]: an element is covered only if at least one station that sees it is visited",
+      "sum_{e in E} z[e] >= 40: cover at least 99% of the 40 elements, which requires all 40 elements",
+      "u[i] - u[j] + (|P|) * x[i,j] <= |P| - 1 for i,j in P, i != j, i,j not in {0,8}: subtour elimination for the route through visited points",
+      "x[i,j] binary for all i,j in P, i != j; y[i] binary for i in S; z[e] binary for e in E"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM,NUM}: all route points, with NUM start and NUM end S = {NUM,NUM,NUM,NUM,NUM,NUM,NUM}: optional observation stations E = {NUM,NUM,...,NUM}: surface elements to cover",
+    "parameters": "d[i,j] = Euclidean distance between points i and j, for i,j in P visible[i] subset of E: elements covered by visiting point i, for i in P coverage requirement: at least COUNT% of NUM elements = at least COUNT elements, so at least COUNT elements must be covered start point = NUM; end point = NUM",
+    "variables": "x[i,j] binary: 1 if the route travels directly from point i to point j, for i,j in P, i != j y[i] binary: 1 if optional station i in S is visited, for i in S z[e] binary: 1 if element e in E is covered by at least one visited station, for e in E u[i] continuous route-order variable for points i in P, used to eliminate subtours",
+    "objective": "Minimize sum_{i in P} sum_{j in P, j != i} d[i,j] * x[i,j], the total Euclidean travel distance of the inspection route",
+    "constraints": "sum_{j in P, j != 0} x[0,j] = 1; sum_{i in P, i != 0} x[i,0] = 0: route starts at point 0 sum_{i in P, i != NUM} x[i,NUM] = 1; sum_{j in P, j != NUM} x[NUM,j] = 0: route finishes at point NUM For each optional station k in S: sum_{i in P, i != k} x[i,k] = y[k] and sum_{j in P, j != k} x[k,j] = y[k]: a visited station has one entry and one exit; an unvisited station has none For each point k in P: sum_{i in P, i != k} x[i,k] = sum_{j in P, j != k} x[k,j]: flow conservation at every point For each e in E: z[e] <= sum_{i in S: e in visible[i]} y[i]: an element is covered only if at least one station that sees it is visited sum_{e in E} z[e] >= NUM: cover at least COUNT% of the NUM elements, which requires all NUM elements u[i] - u[j] + (|P|) * x[i,j] <= |P| - 1 for i,j in P, i != j, i,j not in {0,NUM}: subtour elimination for the route through visited points x[i,j] binary for all i,j in P, i != j; y[i] binary for i in S; z[e] binary for e in E"
+  }
+}

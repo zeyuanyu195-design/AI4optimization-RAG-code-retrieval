@@ -1,0 +1,55 @@
+{
+  "elements": {
+    "sets": "Leaves L = {1,...,5}\nReplica count k ∈ {1,2,3} (implicitly, choose one to three replicas)",
+    "parameters": "d_i: leaf delay in ms for leaf i, given as [instance values]\np_node_i: node success probability for leaf i, given as [instance values]\np_edge_i: edge success probability for leaf i, given as [instance values]\np_inst_i: instance success probability for leaf i, given as [instance values]\np_link = 0.99: link software success probability for each branch\np_root1 = 0.99: shared root component 1 success probability\np_root2 = 0.98: shared root component 2 success probability\nt_route = 20 ms: base route time\nT_max = 30 ms: maximum allowed route time",
+    "variables": "x_i ∈ {0,1}: 1 if a replica is placed at leaf i, for i ∈ L\nk ∈ {1,2,3}: total number of replicas placed, with k = Σ_i x_i",
+    "objective": "Maximize overall service success probability P_service = p_root1 * p_root2 * [1 - ∏_{i∈L} (1 - x_i * p_node_i * p_edge_i * p_inst_i * p_link)], i.e. both shared roots succeed and at least one chosen branch succeeds",
+    "constraints": "1 ≤ Σ_{i∈L} x_i ≤ 3: place one to three replicas\nx_i ∈ {0,1} for all i ∈ L: replicas placed at distinct leaves\nt_route + d_i ≤ T_max for all i with x_i = 1, i.e. 20 + d_i ≤ 30, so only leaves with d_i ≤ 10 are feasible; all given leaves satisfy this"
+  },
+  "families": {
+    "sets": [
+      "Leaves L = {1,...,5}",
+      "Replica count k ∈ {1,2,3} (implicitly, choose one to three replicas)"
+    ],
+    "parameters": [
+      "d_i: leaf delay in ms for leaf i, given as [9,6,4,8,7]",
+      "p_node_i: node success probability for leaf i, given as [0.99,0.99,0.97,0.97,0.99]",
+      "p_edge_i: edge success probability for leaf i, given as [0.96,0.99,0.97,0.99,0.96]",
+      "p_inst_i: instance success probability for leaf i, given as [0.95,0.99,0.95,0.97,0.96]",
+      "p_link = 0.99: link software success probability for each branch",
+      "p_root1 = 0.99: shared root component 1 success probability",
+      "p_root2 = 0.98: shared root component 2 success probability",
+      "t_route = 20 ms: base route time",
+      "T_max = 30 ms: maximum allowed route time"
+    ],
+    "variables": [
+      "x_i ∈ {0,1}: 1 if a replica is placed at leaf i, for i ∈ L",
+      "k ∈ {1,2,3}: total number of replicas placed, with k = Σ_i x_i"
+    ],
+    "objective": [
+      "Maximize overall service success probability P_service = p_root1 * p_root2 * [1 - ∏_{i∈L} (1 - x_i * p_node_i * p_edge_i * p_inst_i * p_link)], i.e. both shared roots succeed and at least one chosen branch succeeds"
+    ],
+    "constraints": [
+      "1 ≤ Σ_{i∈L} x_i ≤ 3: place one to three replicas",
+      "x_i ∈ {0,1} for all i ∈ L: replicas placed at distinct leaves",
+      "t_route + d_i ≤ T_max for all i with x_i = 1, i.e. 20 + d_i ≤ 30, so only leaves with d_i ≤ 10 are feasible; all given leaves satisfy this"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Leaves L = {NUM,...,NUM} Replica count k in {NUM,NUM,NUM} (implicitly, choose one to three replicas)",
+    "parameters": "d_i: leaf delay in ms for leaf i, given as [instance values] p_node_i: node success probability for leaf i, given as [instance values] p_edge_i: edge success probability for leaf i, given as [instance values] p_inst_i: instance success probability for leaf i, given as [instance values] p_link = NUM: link software success probability for each branch p_root1 = NUM: shared root component NUM success probability p_root2 = NUM: shared root component NUM success probability t_route = NUM ms: base route time T_max = NUM ms: maximum allowed route time",
+    "variables": "x_i in BINARY_DOMAIN : 1 if a replica is placed at leaf i, for i in L k in {1,NUM,NUM}: total number of replicas placed, with k = Σ_i x_i",
+    "objective": "Maximize overall service success probability P_service = p_root1 * p_root2 * [NUM - ∏_{i in L} (NUM - x_i * p_node_i * p_edge_i * p_inst_i * p_link)], i.e. both shared roots succeed and at least one chosen branch succeeds",
+    "constraints": "1 <= Σ_{i in L} x_i <= NUM: place one to three replicas x_i in BINARY_DOMAIN for all i in L: replicas placed at distinct leaves t_route + d_i <= T_max for all i with x_i = 1, i.e. NUM + d_i <= NUM, so only leaves with d_i <= NUM are feasible; all given leaves satisfy this"
+  }
+}

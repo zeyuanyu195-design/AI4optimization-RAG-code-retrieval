@@ -22,7 +22,9 @@
 </p>
 
 > **🌐 在线交互入口、完整使用手册与汇报材料一键下载**
-> - **完整复现与消融使用说明**：**[USAGE.md（环境安装、7 大基准初始化、云端 API 与本地 vLLM 调用、3 层 9 模块消融 CLI 全表）](USAGE.md)**
+> - **多模型 × 六方法统一对比评测指南（供复现 `原生无 RAG`、`ORLM-COPT`、`OptiTree`、`ReLoop`、`SAC-Opt`、`AutoFormulator`、`R3-Fusion` 及 `566` 题净集 / `Lit-Hard-100`）**：**[ccfa_baselines/README.md（含 `Llama-3.1-8B-Instruct`、`ORLM-LLaMA-3-8B`、`Qwen3` 一键 `vLLM` 命令）](ccfa_baselines/README.md)**
+> - **完整复现与消融使用说明**：**[USAGE.md（环境安装、8 大基准 876 题初始化、云端 API 与本地 vLLM 调用、3 层 9 模块消融 CLI 全表）](USAGE.md)**
+> - **`Qwen3-8B` 六方法 × 六基准全量横向评测（剔除 16 道原题存疑后 `566` 题净集，`Low` 档 `R3-Fusion` 达 `55.7%` 居首）**：[566 题净集统一对比图 PDF](slides/fig_qwen3_6benchmarks_566.pdf) · [566 题净集 PNG](slides/fig_qwen3_6benchmarks_566.png) · [566 题汇总 CSV](results/qwen3_8b_6benchmarks/qwen3_8b_6benchmarks_566.csv) · [ReSocratic-605 重合与金标核验报告](results/qwen3_8b_6benchmarks/resocratic_605_overlap_audit.md)
 > - **开源小模型 `Qwen3-8B` 公平口径与全量审阅修正（3 大零重叠基准 271 题，`Low` 档突破 `50.55%`）**：[三基准双档对比图 PDF](slides/fig1_qwen3_271_fair_relaxed.pdf) · [改进前后总对比图 PDF](slides/fig2_qwen3_271_before_vs_after.pdf) · [详细报告与 CSV](results/qwen3_8b_relaxed_271/README.md)
 > - **开源小模型 `Qwen3-8B` vs `DeepSeek V4.1 Flash`（4 大基准 465 题）汇报 Slides**：[矢量 PDF](slides/qwen3_8b_r3_fusion_slides.pdf) · [可编辑 PPTX](slides/qwen3_8b_r3_fusion_slides.pptx) · [详细报告与 CSV](results/qwen3_8b_4benchmarks/README.md)
 > - **3 层 9 模块完整消融实验（271 题 × 双思考档 = 542 评测对）汇报 PDF**：[3 页精简矢量 PDF](slides/ablation_271_3layers_9modules.pdf) · [详细报告与 CSV](results/ablation_271_3layers_9modules/README.md)

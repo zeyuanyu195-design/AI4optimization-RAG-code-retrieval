@@ -1,0 +1,5797 @@
+{
+  "normalized_query_elements": {
+    "sets": "T = {NUM,NUM,NUM,NUM,NUM}: dispatch epochs (minutes) B = {NUM,NUM}: batch types arriving independently with equal probability at each epoch O: one-unit orders (coordinates) in the realized current batch D: available drivers at origin (up to NUM) R: routes dispatched at an epoch, each assigned to one driver and serving up to NUM current orders",
+    "parameters": "Arrival epochs t in T: NUM,NUM,NUM,NUM,NUM minutes Batch type b in B with probability p_b = NUM independently at each epoch Batch NUM coordinates: (NUM,NUM), (-NUM,NUM) Batch NUM coordinates: (NUM,NUM), (-NUM,NUM), (NUM,NUM) Travel time = Manhattan distance in minutes Delivery deadline: each order must be delivered within NUM minutes of its release epoch Driver capacity: at most COUNT orders per route Number of drivers initially available at origin: NUM A driver returning exactly at a dispatch time is available for that dispatch",
+    "variables": "x_{r,o} in BINARY_DOMAIN : order o is assigned to route r at its dispatch epoch y_r in BINARY_DOMAIN : route r is used by an available driver at its dispatch epoch z_{r,d} in BINARY_DOMAIN : route r is assigned to driver d Route sequence/order for each used route, determining delivery times τ_o for each order o Driver availability state over time, determined by route return times",
+    "objective": "Minimize expected total elapsed time from release to delivery over all orders: E[Σ_o (τ_o - release_o)], where the expectation is over independent batch arrivals at epochs NUM,NUM,NUM,NUM,NUM.",
+    "constraints": "Each current order is assigned to exactly one route dispatched at its release epoch: Σ_r x_{r,o} = 1 for every realized order o Route capacity: Σ_o x_{r,o} <= NUM for each route r A route is used only if assigned to an available driver: y_r <= Σ_d z_{r,d} and Σ_d z_{r,d} <= 1 for each route r Driver capacity per dispatch: Σ_r z_{r,d} <= 1 for each driver d at each epoch Delivery deadline: τ_o - release_o <= NUM for every order o Delivery time equals cumulative Manhattan travel along the assigned route from origin: τ_o = Σ_{o' before or at o on route r} ManhattanDistance(o'_{prev}, o') / speed, with origin as initial point Driver return time equals route completion time; a driver is available at epoch t if its previous return time <= t At most COUNT drivers are available at any dispatch epoch, with availability determined by prior route returns"
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "effective_weights": {
+    "sets": 0.1,
+    "parameters": 0.1,
+    "variables": 0.25,
+    "objective": 0.2,
+    "constraints": 0.35
+  },
+  "per_channel_candidate_limit": 60,
+  "rrf_k": 60,
+  "channel_weights": {
+    "bm25": 0.5,
+    "bge_m3": 0.5
+  },
+  "rankings": {
+    "sets": {
+      "bm25": [
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 1,
+          "raw_score": 21.42036778314925,
+          "weighted_rrf": 0.000819672131147541
+        },
+        {
+          "case_id": "docplex_examples-green_truck",
+          "rank": 2,
+          "raw_score": 19.63368721851994,
+          "weighted_rrf": 0.0008064516129032258
+        },
+        {
+          "case_id": "miplib_nl-drayage-25-23",
+          "rank": 3,
+          "raw_score": 15.40858915160823,
+          "weighted_rrf": 0.0007936507936507937
+        },
+        {
+          "case_id": "gamslib-airsp",
+          "rank": 4,
+          "raw_score": 13.16064262193732,
+          "weighted_rrf": 0.00078125
+        },
+        {
+          "case_id": "ortools_examples-assignment_task_sizes_mip",
+          "rank": 5,
+          "raw_score": 13.009061303803218,
+          "weighted_rrf": 0.0007692307692307692
+        },
+        {
+          "case_id": "gurobi_examples-railway_dispatching",
+          "rank": 6,
+          "raw_score": 12.371268139436527,
+          "weighted_rrf": 0.0007575757575757576
+        },
+        {
+          "case_id": "python_mip-cuttingstock_kantorovich",
+          "rank": 7,
+          "raw_score": 10.454311096312283,
+          "weighted_rrf": 0.0007462686567164179
+        },
+        {
+          "case_id": "jump_tutorials-multi",
+          "rank": 8,
+          "raw_score": 10.309684571525821,
+          "weighted_rrf": 0.0007352941176470588
+        },
+        {
+          "case_id": "frontieror-contreras2011",
+          "rank": 9,
+          "raw_score": 10.22934248092418,
+          "weighted_rrf": 0.0007246376811594203
+        },
+        {
+          "case_id": "docplex_examples-boxes",
+          "rank": 10,
+          "raw_score": 9.995988949639777,
+          "weighted_rrf": 0.0007142857142857143
+        },
+        {
+          "case_id": "frontieror-rothenbacher2019",
+          "rank": 11,
+          "raw_score": 9.805936988195786,
+          "weighted_rrf": 0.0007042253521126761
+        },
+        {
+          "case_id": "frontieror-ozturk2020",
+          "rank": 12,
+          "raw_score": 9.39611217721656,
+          "weighted_rrf": 0.0006944444444444445
+        },
+        {
+          "case_id": "gamslib-railcirc",
+          "rank": 13,
+          "raw_score": 9.3768300743352,
+          "weighted_rrf": 0.0006849315068493151
+        },
+        {
+          "case_id": "frontieror-carosi2019",
+          "rank": 14,
+          "raw_score": 9.224978261115467,
+          "weighted_rrf": 0.0006756756756756757
+        },
+        {
+          "case_id": "pulp_examples-sudoku_mip",
+          "rank": 15,
+          "raw_score": 8.264323298750726,
+          "weighted_rrf": 0.0006666666666666668
+        },
+        {
+          "case_id": "pyscipopt_examples-atsp",
+          "rank": 16,
+          "raw_score": 8.19112855213546,
+          "weighted_rrf": 0.0006578947368421052
+        },
+        {
+          "case_id": "miplib_nl-swath1",
+          "rank": 17,
+          "raw_score": 7.69279469468948,
+          "weighted_rrf": 0.0006493506493506494
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 18,
+          "raw_score": 7.463977622195555,
+          "weighted_rrf": 0.000641025641025641
+        },
+        {
+          "case_id": "gurobi_examples-burrito_optimization_game",
+          "rank": 19,
+          "raw_score": 7.441344391577,
+          "weighted_rrf": 0.0006329113924050633
+        },
+        {
+          "case_id": "gamslib-copper",
+          "rank": 20,
+          "raw_score": 7.292706599310263,
+          "weighted_rrf": 0.000625
+        },
+        {
+          "case_id": "jump_tutorials-sudoku",
+          "rank": 21,
+          "raw_score": 7.0940380162621555,
+          "weighted_rrf": 0.0006172839506172839
+        },
+        {
+          "case_id": "docplex_examples-lifegame",
+          "rank": 22,
+          "raw_score": 7.069348506733469,
+          "weighted_rrf": 0.0006097560975609756
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_2",
+          "rank": 23,
+          "raw_score": 6.996730246177873,
+          "weighted_rrf": 0.0006024096385542169
+        },
+        {
+          "case_id": "frontieror-nagy2015",
+          "rank": 24,
+          "raw_score": 6.989684701950408,
+          "weighted_rrf": 0.0005952380952380953
+        },
+        {
+          "case_id": "frontieror-alba2013",
+          "rank": 25,
+          "raw_score": 6.9485326076493745,
+          "weighted_rrf": 0.0005882352941176471
+        },
+        {
+          "case_id": "python_mip-plant_location",
+          "rank": 26,
+          "raw_score": 6.87592626297919,
+          "weighted_rrf": 0.0005813953488372093
+        },
+        {
+          "case_id": "pyomo_examples-strip_packing",
+          "rank": 27,
+          "raw_score": 6.662502189393477,
+          "weighted_rrf": 0.0005747126436781609
+        },
+        {
+          "case_id": "gamspy_examples-recipes",
+          "rank": 28,
+          "raw_score": 6.66070347202017,
+          "weighted_rrf": 0.0005681818181818183
+        },
+        {
+          "case_id": "ortools_examples-assignment_teams_mip",
+          "rank": 29,
+          "raw_score": 6.596454551719026,
+          "weighted_rrf": 0.0005617977528089888
+        },
+        {
+          "case_id": "gamslib-tablelayout",
+          "rank": 30,
+          "raw_score": 6.484479759610226,
+          "weighted_rrf": 0.0005555555555555556
+        },
+        {
+          "case_id": "python_mip-tsp_ulysses22",
+          "rank": 31,
+          "raw_score": 6.401538489939725,
+          "weighted_rrf": 0.0005494505494505495
+        },
+        {
+          "case_id": "pyscipopt_examples-rcs",
+          "rank": 32,
+          "raw_score": 6.343740333032933,
+          "weighted_rrf": 0.0005434782608695652
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_1",
+          "rank": 33,
+          "raw_score": 6.305803108218312,
+          "weighted_rrf": 0.0005376344086021505
+        },
+        {
+          "case_id": "gamspy_examples-poutil",
+          "rank": 34,
+          "raw_score": 6.282259892758663,
+          "weighted_rrf": 0.0005319148936170213
+        },
+        {
+          "case_id": "gamslib-cube",
+          "rank": 35,
+          "raw_score": 6.280407150380683,
+          "weighted_rrf": 0.0005263157894736842
+        },
+        {
+          "case_id": "gamslib-tsp42",
+          "rank": 36,
+          "raw_score": 6.228835097663209,
+          "weighted_rrf": 0.0005208333333333333
+        },
+        {
+          "case_id": "pyscipopt_examples-eld",
+          "rank": 37,
+          "raw_score": 6.1763525417952305,
+          "weighted_rrf": 0.0005154639175257732
+        },
+        {
+          "case_id": "gurobi_examples-opt101_energy_storage",
+          "rank": 38,
+          "raw_score": 6.115590540616681,
+          "weighted_rrf": 0.0005102040816326531
+        },
+        {
+          "case_id": "gamslib-stockcc",
+          "rank": 39,
+          "raw_score": 6.049421058409824,
+          "weighted_rrf": 0.000505050505050505
+        },
+        {
+          "case_id": "miplib_nl-bienst1",
+          "rank": 40,
+          "raw_score": 5.924942984996088,
+          "weighted_rrf": 0.0005
+        },
+        {
+          "case_id": "frontieror-letelier2022",
+          "rank": 41,
+          "raw_score": 5.8314264946153,
+          "weighted_rrf": 0.0004950495049504951
+        },
+        {
+          "case_id": "gamslib-mine",
+          "rank": 42,
+          "raw_score": 5.787708176994258,
+          "weighted_rrf": 0.0004901960784313725
+        },
+        {
+          "case_id": "python_mip-rcpsp",
+          "rank": 43,
+          "raw_score": 5.748800331809335,
+          "weighted_rrf": 0.00048543689320388353
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_2",
+          "rank": 44,
+          "raw_score": 5.677704831432099,
+          "weighted_rrf": 0.0004807692307692308
+        },
+        {
+          "case_id": "gamslib-mws",
+          "rank": 45,
+          "raw_score": 5.6591224913237355,
+          "weighted_rrf": 0.0004761904761904762
+        },
+        {
+          "case_id": "frontieror-frey2017",
+          "rank": 46,
+          "raw_score": 5.6560664491229025,
+          "weighted_rrf": 0.0004716981132075472
+        },
+        {
+          "case_id": "gamslib-coexx",
+          "rank": 47,
+          "raw_score": 5.6163365076029566,
+          "weighted_rrf": 0.00046728971962616824
+        },
+        {
+          "case_id": "miplib_nl-chromaticindex32-8",
+          "rank": 48,
+          "raw_score": 5.615794874014596,
+          "weighted_rrf": 0.000462962962962963
+        },
+        {
+          "case_id": "frontieror-armbruster2012",
+          "rank": 49,
+          "raw_score": 5.4046314442251875,
+          "weighted_rrf": 0.00045871559633027525
+        },
+        {
+          "case_id": "gamslib-nebrazil",
+          "rank": 50,
+          "raw_score": 5.311341253413391,
+          "weighted_rrf": 0.00045454545454545455
+        },
+        {
+          "case_id": "gamslib-mexss",
+          "rank": 51,
+          "raw_score": 5.172231243379862,
+          "weighted_rrf": 0.00045045045045045046
+        },
+        {
+          "case_id": "frontieror-pinnoi1997",
+          "rank": 52,
+          "raw_score": 5.136486667361903,
+          "weighted_rrf": 0.00044642857142857147
+        },
+        {
+          "case_id": "frontieror-potthoff2010",
+          "rank": 53,
+          "raw_score": 5.106255878386494,
+          "weighted_rrf": 0.00044247787610619474
+        },
+        {
+          "case_id": "frontieror-vidal2011",
+          "rank": 54,
+          "raw_score": 5.083291105223187,
+          "weighted_rrf": 0.0004385964912280702
+        },
+        {
+          "case_id": "jump_tutorials-multi_commodity_network",
+          "rank": 55,
+          "raw_score": 5.042677072220611,
+          "weighted_rrf": 0.0004347826086956522
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_1",
+          "rank": 56,
+          "raw_score": 5.015458728914515,
+          "weighted_rrf": 0.00043103448275862074
+        },
+        {
+          "case_id": "frontieror-zetina2019",
+          "rank": 57,
+          "raw_score": 4.952737029769898,
+          "weighted_rrf": 0.00042735042735042735
+        },
+        {
+          "case_id": "gurobi_examples-factory_planning_1",
+          "rank": 58,
+          "raw_score": 4.926250375853524,
+          "weighted_rrf": 0.0004237288135593221
+        },
+        {
+          "case_id": "gurobi_examples-factory_planning_2",
+          "rank": 59,
+          "raw_score": 4.926250375853524,
+          "weighted_rrf": 0.0004201680672268908
+        },
+        {
+          "case_id": "gurobi_examples-opencast_mining",
+          "rank": 60,
+          "raw_score": 4.869740095699372,
+          "weighted_rrf": 0.0004166666666666667
+        }
+      ],
+      "bge_m3": [
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 1,
+          "raw_score": 0.730359673500061,
+          "weighted_rrf": 0.000819672131147541
+        },
+        {
+          "case_id": "miplib_nl-drayage-25-23",
+          "rank": 2,
+          "raw_score": 0.7227147817611694,
+          "weighted_rrf": 0.0008064516129032258
+        },
+        {
+          "case_id": "frontieror-alba2013",
+          "rank": 3,
+          "raw_score": 0.7075003385543823,
+          "weighted_rrf": 0.0007936507936507937
+        },
+        {
+          "case_id": "frontieror-wangk2020",
+          "rank": 4,
+          "raw_score": 0.7000757455825806,
+          "weighted_rrf": 0.00078125
+        },
+        {
+          "case_id": "frontieror-reihaneh2019",
+          "rank": 5,
+          "raw_score": 0.69529128074646,
+          "weighted_rrf": 0.0007692307692307692
+        },
+        {
+          "case_id": "frontieror-frey2017",
+          "rank": 6,
+          "raw_score": 0.6946134567260742,
+          "weighted_rrf": 0.0007575757575757576
+        },
+        {
+          "case_id": "gurobi_examples-opt101_energy_storage",
+          "rank": 7,
+          "raw_score": 0.6906777024269104,
+          "weighted_rrf": 0.0007462686567164179
+        },
+        {
+          "case_id": "frontieror-desaulniers2016",
+          "rank": 8,
+          "raw_score": 0.6765123605728149,
+          "weighted_rrf": 0.0007352941176470588
+        },
+        {
+          "case_id": "gamspy_examples-rcpsp",
+          "rank": 9,
+          "raw_score": 0.674354076385498,
+          "weighted_rrf": 0.0007246376811594203
+        },
+        {
+          "case_id": "miplib_nl-acc-tight2",
+          "rank": 10,
+          "raw_score": 0.6739826202392578,
+          "weighted_rrf": 0.0007142857142857143
+        },
+        {
+          "case_id": "gurobi_examples-battery_scheduling",
+          "rank": 11,
+          "raw_score": 0.6734216213226318,
+          "weighted_rrf": 0.0007042253521126761
+        },
+        {
+          "case_id": "frontieror-hadjar2006",
+          "rank": 12,
+          "raw_score": 0.6694517135620117,
+          "weighted_rrf": 0.0006944444444444445
+        },
+        {
+          "case_id": "frontieror-carosi2019",
+          "rank": 13,
+          "raw_score": 0.6686253547668457,
+          "weighted_rrf": 0.0006849315068493151
+        },
+        {
+          "case_id": "frontieror-rothenbacher2019",
+          "rank": 14,
+          "raw_score": 0.668455958366394,
+          "weighted_rrf": 0.0006756756756756757
+        },
+        {
+          "case_id": "docplex_examples-sailcopw",
+          "rank": 15,
+          "raw_score": 0.662086009979248,
+          "weighted_rrf": 0.0006666666666666668
+        },
+        {
+          "case_id": "pyscipopt_examples-rcs",
+          "rank": 16,
+          "raw_score": 0.6612540483474731,
+          "weighted_rrf": 0.0006578947368421052
+        },
+        {
+          "case_id": "frontieror-cordeau2014",
+          "rank": 17,
+          "raw_score": 0.6602777242660522,
+          "weighted_rrf": 0.0006493506493506494
+        },
+        {
+          "case_id": "frontieror-nagy2015",
+          "rank": 18,
+          "raw_score": 0.6594778299331665,
+          "weighted_rrf": 0.000641025641025641
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_2",
+          "rank": 19,
+          "raw_score": 0.6591688990592957,
+          "weighted_rrf": 0.0006329113924050633
+        },
+        {
+          "case_id": "miplib_nl-exp-1-500-5-5",
+          "rank": 20,
+          "raw_score": 0.6588871479034424,
+          "weighted_rrf": 0.000625
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_1",
+          "rank": 21,
+          "raw_score": 0.6574647426605225,
+          "weighted_rrf": 0.0006172839506172839
+        },
+        {
+          "case_id": "docplex_examples-ucp_pandas",
+          "rank": 22,
+          "raw_score": 0.6549644470214844,
+          "weighted_rrf": 0.0006097560975609756
+        },
+        {
+          "case_id": "gamspy_examples-TEP",
+          "rank": 23,
+          "raw_score": 0.6545920372009277,
+          "weighted_rrf": 0.0006024096385542169
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 24,
+          "raw_score": 0.6542295813560486,
+          "weighted_rrf": 0.0005952380952380953
+        },
+        {
+          "case_id": "gurobi_examples-railway_dispatching",
+          "rank": 25,
+          "raw_score": 0.6535761952400208,
+          "weighted_rrf": 0.0005882352941176471
+        },
+        {
+          "case_id": "ortools_examples-assignment_task_sizes_mip",
+          "rank": 26,
+          "raw_score": 0.6527161598205566,
+          "weighted_rrf": 0.0005813953488372093
+        },
+        {
+          "case_id": "frontieror-araujo2015",
+          "rank": 27,
+          "raw_score": 0.6522035598754883,
+          "weighted_rrf": 0.0005747126436781609
+        },
+        {
+          "case_id": "python_mip-jssp",
+          "rank": 28,
+          "raw_score": 0.6521293520927429,
+          "weighted_rrf": 0.0005681818181818183
+        },
+        {
+          "case_id": "python_mip-rcpsp",
+          "rank": 29,
+          "raw_score": 0.6488513946533203,
+          "weighted_rrf": 0.0005617977528089888
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_2",
+          "rank": 30,
+          "raw_score": 0.6482294201850891,
+          "weighted_rrf": 0.0005555555555555556
+        },
+        {
+          "case_id": "gamslib-railcirc",
+          "rank": 31,
+          "raw_score": 0.6477364301681519,
+          "weighted_rrf": 0.0005494505494505495
+        },
+        {
+          "case_id": "gamslib-prodsch",
+          "rank": 32,
+          "raw_score": 0.6471144556999207,
+          "weighted_rrf": 0.0005434782608695652
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 33,
+          "raw_score": 0.6461549401283264,
+          "weighted_rrf": 0.0005376344086021505
+        },
+        {
+          "case_id": "docplex_examples-sports_scheduling",
+          "rank": 34,
+          "raw_score": 0.6423863768577576,
+          "weighted_rrf": 0.0005319148936170213
+        },
+        {
+          "case_id": "miplib_nl-swath1",
+          "rank": 35,
+          "raw_score": 0.6414194107055664,
+          "weighted_rrf": 0.0005263157894736842
+        },
+        {
+          "case_id": "pyscipopt_examples-lotsizing_echelon",
+          "rank": 36,
+          "raw_score": 0.6412472724914551,
+          "weighted_rrf": 0.0005208333333333333
+        },
+        {
+          "case_id": "ortools_examples-appointments",
+          "rank": 37,
+          "raw_score": 0.6407181620597839,
+          "weighted_rrf": 0.0005154639175257732
+        },
+        {
+          "case_id": "gurobi_examples-lost_luggage_distribution",
+          "rank": 38,
+          "raw_score": 0.6401818990707397,
+          "weighted_rrf": 0.0005102040816326531
+        },
+        {
+          "case_id": "gamslib-markov",
+          "rank": 39,
+          "raw_score": 0.6390649080276489,
+          "weighted_rrf": 0.000505050505050505
+        },
+        {
+          "case_id": "gamslib-korpet",
+          "rank": 40,
+          "raw_score": 0.6386107206344604,
+          "weighted_rrf": 0.0005
+        },
+        {
+          "case_id": "gurobi_examples-burrito_optimization_game",
+          "rank": 41,
+          "raw_score": 0.6325735449790955,
+          "weighted_rrf": 0.0004950495049504951
+        },
+        {
+          "case_id": "gamslib-openpit",
+          "rank": 42,
+          "raw_score": 0.6319409608840942,
+          "weighted_rrf": 0.0004901960784313725
+        },
+        {
+          "case_id": "frontieror-potthoff2010",
+          "rank": 43,
+          "raw_score": 0.6308278441429138,
+          "weighted_rrf": 0.00048543689320388353
+        },
+        {
+          "case_id": "gamslib-sparta",
+          "rank": 44,
+          "raw_score": 0.6308202147483826,
+          "weighted_rrf": 0.0004807692307692308
+        },
+        {
+          "case_id": "frontieror-belvaux2000",
+          "rank": 45,
+          "raw_score": 0.6302916407585144,
+          "weighted_rrf": 0.0004761904761904762
+        },
+        {
+          "case_id": "frontieror-pinnoi1997",
+          "rank": 46,
+          "raw_score": 0.6292009949684143,
+          "weighted_rrf": 0.0004716981132075472
+        },
+        {
+          "case_id": "gamslib-turkpow",
+          "rank": 47,
+          "raw_score": 0.6291584968566895,
+          "weighted_rrf": 0.00046728971962616824
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_1",
+          "rank": 48,
+          "raw_score": 0.6286232471466064,
+          "weighted_rrf": 0.000462962962962963
+        },
+        {
+          "case_id": "docplex_examples-green_truck",
+          "rank": 49,
+          "raw_score": 0.6277358531951904,
+          "weighted_rrf": 0.00045871559633027525
+        },
+        {
+          "case_id": "gamslib-uimp",
+          "rank": 50,
+          "raw_score": 0.6275460124015808,
+          "weighted_rrf": 0.00045454545454545455
+        },
+        {
+          "case_id": "frontieror-letelier2022",
+          "rank": 51,
+          "raw_score": 0.627429723739624,
+          "weighted_rrf": 0.00045045045045045046
+        },
+        {
+          "case_id": "gamspy_examples-ThreeStageSPDA",
+          "rank": 52,
+          "raw_score": 0.6260011792182922,
+          "weighted_rrf": 0.00044642857142857147
+        },
+        {
+          "case_id": "gamslib-airsp",
+          "rank": 53,
+          "raw_score": 0.6256283521652222,
+          "weighted_rrf": 0.00044247787610619474
+        },
+        {
+          "case_id": "gamslib-westmip",
+          "rank": 54,
+          "raw_score": 0.6254408359527588,
+          "weighted_rrf": 0.0004385964912280702
+        },
+        {
+          "case_id": "pyomo_gallery-multi_commodity_flow_interdict",
+          "rank": 55,
+          "raw_score": 0.6225311756134033,
+          "weighted_rrf": 0.0004347826086956522
+        },
+        {
+          "case_id": "gamslib-robert",
+          "rank": 56,
+          "raw_score": 0.6218438148498535,
+          "weighted_rrf": 0.00043103448275862074
+        },
+        {
+          "case_id": "gamspy_examples-poutil",
+          "rank": 57,
+          "raw_score": 0.6208896636962891,
+          "weighted_rrf": 0.00042735042735042735
+        },
+        {
+          "case_id": "gamspy_examples-clsp",
+          "rank": 58,
+          "raw_score": 0.6205564737319946,
+          "weighted_rrf": 0.0004237288135593221
+        },
+        {
+          "case_id": "pyomo_examples-jobshop",
+          "rank": 59,
+          "raw_score": 0.6199336647987366,
+          "weighted_rrf": 0.0004201680672268908
+        },
+        {
+          "case_id": "gamspy_examples-StochDedicationBL",
+          "rank": 60,
+          "raw_score": 0.6197437644004822,
+          "weighted_rrf": 0.0004166666666666667
+        }
+      ]
+    },
+    "parameters": {
+      "bm25": [
+        {
+          "case_id": "gamslib-cvrp",
+          "rank": 1,
+          "raw_score": 19.641606725310588,
+          "weighted_rrf": 0.000819672131147541
+        },
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 2,
+          "raw_score": 19.203264410891983,
+          "weighted_rrf": 0.0008064516129032258
+        },
+        {
+          "case_id": "gurobi_examples-lost_luggage_distribution",
+          "rank": 3,
+          "raw_score": 19.199655855517506,
+          "weighted_rrf": 0.0007936507936507937
+        },
+        {
+          "case_id": "gurobi_examples-technician_routing_scheduling",
+          "rank": 4,
+          "raw_score": 18.660834747656153,
+          "weighted_rrf": 0.00078125
+        },
+        {
+          "case_id": "ortools_examples-appointments",
+          "rank": 5,
+          "raw_score": 18.118366728017186,
+          "weighted_rrf": 0.0007692307692307692
+        },
+        {
+          "case_id": "docplex_examples-green_truck",
+          "rank": 6,
+          "raw_score": 17.917430776667338,
+          "weighted_rrf": 0.0007575757575757576
+        },
+        {
+          "case_id": "gamslib-airsp",
+          "rank": 7,
+          "raw_score": 16.607182219463763,
+          "weighted_rrf": 0.0007462686567164179
+        },
+        {
+          "case_id": "frontieror-vidal2011",
+          "rank": 8,
+          "raw_score": 16.42756220290096,
+          "weighted_rrf": 0.0007352941176470588
+        },
+        {
+          "case_id": "frontieror-rothenbacher2019",
+          "rank": 9,
+          "raw_score": 16.033377634505204,
+          "weighted_rrf": 0.0007246376811594203
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 10,
+          "raw_score": 15.9098633192287,
+          "weighted_rrf": 0.0007142857142857143
+        },
+        {
+          "case_id": "frontieror-nagy2015",
+          "rank": 11,
+          "raw_score": 14.926549830567094,
+          "weighted_rrf": 0.0007042253521126761
+        },
+        {
+          "case_id": "frontieror-bard2002",
+          "rank": 12,
+          "raw_score": 14.851474034422637,
+          "weighted_rrf": 0.0006944444444444445
+        },
+        {
+          "case_id": "frontieror-ozturk2020",
+          "rank": 13,
+          "raw_score": 14.568039442305427,
+          "weighted_rrf": 0.0006849315068493151
+        },
+        {
+          "case_id": "gurobi_examples-factory_planning_1",
+          "rank": 14,
+          "raw_score": 13.587099324636085,
+          "weighted_rrf": 0.0006756756756756757
+        },
+        {
+          "case_id": "gurobi_examples-opt101_energy_storage",
+          "rank": 15,
+          "raw_score": 13.37399378951951,
+          "weighted_rrf": 0.0006666666666666668
+        },
+        {
+          "case_id": "pyscipopt_examples-kcenter",
+          "rank": 16,
+          "raw_score": 13.186432802168861,
+          "weighted_rrf": 0.0006578947368421052
+        },
+        {
+          "case_id": "frontieror-wangk2020",
+          "rank": 17,
+          "raw_score": 12.972804109654287,
+          "weighted_rrf": 0.0006493506493506494
+        },
+        {
+          "case_id": "frontieror-potthoff2010",
+          "rank": 18,
+          "raw_score": 12.74739615314096,
+          "weighted_rrf": 0.000641025641025641
+        },
+        {
+          "case_id": "gurobi_examples-electrical_power_generation",
+          "rank": 19,
+          "raw_score": 11.96265547018205,
+          "weighted_rrf": 0.0006329113924050633
+        },
+        {
+          "case_id": "gurobi_examples-railway_dispatching",
+          "rank": 20,
+          "raw_score": 11.923478502134426,
+          "weighted_rrf": 0.000625
+        },
+        {
+          "case_id": "frontieror-alba2013",
+          "rank": 21,
+          "raw_score": 11.725603199462231,
+          "weighted_rrf": 0.0006172839506172839
+        },
+        {
+          "case_id": "frontieror-bront2009",
+          "rank": 22,
+          "raw_score": 11.69800352164203,
+          "weighted_rrf": 0.0006097560975609756
+        },
+        {
+          "case_id": "gurobi_examples-opencast_mining",
+          "rank": 23,
+          "raw_score": 11.659022035306897,
+          "weighted_rrf": 0.0006024096385542169
+        },
+        {
+          "case_id": "gurobi_examples-aviation_planning",
+          "rank": 24,
+          "raw_score": 11.610475646148293,
+          "weighted_rrf": 0.0005952380952380953
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 25,
+          "raw_score": 11.383626480031577,
+          "weighted_rrf": 0.0005882352941176471
+        },
+        {
+          "case_id": "miplib_nl-acc-tight2",
+          "rank": 26,
+          "raw_score": 11.383571566584406,
+          "weighted_rrf": 0.0005813953488372093
+        },
+        {
+          "case_id": "jump_tutorials-multi",
+          "rank": 27,
+          "raw_score": 11.249925731683959,
+          "weighted_rrf": 0.0005747126436781609
+        },
+        {
+          "case_id": "gurobi_examples-drone_network",
+          "rank": 28,
+          "raw_score": 10.789393727964642,
+          "weighted_rrf": 0.0005681818181818183
+        },
+        {
+          "case_id": "gurobi_examples-burrito_optimization_game",
+          "rank": 29,
+          "raw_score": 10.774230769770657,
+          "weighted_rrf": 0.0005617977528089888
+        },
+        {
+          "case_id": "gamslib-stablem",
+          "rank": 30,
+          "raw_score": 10.63216893975448,
+          "weighted_rrf": 0.0005555555555555556
+        },
+        {
+          "case_id": "gurobi_examples-factory_planning_2",
+          "rank": 31,
+          "raw_score": 10.605387043315778,
+          "weighted_rrf": 0.0005494505494505495
+        },
+        {
+          "case_id": "pyscipopt_examples-eoq_en",
+          "rank": 32,
+          "raw_score": 10.595199499969187,
+          "weighted_rrf": 0.0005434782608695652
+        },
+        {
+          "case_id": "python_mip-tsp_ulysses22",
+          "rank": 33,
+          "raw_score": 10.454499441426792,
+          "weighted_rrf": 0.0005376344086021505
+        },
+        {
+          "case_id": "gurobi_examples-milk_collection",
+          "rank": 34,
+          "raw_score": 10.348509528701744,
+          "weighted_rrf": 0.0005319148936170213
+        },
+        {
+          "case_id": "gamslib-kand",
+          "rank": 35,
+          "raw_score": 9.851235569577648,
+          "weighted_rrf": 0.0005263157894736842
+        },
+        {
+          "case_id": "frontieror-pinnoi1997",
+          "rank": 36,
+          "raw_score": 9.818782724592028,
+          "weighted_rrf": 0.0005208333333333333
+        },
+        {
+          "case_id": "miplib_nl-drayage-25-23",
+          "rank": 37,
+          "raw_score": 9.77774580409743,
+          "weighted_rrf": 0.0005154639175257732
+        },
+        {
+          "case_id": "frontieror-roberti2021",
+          "rank": 38,
+          "raw_score": 9.656801750195367,
+          "weighted_rrf": 0.0005102040816326531
+        },
+        {
+          "case_id": "frontieror-wu2022",
+          "rank": 39,
+          "raw_score": 9.651967271795671,
+          "weighted_rrf": 0.000505050505050505
+        },
+        {
+          "case_id": "gurobi_examples-covid19_facility_location",
+          "rank": 40,
+          "raw_score": 9.61689385512638,
+          "weighted_rrf": 0.0005
+        },
+        {
+          "case_id": "frontieror-li2020",
+          "rank": 41,
+          "raw_score": 9.6097908644263,
+          "weighted_rrf": 0.0004950495049504951
+        },
+        {
+          "case_id": "frontieror-wu2018",
+          "rank": 42,
+          "raw_score": 9.573209455194066,
+          "weighted_rrf": 0.0004901960784313725
+        },
+        {
+          "case_id": "pyscipopt_examples-scheduling",
+          "rank": 43,
+          "raw_score": 9.260236820890464,
+          "weighted_rrf": 0.00048543689320388353
+        },
+        {
+          "case_id": "frontieror-frey2017",
+          "rank": 44,
+          "raw_score": 9.24936750248871,
+          "weighted_rrf": 0.0004807692307692308
+        },
+        {
+          "case_id": "frontieror-fischetti1998",
+          "rank": 45,
+          "raw_score": 9.098374384160275,
+          "weighted_rrf": 0.0004761904761904762
+        },
+        {
+          "case_id": "frontieror-araujo2015",
+          "rank": 46,
+          "raw_score": 9.042591944020721,
+          "weighted_rrf": 0.0004716981132075472
+        },
+        {
+          "case_id": "miplib_nl-mik-250-20-75-1",
+          "rank": 47,
+          "raw_score": 8.726426931256672,
+          "weighted_rrf": 0.00046728971962616824
+        },
+        {
+          "case_id": "frontieror-wang2019",
+          "rank": 48,
+          "raw_score": 8.69711923853298,
+          "weighted_rrf": 0.000462962962962963
+        },
+        {
+          "case_id": "docplex_examples-boxes",
+          "rank": 49,
+          "raw_score": 8.696824547920723,
+          "weighted_rrf": 0.00045871559633027525
+        },
+        {
+          "case_id": "gamslib-thaix",
+          "rank": 50,
+          "raw_score": 8.655272941762963,
+          "weighted_rrf": 0.00045454545454545455
+        },
+        {
+          "case_id": "gamslib-tsp42",
+          "rank": 51,
+          "raw_score": 8.60411942287345,
+          "weighted_rrf": 0.00045045045045045046
+        },
+        {
+          "case_id": "gamspy_examples-Horizon",
+          "rank": 52,
+          "raw_score": 8.60239439443966,
+          "weighted_rrf": 0.00044642857142857147
+        },
+        {
+          "case_id": "docplex_examples-chicago_coffee_shops",
+          "rank": 53,
+          "raw_score": 8.55515624948367,
+          "weighted_rrf": 0.00044247787610619474
+        },
+        {
+          "case_id": "gamspy_examples-trnscharter",
+          "rank": 54,
+          "raw_score": 8.37137277130218,
+          "weighted_rrf": 0.0004385964912280702
+        },
+        {
+          "case_id": "gurobi_examples-facility_location",
+          "rank": 55,
+          "raw_score": 8.276453329085253,
+          "weighted_rrf": 0.0004347826086956522
+        },
+        {
+          "case_id": "pulp_examples-wedding_seating",
+          "rank": 56,
+          "raw_score": 8.189992882304391,
+          "weighted_rrf": 0.00043103448275862074
+        },
+        {
+          "case_id": "gamslib-thai",
+          "rank": 57,
+          "raw_score": 7.948187655326705,
+          "weighted_rrf": 0.00042735042735042735
+        },
+        {
+          "case_id": "gamslib-stockcc",
+          "rank": 58,
+          "raw_score": 7.8905825671931185,
+          "weighted_rrf": 0.0004237288135593221
+        },
+        {
+          "case_id": "gamspy_examples-MAD",
+          "rank": 59,
+          "raw_score": 7.651258353325373,
+          "weighted_rrf": 0.0004201680672268908
+        },
+        {
+          "case_id": "gamslib-cube",
+          "rank": 60,
+          "raw_score": 7.613007217646353,
+          "weighted_rrf": 0.0004166666666666667
+        }
+      ],
+      "bge_m3": [
+        {
+          "case_id": "frontieror-bard2002",
+          "rank": 1,
+          "raw_score": 0.6627775430679321,
+          "weighted_rrf": 0.000819672131147541
+        },
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 2,
+          "raw_score": 0.6511253118515015,
+          "weighted_rrf": 0.0008064516129032258
+        },
+        {
+          "case_id": "docplex_examples-green_truck",
+          "rank": 3,
+          "raw_score": 0.6493136882781982,
+          "weighted_rrf": 0.0007936507936507937
+        },
+        {
+          "case_id": "frontieror-rothenbacher2019",
+          "rank": 4,
+          "raw_score": 0.6424012184143066,
+          "weighted_rrf": 0.00078125
+        },
+        {
+          "case_id": "frontieror-fischetti1998",
+          "rank": 5,
+          "raw_score": 0.6362324953079224,
+          "weighted_rrf": 0.0007692307692307692
+        },
+        {
+          "case_id": "pyomo_examples-blocks_lotsizing",
+          "rank": 6,
+          "raw_score": 0.63563072681427,
+          "weighted_rrf": 0.0007575757575757576
+        },
+        {
+          "case_id": "frontieror-vidal2011",
+          "rank": 7,
+          "raw_score": 0.6333070993423462,
+          "weighted_rrf": 0.0007462686567164179
+        },
+        {
+          "case_id": "frontieror-bront2009",
+          "rank": 8,
+          "raw_score": 0.6216460466384888,
+          "weighted_rrf": 0.0007352941176470588
+        },
+        {
+          "case_id": "gurobi_examples-technician_routing_scheduling",
+          "rank": 9,
+          "raw_score": 0.6195995807647705,
+          "weighted_rrf": 0.0007246376811594203
+        },
+        {
+          "case_id": "frontieror-wu2018",
+          "rank": 10,
+          "raw_score": 0.6194601058959961,
+          "weighted_rrf": 0.0007142857142857143
+        },
+        {
+          "case_id": "frontieror-freling2003",
+          "rank": 11,
+          "raw_score": 0.6163602471351624,
+          "weighted_rrf": 0.0007042253521126761
+        },
+        {
+          "case_id": "miplib_nl-flugpl",
+          "rank": 12,
+          "raw_score": 0.6154797077178955,
+          "weighted_rrf": 0.0006944444444444445
+        },
+        {
+          "case_id": "gurobi_examples-drone_network",
+          "rank": 13,
+          "raw_score": 0.612891674041748,
+          "weighted_rrf": 0.0006849315068493151
+        },
+        {
+          "case_id": "frontieror-ozturk2020",
+          "rank": 14,
+          "raw_score": 0.608900785446167,
+          "weighted_rrf": 0.0006756756756756757
+        },
+        {
+          "case_id": "frontieror-wangk2020",
+          "rank": 15,
+          "raw_score": 0.6080462336540222,
+          "weighted_rrf": 0.0006666666666666668
+        },
+        {
+          "case_id": "pyomo_examples-steel4",
+          "rank": 16,
+          "raw_score": 0.6062119007110596,
+          "weighted_rrf": 0.0006578947368421052
+        },
+        {
+          "case_id": "frontieror-araujo2015",
+          "rank": 17,
+          "raw_score": 0.6057067513465881,
+          "weighted_rrf": 0.0006493506493506494
+        },
+        {
+          "case_id": "gamslib-prodplan",
+          "rank": 18,
+          "raw_score": 0.6054154634475708,
+          "weighted_rrf": 0.000641025641025641
+        },
+        {
+          "case_id": "ortools_examples-appointments",
+          "rank": 19,
+          "raw_score": 0.5995480418205261,
+          "weighted_rrf": 0.0006329113924050633
+        },
+        {
+          "case_id": "frontieror-pessoa2021",
+          "rank": 20,
+          "raw_score": 0.5992287993431091,
+          "weighted_rrf": 0.000625
+        },
+        {
+          "case_id": "frontieror-carosi2019",
+          "rank": 21,
+          "raw_score": 0.5989025831222534,
+          "weighted_rrf": 0.0006172839506172839
+        },
+        {
+          "case_id": "gurobi_examples-bike_rebalancing",
+          "rank": 22,
+          "raw_score": 0.5974810719490051,
+          "weighted_rrf": 0.0006097560975609756
+        },
+        {
+          "case_id": "jump_tutorials-multi",
+          "rank": 23,
+          "raw_score": 0.5961324572563171,
+          "weighted_rrf": 0.0006024096385542169
+        },
+        {
+          "case_id": "jump_tutorials-multi_commodity_network",
+          "rank": 24,
+          "raw_score": 0.5947883129119873,
+          "weighted_rrf": 0.0005952380952380953
+        },
+        {
+          "case_id": "gamslib-mrp2",
+          "rank": 25,
+          "raw_score": 0.5947420597076416,
+          "weighted_rrf": 0.0005882352941176471
+        },
+        {
+          "case_id": "frontieror-archetti2007",
+          "rank": 26,
+          "raw_score": 0.5938820838928223,
+          "weighted_rrf": 0.0005813953488372093
+        },
+        {
+          "case_id": "frontieror-potthoff2010",
+          "rank": 27,
+          "raw_score": 0.5931701064109802,
+          "weighted_rrf": 0.0005747126436781609
+        },
+        {
+          "case_id": "gamslib-cross",
+          "rank": 28,
+          "raw_score": 0.5908795595169067,
+          "weighted_rrf": 0.0005681818181818183
+        },
+        {
+          "case_id": "frontieror-nagy2015",
+          "rank": 29,
+          "raw_score": 0.589907705783844,
+          "weighted_rrf": 0.0005617977528089888
+        },
+        {
+          "case_id": "gamspy_examples-trnscharter",
+          "rank": 30,
+          "raw_score": 0.5891648530960083,
+          "weighted_rrf": 0.0005555555555555556
+        },
+        {
+          "case_id": "gurobi_examples-disaster_prepositioning",
+          "rank": 31,
+          "raw_score": 0.5889713764190674,
+          "weighted_rrf": 0.0005494505494505495
+        },
+        {
+          "case_id": "gamslib-cvrp",
+          "rank": 32,
+          "raw_score": 0.5876295566558838,
+          "weighted_rrf": 0.0005434782608695652
+        },
+        {
+          "case_id": "gamspy_examples-fleetspeed",
+          "rank": 33,
+          "raw_score": 0.5873890519142151,
+          "weighted_rrf": 0.0005376344086021505
+        },
+        {
+          "case_id": "gurobi_examples-food_program",
+          "rank": 34,
+          "raw_score": 0.5873733162879944,
+          "weighted_rrf": 0.0005319148936170213
+        },
+        {
+          "case_id": "gamslib-airsp",
+          "rank": 35,
+          "raw_score": 0.5797278881072998,
+          "weighted_rrf": 0.0005263157894736842
+        },
+        {
+          "case_id": "gurobi_examples-lost_luggage_distribution",
+          "rank": 36,
+          "raw_score": 0.5788342356681824,
+          "weighted_rrf": 0.0005208333333333333
+        },
+        {
+          "case_id": "gurobi_examples-opt201_widgets",
+          "rank": 37,
+          "raw_score": 0.5778794884681702,
+          "weighted_rrf": 0.0005154639175257732
+        },
+        {
+          "case_id": "frontieror-belvaux2000",
+          "rank": 38,
+          "raw_score": 0.577481746673584,
+          "weighted_rrf": 0.0005102040816326531
+        },
+        {
+          "case_id": "gamslib-trnsport",
+          "rank": 39,
+          "raw_score": 0.576921820640564,
+          "weighted_rrf": 0.000505050505050505
+        },
+        {
+          "case_id": "gurobi_examples-supply_network_design_1",
+          "rank": 40,
+          "raw_score": 0.5742618441581726,
+          "weighted_rrf": 0.0005
+        },
+        {
+          "case_id": "gurobi_examples-covid19_facility_location",
+          "rank": 41,
+          "raw_score": 0.5741977691650391,
+          "weighted_rrf": 0.0004950495049504951
+        },
+        {
+          "case_id": "gurobi_examples-supply_network_design_2",
+          "rank": 42,
+          "raw_score": 0.5729053020477295,
+          "weighted_rrf": 0.0004901960784313725
+        },
+        {
+          "case_id": "jump_tutorials-cannery",
+          "rank": 43,
+          "raw_score": 0.5724710822105408,
+          "weighted_rrf": 0.00048543689320388353
+        },
+        {
+          "case_id": "pyscipopt_examples-mctransp",
+          "rank": 44,
+          "raw_score": 0.5711212754249573,
+          "weighted_rrf": 0.0004807692307692308
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 45,
+          "raw_score": 0.5689988136291504,
+          "weighted_rrf": 0.0004761904761904762
+        },
+        {
+          "case_id": "frontieror-desaulniers2016",
+          "rank": 46,
+          "raw_score": 0.5681803822517395,
+          "weighted_rrf": 0.0004716981132075472
+        },
+        {
+          "case_id": "gamslib-lop",
+          "rank": 47,
+          "raw_score": 0.567166805267334,
+          "weighted_rrf": 0.00046728971962616824
+        },
+        {
+          "case_id": "frontieror-wu2022",
+          "rank": 48,
+          "raw_score": 0.5662748217582703,
+          "weighted_rrf": 0.000462962962962963
+        },
+        {
+          "case_id": "frontieror-alba2013",
+          "rank": 49,
+          "raw_score": 0.5661212801933289,
+          "weighted_rrf": 0.00045871559633027525
+        },
+        {
+          "case_id": "gurobi_examples-factory_planning_1",
+          "rank": 50,
+          "raw_score": 0.5653634071350098,
+          "weighted_rrf": 0.00045454545454545455
+        },
+        {
+          "case_id": "gamspy_examples-poutil",
+          "rank": 51,
+          "raw_score": 0.5633120536804199,
+          "weighted_rrf": 0.00045045045045045046
+        },
+        {
+          "case_id": "miplib_nl-neos-1425699",
+          "rank": 52,
+          "raw_score": 0.5624336004257202,
+          "weighted_rrf": 0.00044642857142857147
+        },
+        {
+          "case_id": "gurobi_examples-aviation_planning",
+          "rank": 53,
+          "raw_score": 0.5622493028640747,
+          "weighted_rrf": 0.00044247787610619474
+        },
+        {
+          "case_id": "pulp_examples-beer_warehouse_ext",
+          "rank": 54,
+          "raw_score": 0.5604895949363708,
+          "weighted_rrf": 0.0004385964912280702
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 55,
+          "raw_score": 0.5602482557296753,
+          "weighted_rrf": 0.0004347826086956522
+        },
+        {
+          "case_id": "frontieror-contreras2011",
+          "rank": 56,
+          "raw_score": 0.5600727796554565,
+          "weighted_rrf": 0.00043103448275862074
+        },
+        {
+          "case_id": "frontieror-pinnoi1997",
+          "rank": 57,
+          "raw_score": 0.5600417852401733,
+          "weighted_rrf": 0.00042735042735042735
+        },
+        {
+          "case_id": "docplex_examples-sailcopw",
+          "rank": 58,
+          "raw_score": 0.5595593452453613,
+          "weighted_rrf": 0.0004237288135593221
+        },
+        {
+          "case_id": "frontieror-barnhart2000",
+          "rank": 59,
+          "raw_score": 0.5590914487838745,
+          "weighted_rrf": 0.0004201680672268908
+        },
+        {
+          "case_id": "pyomo_gallery-p_median",
+          "rank": 60,
+          "raw_score": 0.558883547782898,
+          "weighted_rrf": 0.0004166666666666667
+        }
+      ]
+    },
+    "variables": {
+      "bm25": [
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 1,
+          "raw_score": 25.94676399966828,
+          "weighted_rrf": 0.0020491803278688526
+        },
+        {
+          "case_id": "gurobi_examples-lost_luggage_distribution",
+          "rank": 2,
+          "raw_score": 19.565059279867242,
+          "weighted_rrf": 0.0020161290322580645
+        },
+        {
+          "case_id": "docplex_examples-green_truck",
+          "rank": 3,
+          "raw_score": 16.245093964285637,
+          "weighted_rrf": 0.001984126984126984
+        },
+        {
+          "case_id": "frontieror-guo2021",
+          "rank": 4,
+          "raw_score": 13.830187970379116,
+          "weighted_rrf": 0.001953125
+        },
+        {
+          "case_id": "pyomo_examples-strip_packing",
+          "rank": 5,
+          "raw_score": 12.926551140904316,
+          "weighted_rrf": 0.0019230769230769232
+        },
+        {
+          "case_id": "frontieror-legrain2024",
+          "rank": 6,
+          "raw_score": 12.638992981269645,
+          "weighted_rrf": 0.001893939393939394
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 7,
+          "raw_score": 12.573104796572228,
+          "weighted_rrf": 0.0018656716417910447
+        },
+        {
+          "case_id": "frontieror-alba2013",
+          "rank": 8,
+          "raw_score": 12.4317309902708,
+          "weighted_rrf": 0.001838235294117647
+        },
+        {
+          "case_id": "miplib_nl-drayage-25-23",
+          "rank": 9,
+          "raw_score": 12.411452089264014,
+          "weighted_rrf": 0.0018115942028985507
+        },
+        {
+          "case_id": "pyscipopt_examples-pfs",
+          "rank": 10,
+          "raw_score": 11.77104657591627,
+          "weighted_rrf": 0.0017857142857142857
+        },
+        {
+          "case_id": "gurobi_examples-opt201_widgets",
+          "rank": 11,
+          "raw_score": 10.730065556640756,
+          "weighted_rrf": 0.0017605633802816902
+        },
+        {
+          "case_id": "gurobi_examples-rap_002",
+          "rank": 12,
+          "raw_score": 9.793513186100112,
+          "weighted_rrf": 0.001736111111111111
+        },
+        {
+          "case_id": "frontieror-rothenbacher2019",
+          "rank": 13,
+          "raw_score": 9.520107827858194,
+          "weighted_rrf": 0.0017123287671232876
+        },
+        {
+          "case_id": "gamslib-markov",
+          "rank": 14,
+          "raw_score": 9.4695551546708,
+          "weighted_rrf": 0.0016891891891891893
+        },
+        {
+          "case_id": "gamslib-fiveleap",
+          "rank": 15,
+          "raw_score": 9.437356396260821,
+          "weighted_rrf": 0.0016666666666666668
+        },
+        {
+          "case_id": "docplex_examples-boxes",
+          "rank": 16,
+          "raw_score": 9.409755545906581,
+          "weighted_rrf": 0.001644736842105263
+        },
+        {
+          "case_id": "gurobi_examples-decentralization_planning",
+          "rank": 17,
+          "raw_score": 9.30792829454625,
+          "weighted_rrf": 0.0016233766233766235
+        },
+        {
+          "case_id": "gamslib-airsp",
+          "rank": 18,
+          "raw_score": 8.973256630850337,
+          "weighted_rrf": 0.0016025641025641025
+        },
+        {
+          "case_id": "gurobi_examples-manpower_planning",
+          "rank": 19,
+          "raw_score": 8.786325094233975,
+          "weighted_rrf": 0.0015822784810126582
+        },
+        {
+          "case_id": "miplib_nl-chromaticindex32-8",
+          "rank": 20,
+          "raw_score": 8.487449699245428,
+          "weighted_rrf": 0.0015625
+        },
+        {
+          "case_id": "gurobi_examples-railway_dispatching",
+          "rank": 21,
+          "raw_score": 8.480906230466527,
+          "weighted_rrf": 0.0015432098765432098
+        },
+        {
+          "case_id": "gamslib-cvrp",
+          "rank": 22,
+          "raw_score": 8.364536551246468,
+          "weighted_rrf": 0.001524390243902439
+        },
+        {
+          "case_id": "frontieror-zohali2022",
+          "rank": 23,
+          "raw_score": 8.225959897121914,
+          "weighted_rrf": 0.0015060240963855422
+        },
+        {
+          "case_id": "miplib_nl-bnatt400",
+          "rank": 24,
+          "raw_score": 8.206450049258411,
+          "weighted_rrf": 0.001488095238095238
+        },
+        {
+          "case_id": "frontieror-vidal2011",
+          "rank": 25,
+          "raw_score": 8.108379919885357,
+          "weighted_rrf": 0.0014705882352941176
+        },
+        {
+          "case_id": "frontieror-pinnoi1997",
+          "rank": 26,
+          "raw_score": 7.983807826508273,
+          "weighted_rrf": 0.0014534883720930232
+        },
+        {
+          "case_id": "jump_tutorials-multi",
+          "rank": 27,
+          "raw_score": 7.405678686903926,
+          "weighted_rrf": 0.0014367816091954023
+        },
+        {
+          "case_id": "frontieror-contreras2011",
+          "rank": 28,
+          "raw_score": 7.3538641965115055,
+          "weighted_rrf": 0.0014204545454545455
+        },
+        {
+          "case_id": "frontieror-desaulniers2016",
+          "rank": 29,
+          "raw_score": 7.338430123879818,
+          "weighted_rrf": 0.0014044943820224719
+        },
+        {
+          "case_id": "pulp_examples-sudoku_mip",
+          "rank": 30,
+          "raw_score": 7.295958724965297,
+          "weighted_rrf": 0.001388888888888889
+        },
+        {
+          "case_id": "gurobi_examples-technician_routing_scheduling",
+          "rank": 31,
+          "raw_score": 7.16515760969985,
+          "weighted_rrf": 0.0013736263736263737
+        },
+        {
+          "case_id": "gamslib-dicex",
+          "rank": 32,
+          "raw_score": 7.094061838890208,
+          "weighted_rrf": 0.001358695652173913
+        },
+        {
+          "case_id": "gamspy_examples-recipes",
+          "rank": 33,
+          "raw_score": 7.022667203360692,
+          "weighted_rrf": 0.0013440860215053765
+        },
+        {
+          "case_id": "docplex_examples-marketing_campaign",
+          "rank": 34,
+          "raw_score": 7.01408379051355,
+          "weighted_rrf": 0.0013297872340425532
+        },
+        {
+          "case_id": "docplex_examples-oil_blending",
+          "rank": 35,
+          "raw_score": 6.976413075035602,
+          "weighted_rrf": 0.0013157894736842105
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_2",
+          "rank": 36,
+          "raw_score": 6.907294377517095,
+          "weighted_rrf": 0.0013020833333333333
+        },
+        {
+          "case_id": "gamslib-pdi",
+          "rank": 37,
+          "raw_score": 6.690732380724709,
+          "weighted_rrf": 0.001288659793814433
+        },
+        {
+          "case_id": "docplex_examples-nurses_pandas",
+          "rank": 38,
+          "raw_score": 6.687767102186713,
+          "weighted_rrf": 0.0012755102040816326
+        },
+        {
+          "case_id": "gamspy_examples-trnscharter",
+          "rank": 39,
+          "raw_score": 6.507777895088723,
+          "weighted_rrf": 0.0012626262626262627
+        },
+        {
+          "case_id": "gamspy_examples-nurseroster",
+          "rank": 40,
+          "raw_score": 6.473896022358302,
+          "weighted_rrf": 0.00125
+        },
+        {
+          "case_id": "gamspy_examples-SelectiveHedging",
+          "rank": 41,
+          "raw_score": 6.455490882778677,
+          "weighted_rrf": 0.0012376237623762376
+        },
+        {
+          "case_id": "gurobi_examples-supply_network_design_2",
+          "rank": 42,
+          "raw_score": 6.296075674950129,
+          "weighted_rrf": 0.0012254901960784314
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_1",
+          "rank": 43,
+          "raw_score": 6.256645179702185,
+          "weighted_rrf": 0.0012135922330097086
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 44,
+          "raw_score": 6.2178317982226226,
+          "weighted_rrf": 0.001201923076923077
+        },
+        {
+          "case_id": "gamslib-flowshop",
+          "rank": 45,
+          "raw_score": 6.191191336448512,
+          "weighted_rrf": 0.0011904761904761906
+        },
+        {
+          "case_id": "frontieror-carosi2019",
+          "rank": 46,
+          "raw_score": 6.160450491151061,
+          "weighted_rrf": 0.0011792452830188679
+        },
+        {
+          "case_id": "pyscipopt_examples-eld",
+          "rank": 47,
+          "raw_score": 5.883313525383653,
+          "weighted_rrf": 0.0011682242990654205
+        },
+        {
+          "case_id": "gurobi_examples-3d_tic_tac_toe",
+          "rank": 48,
+          "raw_score": 5.876492978027166,
+          "weighted_rrf": 0.0011574074074074073
+        },
+        {
+          "case_id": "frontieror-pessoa2021",
+          "rank": 49,
+          "raw_score": 5.847367456299249,
+          "weighted_rrf": 0.0011467889908256881
+        },
+        {
+          "case_id": "python_mip-cuttingstock_kantorovich",
+          "rank": 50,
+          "raw_score": 5.834905991853605,
+          "weighted_rrf": 0.0011363636363636363
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_1",
+          "rank": 51,
+          "raw_score": 5.820922291607098,
+          "weighted_rrf": 0.0011261261261261261
+        },
+        {
+          "case_id": "python_mip-bmcp",
+          "rank": 52,
+          "raw_score": 5.81687308477808,
+          "weighted_rrf": 0.0011160714285714285
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_2",
+          "rank": 53,
+          "raw_score": 5.772473469480771,
+          "weighted_rrf": 0.0011061946902654867
+        },
+        {
+          "case_id": "gamslib-lands",
+          "rank": 54,
+          "raw_score": 5.750782050187036,
+          "weighted_rrf": 0.0010964912280701754
+        },
+        {
+          "case_id": "gamslib-robert",
+          "rank": 55,
+          "raw_score": 5.703266764650626,
+          "weighted_rrf": 0.0010869565217391304
+        },
+        {
+          "case_id": "ortools_examples-assignment_task_sizes_mip",
+          "rank": 56,
+          "raw_score": 5.669173936500859,
+          "weighted_rrf": 0.0010775862068965517
+        },
+        {
+          "case_id": "frontieror-colombi2017",
+          "rank": 57,
+          "raw_score": 5.647974280045205,
+          "weighted_rrf": 0.0010683760683760685
+        },
+        {
+          "case_id": "frontieror-nagy2015",
+          "rank": 58,
+          "raw_score": 5.645505120464023,
+          "weighted_rrf": 0.001059322033898305
+        },
+        {
+          "case_id": "gamspy_examples-Corporate",
+          "rank": 59,
+          "raw_score": 5.598035199428992,
+          "weighted_rrf": 0.0010504201680672268
+        },
+        {
+          "case_id": "gamspy_examples-rotdk",
+          "rank": 60,
+          "raw_score": 5.597285811755119,
+          "weighted_rrf": 0.0010416666666666667
+        }
+      ],
+      "bge_m3": [
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 1,
+          "raw_score": 0.8496776819229126,
+          "weighted_rrf": 0.0020491803278688526
+        },
+        {
+          "case_id": "miplib_nl-drayage-25-23",
+          "rank": 2,
+          "raw_score": 0.7596372961997986,
+          "weighted_rrf": 0.0020161290322580645
+        },
+        {
+          "case_id": "frontieror-rothenbacher2019",
+          "rank": 3,
+          "raw_score": 0.7509374022483826,
+          "weighted_rrf": 0.001984126984126984
+        },
+        {
+          "case_id": "frontieror-bard2002",
+          "rank": 4,
+          "raw_score": 0.7471842765808105,
+          "weighted_rrf": 0.001953125
+        },
+        {
+          "case_id": "frontieror-reihaneh2019",
+          "rank": 5,
+          "raw_score": 0.7441799640655518,
+          "weighted_rrf": 0.0019230769230769232
+        },
+        {
+          "case_id": "miplib_nl-neos-1425699",
+          "rank": 6,
+          "raw_score": 0.7299937009811401,
+          "weighted_rrf": 0.001893939393939394
+        },
+        {
+          "case_id": "frontieror-roberti2021",
+          "rank": 7,
+          "raw_score": 0.7233321070671082,
+          "weighted_rrf": 0.0018656716417910447
+        },
+        {
+          "case_id": "frontieror-desaulniers2016",
+          "rank": 8,
+          "raw_score": 0.7193217277526855,
+          "weighted_rrf": 0.001838235294117647
+        },
+        {
+          "case_id": "frontieror-alba2013",
+          "rank": 9,
+          "raw_score": 0.7084088325500488,
+          "weighted_rrf": 0.0018115942028985507
+        },
+        {
+          "case_id": "pyscipopt_examples-flp",
+          "rank": 10,
+          "raw_score": 0.7048472762107849,
+          "weighted_rrf": 0.0017857142857142857
+        },
+        {
+          "case_id": "frontieror-zohali2022",
+          "rank": 11,
+          "raw_score": 0.7040268182754517,
+          "weighted_rrf": 0.0017605633802816902
+        },
+        {
+          "case_id": "docplex_examples-marketing_campaign",
+          "rank": 12,
+          "raw_score": 0.7037167549133301,
+          "weighted_rrf": 0.001736111111111111
+        },
+        {
+          "case_id": "frontieror-pessoa2021",
+          "rank": 13,
+          "raw_score": 0.7020635604858398,
+          "weighted_rrf": 0.0017123287671232876
+        },
+        {
+          "case_id": "frontieror-freling2003",
+          "rank": 14,
+          "raw_score": 0.6919504404067993,
+          "weighted_rrf": 0.0016891891891891893
+        },
+        {
+          "case_id": "frontieror-guo2021",
+          "rank": 15,
+          "raw_score": 0.6914278268814087,
+          "weighted_rrf": 0.0016666666666666668
+        },
+        {
+          "case_id": "frontieror-fischetti1998",
+          "rank": 16,
+          "raw_score": 0.6904703378677368,
+          "weighted_rrf": 0.001644736842105263
+        },
+        {
+          "case_id": "frontieror-vidal2011",
+          "rank": 17,
+          "raw_score": 0.6900050640106201,
+          "weighted_rrf": 0.0016233766233766235
+        },
+        {
+          "case_id": "ortools_examples-assignment_groups_mip",
+          "rank": 18,
+          "raw_score": 0.6884872317314148,
+          "weighted_rrf": 0.0016025641025641025
+        },
+        {
+          "case_id": "frontieror-fischetti1997",
+          "rank": 19,
+          "raw_score": 0.6860754489898682,
+          "weighted_rrf": 0.0015822784810126582
+        },
+        {
+          "case_id": "frontieror-wu2022",
+          "rank": 20,
+          "raw_score": 0.6860705614089966,
+          "weighted_rrf": 0.0015625
+        },
+        {
+          "case_id": "pyscipopt_examples-bpp",
+          "rank": 21,
+          "raw_score": 0.6850814819335938,
+          "weighted_rrf": 0.0015432098765432098
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 22,
+          "raw_score": 0.684030294418335,
+          "weighted_rrf": 0.001524390243902439
+        },
+        {
+          "case_id": "docplex_examples-ucp_pandas",
+          "rank": 23,
+          "raw_score": 0.6818673610687256,
+          "weighted_rrf": 0.0015060240963855422
+        },
+        {
+          "case_id": "miplib_nl-acc-tight2",
+          "rank": 24,
+          "raw_score": 0.6818491220474243,
+          "weighted_rrf": 0.001488095238095238
+        },
+        {
+          "case_id": "frontieror-letelier2022",
+          "rank": 25,
+          "raw_score": 0.6805870532989502,
+          "weighted_rrf": 0.0014705882352941176
+        },
+        {
+          "case_id": "frontieror-cordeau2014",
+          "rank": 26,
+          "raw_score": 0.6796109676361084,
+          "weighted_rrf": 0.0014534883720930232
+        },
+        {
+          "case_id": "gurobi_examples-rap_002",
+          "rank": 27,
+          "raw_score": 0.6775386333465576,
+          "weighted_rrf": 0.0014367816091954023
+        },
+        {
+          "case_id": "frontieror-contreras2011",
+          "rank": 28,
+          "raw_score": 0.677534818649292,
+          "weighted_rrf": 0.0014204545454545455
+        },
+        {
+          "case_id": "gurobi_examples-lost_luggage_distribution",
+          "rank": 29,
+          "raw_score": 0.6772216558456421,
+          "weighted_rrf": 0.0014044943820224719
+        },
+        {
+          "case_id": "frontieror-seker2021",
+          "rank": 30,
+          "raw_score": 0.6751116514205933,
+          "weighted_rrf": 0.001388888888888889
+        },
+        {
+          "case_id": "frontieror-carosi2019",
+          "rank": 31,
+          "raw_score": 0.6744811534881592,
+          "weighted_rrf": 0.0013736263736263737
+        },
+        {
+          "case_id": "gurobi_examples-logical_design",
+          "rank": 32,
+          "raw_score": 0.6744540929794312,
+          "weighted_rrf": 0.001358695652173913
+        },
+        {
+          "case_id": "pyomo_examples-blocks_lotsizing",
+          "rank": 33,
+          "raw_score": 0.6740384101867676,
+          "weighted_rrf": 0.0013440860215053765
+        },
+        {
+          "case_id": "frontieror-ozturk2020",
+          "rank": 34,
+          "raw_score": 0.672728419303894,
+          "weighted_rrf": 0.0013297872340425532
+        },
+        {
+          "case_id": "ortools_examples-bin_packing_mip",
+          "rank": 35,
+          "raw_score": 0.6720733642578125,
+          "weighted_rrf": 0.0013157894736842105
+        },
+        {
+          "case_id": "frontieror-barnhart2000",
+          "rank": 36,
+          "raw_score": 0.670753002166748,
+          "weighted_rrf": 0.0013020833333333333
+        },
+        {
+          "case_id": "frontieror-nagy2015",
+          "rank": 37,
+          "raw_score": 0.6705631017684937,
+          "weighted_rrf": 0.001288659793814433
+        },
+        {
+          "case_id": "frontieror-cordeau2019",
+          "rank": 38,
+          "raw_score": 0.668768048286438,
+          "weighted_rrf": 0.0012755102040816326
+        },
+        {
+          "case_id": "gamspy_examples-PMU_OBI",
+          "rank": 39,
+          "raw_score": 0.6681749820709229,
+          "weighted_rrf": 0.0012626262626262627
+        },
+        {
+          "case_id": "pyscipopt_examples-kcenter",
+          "rank": 40,
+          "raw_score": 0.6671427488327026,
+          "weighted_rrf": 0.00125
+        },
+        {
+          "case_id": "python_mip-rcpsp",
+          "rank": 41,
+          "raw_score": 0.6665149331092834,
+          "weighted_rrf": 0.0012376237623762376
+        },
+        {
+          "case_id": "frontieror-potthoff2010",
+          "rank": 42,
+          "raw_score": 0.6645005941390991,
+          "weighted_rrf": 0.0012254901960784314
+        },
+        {
+          "case_id": "miplib_nl-mik-250-20-75-1",
+          "rank": 43,
+          "raw_score": 0.6644963026046753,
+          "weighted_rrf": 0.0012135922330097086
+        },
+        {
+          "case_id": "pyscipopt_examples-lotsizing_echelon",
+          "rank": 44,
+          "raw_score": 0.6644234657287598,
+          "weighted_rrf": 0.001201923076923077
+        },
+        {
+          "case_id": "pyscipopt_examples-categorical_data",
+          "rank": 45,
+          "raw_score": 0.6637113094329834,
+          "weighted_rrf": 0.0011904761904761906
+        },
+        {
+          "case_id": "gurobi_examples-opt201_widgets",
+          "rank": 46,
+          "raw_score": 0.6635183095932007,
+          "weighted_rrf": 0.0011792452830188679
+        },
+        {
+          "case_id": "gamspy_examples-radar_placement",
+          "rank": 47,
+          "raw_score": 0.6626335382461548,
+          "weighted_rrf": 0.0011682242990654205
+        },
+        {
+          "case_id": "miplib_nl-bnatt400",
+          "rank": 48,
+          "raw_score": 0.6626299619674683,
+          "weighted_rrf": 0.0011574074074074073
+        },
+        {
+          "case_id": "frontieror-bode2012",
+          "rank": 49,
+          "raw_score": 0.6625545024871826,
+          "weighted_rrf": 0.0011467889908256881
+        },
+        {
+          "case_id": "frontieror-hadjar2006",
+          "rank": 50,
+          "raw_score": 0.6612594127655029,
+          "weighted_rrf": 0.0011363636363636363
+        },
+        {
+          "case_id": "miplib_nl-exp-1-500-5-5",
+          "rank": 51,
+          "raw_score": 0.6611123085021973,
+          "weighted_rrf": 0.0011261261261261261
+        },
+        {
+          "case_id": "docplex_examples-boxes",
+          "rank": 52,
+          "raw_score": 0.6607327461242676,
+          "weighted_rrf": 0.0011160714285714285
+        },
+        {
+          "case_id": "gurobi_examples-facility_location",
+          "rank": 53,
+          "raw_score": 0.660548746585846,
+          "weighted_rrf": 0.0011061946902654867
+        },
+        {
+          "case_id": "frontieror-chebil2015",
+          "rank": 54,
+          "raw_score": 0.6598856449127197,
+          "weighted_rrf": 0.0010964912280701754
+        },
+        {
+          "case_id": "frontieror-wangk2020",
+          "rank": 55,
+          "raw_score": 0.6597332954406738,
+          "weighted_rrf": 0.0010869565217391304
+        },
+        {
+          "case_id": "frontieror-archetti2007",
+          "rank": 56,
+          "raw_score": 0.659500002861023,
+          "weighted_rrf": 0.0010775862068965517
+        },
+        {
+          "case_id": "pyscipopt_examples-pfs",
+          "rank": 57,
+          "raw_score": 0.6588665843009949,
+          "weighted_rrf": 0.0010683760683760685
+        },
+        {
+          "case_id": "ortools_examples-assignment_task_sizes_mip",
+          "rank": 58,
+          "raw_score": 0.6586800813674927,
+          "weighted_rrf": 0.001059322033898305
+        },
+        {
+          "case_id": "frontieror-legrain2024",
+          "rank": 59,
+          "raw_score": 0.6584457159042358,
+          "weighted_rrf": 0.0010504201680672268
+        },
+        {
+          "case_id": "frontieror-oliveira2020",
+          "rank": 60,
+          "raw_score": 0.6582639217376709,
+          "weighted_rrf": 0.0010416666666666667
+        }
+      ]
+    },
+    "objective": {
+      "bm25": [
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 1,
+          "raw_score": 10.10055605265057,
+          "weighted_rrf": 0.001639344262295082
+        },
+        {
+          "case_id": "docplex_examples-marketing_campaign",
+          "rank": 2,
+          "raw_score": 8.806832816079517,
+          "weighted_rrf": 0.0016129032258064516
+        },
+        {
+          "case_id": "miplib_nl-drayage-25-23",
+          "rank": 3,
+          "raw_score": 6.990417094958682,
+          "weighted_rrf": 0.0015873015873015873
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_1",
+          "rank": 4,
+          "raw_score": 6.713436268542116,
+          "weighted_rrf": 0.0015625
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_2",
+          "rank": 5,
+          "raw_score": 6.713436268542116,
+          "weighted_rrf": 0.0015384615384615385
+        },
+        {
+          "case_id": "frontieror-bront2009",
+          "rank": 6,
+          "raw_score": 6.674151955520018,
+          "weighted_rrf": 0.0015151515151515152
+        },
+        {
+          "case_id": "gurobi_examples-disaster_prepositioning",
+          "rank": 7,
+          "raw_score": 6.4663640921919034,
+          "weighted_rrf": 0.0014925373134328358
+        },
+        {
+          "case_id": "pyscipopt_examples-categorical_data",
+          "rank": 8,
+          "raw_score": 6.283434632483234,
+          "weighted_rrf": 0.0014705882352941176
+        },
+        {
+          "case_id": "frontieror-bode2012",
+          "rank": 9,
+          "raw_score": 6.037729058578608,
+          "weighted_rrf": 0.0014492753623188406
+        },
+        {
+          "case_id": "frontieror-fischetti1997",
+          "rank": 10,
+          "raw_score": 5.902231927484055,
+          "weighted_rrf": 0.0014285714285714286
+        },
+        {
+          "case_id": "gurobi_examples-manpower_planning",
+          "rank": 11,
+          "raw_score": 5.746960603281769,
+          "weighted_rrf": 0.0014084507042253522
+        },
+        {
+          "case_id": "docplex_examples-oil_blending",
+          "rank": 12,
+          "raw_score": 5.432923196450521,
+          "weighted_rrf": 0.001388888888888889
+        },
+        {
+          "case_id": "frontieror-ozturk2020",
+          "rank": 13,
+          "raw_score": 5.2613460806264225,
+          "weighted_rrf": 0.0013698630136986301
+        },
+        {
+          "case_id": "gurobi_examples-milk_collection",
+          "rank": 14,
+          "raw_score": 5.1966045170408925,
+          "weighted_rrf": 0.0013513513513513514
+        },
+        {
+          "case_id": "frontieror-zohali2022",
+          "rank": 15,
+          "raw_score": 5.082055245213943,
+          "weighted_rrf": 0.0013333333333333335
+        },
+        {
+          "case_id": "frontieror-alba2013",
+          "rank": 16,
+          "raw_score": 5.0553211659476345,
+          "weighted_rrf": 0.0013157894736842105
+        },
+        {
+          "case_id": "gamslib-tba",
+          "rank": 17,
+          "raw_score": 5.050296707792506,
+          "weighted_rrf": 0.0012987012987012987
+        },
+        {
+          "case_id": "frontieror-armbruster2012",
+          "rank": 18,
+          "raw_score": 4.990593250055727,
+          "weighted_rrf": 0.001282051282051282
+        },
+        {
+          "case_id": "pyscipopt_examples-scheduling",
+          "rank": 19,
+          "raw_score": 4.935835977933759,
+          "weighted_rrf": 0.0012658227848101266
+        },
+        {
+          "case_id": "docplex_examples-boxes",
+          "rank": 20,
+          "raw_score": 4.817909654646734,
+          "weighted_rrf": 0.00125
+        },
+        {
+          "case_id": "gamslib-sroute",
+          "rank": 21,
+          "raw_score": 4.742445537153687,
+          "weighted_rrf": 0.0012345679012345679
+        },
+        {
+          "case_id": "jump_tutorials-multi",
+          "rank": 22,
+          "raw_score": 4.6852827003460105,
+          "weighted_rrf": 0.0012195121951219512
+        },
+        {
+          "case_id": "gamslib-railcirc",
+          "rank": 23,
+          "raw_score": 4.505147825390519,
+          "weighted_rrf": 0.0012048192771084338
+        },
+        {
+          "case_id": "gamspy_examples-fleetspeed",
+          "rank": 24,
+          "raw_score": 4.408202792770531,
+          "weighted_rrf": 0.0011904761904761906
+        },
+        {
+          "case_id": "frontieror-pinnoi1997",
+          "rank": 25,
+          "raw_score": 4.296010999402598,
+          "weighted_rrf": 0.0011764705882352942
+        },
+        {
+          "case_id": "gurobi_examples-opt101_energy_storage",
+          "rank": 26,
+          "raw_score": 4.230786082037103,
+          "weighted_rrf": 0.0011627906976744186
+        },
+        {
+          "case_id": "frontieror-cordeau2014",
+          "rank": 27,
+          "raw_score": 4.163138167364414,
+          "weighted_rrf": 0.0011494252873563218
+        },
+        {
+          "case_id": "gamspy_examples-pickstock",
+          "rank": 28,
+          "raw_score": 4.139899036470023,
+          "weighted_rrf": 0.0011363636363636365
+        },
+        {
+          "case_id": "pyscipopt_examples-rcs",
+          "rank": 29,
+          "raw_score": 4.0572780233243275,
+          "weighted_rrf": 0.0011235955056179776
+        },
+        {
+          "case_id": "frontieror-roberti2021",
+          "rank": 30,
+          "raw_score": 4.045710126120839,
+          "weighted_rrf": 0.0011111111111111111
+        },
+        {
+          "case_id": "gamslib-mrp2",
+          "rank": 31,
+          "raw_score": 4.045710126120839,
+          "weighted_rrf": 0.001098901098901099
+        },
+        {
+          "case_id": "jump_tutorials-factory_schedule",
+          "rank": 32,
+          "raw_score": 4.022710334008382,
+          "weighted_rrf": 0.0010869565217391304
+        },
+        {
+          "case_id": "frontieror-reihaneh2019",
+          "rank": 33,
+          "raw_score": 3.9607459961404956,
+          "weighted_rrf": 0.001075268817204301
+        },
+        {
+          "case_id": "gurobi_examples-technician_routing_scheduling",
+          "rank": 34,
+          "raw_score": 3.9311876423502476,
+          "weighted_rrf": 0.0010638297872340426
+        },
+        {
+          "case_id": "gamspy_examples-Regret",
+          "rank": 35,
+          "raw_score": 3.8277789643087043,
+          "weighted_rrf": 0.0010526315789473684
+        },
+        {
+          "case_id": "gurobi_examples-factory_planning_1",
+          "rank": 36,
+          "raw_score": 3.761219143017572,
+          "weighted_rrf": 0.0010416666666666667
+        },
+        {
+          "case_id": "gurobi_examples-factory_planning_2",
+          "rank": 37,
+          "raw_score": 3.761219143017572,
+          "weighted_rrf": 0.0010309278350515464
+        },
+        {
+          "case_id": "python_mip-rcpsp",
+          "rank": 38,
+          "raw_score": 3.7205513073528556,
+          "weighted_rrf": 0.0010204081632653062
+        },
+        {
+          "case_id": "gurobi_examples-lost_luggage_distribution",
+          "rank": 39,
+          "raw_score": 3.695627236402074,
+          "weighted_rrf": 0.00101010101010101
+        },
+        {
+          "case_id": "frontieror-dienstknecht2024",
+          "rank": 40,
+          "raw_score": 3.6725627327217176,
+          "weighted_rrf": 0.001
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_2",
+          "rank": 41,
+          "raw_score": 3.640474214392304,
+          "weighted_rrf": 0.0009900990099009901
+        },
+        {
+          "case_id": "frontieror-vidal2011",
+          "rank": 42,
+          "raw_score": 3.596298533087037,
+          "weighted_rrf": 0.000980392156862745
+        },
+        {
+          "case_id": "gamspy_examples-MAD",
+          "rank": 43,
+          "raw_score": 3.5909611035059417,
+          "weighted_rrf": 0.0009708737864077671
+        },
+        {
+          "case_id": "gamslib-turkpow",
+          "rank": 44,
+          "raw_score": 3.523946145870809,
+          "weighted_rrf": 0.0009615384615384616
+        },
+        {
+          "case_id": "pyomo_gallery-max_flow_interdict",
+          "rank": 45,
+          "raw_score": 3.4407748076951674,
+          "weighted_rrf": 0.0009523809523809524
+        },
+        {
+          "case_id": "gamspy_examples-Corporate",
+          "rank": 46,
+          "raw_score": 3.3372473331106125,
+          "weighted_rrf": 0.0009433962264150943
+        },
+        {
+          "case_id": "gamspy_examples-PutCall",
+          "rank": 47,
+          "raw_score": 3.1307777898673517,
+          "weighted_rrf": 0.0009345794392523365
+        },
+        {
+          "case_id": "gamspy_examples-ThreeStageSPDA",
+          "rank": 48,
+          "raw_score": 3.1307777898673517,
+          "weighted_rrf": 0.000925925925925926
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 49,
+          "raw_score": 3.1099443251332857,
+          "weighted_rrf": 0.0009174311926605505
+        },
+        {
+          "case_id": "gamslib-lands",
+          "rank": 50,
+          "raw_score": 3.1099443251332857,
+          "weighted_rrf": 0.0009090909090909091
+        },
+        {
+          "case_id": "gurobi_examples-marketing_campaign_optimization",
+          "rank": 51,
+          "raw_score": 3.099451403025222,
+          "weighted_rrf": 0.0009009009009009009
+        },
+        {
+          "case_id": "gurobi_examples-food_program",
+          "rank": 52,
+          "raw_score": 3.061480829773267,
+          "weighted_rrf": 0.0008928571428571429
+        },
+        {
+          "case_id": "gamslib-tfordy",
+          "rank": 53,
+          "raw_score": 3.0607591678315726,
+          "weighted_rrf": 0.0008849557522123895
+        },
+        {
+          "case_id": "gamspy_examples-BondIndex",
+          "rank": 54,
+          "raw_score": 3.0368359758144683,
+          "weighted_rrf": 0.0008771929824561404
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 55,
+          "raw_score": 2.5610512243960613,
+          "weighted_rrf": 0.0008695652173913044
+        },
+        {
+          "case_id": "gurobi_examples-drone_network",
+          "rank": 56,
+          "raw_score": 2.505768913647462,
+          "weighted_rrf": 0.0008620689655172415
+        },
+        {
+          "case_id": "gamslib-markov",
+          "rank": 57,
+          "raw_score": 2.4528227988315683,
+          "weighted_rrf": 0.0008547008547008547
+        },
+        {
+          "case_id": "gamspy_examples-rotdk",
+          "rank": 58,
+          "raw_score": 2.4528227988315683,
+          "weighted_rrf": 0.0008474576271186442
+        },
+        {
+          "case_id": "pulp_examples-stochastic_gemstone",
+          "rank": 59,
+          "raw_score": 2.448968007787761,
+          "weighted_rrf": 0.0008403361344537816
+        },
+        {
+          "case_id": "gamspy_examples-TEP",
+          "rank": 60,
+          "raw_score": 2.264016845804824,
+          "weighted_rrf": 0.0008333333333333334
+        }
+      ],
+      "bge_m3": [
+        {
+          "case_id": "gurobi_examples-railway_dispatching",
+          "rank": 1,
+          "raw_score": 0.6242305040359497,
+          "weighted_rrf": 0.001639344262295082
+        },
+        {
+          "case_id": "miplib_nl-drayage-25-23",
+          "rank": 2,
+          "raw_score": 0.6134066581726074,
+          "weighted_rrf": 0.0016129032258064516
+        },
+        {
+          "case_id": "gamspy_examples-BondIndex",
+          "rank": 3,
+          "raw_score": 0.5881433486938477,
+          "weighted_rrf": 0.0015873015873015873
+        },
+        {
+          "case_id": "gurobi_examples-drone_network",
+          "rank": 4,
+          "raw_score": 0.5879404544830322,
+          "weighted_rrf": 0.0015625
+        },
+        {
+          "case_id": "pyscipopt_examples-categorical_data",
+          "rank": 5,
+          "raw_score": 0.5853937864303589,
+          "weighted_rrf": 0.0015384615384615385
+        },
+        {
+          "case_id": "miplib_nl-flugpl",
+          "rank": 6,
+          "raw_score": 0.5799338817596436,
+          "weighted_rrf": 0.0015151515151515152
+        },
+        {
+          "case_id": "gamslib-mrp2",
+          "rank": 7,
+          "raw_score": 0.5797286033630371,
+          "weighted_rrf": 0.0014925373134328358
+        },
+        {
+          "case_id": "frontieror-dienstknecht2024",
+          "rank": 8,
+          "raw_score": 0.5794169902801514,
+          "weighted_rrf": 0.0014705882352941176
+        },
+        {
+          "case_id": "gurobi_examples-facility_location",
+          "rank": 9,
+          "raw_score": 0.5769755840301514,
+          "weighted_rrf": 0.0014492753623188406
+        },
+        {
+          "case_id": "miplib_nl-exp-1-500-5-5",
+          "rank": 10,
+          "raw_score": 0.5757927894592285,
+          "weighted_rrf": 0.0014285714285714286
+        },
+        {
+          "case_id": "gamspy_examples-rotdk",
+          "rank": 11,
+          "raw_score": 0.572509765625,
+          "weighted_rrf": 0.0014084507042253522
+        },
+        {
+          "case_id": "gurobi_examples-disaster_prepositioning",
+          "rank": 12,
+          "raw_score": 0.5712823867797852,
+          "weighted_rrf": 0.001388888888888889
+        },
+        {
+          "case_id": "frontieror-araujo2015",
+          "rank": 13,
+          "raw_score": 0.5706767439842224,
+          "weighted_rrf": 0.0013698630136986301
+        },
+        {
+          "case_id": "frontieror-bront2009",
+          "rank": 14,
+          "raw_score": 0.5697060227394104,
+          "weighted_rrf": 0.0013513513513513514
+        },
+        {
+          "case_id": "frontieror-cordeau2014",
+          "rank": 15,
+          "raw_score": 0.5682789087295532,
+          "weighted_rrf": 0.0013333333333333335
+        },
+        {
+          "case_id": "frontieror-wu2022",
+          "rank": 16,
+          "raw_score": 0.5668517351150513,
+          "weighted_rrf": 0.0013157894736842105
+        },
+        {
+          "case_id": "jump_tutorials-cannery",
+          "rank": 17,
+          "raw_score": 0.5659874677658081,
+          "weighted_rrf": 0.0012987012987012987
+        },
+        {
+          "case_id": "gamslib-pdi",
+          "rank": 18,
+          "raw_score": 0.5654958486557007,
+          "weighted_rrf": 0.001282051282051282
+        },
+        {
+          "case_id": "gamslib-prodplan",
+          "rank": 19,
+          "raw_score": 0.5647464990615845,
+          "weighted_rrf": 0.0012658227848101266
+        },
+        {
+          "case_id": "gamslib-trnsport",
+          "rank": 20,
+          "raw_score": 0.5640672445297241,
+          "weighted_rrf": 0.00125
+        },
+        {
+          "case_id": "jump_tutorials-multi",
+          "rank": 21,
+          "raw_score": 0.5614452362060547,
+          "weighted_rrf": 0.0012345679012345679
+        },
+        {
+          "case_id": "gamslib-uimp",
+          "rank": 22,
+          "raw_score": 0.5610709190368652,
+          "weighted_rrf": 0.0012195121951219512
+        },
+        {
+          "case_id": "frontieror-gangammanavar2020",
+          "rank": 23,
+          "raw_score": 0.5590049028396606,
+          "weighted_rrf": 0.0012048192771084338
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 24,
+          "raw_score": 0.558569073677063,
+          "weighted_rrf": 0.0011904761904761906
+        },
+        {
+          "case_id": "gamspy_examples-ThreeStageSPDA",
+          "rank": 25,
+          "raw_score": 0.5579284429550171,
+          "weighted_rrf": 0.0011764705882352942
+        },
+        {
+          "case_id": "pyscipopt_examples-lotsizing_echelon",
+          "rank": 26,
+          "raw_score": 0.5569403171539307,
+          "weighted_rrf": 0.0011627906976744186
+        },
+        {
+          "case_id": "frontieror-wu2018",
+          "rank": 27,
+          "raw_score": 0.5567477941513062,
+          "weighted_rrf": 0.0011494252873563218
+        },
+        {
+          "case_id": "gamslib-cross",
+          "rank": 28,
+          "raw_score": 0.5564212799072266,
+          "weighted_rrf": 0.0011363636363636365
+        },
+        {
+          "case_id": "gamslib-markov",
+          "rank": 29,
+          "raw_score": 0.5558054447174072,
+          "weighted_rrf": 0.0011235955056179776
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_1",
+          "rank": 30,
+          "raw_score": 0.554799497127533,
+          "weighted_rrf": 0.0011111111111111111
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_2",
+          "rank": 31,
+          "raw_score": 0.554799497127533,
+          "weighted_rrf": 0.001098901098901099
+        },
+        {
+          "case_id": "frontieror-ozturk2020",
+          "rank": 32,
+          "raw_score": 0.5533377528190613,
+          "weighted_rrf": 0.0010869565217391304
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 33,
+          "raw_score": 0.5528855323791504,
+          "weighted_rrf": 0.001075268817204301
+        },
+        {
+          "case_id": "frontieror-bard2002",
+          "rank": 34,
+          "raw_score": 0.5527161359786987,
+          "weighted_rrf": 0.0010638297872340426
+        },
+        {
+          "case_id": "gamslib-magic",
+          "rank": 35,
+          "raw_score": 0.5494239926338196,
+          "weighted_rrf": 0.0010526315789473684
+        },
+        {
+          "case_id": "pyomo_examples-blocks_lotsizing",
+          "rank": 36,
+          "raw_score": 0.548225998878479,
+          "weighted_rrf": 0.0010416666666666667
+        },
+        {
+          "case_id": "gamspy_examples-trnscharter",
+          "rank": 37,
+          "raw_score": 0.5462086200714111,
+          "weighted_rrf": 0.0010309278350515464
+        },
+        {
+          "case_id": "gamslib-jobt",
+          "rank": 38,
+          "raw_score": 0.5459228157997131,
+          "weighted_rrf": 0.0010204081632653062
+        },
+        {
+          "case_id": "miplib_nl-neos-911970",
+          "rank": 39,
+          "raw_score": 0.5458089709281921,
+          "weighted_rrf": 0.00101010101010101
+        },
+        {
+          "case_id": "frontieror-zohali2022",
+          "rank": 40,
+          "raw_score": 0.5421910285949707,
+          "weighted_rrf": 0.001
+        },
+        {
+          "case_id": "gurobi_examples-supply_network_design_2",
+          "rank": 41,
+          "raw_score": 0.5420761108398438,
+          "weighted_rrf": 0.0009900990099009901
+        },
+        {
+          "case_id": "gamslib-yemcem",
+          "rank": 42,
+          "raw_score": 0.5419156551361084,
+          "weighted_rrf": 0.000980392156862745
+        },
+        {
+          "case_id": "frontieror-gschwind2021",
+          "rank": 43,
+          "raw_score": 0.5410224199295044,
+          "weighted_rrf": 0.0009708737864077671
+        },
+        {
+          "case_id": "docplex_examples-sailcopw",
+          "rank": 44,
+          "raw_score": 0.5409328937530518,
+          "weighted_rrf": 0.0009615384615384616
+        },
+        {
+          "case_id": "frontieror-archetti2007",
+          "rank": 45,
+          "raw_score": 0.5403242111206055,
+          "weighted_rrf": 0.0009523809523809524
+        },
+        {
+          "case_id": "pyscipopt_examples-scheduling",
+          "rank": 46,
+          "raw_score": 0.539100170135498,
+          "weighted_rrf": 0.0009433962264150943
+        },
+        {
+          "case_id": "gurobi_examples-supply_network_design_1",
+          "rank": 47,
+          "raw_score": 0.5387201309204102,
+          "weighted_rrf": 0.0009345794392523365
+        },
+        {
+          "case_id": "gamspy_examples-Regret",
+          "rank": 48,
+          "raw_score": 0.5385109782218933,
+          "weighted_rrf": 0.000925925925925926
+        },
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 49,
+          "raw_score": 0.5383630990982056,
+          "weighted_rrf": 0.0009174311926605505
+        },
+        {
+          "case_id": "gamslib-whouse",
+          "rank": 50,
+          "raw_score": 0.5382524728775024,
+          "weighted_rrf": 0.0009090909090909091
+        },
+        {
+          "case_id": "pyomo_examples-jobshop",
+          "rank": 51,
+          "raw_score": 0.5380935668945312,
+          "weighted_rrf": 0.0009009009009009009
+        },
+        {
+          "case_id": "gurobi_examples-bike_rebalancing",
+          "rank": 52,
+          "raw_score": 0.5378364324569702,
+          "weighted_rrf": 0.0008928571428571429
+        },
+        {
+          "case_id": "frontieror-fischetti1997",
+          "rank": 53,
+          "raw_score": 0.5371655821800232,
+          "weighted_rrf": 0.0008849557522123895
+        },
+        {
+          "case_id": "gamspy_examples-MAD",
+          "rank": 54,
+          "raw_score": 0.5370604395866394,
+          "weighted_rrf": 0.0008771929824561404
+        },
+        {
+          "case_id": "pyscipopt_examples-rcs",
+          "rank": 55,
+          "raw_score": 0.5362621545791626,
+          "weighted_rrf": 0.0008695652173913044
+        },
+        {
+          "case_id": "frontieror-reihaneh2019",
+          "rank": 56,
+          "raw_score": 0.5356190204620361,
+          "weighted_rrf": 0.0008620689655172415
+        },
+        {
+          "case_id": "gamslib-thaix",
+          "rank": 57,
+          "raw_score": 0.5352979898452759,
+          "weighted_rrf": 0.0008547008547008547
+        },
+        {
+          "case_id": "gurobi_examples-food_program",
+          "rank": 58,
+          "raw_score": 0.5333268642425537,
+          "weighted_rrf": 0.0008474576271186442
+        },
+        {
+          "case_id": "gamslib-flowshop",
+          "rank": 59,
+          "raw_score": 0.5329419374465942,
+          "weighted_rrf": 0.0008403361344537816
+        },
+        {
+          "case_id": "frontieror-oliveira2020",
+          "rank": 60,
+          "raw_score": 0.5326541066169739,
+          "weighted_rrf": 0.0008333333333333334
+        }
+      ]
+    },
+    "constraints": {
+      "bm25": [
+        {
+          "case_id": "gurobi_examples-lost_luggage_distribution",
+          "rank": 1,
+          "raw_score": 48.08947303668096,
+          "weighted_rrf": 0.0028688524590163933
+        },
+        {
+          "case_id": "gurobi_examples-technician_routing_scheduling",
+          "rank": 2,
+          "raw_score": 35.426340166798795,
+          "weighted_rrf": 0.00282258064516129
+        },
+        {
+          "case_id": "docplex_examples-green_truck",
+          "rank": 3,
+          "raw_score": 24.71297157327993,
+          "weighted_rrf": 0.0027777777777777775
+        },
+        {
+          "case_id": "gurobi_examples-railway_dispatching",
+          "rank": 4,
+          "raw_score": 24.492525302233283,
+          "weighted_rrf": 0.002734375
+        },
+        {
+          "case_id": "gamslib-tsp42",
+          "rank": 5,
+          "raw_score": 21.305886665681914,
+          "weighted_rrf": 0.002692307692307692
+        },
+        {
+          "case_id": "frontieror-contreras2011",
+          "rank": 6,
+          "raw_score": 21.159658540333922,
+          "weighted_rrf": 0.0026515151515151512
+        },
+        {
+          "case_id": "frontieror-ozturk2020",
+          "rank": 7,
+          "raw_score": 20.869437980152508,
+          "weighted_rrf": 0.0026119402985074623
+        },
+        {
+          "case_id": "miplib_nl-drayage-25-23",
+          "rank": 8,
+          "raw_score": 20.824850905218785,
+          "weighted_rrf": 0.002573529411764706
+        },
+        {
+          "case_id": "jump_tutorials-multi",
+          "rank": 9,
+          "raw_score": 20.431700257036393,
+          "weighted_rrf": 0.002536231884057971
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 10,
+          "raw_score": 20.25352269576089,
+          "weighted_rrf": 0.0025
+        },
+        {
+          "case_id": "frontieror-alba2013",
+          "rank": 11,
+          "raw_score": 20.207854872447655,
+          "weighted_rrf": 0.002464788732394366
+        },
+        {
+          "case_id": "jump_tutorials-sports_scheduling",
+          "rank": 12,
+          "raw_score": 20.015304465367514,
+          "weighted_rrf": 0.0024305555555555556
+        },
+        {
+          "case_id": "gurobi_examples-milk_collection",
+          "rank": 13,
+          "raw_score": 19.12624568213747,
+          "weighted_rrf": 0.0023972602739726024
+        },
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 14,
+          "raw_score": 19.00093097370655,
+          "weighted_rrf": 0.0023648648648648646
+        },
+        {
+          "case_id": "gamslib-stockcc",
+          "rank": 15,
+          "raw_score": 18.74046695454899,
+          "weighted_rrf": 0.002333333333333333
+        },
+        {
+          "case_id": "gamslib-latin",
+          "rank": 16,
+          "raw_score": 18.144921790844784,
+          "weighted_rrf": 0.002302631578947368
+        },
+        {
+          "case_id": "gurobi_examples-offshore_wind_farming",
+          "rank": 17,
+          "raw_score": 17.967694793796365,
+          "weighted_rrf": 0.0022727272727272726
+        },
+        {
+          "case_id": "gamslib-stablem",
+          "rank": 18,
+          "raw_score": 17.59088068011486,
+          "weighted_rrf": 0.0022435897435897434
+        },
+        {
+          "case_id": "gurobi_examples-burrito_optimization_game",
+          "rank": 19,
+          "raw_score": 17.25228043809485,
+          "weighted_rrf": 0.002215189873417721
+        },
+        {
+          "case_id": "gamspy_examples-radar_placement",
+          "rank": 20,
+          "raw_score": 17.231942265847334,
+          "weighted_rrf": 0.0021874999999999998
+        },
+        {
+          "case_id": "frontieror-guo2021",
+          "rank": 21,
+          "raw_score": 17.182608375668757,
+          "weighted_rrf": 0.0021604938271604936
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 22,
+          "raw_score": 16.088498236741305,
+          "weighted_rrf": 0.0021341463414634144
+        },
+        {
+          "case_id": "jump_tutorials-n_queens",
+          "rank": 23,
+          "raw_score": 15.998502200662426,
+          "weighted_rrf": 0.002108433734939759
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_1",
+          "rank": 24,
+          "raw_score": 15.590036397344551,
+          "weighted_rrf": 0.0020833333333333333
+        },
+        {
+          "case_id": "gamspy_examples-rotdk",
+          "rank": 25,
+          "raw_score": 15.428001128191543,
+          "weighted_rrf": 0.0020588235294117644
+        },
+        {
+          "case_id": "miplib_nl-bnatt400",
+          "rank": 26,
+          "raw_score": 15.389349321465362,
+          "weighted_rrf": 0.0020348837209302325
+        },
+        {
+          "case_id": "gamslib-mrp2",
+          "rank": 27,
+          "raw_score": 15.272973297500421,
+          "weighted_rrf": 0.002011494252873563
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_2",
+          "rank": 28,
+          "raw_score": 15.22761354263421,
+          "weighted_rrf": 0.0019886363636363634
+        },
+        {
+          "case_id": "docplex_examples-ucp_pandas",
+          "rank": 29,
+          "raw_score": 15.126961091473708,
+          "weighted_rrf": 0.0019662921348314604
+        },
+        {
+          "case_id": "frontieror-archetti2007",
+          "rank": 30,
+          "raw_score": 14.999511486188057,
+          "weighted_rrf": 0.0019444444444444444
+        },
+        {
+          "case_id": "gamslib-csp",
+          "rank": 31,
+          "raw_score": 14.806716948023103,
+          "weighted_rrf": 0.001923076923076923
+        },
+        {
+          "case_id": "docplex_examples-boxes",
+          "rank": 32,
+          "raw_score": 14.729655144502956,
+          "weighted_rrf": 0.0019021739130434781
+        },
+        {
+          "case_id": "gurobi_examples-electrical_power_generation",
+          "rank": 33,
+          "raw_score": 14.708320848855452,
+          "weighted_rrf": 0.0018817204301075268
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_1",
+          "rank": 34,
+          "raw_score": 14.424677131991807,
+          "weighted_rrf": 0.0018617021276595743
+        },
+        {
+          "case_id": "gamslib-airsp",
+          "rank": 35,
+          "raw_score": 14.383656102303265,
+          "weighted_rrf": 0.0018421052631578947
+        },
+        {
+          "case_id": "gurobi_examples-car_rental_2",
+          "rank": 36,
+          "raw_score": 14.210651847159156,
+          "weighted_rrf": 0.0018229166666666665
+        },
+        {
+          "case_id": "pyscipopt_examples-eld",
+          "rank": 37,
+          "raw_score": 14.179492321804624,
+          "weighted_rrf": 0.001804123711340206
+        },
+        {
+          "case_id": "gamslib-turkpow",
+          "rank": 38,
+          "raw_score": 14.133246886591532,
+          "weighted_rrf": 0.0017857142857142857
+        },
+        {
+          "case_id": "gamslib-nemhaus",
+          "rank": 39,
+          "raw_score": 13.844842715790088,
+          "weighted_rrf": 0.0017676767676767676
+        },
+        {
+          "case_id": "pyomo_gallery-p_median",
+          "rank": 40,
+          "raw_score": 13.47727927441561,
+          "weighted_rrf": 0.0017499999999999998
+        },
+        {
+          "case_id": "ortools_examples-assignment_groups_mip",
+          "rank": 41,
+          "raw_score": 13.476521768809809,
+          "weighted_rrf": 0.0017326732673267325
+        },
+        {
+          "case_id": "python_mip-tsp_ulysses22",
+          "rank": 42,
+          "raw_score": 13.42646190066284,
+          "weighted_rrf": 0.001715686274509804
+        },
+        {
+          "case_id": "gurobi_examples-mining",
+          "rank": 43,
+          "raw_score": 13.375053121113247,
+          "weighted_rrf": 0.0016990291262135922
+        },
+        {
+          "case_id": "gamslib-ampl",
+          "rank": 44,
+          "raw_score": 13.352496450453206,
+          "weighted_rrf": 0.0016826923076923076
+        },
+        {
+          "case_id": "gamspy_examples-rcpsp",
+          "rank": 45,
+          "raw_score": 13.185001492046016,
+          "weighted_rrf": 0.0016666666666666666
+        },
+        {
+          "case_id": "frontieror-cordeau2014",
+          "rank": 46,
+          "raw_score": 13.068735277374689,
+          "weighted_rrf": 0.001650943396226415
+        },
+        {
+          "case_id": "gamslib-pdi",
+          "rank": 47,
+          "raw_score": 13.061161462173448,
+          "weighted_rrf": 0.0016355140186915887
+        },
+        {
+          "case_id": "gurobi_examples-aviation_planning",
+          "rank": 48,
+          "raw_score": 12.888627350147086,
+          "weighted_rrf": 0.0016203703703703703
+        },
+        {
+          "case_id": "gamslib-dicex",
+          "rank": 49,
+          "raw_score": 12.868852294758756,
+          "weighted_rrf": 0.0016055045871559632
+        },
+        {
+          "case_id": "frontieror-wu2022",
+          "rank": 50,
+          "raw_score": 12.86412024131038,
+          "weighted_rrf": 0.0015909090909090907
+        },
+        {
+          "case_id": "gamslib-yemcem",
+          "rank": 51,
+          "raw_score": 12.820322578380189,
+          "weighted_rrf": 0.0015765765765765765
+        },
+        {
+          "case_id": "miplib_nl-acc-tight2",
+          "rank": 52,
+          "raw_score": 12.791073239598767,
+          "weighted_rrf": 0.0015624999999999999
+        },
+        {
+          "case_id": "docplex_examples-marketing_campaign",
+          "rank": 53,
+          "raw_score": 12.637564281579483,
+          "weighted_rrf": 0.0015486725663716814
+        },
+        {
+          "case_id": "pyscipopt_examples-rcs",
+          "rank": 54,
+          "raw_score": 12.569820535905832,
+          "weighted_rrf": 0.0015350877192982456
+        },
+        {
+          "case_id": "frontieror-legrain2024",
+          "rank": 55,
+          "raw_score": 12.440530119729413,
+          "weighted_rrf": 0.0015217391304347826
+        },
+        {
+          "case_id": "ortools_examples-multiple_knapsack_mip",
+          "rank": 56,
+          "raw_score": 12.392388686482837,
+          "weighted_rrf": 0.0015086206896551724
+        },
+        {
+          "case_id": "gamspy_examples-nurseroster",
+          "rank": 57,
+          "raw_score": 12.255188271056811,
+          "weighted_rrf": 0.0014957264957264956
+        },
+        {
+          "case_id": "pyomo_examples-strip_packing",
+          "rank": 58,
+          "raw_score": 12.232810555817686,
+          "weighted_rrf": 0.001483050847457627
+        },
+        {
+          "case_id": "docplex_examples-sports_scheduling",
+          "rank": 59,
+          "raw_score": 12.22586918581278,
+          "weighted_rrf": 0.0014705882352941176
+        },
+        {
+          "case_id": "gamslib-bid",
+          "rank": 60,
+          "raw_score": 11.987123495439455,
+          "weighted_rrf": 0.0014583333333333332
+        }
+      ],
+      "bge_m3": [
+        {
+          "case_id": "gurobi_examples-technician_routing_scheduling",
+          "rank": 1,
+          "raw_score": 0.6598213911056519,
+          "weighted_rrf": 0.0028688524590163933
+        },
+        {
+          "case_id": "gurobi_examples-resource_assignment",
+          "rank": 2,
+          "raw_score": 0.657794713973999,
+          "weighted_rrf": 0.00282258064516129
+        },
+        {
+          "case_id": "gurobi_examples-lost_luggage_distribution",
+          "rank": 3,
+          "raw_score": 0.6382862329483032,
+          "weighted_rrf": 0.0027777777777777775
+        },
+        {
+          "case_id": "docplex_examples-green_truck",
+          "rank": 4,
+          "raw_score": 0.6298115253448486,
+          "weighted_rrf": 0.002734375
+        },
+        {
+          "case_id": "docplex_examples-ucp_pandas",
+          "rank": 5,
+          "raw_score": 0.6171292066574097,
+          "weighted_rrf": 0.002692307692307692
+        },
+        {
+          "case_id": "gamslib-aircraft",
+          "rank": 6,
+          "raw_score": 0.6070302724838257,
+          "weighted_rrf": 0.0026515151515151512
+        },
+        {
+          "case_id": "gamslib-airsp",
+          "rank": 7,
+          "raw_score": 0.5919678211212158,
+          "weighted_rrf": 0.0026119402985074623
+        },
+        {
+          "case_id": "gamslib-pdi",
+          "rank": 8,
+          "raw_score": 0.5898961424827576,
+          "weighted_rrf": 0.002573529411764706
+        },
+        {
+          "case_id": "jump_tutorials-multi",
+          "rank": 9,
+          "raw_score": 0.5895066857337952,
+          "weighted_rrf": 0.002536231884057971
+        },
+        {
+          "case_id": "frontieror-rothenbacher2019",
+          "rank": 10,
+          "raw_score": 0.5886517763137817,
+          "weighted_rrf": 0.0025
+        },
+        {
+          "case_id": "frontieror-spliet2015",
+          "rank": 11,
+          "raw_score": 0.5794773101806641,
+          "weighted_rrf": 0.002464788732394366
+        },
+        {
+          "case_id": "frontieror-pinnoi1997",
+          "rank": 12,
+          "raw_score": 0.5721936225891113,
+          "weighted_rrf": 0.0024305555555555556
+        },
+        {
+          "case_id": "jump_tutorials-multi_commodity_network",
+          "rank": 13,
+          "raw_score": 0.5663958787918091,
+          "weighted_rrf": 0.0023972602739726024
+        },
+        {
+          "case_id": "pyomo_examples-steel4",
+          "rank": 14,
+          "raw_score": 0.5623798966407776,
+          "weighted_rrf": 0.0023648648648648646
+        },
+        {
+          "case_id": "gurobi_examples-electrical_power_generation",
+          "rank": 15,
+          "raw_score": 0.5595904588699341,
+          "weighted_rrf": 0.002333333333333333
+        },
+        {
+          "case_id": "frontieror-fischetti1998",
+          "rank": 16,
+          "raw_score": 0.5592528581619263,
+          "weighted_rrf": 0.002302631578947368
+        },
+        {
+          "case_id": "gamspy_examples-fleetspeed",
+          "rank": 17,
+          "raw_score": 0.5544514656066895,
+          "weighted_rrf": 0.0022727272727272726
+        },
+        {
+          "case_id": "frontieror-guo2021",
+          "rank": 18,
+          "raw_score": 0.5519841909408569,
+          "weighted_rrf": 0.0022435897435897434
+        },
+        {
+          "case_id": "gamslib-tsp42",
+          "rank": 19,
+          "raw_score": 0.5506007075309753,
+          "weighted_rrf": 0.002215189873417721
+        },
+        {
+          "case_id": "frontieror-ozturk2020",
+          "rank": 20,
+          "raw_score": 0.5500311851501465,
+          "weighted_rrf": 0.0021874999999999998
+        },
+        {
+          "case_id": "gamslib-prodsch",
+          "rank": 21,
+          "raw_score": 0.5493212938308716,
+          "weighted_rrf": 0.0021604938271604936
+        },
+        {
+          "case_id": "gurobi_examples-milk_collection",
+          "rank": 22,
+          "raw_score": 0.5486370921134949,
+          "weighted_rrf": 0.0021341463414634144
+        },
+        {
+          "case_id": "pyomo_gallery-p_median",
+          "rank": 23,
+          "raw_score": 0.5481792688369751,
+          "weighted_rrf": 0.002108433734939759
+        },
+        {
+          "case_id": "gamslib-thaix",
+          "rank": 24,
+          "raw_score": 0.5477977991104126,
+          "weighted_rrf": 0.0020833333333333333
+        },
+        {
+          "case_id": "pulp_examples-beer_warehouse_ext",
+          "rank": 25,
+          "raw_score": 0.5464390516281128,
+          "weighted_rrf": 0.0020588235294117644
+        },
+        {
+          "case_id": "gurobi_examples-railway_dispatching",
+          "rank": 26,
+          "raw_score": 0.5458888411521912,
+          "weighted_rrf": 0.0020348837209302325
+        },
+        {
+          "case_id": "frontieror-araujo2015",
+          "rank": 27,
+          "raw_score": 0.5428494215011597,
+          "weighted_rrf": 0.002011494252873563
+        },
+        {
+          "case_id": "gamslib-ajax",
+          "rank": 28,
+          "raw_score": 0.5428298711776733,
+          "weighted_rrf": 0.0019886363636363634
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_2",
+          "rank": 29,
+          "raw_score": 0.54255610704422,
+          "weighted_rrf": 0.0019662921348314604
+        },
+        {
+          "case_id": "frontieror-pessoa2021",
+          "rank": 30,
+          "raw_score": 0.5421015024185181,
+          "weighted_rrf": 0.0019444444444444444
+        },
+        {
+          "case_id": "frontieror-contreras2011",
+          "rank": 31,
+          "raw_score": 0.5419264435768127,
+          "weighted_rrf": 0.001923076923076923
+        },
+        {
+          "case_id": "docplex_examples-pasta_production",
+          "rank": 32,
+          "raw_score": 0.5394449830055237,
+          "weighted_rrf": 0.0019021739130434781
+        },
+        {
+          "case_id": "pyscipopt_examples-flp",
+          "rank": 33,
+          "raw_score": 0.5392069816589355,
+          "weighted_rrf": 0.0018817204301075268
+        },
+        {
+          "case_id": "frontieror-vidal2011",
+          "rank": 34,
+          "raw_score": 0.5382691621780396,
+          "weighted_rrf": 0.0018617021276595743
+        },
+        {
+          "case_id": "gurobi_examples-power_generation",
+          "rank": 35,
+          "raw_score": 0.5375189781188965,
+          "weighted_rrf": 0.0018421052631578947
+        },
+        {
+          "case_id": "frontieror-archetti2007",
+          "rank": 36,
+          "raw_score": 0.536139726638794,
+          "weighted_rrf": 0.0018229166666666665
+        },
+        {
+          "case_id": "gurobi_examples-opt201_widgets",
+          "rank": 37,
+          "raw_score": 0.5359765291213989,
+          "weighted_rrf": 0.001804123711340206
+        },
+        {
+          "case_id": "gurobi_examples-offshore_wind_farming",
+          "rank": 38,
+          "raw_score": 0.5349960327148438,
+          "weighted_rrf": 0.0017857142857142857
+        },
+        {
+          "case_id": "frontieror-nagy2015",
+          "rank": 39,
+          "raw_score": 0.5347438454627991,
+          "weighted_rrf": 0.0017676767676767676
+        },
+        {
+          "case_id": "miplib_nl-flugpl",
+          "rank": 40,
+          "raw_score": 0.534433901309967,
+          "weighted_rrf": 0.0017499999999999998
+        },
+        {
+          "case_id": "frontieror-gangammanavar2020",
+          "rank": 41,
+          "raw_score": 0.5339710712432861,
+          "weighted_rrf": 0.0017326732673267325
+        },
+        {
+          "case_id": "gamslib-turkpow",
+          "rank": 42,
+          "raw_score": 0.5329444408416748,
+          "weighted_rrf": 0.001715686274509804
+        },
+        {
+          "case_id": "gurobi_examples-burrito_optimization_game",
+          "rank": 43,
+          "raw_score": 0.5323020219802856,
+          "weighted_rrf": 0.0016990291262135922
+        },
+        {
+          "case_id": "docplex_examples-production",
+          "rank": 44,
+          "raw_score": 0.5317220091819763,
+          "weighted_rrf": 0.0016826923076923076
+        },
+        {
+          "case_id": "gurobi_examples-supply_network_design_2",
+          "rank": 45,
+          "raw_score": 0.529977560043335,
+          "weighted_rrf": 0.0016666666666666666
+        },
+        {
+          "case_id": "pyscipopt_examples-atsp",
+          "rank": 46,
+          "raw_score": 0.5298677682876587,
+          "weighted_rrf": 0.001650943396226415
+        },
+        {
+          "case_id": "frontieror-bront2009",
+          "rank": 47,
+          "raw_score": 0.527534544467926,
+          "weighted_rrf": 0.0016355140186915887
+        },
+        {
+          "case_id": "gamslib-sroute",
+          "rank": 48,
+          "raw_score": 0.5273036956787109,
+          "weighted_rrf": 0.0016203703703703703
+        },
+        {
+          "case_id": "frontieror-zohali2022",
+          "rank": 49,
+          "raw_score": 0.5267148017883301,
+          "weighted_rrf": 0.0016055045871559632
+        },
+        {
+          "case_id": "gamspy_examples-rcpsp",
+          "rank": 50,
+          "raw_score": 0.5259616374969482,
+          "weighted_rrf": 0.0015909090909090907
+        },
+        {
+          "case_id": "gurobi_examples-refinery",
+          "rank": 51,
+          "raw_score": 0.5254883170127869,
+          "weighted_rrf": 0.0015765765765765765
+        },
+        {
+          "case_id": "pyscipopt_examples-pfs",
+          "rank": 52,
+          "raw_score": 0.5254114866256714,
+          "weighted_rrf": 0.0015624999999999999
+        },
+        {
+          "case_id": "pyscipopt_examples-rcs",
+          "rank": 53,
+          "raw_score": 0.5250253081321716,
+          "weighted_rrf": 0.0015486725663716814
+        },
+        {
+          "case_id": "pyomo_gallery-sp_interdict",
+          "rank": 54,
+          "raw_score": 0.5247530937194824,
+          "weighted_rrf": 0.0015350877192982456
+        },
+        {
+          "case_id": "frontieror-bode2012",
+          "rank": 55,
+          "raw_score": 0.5232882499694824,
+          "weighted_rrf": 0.0015217391304347826
+        },
+        {
+          "case_id": "gurobi_examples-bike_rebalancing",
+          "rank": 56,
+          "raw_score": 0.5232335925102234,
+          "weighted_rrf": 0.0015086206896551724
+        },
+        {
+          "case_id": "python_mip-plant_location",
+          "rank": 57,
+          "raw_score": 0.5223660469055176,
+          "weighted_rrf": 0.0014957264957264956
+        },
+        {
+          "case_id": "gamslib-stockcc",
+          "rank": 58,
+          "raw_score": 0.5217560529708862,
+          "weighted_rrf": 0.001483050847457627
+        },
+        {
+          "case_id": "gamslib-openpit",
+          "rank": 59,
+          "raw_score": 0.5212281942367554,
+          "weighted_rrf": 0.0014705882352941176
+        },
+        {
+          "case_id": "gurobi_examples-food_manufacture_1",
+          "rank": 60,
+          "raw_score": 0.5208085775375366,
+          "weighted_rrf": 0.0014583333333333332
+        }
+      ]
+    }
+  },
+  "group_deduplicated_candidates": [
+    {
+      "case_id": "gurobi_examples-resource_assignment",
+      "group_id": "grp-24465f9fcf59",
+      "score": 0.015094829108821026,
+      "contributions": {
+        "sets/bm25": 0.000819672131147541,
+        "sets/bge_m3": 0.000819672131147541,
+        "parameters/bm25": 0.0008064516129032258,
+        "parameters/bge_m3": 0.0008064516129032258,
+        "variables/bm25": 0.0020491803278688526,
+        "variables/bge_m3": 0.0020491803278688526,
+        "objective/bm25": 0.001639344262295082,
+        "objective/bge_m3": 0.0009174311926605505,
+        "constraints/bm25": 0.0023648648648648646,
+        "constraints/bge_m3": 0.00282258064516129
+      }
+    },
+    {
+      "case_id": "gurobi_examples-lost_luggage_distribution",
+      "group_id": "grp-366606632d27",
+      "score": 0.011902042869792497,
+      "contributions": {
+        "sets/bge_m3": 0.0005102040816326531,
+        "parameters/bm25": 0.0007936507936507937,
+        "parameters/bge_m3": 0.0005208333333333333,
+        "variables/bm25": 0.0020161290322580645,
+        "variables/bge_m3": 0.0014044943820224719,
+        "objective/bm25": 0.00101010101010101,
+        "constraints/bm25": 0.0028688524590163933,
+        "constraints/bge_m3": 0.0027777777777777775
+      }
+    },
+    {
+      "case_id": "miplib_nl-drayage-25-23",
+      "group_id": "grp-d8119e23a669",
+      "score": 0.011717023784109153,
+      "contributions": {
+        "sets/bm25": 0.0007936507936507937,
+        "sets/bge_m3": 0.0008064516129032258,
+        "parameters/bm25": 0.0005154639175257732,
+        "variables/bm25": 0.0018115942028985507,
+        "variables/bge_m3": 0.0020161290322580645,
+        "objective/bm25": 0.0015873015873015873,
+        "objective/bge_m3": 0.0016129032258064516,
+        "constraints/bm25": 0.002573529411764706
+      }
+    },
+    {
+      "case_id": "gamslib-aircraft",
+      "group_id": "grp-0609d1e7b299",
+      "score": 0.011395218862416151,
+      "contributions": {
+        "sets/bm25": 0.000641025641025641,
+        "sets/bge_m3": 0.0005952380952380953,
+        "parameters/bm25": 0.0007142857142857143,
+        "parameters/bge_m3": 0.0004347826086956522,
+        "variables/bm25": 0.0018656716417910447,
+        "objective/bm25": 0.0009174311926605505,
+        "objective/bge_m3": 0.001075268817204301,
+        "constraints/bm25": 0.0025,
+        "constraints/bge_m3": 0.0026515151515151512
+      }
+    },
+    {
+      "case_id": "frontieror-spliet2015",
+      "group_id": "grp-4507094f7177",
+      "score": 0.010987349981461066,
+      "contributions": {
+        "sets/bge_m3": 0.0005376344086021505,
+        "parameters/bm25": 0.0005882352941176471,
+        "parameters/bge_m3": 0.0004761904761904762,
+        "variables/bm25": 0.001201923076923077,
+        "variables/bge_m3": 0.001524390243902439,
+        "objective/bm25": 0.0008695652173913044,
+        "objective/bge_m3": 0.0011904761904761906,
+        "constraints/bm25": 0.0021341463414634144,
+        "constraints/bge_m3": 0.002464788732394366
+      }
+    },
+    {
+      "case_id": "jump_tutorials-multi",
+      "group_id": "grp-8dab71fd5965",
+      "score": 0.0108757418735473,
+      "contributions": {
+        "sets/bm25": 0.0007352941176470588,
+        "parameters/bm25": 0.0005747126436781609,
+        "parameters/bge_m3": 0.0006024096385542169,
+        "variables/bm25": 0.0014367816091954023,
+        "objective/bm25": 0.0012195121951219512,
+        "objective/bge_m3": 0.0012345679012345679,
+        "constraints/bm25": 0.002536231884057971,
+        "constraints/bge_m3": 0.002536231884057971
+      }
+    },
+    {
+      "case_id": "frontieror-ozturk2020",
+      "group_id": "grp-190fdc6c7d32",
+      "score": 0.010641098694957211,
+      "contributions": {
+        "sets/bm25": 0.0006944444444444445,
+        "parameters/bm25": 0.0006849315068493151,
+        "parameters/bge_m3": 0.0006756756756756757,
+        "variables/bge_m3": 0.0013297872340425532,
+        "objective/bm25": 0.0013698630136986301,
+        "objective/bge_m3": 0.0010869565217391304,
+        "constraints/bm25": 0.0026119402985074623,
+        "constraints/bge_m3": 0.0021874999999999998
+      }
+    },
+    {
+      "case_id": "docplex_examples-green_truck",
+      "group_id": "grp-d6e2d72ecfe6",
+      "score": 0.010312673522364814,
+      "contributions": {
+        "sets/bm25": 0.0008064516129032258,
+        "sets/bge_m3": 0.00045871559633027525,
+        "parameters/bm25": 0.0007575757575757576,
+        "parameters/bge_m3": 0.0007936507936507937,
+        "variables/bm25": 0.001984126984126984,
+        "constraints/bm25": 0.0027777777777777775,
+        "constraints/bge_m3": 0.002734375
+      }
+    },
+    {
+      "case_id": "gurobi_examples-railway_dispatching",
+      "group_id": "grp-5f745c27de2a",
+      "score": 0.009922623911461929,
+      "contributions": {
+        "sets/bm25": 0.0007575757575757576,
+        "sets/bge_m3": 0.0005882352941176471,
+        "parameters/bm25": 0.000625,
+        "variables/bm25": 0.0015432098765432098,
+        "objective/bge_m3": 0.001639344262295082,
+        "constraints/bm25": 0.002734375,
+        "constraints/bge_m3": 0.0020348837209302325
+      }
+    },
+    {
+      "case_id": "frontieror-alba2013",
+      "group_id": "grp-9a6bf578c1ae",
+      "score": 0.009888293337810774,
+      "contributions": {
+        "sets/bm25": 0.0005882352941176471,
+        "sets/bge_m3": 0.0007936507936507937,
+        "parameters/bm25": 0.0006172839506172839,
+        "parameters/bge_m3": 0.00045871559633027525,
+        "variables/bm25": 0.001838235294117647,
+        "variables/bge_m3": 0.0018115942028985507,
+        "objective/bm25": 0.0013157894736842105,
+        "constraints/bm25": 0.002464788732394366
+      }
+    },
+    {
+      "case_id": "gurobi_examples-technician_routing_scheduling",
+      "group_id": "grp-6abf3c2b50c9",
+      "score": 0.00963477694619752,
+      "contributions": {
+        "parameters/bm25": 0.00078125,
+        "parameters/bge_m3": 0.0007246376811594203,
+        "variables/bm25": 0.0013736263736263737,
+        "objective/bm25": 0.0010638297872340426,
+        "constraints/bm25": 0.00282258064516129,
+        "constraints/bge_m3": 0.0028688524590163933
+      }
+    },
+    {
+      "case_id": "frontieror-rothenbacher2019",
+      "group_id": "grp-f1fbec60cb59",
+      "score": 0.009082244460198044,
+      "contributions": {
+        "sets/bm25": 0.0007042253521126761,
+        "sets/bge_m3": 0.0006756756756756757,
+        "parameters/bm25": 0.0007246376811594203,
+        "parameters/bge_m3": 0.00078125,
+        "variables/bm25": 0.0017123287671232876,
+        "variables/bge_m3": 0.001984126984126984,
+        "constraints/bge_m3": 0.0025
+      }
+    },
+    {
+      "case_id": "gurobi_examples-food_manufacture_2",
+      "group_id": "grp-794c260e6ee2",
+      "score": 0.009052339663273568,
+      "contributions": {
+        "sets/bm25": 0.0006024096385542169,
+        "sets/bge_m3": 0.0005555555555555556,
+        "variables/bm25": 0.0013020833333333333,
+        "objective/bm25": 0.0015384615384615385,
+        "objective/bge_m3": 0.001098901098901099,
+        "constraints/bm25": 0.0019886363636363634,
+        "constraints/bge_m3": 0.0019662921348314604
+      }
+    },
+    {
+      "case_id": "frontieror-contreras2011",
+      "group_id": "grp-a9b417e01945",
+      "score": 0.008571173329419207,
+      "contributions": {
+        "sets/bm25": 0.0007246376811594203,
+        "parameters/bge_m3": 0.00043103448275862074,
+        "variables/bm25": 0.0014204545454545455,
+        "variables/bge_m3": 0.0014204545454545455,
+        "constraints/bm25": 0.0026515151515151512,
+        "constraints/bge_m3": 0.001923076923076923
+      }
+    },
+    {
+      "case_id": "gamslib-airsp",
+      "group_id": "grp-198fb93e4164",
+      "score": 0.008552921986525757,
+      "contributions": {
+        "sets/bm25": 0.00078125,
+        "sets/bge_m3": 0.00044247787610619474,
+        "parameters/bm25": 0.0007462686567164179,
+        "parameters/bge_m3": 0.0005263157894736842,
+        "variables/bm25": 0.0016025641025641025,
+        "constraints/bm25": 0.0018421052631578947,
+        "constraints/bge_m3": 0.0026119402985074623
+      }
+    },
+    {
+      "case_id": "gurobi_examples-food_manufacture_1",
+      "group_id": "grp-4f4438710126",
+      "score": 0.00810123625083531,
+      "contributions": {
+        "sets/bm25": 0.00043103448275862074,
+        "sets/bge_m3": 0.000462962962962963,
+        "variables/bm25": 0.0012135922330097086,
+        "objective/bm25": 0.0015625,
+        "objective/bge_m3": 0.0011111111111111111,
+        "constraints/bm25": 0.0018617021276595743,
+        "constraints/bge_m3": 0.0014583333333333332
+      }
+    },
+    {
+      "case_id": "frontieror-guo2021",
+      "group_id": "grp-aac881bbdc78",
+      "score": 0.008023875237416904,
+      "contributions": {
+        "variables/bm25": 0.001953125,
+        "variables/bge_m3": 0.0016666666666666668,
+        "constraints/bm25": 0.0021604938271604936,
+        "constraints/bge_m3": 0.0022435897435897434
+      }
+    },
+    {
+      "case_id": "frontieror-vidal2011",
+      "group_id": "grp-603d92ea1ee7",
+      "score": 0.007856218408784607,
+      "contributions": {
+        "sets/bm25": 0.0004385964912280702,
+        "parameters/bm25": 0.0007352941176470588,
+        "parameters/bge_m3": 0.0007462686567164179,
+        "variables/bm25": 0.0014705882352941176,
+        "variables/bge_m3": 0.0016233766233766235,
+        "objective/bm25": 0.000980392156862745,
+        "constraints/bge_m3": 0.0018617021276595743
+      }
+    },
+    {
+      "case_id": "frontieror-zohali2022",
+      "group_id": "grp-85101d7541db",
+      "score": 0.0072054253971565296,
+      "contributions": {
+        "variables/bm25": 0.0015060240963855422,
+        "variables/bge_m3": 0.0017605633802816902,
+        "objective/bm25": 0.0013333333333333335,
+        "objective/bge_m3": 0.001,
+        "constraints/bge_m3": 0.0016055045871559632
+      }
+    },
+    {
+      "case_id": "docplex_examples-boxes",
+      "group_id": "grp-959861002f83",
+      "score": 0.007085983494336159,
+      "contributions": {
+        "sets/bm25": 0.0007142857142857143,
+        "parameters/bm25": 0.00045871559633027525,
+        "variables/bm25": 0.001644736842105263,
+        "variables/bge_m3": 0.0011160714285714285,
+        "objective/bm25": 0.00125,
+        "constraints/bm25": 0.0019021739130434781
+      }
+    },
+    {
+      "case_id": "frontieror-pinnoi1997",
+      "group_id": "grp-6ef71284c759",
+      "score": 0.006926824961203753,
+      "contributions": {
+        "sets/bm25": 0.00044642857142857147,
+        "sets/bge_m3": 0.0004716981132075472,
+        "parameters/bm25": 0.0005208333333333333,
+        "parameters/bge_m3": 0.00042735042735042735,
+        "variables/bm25": 0.0014534883720930232,
+        "objective/bm25": 0.0011764705882352942,
+        "constraints/bge_m3": 0.0024305555555555556
+      }
+    },
+    {
+      "case_id": "gamslib-pdi",
+      "group_id": "grp-a579d03cef45",
+      "score": 0.006779754506322009,
+      "contributions": {
+        "variables/bm25": 0.001288659793814433,
+        "objective/bge_m3": 0.001282051282051282,
+        "constraints/bm25": 0.0016355140186915887,
+        "constraints/bge_m3": 0.002573529411764706
+      }
+    },
+    {
+      "case_id": "docplex_examples-ucp_pandas",
+      "group_id": "grp-4df0c24c3ef3",
+      "score": 0.0067743800210856705,
+      "contributions": {
+        "sets/bge_m3": 0.0006097560975609756,
+        "variables/bge_m3": 0.0015060240963855422,
+        "constraints/bm25": 0.0019662921348314604,
+        "constraints/bge_m3": 0.002692307692307692
+      }
+    },
+    {
+      "case_id": "frontieror-nagy2015",
+      "group_id": "grp-65af599264c0",
+      "score": 0.0066179454365749065,
+      "contributions": {
+        "sets/bm25": 0.0005952380952380953,
+        "sets/bge_m3": 0.000641025641025641,
+        "parameters/bm25": 0.0007042253521126761,
+        "parameters/bge_m3": 0.0005617977528089888,
+        "variables/bm25": 0.001059322033898305,
+        "variables/bge_m3": 0.001288659793814433,
+        "constraints/bge_m3": 0.0017676767676767676
+      }
+    },
+    {
+      "case_id": "gurobi_examples-milk_collection",
+      "group_id": "grp-28028245b8ab",
+      "score": 0.00641467286040439,
+      "contributions": {
+        "parameters/bm25": 0.0005319148936170213,
+        "objective/bm25": 0.0013513513513513514,
+        "constraints/bm25": 0.0023972602739726024,
+        "constraints/bge_m3": 0.0021341463414634144
+      }
+    },
+    {
+      "case_id": "frontieror-archetti2007",
+      "group_id": "grp-db966d9ef920",
+      "score": 0.0063787236192258245,
+      "contributions": {
+        "parameters/bge_m3": 0.0005813953488372093,
+        "variables/bge_m3": 0.0010775862068965517,
+        "objective/bge_m3": 0.0009523809523809524,
+        "constraints/bm25": 0.0019444444444444444,
+        "constraints/bge_m3": 0.0018229166666666665
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-rcs",
+      "group_id": "grp-74acb47acbbd",
+      "score": 0.006278294006390879,
+      "contributions": {
+        "sets/bm25": 0.0005434782608695652,
+        "sets/bge_m3": 0.0006578947368421052,
+        "objective/bm25": 0.0011235955056179776,
+        "objective/bge_m3": 0.0008695652173913044,
+        "constraints/bm25": 0.0015350877192982456,
+        "constraints/bge_m3": 0.0015486725663716814
+      }
+    },
+    {
+      "case_id": "frontieror-cordeau2014",
+      "group_id": "grp-094385b20c91",
+      "score": 0.006236541038359742,
+      "contributions": {
+        "sets/bge_m3": 0.0006493506493506494,
+        "variables/bge_m3": 0.0014534883720930232,
+        "objective/bm25": 0.0011494252873563218,
+        "objective/bge_m3": 0.0013333333333333335,
+        "constraints/bm25": 0.001650943396226415
+      }
+    },
+    {
+      "case_id": "docplex_examples-marketing_campaign",
+      "group_id": "grp-c31ac6494299",
+      "score": 0.006227474137331797,
+      "contributions": {
+        "variables/bm25": 0.0013297872340425532,
+        "variables/bge_m3": 0.001736111111111111,
+        "objective/bm25": 0.0016129032258064516,
+        "constraints/bm25": 0.0015486725663716814
+      }
+    },
+    {
+      "case_id": "gamslib-tsp42",
+      "group_id": "grp-bf76a770fd15",
+      "score": 0.005878781349509197,
+      "contributions": {
+        "sets/bm25": 0.0005208333333333333,
+        "parameters/bm25": 0.00045045045045045046,
+        "constraints/bm25": 0.002692307692307692,
+        "constraints/bge_m3": 0.002215189873417721
+      }
+    },
+    {
+      "case_id": "frontieror-bront2009",
+      "group_id": "grp-88de38802183",
+      "score": 0.005847067100402489,
+      "contributions": {
+        "parameters/bm25": 0.0006097560975609756,
+        "parameters/bge_m3": 0.0007352941176470588,
+        "objective/bm25": 0.0015151515151515152,
+        "objective/bge_m3": 0.0013513513513513514,
+        "constraints/bge_m3": 0.0016355140186915887
+      }
+    },
+    {
+      "case_id": "gurobi_examples-burrito_optimization_game",
+      "group_id": "grp-f4e24314829e",
+      "score": 0.005603977649795861,
+      "contributions": {
+        "sets/bm25": 0.0006329113924050633,
+        "sets/bge_m3": 0.0004950495049504951,
+        "parameters/bm25": 0.0005617977528089888,
+        "constraints/bm25": 0.002215189873417721,
+        "constraints/bge_m3": 0.0016990291262135922
+      }
+    },
+    {
+      "case_id": "frontieror-wu2022",
+      "group_id": "grp-c4e687b2c1c1",
+      "score": 0.005437212032606769,
+      "contributions": {
+        "parameters/bm25": 0.000505050505050505,
+        "parameters/bge_m3": 0.000462962962962963,
+        "variables/bge_m3": 0.0015625,
+        "objective/bge_m3": 0.0013157894736842105,
+        "constraints/bm25": 0.0015909090909090907
+      }
+    },
+    {
+      "case_id": "frontieror-pessoa2021",
+      "group_id": "grp-0b440b629fc7",
+      "score": 0.00542856220239342,
+      "contributions": {
+        "parameters/bge_m3": 0.000625,
+        "variables/bm25": 0.0011467889908256881,
+        "variables/bge_m3": 0.0017123287671232876,
+        "constraints/bge_m3": 0.0019444444444444444
+      }
+    },
+    {
+      "case_id": "gamspy_examples-rotdk",
+      "group_id": "grp-a491c2a4c22a",
+      "score": 0.005356398527422427,
+      "contributions": {
+        "variables/bm25": 0.0010416666666666667,
+        "objective/bm25": 0.0008474576271186442,
+        "objective/bge_m3": 0.0014084507042253522,
+        "constraints/bm25": 0.0020588235294117644
+      }
+    },
+    {
+      "case_id": "gurobi_examples-opt201_widgets",
+      "group_id": "grp-67727b266d5c",
+      "score": 0.005259396292166537,
+      "contributions": {
+        "parameters/bge_m3": 0.0005154639175257732,
+        "variables/bm25": 0.0017605633802816902,
+        "variables/bge_m3": 0.0011792452830188679,
+        "constraints/bge_m3": 0.001804123711340206
+      }
+    },
+    {
+      "case_id": "frontieror-fischetti1998",
+      "group_id": "grp-b9a8a4c95c95",
+      "score": 0.005192789666473877,
+      "contributions": {
+        "parameters/bm25": 0.0004761904761904762,
+        "parameters/bge_m3": 0.0007692307692307692,
+        "variables/bge_m3": 0.001644736842105263,
+        "constraints/bge_m3": 0.002302631578947368
+      }
+    },
+    {
+      "case_id": "gamslib-mrp2",
+      "group_id": "grp-b832f26ab4e1",
+      "score": 0.005191167959325145,
+      "contributions": {
+        "parameters/bge_m3": 0.0005882352941176471,
+        "objective/bm25": 0.001098901098901099,
+        "objective/bge_m3": 0.0014925373134328358,
+        "constraints/bm25": 0.002011494252873563
+      }
+    },
+    {
+      "case_id": "frontieror-araujo2015",
+      "group_id": "grp-3131b3c7d016",
+      "score": 0.0050771186728085504,
+      "contributions": {
+        "sets/bge_m3": 0.0005747126436781609,
+        "parameters/bm25": 0.0004716981132075472,
+        "parameters/bge_m3": 0.0006493506493506494,
+        "objective/bge_m3": 0.0013698630136986301,
+        "constraints/bge_m3": 0.002011494252873563
+      }
+    },
+    {
+      "case_id": "gurobi_examples-car_rental_2",
+      "group_id": "grp-c290f3958d57",
+      "score": 0.005032890990007437,
+      "contributions": {
+        "sets/bm25": 0.0004807692307692308,
+        "sets/bge_m3": 0.0006329113924050633,
+        "variables/bm25": 0.0011061946902654867,
+        "objective/bm25": 0.0009900990099009901,
+        "constraints/bm25": 0.0018229166666666665
+      }
+    },
+    {
+      "case_id": "gamslib-turkpow",
+      "group_id": "grp-fe81e0a76d8c",
+      "score": 0.0049302287413887196,
+      "contributions": {
+        "sets/bge_m3": 0.00046728971962616824,
+        "objective/bm25": 0.0009615384615384616,
+        "constraints/bm25": 0.0017857142857142857,
+        "constraints/bge_m3": 0.001715686274509804
+      }
+    },
+    {
+      "case_id": "gurobi_examples-electrical_power_generation",
+      "group_id": "grp-15a92cfbac9f",
+      "score": 0.004847965155845923,
+      "contributions": {
+        "parameters/bm25": 0.0006329113924050633,
+        "constraints/bm25": 0.0018817204301075268,
+        "constraints/bge_m3": 0.002333333333333333
+      }
+    },
+    {
+      "case_id": "gamslib-stockcc",
+      "group_id": "grp-c10e52d11c14",
+      "score": 0.004745163499400787,
+      "contributions": {
+        "sets/bm25": 0.000505050505050505,
+        "parameters/bm25": 0.0004237288135593221,
+        "constraints/bm25": 0.002333333333333333,
+        "constraints/bge_m3": 0.001483050847457627
+      }
+    },
+    {
+      "case_id": "miplib_nl-bnatt400",
+      "group_id": "grp-de0d5136a68c",
+      "score": 0.004680386366432878,
+      "contributions": {
+        "variables/bm25": 0.001488095238095238,
+        "variables/bge_m3": 0.0011574074074074073,
+        "constraints/bm25": 0.0020348837209302325
+      }
+    },
+    {
+      "case_id": "frontieror-reihaneh2019",
+      "group_id": "grp-b94c31622850",
+      "score": 0.004629645475029235,
+      "contributions": {
+        "sets/bge_m3": 0.0007692307692307692,
+        "variables/bge_m3": 0.0019230769230769232,
+        "objective/bm25": 0.001075268817204301,
+        "objective/bge_m3": 0.0008620689655172415
+      }
+    },
+    {
+      "case_id": "frontieror-bard2002",
+      "group_id": "grp-c8efb0daf9c8",
+      "score": 0.004531071362826028,
+      "contributions": {
+        "parameters/bm25": 0.0006944444444444445,
+        "parameters/bge_m3": 0.000819672131147541,
+        "variables/bge_m3": 0.001953125,
+        "objective/bge_m3": 0.0010638297872340426
+      }
+    },
+    {
+      "case_id": "frontieror-carosi2019",
+      "group_id": "grp-f6a8f14aeee5",
+      "score": 0.0045307627897875164,
+      "contributions": {
+        "sets/bm25": 0.0006756756756756757,
+        "sets/bge_m3": 0.0006849315068493151,
+        "parameters/bge_m3": 0.0006172839506172839,
+        "variables/bm25": 0.0011792452830188679,
+        "variables/bge_m3": 0.0013736263736263737
+      }
+    },
+    {
+      "case_id": "frontieror-legrain2024",
+      "group_id": "grp-8427a4df5a81",
+      "score": 0.004466098692441404,
+      "contributions": {
+        "variables/bm25": 0.001893939393939394,
+        "variables/bge_m3": 0.0010504201680672268,
+        "constraints/bm25": 0.0015217391304347826
+      }
+    },
+    {
+      "case_id": "frontieror-desaulniers2016",
+      "group_id": "grp-0fd4df0cd4bf",
+      "score": 0.004449721906994725,
+      "contributions": {
+        "sets/bge_m3": 0.0007352941176470588,
+        "parameters/bge_m3": 0.0004716981132075472,
+        "variables/bm25": 0.0014044943820224719,
+        "variables/bge_m3": 0.001838235294117647
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-pfs",
+      "group_id": "grp-43d7113a4e1d",
+      "score": 0.004416590354090354,
+      "contributions": {
+        "variables/bm25": 0.0017857142857142857,
+        "variables/bge_m3": 0.0010683760683760685,
+        "constraints/bge_m3": 0.0015624999999999999
+      }
+    },
+    {
+      "case_id": "gurobi_examples-supply_network_design_2",
+      "group_id": "grp-55033b3a00ba",
+      "score": 0.004372451951077461,
+      "contributions": {
+        "parameters/bge_m3": 0.0004901960784313725,
+        "variables/bm25": 0.0012254901960784314,
+        "objective/bge_m3": 0.0009900990099009901,
+        "constraints/bge_m3": 0.0016666666666666666
+      }
+    },
+    {
+      "case_id": "gurobi_examples-car_rental_1",
+      "group_id": "grp-992770b3a814",
+      "score": 0.004364377818678894,
+      "contributions": {
+        "sets/bm25": 0.0005376344086021505,
+        "sets/bge_m3": 0.0006172839506172839,
+        "variables/bm25": 0.0011261261261261261,
+        "constraints/bm25": 0.0020833333333333333
+      }
+    },
+    {
+      "case_id": "miplib_nl-acc-tight2",
+      "group_id": "grp-4c6598199e46",
+      "score": 0.004346276301218161,
+      "contributions": {
+        "sets/bge_m3": 0.0007142857142857143,
+        "parameters/bm25": 0.0005813953488372093,
+        "variables/bge_m3": 0.001488095238095238,
+        "constraints/bm25": 0.0015624999999999999
+      }
+    },
+    {
+      "case_id": "pyomo_gallery-p_median",
+      "group_id": "grp-9b5d40245b59",
+      "score": 0.004275100401606426,
+      "contributions": {
+        "parameters/bge_m3": 0.0004166666666666667,
+        "constraints/bm25": 0.0017499999999999998,
+        "constraints/bge_m3": 0.002108433734939759
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-categorical_data",
+      "group_id": "grp-7727432f9ba8",
+      "score": 0.004199525964231846,
+      "contributions": {
+        "variables/bge_m3": 0.0011904761904761906,
+        "objective/bm25": 0.0014705882352941176,
+        "objective/bge_m3": 0.0015384615384615385
+      }
+    },
+    {
+      "case_id": "gamslib-markov",
+      "group_id": "grp-9227962c4685",
+      "score": 0.004172536054558527,
+      "contributions": {
+        "sets/bge_m3": 0.000505050505050505,
+        "variables/bm25": 0.0016891891891891893,
+        "objective/bm25": 0.0008547008547008547,
+        "objective/bge_m3": 0.0011235955056179776
+      }
+    },
+    {
+      "case_id": "frontieror-bode2012",
+      "group_id": "grp-23217e80e266",
+      "score": 0.004117803483579312,
+      "contributions": {
+        "variables/bge_m3": 0.0011467889908256881,
+        "objective/bm25": 0.0014492753623188406,
+        "constraints/bge_m3": 0.0015217391304347826
+      }
+    },
+    {
+      "case_id": "gurobi_examples-offshore_wind_farming",
+      "group_id": "grp-95d41103b621",
+      "score": 0.004058441558441558,
+      "contributions": {
+        "constraints/bm25": 0.0022727272727272726,
+        "constraints/bge_m3": 0.0017857142857142857
+      }
+    },
+    {
+      "case_id": "gamspy_examples-fleetspeed",
+      "group_id": "grp-760764d7ade9",
+      "score": 0.004000837871805614,
+      "contributions": {
+        "parameters/bge_m3": 0.0005376344086021505,
+        "objective/bm25": 0.0011904761904761906,
+        "constraints/bge_m3": 0.0022727272727272726
+      }
+    },
+    {
+      "case_id": "gamspy_examples-rcpsp",
+      "group_id": "grp-cb73e550fda9",
+      "score": 0.003982213438735178,
+      "contributions": {
+        "sets/bge_m3": 0.0007246376811594203,
+        "constraints/bm25": 0.0016666666666666666,
+        "constraints/bge_m3": 0.0015909090909090907
+      }
+    },
+    {
+      "case_id": "pyomo_examples-strip_packing",
+      "group_id": "grp-9016c1ccadfd",
+      "score": 0.003980840414212711,
+      "contributions": {
+        "sets/bm25": 0.0005747126436781609,
+        "variables/bm25": 0.0019230769230769232,
+        "constraints/bm25": 0.001483050847457627
+      }
+    },
+    {
+      "case_id": "miplib_nl-flugpl",
+      "group_id": "grp-fd30e00a66fa",
+      "score": 0.00395959595959596,
+      "contributions": {
+        "parameters/bge_m3": 0.0006944444444444445,
+        "objective/bge_m3": 0.0015151515151515152,
+        "constraints/bge_m3": 0.0017499999999999998
+      }
+    },
+    {
+      "case_id": "frontieror-fischetti1997",
+      "group_id": "grp-ec2dce3f1051",
+      "score": 0.003895805661796476,
+      "contributions": {
+        "variables/bge_m3": 0.0015822784810126582,
+        "objective/bm25": 0.0014285714285714286,
+        "objective/bge_m3": 0.0008849557522123895
+      }
+    },
+    {
+      "case_id": "gurobi_examples-drone_network",
+      "group_id": "grp-cb5054d13eb5",
+      "score": 0.003677682290548375,
+      "contributions": {
+        "parameters/bm25": 0.0005681818181818183,
+        "parameters/bge_m3": 0.0006849315068493151,
+        "objective/bm25": 0.0008620689655172415,
+        "objective/bge_m3": 0.0015625
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-flp",
+      "group_id": "grp-26f07bb74a70",
+      "score": 0.003667434715821812,
+      "contributions": {
+        "variables/bge_m3": 0.0017857142857142857,
+        "constraints/bge_m3": 0.0018817204301075268
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-eld",
+      "group_id": "grp-05c4362f328b",
+      "score": 0.0034878119279313996,
+      "contributions": {
+        "sets/bm25": 0.0005154639175257732,
+        "variables/bm25": 0.0011682242990654205,
+        "constraints/bm25": 0.001804123711340206
+      }
+    },
+    {
+      "case_id": "ortools_examples-assignment_task_sizes_mip",
+      "group_id": "grp-1b73759a077e",
+      "score": 0.0034875343588628353,
+      "contributions": {
+        "sets/bm25": 0.0007692307692307692,
+        "sets/bge_m3": 0.0005813953488372093,
+        "variables/bm25": 0.0010775862068965517,
+        "variables/bge_m3": 0.001059322033898305
+      }
+    },
+    {
+      "case_id": "frontieror-roberti2021",
+      "group_id": "grp-64236cb142ae",
+      "score": 0.003486986834534809,
+      "contributions": {
+        "parameters/bm25": 0.0005102040816326531,
+        "variables/bge_m3": 0.0018656716417910447,
+        "objective/bm25": 0.0011111111111111111
+      }
+    },
+    {
+      "case_id": "gurobi_examples-disaster_prepositioning",
+      "group_id": "grp-cf1ef89d82a6",
+      "score": 0.003430876751772274,
+      "contributions": {
+        "parameters/bge_m3": 0.0005494505494505495,
+        "objective/bm25": 0.0014925373134328358,
+        "objective/bge_m3": 0.001388888888888889
+      }
+    },
+    {
+      "case_id": "jump_tutorials-multi_commodity_network",
+      "group_id": "grp-14b5eacf3c64",
+      "score": 0.00342728097790635,
+      "contributions": {
+        "sets/bm25": 0.0004347826086956522,
+        "parameters/bge_m3": 0.0005952380952380953,
+        "constraints/bge_m3": 0.0023972602739726024
+      }
+    },
+    {
+      "case_id": "gamslib-thaix",
+      "group_id": "grp-09468c8152f8",
+      "score": 0.0033925796425796424,
+      "contributions": {
+        "parameters/bm25": 0.00045454545454545455,
+        "objective/bge_m3": 0.0008547008547008547,
+        "constraints/bge_m3": 0.0020833333333333333
+      }
+    },
+    {
+      "case_id": "frontieror-potthoff2010",
+      "group_id": "grp-739398ba42cd",
+      "score": 0.0033691432500923117,
+      "contributions": {
+        "sets/bm25": 0.00044247787610619474,
+        "sets/bge_m3": 0.00048543689320388353,
+        "parameters/bm25": 0.000641025641025641,
+        "parameters/bge_m3": 0.0005747126436781609,
+        "variables/bge_m3": 0.0012254901960784314
+      }
+    },
+    {
+      "case_id": "gamspy_examples-radar_placement",
+      "group_id": "grp-c131b6495281",
+      "score": 0.00335572429906542,
+      "contributions": {
+        "variables/bge_m3": 0.0011682242990654205,
+        "constraints/bm25": 0.0021874999999999998
+      }
+    },
+    {
+      "case_id": "ortools_examples-assignment_groups_mip",
+      "group_id": "grp-d66e4527f505",
+      "score": 0.003335237369890835,
+      "contributions": {
+        "variables/bge_m3": 0.0016025641025641025,
+        "constraints/bm25": 0.0017326732673267325
+      }
+    },
+    {
+      "case_id": "python_mip-rcpsp",
+      "group_id": "grp-f371aced18ed",
+      "score": 0.0033052665716544164,
+      "contributions": {
+        "sets/bm25": 0.00048543689320388353,
+        "sets/bge_m3": 0.0005617977528089888,
+        "variables/bge_m3": 0.0012376237623762376,
+        "objective/bm25": 0.0010204081632653062
+      }
+    },
+    {
+      "case_id": "gamspy_examples-trnscharter",
+      "group_id": "grp-bcb4b1b1d204",
+      "score": 0.003287706144461435,
+      "contributions": {
+        "parameters/bm25": 0.0004385964912280702,
+        "parameters/bge_m3": 0.0005555555555555556,
+        "variables/bm25": 0.0012626262626262627,
+        "objective/bge_m3": 0.0010309278350515464
+      }
+    },
+    {
+      "case_id": "frontieror-wangk2020",
+      "group_id": "grp-e39df485dad3",
+      "score": 0.0031842238377564466,
+      "contributions": {
+        "sets/bge_m3": 0.00078125,
+        "parameters/bm25": 0.0006493506493506494,
+        "parameters/bge_m3": 0.0006666666666666668,
+        "variables/bge_m3": 0.0010869565217391304
+      }
+    },
+    {
+      "case_id": "miplib_nl-exp-1-500-5-5",
+      "group_id": "grp-2688594d6ca8",
+      "score": 0.003179697554697555,
+      "contributions": {
+        "sets/bge_m3": 0.000625,
+        "variables/bge_m3": 0.0011261261261261261,
+        "objective/bge_m3": 0.0014285714285714286
+      }
+    },
+    {
+      "case_id": "gurobi_examples-rap_002",
+      "group_id": "grp-5b9a01d56c92",
+      "score": 0.0031728927203065133,
+      "contributions": {
+        "variables/bm25": 0.001736111111111111,
+        "variables/bge_m3": 0.0014367816091954023
+      }
+    },
+    {
+      "case_id": "pyomo_examples-blocks_lotsizing",
+      "group_id": "grp-caf964a708b1",
+      "score": 0.0031433284457478006,
+      "contributions": {
+        "parameters/bge_m3": 0.0007575757575757576,
+        "variables/bge_m3": 0.0013440860215053765,
+        "objective/bge_m3": 0.0010416666666666667
+      }
+    },
+    {
+      "case_id": "gurobi_examples-opt101_energy_storage",
+      "group_id": "grp-171e91878013",
+      "score": 0.0030859301026901565,
+      "contributions": {
+        "sets/bm25": 0.0005102040816326531,
+        "sets/bge_m3": 0.0007462686567164179,
+        "parameters/bm25": 0.0006666666666666668,
+        "objective/bm25": 0.0011627906976744186
+      }
+    },
+    {
+      "case_id": "pyomo_examples-steel4",
+      "group_id": "grp-74c796de48ce",
+      "score": 0.0030227596017069697,
+      "contributions": {
+        "parameters/bge_m3": 0.0006578947368421052,
+        "constraints/bge_m3": 0.0023648648648648646
+      }
+    },
+    {
+      "case_id": "gurobi_examples-bike_rebalancing",
+      "group_id": "grp-0619f1a2cfe9",
+      "score": 0.003011233930073291,
+      "contributions": {
+        "parameters/bge_m3": 0.0006097560975609756,
+        "objective/bge_m3": 0.0008928571428571429,
+        "constraints/bge_m3": 0.0015086206896551724
+      }
+    },
+    {
+      "case_id": "gurobi_examples-manpower_planning",
+      "group_id": "grp-e62e7fa892c3",
+      "score": 0.0029907291852380104,
+      "contributions": {
+        "variables/bm25": 0.0015822784810126582,
+        "objective/bm25": 0.0014084507042253522
+      }
+    },
+    {
+      "case_id": "gurobi_examples-facility_location",
+      "group_id": "grp-7e80954a78c4",
+      "score": 0.0029902526612799797,
+      "contributions": {
+        "parameters/bm25": 0.0004347826086956522,
+        "variables/bge_m3": 0.0011061946902654867,
+        "objective/bge_m3": 0.0014492753623188406
+      }
+    },
+    {
+      "case_id": "gamslib-dicex",
+      "group_id": "grp-1e7ebc0da041",
+      "score": 0.0029642002393298764,
+      "contributions": {
+        "variables/bm25": 0.001358695652173913,
+        "constraints/bm25": 0.0016055045871559632
+      }
+    },
+    {
+      "case_id": "frontieror-gangammanavar2020",
+      "group_id": "grp-03e58624bfc7",
+      "score": 0.002937492544435166,
+      "contributions": {
+        "objective/bge_m3": 0.0012048192771084338,
+        "constraints/bge_m3": 0.0017326732673267325
+      }
+    },
+    {
+      "case_id": "gamslib-cvrp",
+      "group_id": "grp-ac2e62454fd8",
+      "score": 0.0028875406359195454,
+      "contributions": {
+        "parameters/bm25": 0.000819672131147541,
+        "parameters/bge_m3": 0.0005434782608695652,
+        "variables/bm25": 0.001524390243902439
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-lotsizing_echelon",
+      "group_id": "grp-12c8151a351b",
+      "score": 0.002885547107930829,
+      "contributions": {
+        "sets/bge_m3": 0.0005208333333333333,
+        "variables/bge_m3": 0.001201923076923077,
+        "objective/bge_m3": 0.0011627906976744186
+      }
+    },
+    {
+      "case_id": "gamslib-sroute",
+      "group_id": "grp-1c306e28b078",
+      "score": 0.002854938271604938,
+      "contributions": {
+        "objective/bm25": 0.0012345679012345679,
+        "constraints/bge_m3": 0.0016203703703703703
+      }
+    },
+    {
+      "case_id": "python_mip-tsp_ulysses22",
+      "group_id": "grp-18079997a380",
+      "score": 0.002802771232562504,
+      "contributions": {
+        "sets/bm25": 0.0005494505494505495,
+        "parameters/bm25": 0.0005376344086021505,
+        "constraints/bm25": 0.001715686274509804
+      }
+    },
+    {
+      "case_id": "gamslib-stablem",
+      "group_id": "grp-2ea1ed597299",
+      "score": 0.002799145299145299,
+      "contributions": {
+        "parameters/bm25": 0.0005555555555555556,
+        "constraints/bm25": 0.0022435897435897434
+      }
+    },
+    {
+      "case_id": "gamspy_examples-nurseroster",
+      "group_id": "grp-262717e8f02c",
+      "score": 0.002745726495726496,
+      "contributions": {
+        "variables/bm25": 0.00125,
+        "constraints/bm25": 0.0014957264957264956
+      }
+    },
+    {
+      "case_id": "docplex_examples-oil_blending",
+      "group_id": "grp-ec899e84e671",
+      "score": 0.0027046783625730994,
+      "contributions": {
+        "variables/bm25": 0.0013157894736842105,
+        "objective/bm25": 0.001388888888888889
+      }
+    },
+    {
+      "case_id": "gamslib-prodsch",
+      "group_id": "grp-12c966379b57",
+      "score": 0.0027039720880300587,
+      "contributions": {
+        "sets/bge_m3": 0.0005434782608695652,
+        "constraints/bge_m3": 0.0021604938271604936
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-scheduling",
+      "group_id": "grp-0c2141f421bc",
+      "score": 0.0026946559044291043,
+      "contributions": {
+        "parameters/bm25": 0.00048543689320388353,
+        "objective/bm25": 0.0012658227848101266,
+        "objective/bge_m3": 0.0009433962264150943
+      }
+    },
+    {
+      "case_id": "gurobi_examples-aviation_planning",
+      "group_id": "grp-b9275413ec44",
+      "score": 0.0026580863417146605,
+      "contributions": {
+        "parameters/bm25": 0.0005952380952380953,
+        "parameters/bge_m3": 0.00044247787610619474,
+        "constraints/bm25": 0.0016203703703703703
+      }
+    },
+    {
+      "case_id": "gurobi_examples-factory_planning_1",
+      "group_id": "grp-9b6facf70900",
+      "score": 0.002595616610447119,
+      "contributions": {
+        "sets/bm25": 0.0004237288135593221,
+        "parameters/bm25": 0.0006756756756756757,
+        "parameters/bge_m3": 0.00045454545454545455,
+        "objective/bm25": 0.0010416666666666667
+      }
+    },
+    {
+      "case_id": "gamslib-yemcem",
+      "group_id": "grp-645141aa4896",
+      "score": 0.0025569687334393216,
+      "contributions": {
+        "objective/bge_m3": 0.000980392156862745,
+        "constraints/bm25": 0.0015765765765765765
+      }
+    },
+    {
+      "case_id": "gamspy_examples-ThreeStageSPDA",
+      "group_id": "grp-55a7fc59130d",
+      "score": 0.0025488250855897916,
+      "contributions": {
+        "sets/bge_m3": 0.00044642857142857147,
+        "objective/bm25": 0.000925925925925926,
+        "objective/bge_m3": 0.0011764705882352942
+      }
+    },
+    {
+      "case_id": "pulp_examples-beer_warehouse_ext",
+      "group_id": "grp-2972de6dfc1d",
+      "score": 0.0024974200206398347,
+      "contributions": {
+        "parameters/bge_m3": 0.0004385964912280702,
+        "constraints/bge_m3": 0.0020588235294117644
+      }
+    },
+    {
+      "case_id": "frontieror-dienstknecht2024",
+      "group_id": "grp-0c60e148cb5a",
+      "score": 0.0024705882352941176,
+      "contributions": {
+        "objective/bm25": 0.001,
+        "objective/bge_m3": 0.0014705882352941176
+      }
+    },
+    {
+      "case_id": "gamspy_examples-BondIndex",
+      "group_id": "grp-31ceba20f83a",
+      "score": 0.0024644945697577278,
+      "contributions": {
+        "objective/bm25": 0.0008771929824561404,
+        "objective/bge_m3": 0.0015873015873015873
+      }
+    },
+    {
+      "case_id": "gamslib-railcirc",
+      "group_id": "grp-82ed7f1b386b",
+      "score": 0.0024392013334082986,
+      "contributions": {
+        "sets/bm25": 0.0006849315068493151,
+        "sets/bge_m3": 0.0005494505494505495,
+        "objective/bm25": 0.0012048192771084338
+      }
+    },
+    {
+      "case_id": "jump_tutorials-sports_scheduling",
+      "group_id": "grp-9a074764ce17",
+      "score": 0.0024305555555555556,
+      "contributions": {
+        "constraints/bm25": 0.0024305555555555556
+      }
+    },
+    {
+      "case_id": "frontieror-letelier2022",
+      "group_id": "grp-eb0ecc2d3f54",
+      "score": 0.0024160881906950633,
+      "contributions": {
+        "sets/bm25": 0.0004950495049504951,
+        "sets/bge_m3": 0.00045045045045045046,
+        "variables/bge_m3": 0.0014705882352941176
+      }
+    },
+    {
+      "case_id": "frontieror-freling2003",
+      "group_id": "grp-be936b744cf1",
+      "score": 0.0023934145413018653,
+      "contributions": {
+        "parameters/bge_m3": 0.0007042253521126761,
+        "variables/bge_m3": 0.0016891891891891893
+      }
+    },
+    {
+      "case_id": "frontieror-wu2018",
+      "group_id": "grp-d18fcb226114",
+      "score": 0.0023539070800734085,
+      "contributions": {
+        "parameters/bm25": 0.0004901960784313725,
+        "parameters/bge_m3": 0.0007142857142857143,
+        "objective/bge_m3": 0.0011494252873563218
+      }
+    },
+    {
+      "case_id": "miplib_nl-neos-1425699",
+      "group_id": "grp-3e65eb5ff81d",
+      "score": 0.0023403679653679656,
+      "contributions": {
+        "parameters/bge_m3": 0.00044642857142857147,
+        "variables/bge_m3": 0.001893939393939394
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-atsp",
+      "group_id": "grp-e835f0d9a89a",
+      "score": 0.0023088381330685203,
+      "contributions": {
+        "sets/bm25": 0.0006578947368421052,
+        "constraints/bge_m3": 0.001650943396226415
+      }
+    },
+    {
+      "case_id": "gamslib-latin",
+      "group_id": "grp-376bffac7b7f",
+      "score": 0.002302631578947368,
+      "contributions": {
+        "constraints/bm25": 0.002302631578947368
+      }
+    },
+    {
+      "case_id": "gurobi_examples-food_program",
+      "group_id": "grp-a83a59133511",
+      "score": 0.0022722296635928085,
+      "contributions": {
+        "parameters/bge_m3": 0.0005319148936170213,
+        "objective/bm25": 0.0008928571428571429,
+        "objective/bge_m3": 0.0008474576271186442
+      }
+    },
+    {
+      "case_id": "gamspy_examples-MAD",
+      "group_id": "grp-32301591d1a9",
+      "score": 0.002268234836090798,
+      "contributions": {
+        "parameters/bm25": 0.0004201680672268908,
+        "objective/bm25": 0.0009708737864077671,
+        "objective/bge_m3": 0.0008771929824561404
+      }
+    },
+    {
+      "case_id": "jump_tutorials-n_queens",
+      "group_id": "grp-68cbfd6c556e",
+      "score": 0.002108433734939759,
+      "contributions": {
+        "constraints/bm25": 0.002108433734939759
+      }
+    },
+    {
+      "case_id": "python_mip-plant_location",
+      "group_id": "grp-e08597f1b031",
+      "score": 0.002077121844563705,
+      "contributions": {
+        "sets/bm25": 0.0005813953488372093,
+        "constraints/bge_m3": 0.0014957264957264956
+      }
+    },
+    {
+      "case_id": "pulp_examples-sudoku_mip",
+      "group_id": "grp-b535a09f0059",
+      "score": 0.0020555555555555557,
+      "contributions": {
+        "sets/bm25": 0.0006666666666666668,
+        "variables/bm25": 0.001388888888888889
+      }
+    },
+    {
+      "case_id": "docplex_examples-sailcopw",
+      "group_id": "grp-ff450d9abde4",
+      "score": 0.0020519339417644504,
+      "contributions": {
+        "sets/bge_m3": 0.0006666666666666668,
+        "parameters/bge_m3": 0.0004237288135593221,
+        "objective/bge_m3": 0.0009615384615384616
+      }
+    },
+    {
+      "case_id": "gamslib-flowshop",
+      "group_id": "grp-5fdce7ab0277",
+      "score": 0.002030812324929972,
+      "contributions": {
+        "variables/bm25": 0.0011904761904761906,
+        "objective/bge_m3": 0.0008403361344537816
+      }
+    },
+    {
+      "case_id": "miplib_nl-chromaticindex32-8",
+      "group_id": "grp-5c077a8ee4fd",
+      "score": 0.0020254629629629633,
+      "contributions": {
+        "sets/bm25": 0.000462962962962963,
+        "variables/bm25": 0.0015625
+      }
+    },
+    {
+      "case_id": "gamslib-lands",
+      "group_id": "grp-c76173af9082",
+      "score": 0.0020055821371610843,
+      "contributions": {
+        "variables/bm25": 0.0010964912280701754,
+        "objective/bm25": 0.0009090909090909091
+      }
+    },
+    {
+      "case_id": "docplex_examples-sports_scheduling",
+      "group_id": "grp-7fd93386fe7a",
+      "score": 0.002002503128911139,
+      "contributions": {
+        "sets/bge_m3": 0.0005319148936170213,
+        "constraints/bm25": 0.0014705882352941176
+      }
+    },
+    {
+      "case_id": "gurobi_examples-factory_planning_2",
+      "group_id": "grp-2f4dce2d9f27",
+      "score": 0.0020005464517289864,
+      "contributions": {
+        "sets/bm25": 0.0004201680672268908,
+        "parameters/bm25": 0.0005494505494505495,
+        "objective/bm25": 0.0010309278350515464
+      }
+    },
+    {
+      "case_id": "gamspy_examples-Corporate",
+      "group_id": "grp-f83e27e99591",
+      "score": 0.001993816394482321,
+      "contributions": {
+        "variables/bm25": 0.0010504201680672268,
+        "objective/bm25": 0.0009433962264150943
+      }
+    },
+    {
+      "case_id": "gamslib-ajax",
+      "group_id": "grp-52f993150763",
+      "score": 0.0019886363636363634,
+      "contributions": {
+        "constraints/bge_m3": 0.0019886363636363634
+      }
+    },
+    {
+      "case_id": "gamspy_examples-Regret",
+      "group_id": "grp-74aa18f620ad",
+      "score": 0.0019785575048732944,
+      "contributions": {
+        "objective/bm25": 0.0010526315789473684,
+        "objective/bge_m3": 0.000925925925925926
+      }
+    },
+    {
+      "case_id": "gamslib-openpit",
+      "group_id": "grp-7c8ab530d28d",
+      "score": 0.00196078431372549,
+      "contributions": {
+        "sets/bge_m3": 0.0004901960784313725,
+        "constraints/bge_m3": 0.0014705882352941176
+      }
+    },
+    {
+      "case_id": "gamslib-csp",
+      "group_id": "grp-438949f4892c",
+      "score": 0.001923076923076923,
+      "contributions": {
+        "constraints/bm25": 0.001923076923076923
+      }
+    },
+    {
+      "case_id": "ortools_examples-appointments",
+      "group_id": "grp-81288f9b9bac",
+      "score": 0.0019176060791616057,
+      "contributions": {
+        "sets/bge_m3": 0.0005154639175257732,
+        "parameters/bm25": 0.0007692307692307692,
+        "parameters/bge_m3": 0.0006329113924050633
+      }
+    },
+    {
+      "case_id": "gamspy_examples-recipes",
+      "group_id": "grp-8a1809022cb7",
+      "score": 0.0019122678396871948,
+      "contributions": {
+        "sets/bm25": 0.0005681818181818183,
+        "variables/bm25": 0.0013440860215053765
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-kcenter",
+      "group_id": "grp-9753c06923c4",
+      "score": 0.0019078947368421054,
+      "contributions": {
+        "parameters/bm25": 0.0006578947368421052,
+        "variables/bge_m3": 0.00125
+      }
+    },
+    {
+      "case_id": "gamslib-prodplan",
+      "group_id": "grp-db0a54eff791",
+      "score": 0.0019068484258357677,
+      "contributions": {
+        "parameters/bge_m3": 0.000641025641025641,
+        "objective/bge_m3": 0.0012658227848101266
+      }
+    },
+    {
+      "case_id": "docplex_examples-pasta_production",
+      "group_id": "grp-c1d4ae752c65",
+      "score": 0.0019021739130434781,
+      "contributions": {
+        "constraints/bge_m3": 0.0019021739130434781
+      }
+    },
+    {
+      "case_id": "python_mip-cuttingstock_kantorovich",
+      "group_id": "grp-4d34c7704916",
+      "score": 0.0018826322930800541,
+      "contributions": {
+        "sets/bm25": 0.0007462686567164179,
+        "variables/bm25": 0.0011363636363636363
+      }
+    },
+    {
+      "case_id": "frontieror-oliveira2020",
+      "group_id": "grp-0b344b0562d2",
+      "score": 0.001875,
+      "contributions": {
+        "variables/bge_m3": 0.0010416666666666667,
+        "objective/bge_m3": 0.0008333333333333334
+      }
+    },
+    {
+      "case_id": "gurobi_examples-power_generation",
+      "group_id": "grp-56582b05141a",
+      "score": 0.0018421052631578947,
+      "contributions": {
+        "constraints/bge_m3": 0.0018421052631578947
+      }
+    },
+    {
+      "case_id": "frontieror-hadjar2006",
+      "group_id": "grp-a2db3d16c3ea",
+      "score": 0.0018308080808080809,
+      "contributions": {
+        "sets/bge_m3": 0.0006944444444444445,
+        "variables/bge_m3": 0.0011363636363636363
+      }
+    },
+    {
+      "case_id": "jump_tutorials-cannery",
+      "group_id": "grp-95aab04b927f",
+      "score": 0.0017841381919051823,
+      "contributions": {
+        "parameters/bge_m3": 0.00048543689320388353,
+        "objective/bge_m3": 0.0012987012987012987
+      }
+    },
+    {
+      "case_id": "gamslib-nemhaus",
+      "group_id": "grp-7d648b0ea4c2",
+      "score": 0.0017676767676767676,
+      "contributions": {
+        "constraints/bm25": 0.0017676767676767676
+      }
+    },
+    {
+      "case_id": "gamslib-trnsport",
+      "group_id": "grp-77b3f57a65dc",
+      "score": 0.001755050505050505,
+      "contributions": {
+        "parameters/bge_m3": 0.000505050505050505,
+        "objective/bge_m3": 0.00125
+      }
+    },
+    {
+      "case_id": "frontieror-armbruster2012",
+      "group_id": "grp-13c39938f9f0",
+      "score": 0.0017407668783815573,
+      "contributions": {
+        "sets/bm25": 0.00045871559633027525,
+        "objective/bm25": 0.001282051282051282
+      }
+    },
+    {
+      "case_id": "frontieror-barnhart2000",
+      "group_id": "grp-c24c8919fca1",
+      "score": 0.001722251400560224,
+      "contributions": {
+        "parameters/bge_m3": 0.0004201680672268908,
+        "variables/bge_m3": 0.0013020833333333333
+      }
+    },
+    {
+      "case_id": "frontieror-frey2017",
+      "group_id": "grp-2370465bcd5a",
+      "score": 0.0017100431015525355,
+      "contributions": {
+        "sets/bm25": 0.0004716981132075472,
+        "sets/bge_m3": 0.0007575757575757576,
+        "parameters/bm25": 0.0004807692307692308
+      }
+    },
+    {
+      "case_id": "gamslib-cross",
+      "group_id": "grp-85c57ca2a985",
+      "score": 0.0017045454545454547,
+      "contributions": {
+        "parameters/bge_m3": 0.0005681818181818183,
+        "objective/bge_m3": 0.0011363636363636365
+      }
+    },
+    {
+      "case_id": "gurobi_examples-mining",
+      "group_id": "grp-5c4c2d1b8185",
+      "score": 0.0016990291262135922,
+      "contributions": {
+        "constraints/bm25": 0.0016990291262135922
+      }
+    },
+    {
+      "case_id": "docplex_examples-production",
+      "group_id": "grp-fd35e5dc487c",
+      "score": 0.0016826923076923076,
+      "contributions": {
+        "constraints/bge_m3": 0.0016826923076923076
+      }
+    },
+    {
+      "case_id": "gamslib-ampl",
+      "group_id": "grp-00850ea039f9",
+      "score": 0.0016826923076923076,
+      "contributions": {
+        "constraints/bm25": 0.0016826923076923076
+      }
+    },
+    {
+      "case_id": "miplib_nl-mik-250-20-75-1",
+      "group_id": "grp-9e3baa7c1f2f",
+      "score": 0.0016808819526358768,
+      "contributions": {
+        "parameters/bm25": 0.00046728971962616824,
+        "variables/bge_m3": 0.0012135922330097086
+      }
+    },
+    {
+      "case_id": "gamslib-uimp",
+      "group_id": "grp-866fdd275277",
+      "score": 0.0016740576496674059,
+      "contributions": {
+        "sets/bge_m3": 0.00045454545454545455,
+        "objective/bge_m3": 0.0012195121951219512
+      }
+    },
+    {
+      "case_id": "gamslib-fiveleap",
+      "group_id": "grp-c28d638bee27",
+      "score": 0.0016666666666666668,
+      "contributions": {
+        "variables/bm25": 0.0016666666666666668
+      }
+    },
+    {
+      "case_id": "gurobi_examples-decentralization_planning",
+      "group_id": "grp-b77463499bae",
+      "score": 0.0016233766233766235,
+      "contributions": {
+        "variables/bm25": 0.0016233766233766235
+      }
+    },
+    {
+      "case_id": "gurobi_examples-refinery",
+      "group_id": "grp-ba6d8bd8861c",
+      "score": 0.0015765765765765765,
+      "contributions": {
+        "constraints/bge_m3": 0.0015765765765765765
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-bpp",
+      "group_id": "grp-cd9acb8cf0e6",
+      "score": 0.0015432098765432098,
+      "contributions": {
+        "variables/bge_m3": 0.0015432098765432098
+      }
+    },
+    {
+      "case_id": "pyomo_gallery-sp_interdict",
+      "group_id": "grp-1d215568750f",
+      "score": 0.0015350877192982456,
+      "contributions": {
+        "constraints/bge_m3": 0.0015350877192982456
+      }
+    },
+    {
+      "case_id": "gamslib-robert",
+      "group_id": "grp-6d907bfbb7c3",
+      "score": 0.0015179910044977511,
+      "contributions": {
+        "sets/bge_m3": 0.00043103448275862074,
+        "variables/bm25": 0.0010869565217391304
+      }
+    },
+    {
+      "case_id": "ortools_examples-multiple_knapsack_mip",
+      "group_id": "grp-220f62c00305",
+      "score": 0.0015086206896551724,
+      "contributions": {
+        "constraints/bm25": 0.0015086206896551724
+      }
+    },
+    {
+      "case_id": "gamslib-bid",
+      "group_id": "grp-d700b4551f6e",
+      "score": 0.0014583333333333332,
+      "contributions": {
+        "constraints/bm25": 0.0014583333333333332
+      }
+    },
+    {
+      "case_id": "gamspy_examples-TEP",
+      "group_id": "grp-8da62dc565ea",
+      "score": 0.0014357429718875503,
+      "contributions": {
+        "sets/bge_m3": 0.0006024096385542169,
+        "objective/bm25": 0.0008333333333333334
+      }
+    },
+    {
+      "case_id": "gurobi_examples-supply_network_design_1",
+      "group_id": "grp-dcc515504075",
+      "score": 0.0014345794392523364,
+      "contributions": {
+        "parameters/bge_m3": 0.0005,
+        "objective/bge_m3": 0.0009345794392523365
+      }
+    },
+    {
+      "case_id": "gamspy_examples-poutil",
+      "group_id": "grp-d62f74d83b2f",
+      "score": 0.0014097157714178991,
+      "contributions": {
+        "sets/bm25": 0.0005319148936170213,
+        "sets/bge_m3": 0.00042735042735042735,
+        "parameters/bge_m3": 0.00045045045045045046
+      }
+    },
+    {
+      "case_id": "frontieror-seker2021",
+      "group_id": "grp-995d1f6ee1db",
+      "score": 0.001388888888888889,
+      "contributions": {
+        "variables/bge_m3": 0.001388888888888889
+      }
+    },
+    {
+      "case_id": "gurobi_examples-logical_design",
+      "group_id": "grp-256738e1c990",
+      "score": 0.001358695652173913,
+      "contributions": {
+        "variables/bge_m3": 0.001358695652173913
+      }
+    },
+    {
+      "case_id": "pyomo_examples-jobshop",
+      "group_id": "grp-5a45b0377272",
+      "score": 0.0013210689681277918,
+      "contributions": {
+        "sets/bge_m3": 0.0004201680672268908,
+        "objective/bge_m3": 0.0009009009009009009
+      }
+    },
+    {
+      "case_id": "ortools_examples-bin_packing_mip",
+      "group_id": "grp-deacc05b457f",
+      "score": 0.0013157894736842105,
+      "contributions": {
+        "variables/bge_m3": 0.0013157894736842105
+      }
+    },
+    {
+      "case_id": "gamslib-tba",
+      "group_id": "grp-7f2412206dcc",
+      "score": 0.0012987012987012987,
+      "contributions": {
+        "objective/bm25": 0.0012987012987012987
+      }
+    },
+    {
+      "case_id": "docplex_examples-nurses_pandas",
+      "group_id": "grp-3feac21d8ce4",
+      "score": 0.0012755102040816326,
+      "contributions": {
+        "variables/bm25": 0.0012755102040816326
+      }
+    },
+    {
+      "case_id": "frontieror-cordeau2019",
+      "group_id": "grp-097d3ff71c55",
+      "score": 0.0012755102040816326,
+      "contributions": {
+        "variables/bge_m3": 0.0012755102040816326
+      }
+    },
+    {
+      "case_id": "gamspy_examples-PMU_OBI",
+      "group_id": "grp-58e8f3fd3461",
+      "score": 0.0012626262626262627,
+      "contributions": {
+        "variables/bge_m3": 0.0012626262626262627
+      }
+    },
+    {
+      "case_id": "gamspy_examples-SelectiveHedging",
+      "group_id": "grp-883e9d9ab978",
+      "score": 0.0012376237623762376,
+      "contributions": {
+        "variables/bm25": 0.0012376237623762376
+      }
+    },
+    {
+      "case_id": "miplib_nl-swath1",
+      "group_id": "grp-072d29d6feda",
+      "score": 0.0011756664388243335,
+      "contributions": {
+        "sets/bm25": 0.0006493506493506494,
+        "sets/bge_m3": 0.0005263157894736842
+      }
+    },
+    {
+      "case_id": "gurobi_examples-3d_tic_tac_toe",
+      "group_id": "grp-763e2b1bbc00",
+      "score": 0.0011574074074074073,
+      "contributions": {
+        "variables/bm25": 0.0011574074074074073
+      }
+    },
+    {
+      "case_id": "gamspy_examples-pickstock",
+      "group_id": "grp-edb96069b6ec",
+      "score": 0.0011363636363636365,
+      "contributions": {
+        "objective/bm25": 0.0011363636363636365
+      }
+    },
+    {
+      "case_id": "python_mip-bmcp",
+      "group_id": "grp-552e712b8136",
+      "score": 0.0011160714285714285,
+      "contributions": {
+        "variables/bm25": 0.0011160714285714285
+      }
+    },
+    {
+      "case_id": "frontieror-chebil2015",
+      "group_id": "grp-d9cf938c624f",
+      "score": 0.0010964912280701754,
+      "contributions": {
+        "variables/bge_m3": 0.0010964912280701754
+      }
+    },
+    {
+      "case_id": "jump_tutorials-factory_schedule",
+      "group_id": "grp-63c0c027c0c8",
+      "score": 0.0010869565217391304,
+      "contributions": {
+        "objective/bm25": 0.0010869565217391304
+      }
+    },
+    {
+      "case_id": "frontieror-colombi2017",
+      "group_id": "grp-929ec3104e21",
+      "score": 0.0010683760683760685,
+      "contributions": {
+        "variables/bm25": 0.0010683760683760685
+      }
+    },
+    {
+      "case_id": "gamslib-magic",
+      "group_id": "grp-0637a76cc5c4",
+      "score": 0.0010526315789473684,
+      "contributions": {
+        "objective/bge_m3": 0.0010526315789473684
+      }
+    },
+    {
+      "case_id": "gamslib-jobt",
+      "group_id": "grp-2b34bdabd844",
+      "score": 0.0010204081632653062,
+      "contributions": {
+        "objective/bge_m3": 0.0010204081632653062
+      }
+    },
+    {
+      "case_id": "gurobi_examples-opencast_mining",
+      "group_id": "grp-5c43d0e529c1",
+      "score": 0.0010190763052208836,
+      "contributions": {
+        "sets/bm25": 0.0004166666666666667,
+        "parameters/bm25": 0.0006024096385542169
+      }
+    },
+    {
+      "case_id": "miplib_nl-neos-911970",
+      "group_id": "grp-ca35c60aac9a",
+      "score": 0.00101010101010101,
+      "contributions": {
+        "objective/bge_m3": 0.00101010101010101
+      }
+    },
+    {
+      "case_id": "gurobi_examples-covid19_facility_location",
+      "group_id": "grp-a31e6c0f8e8f",
+      "score": 0.000995049504950495,
+      "contributions": {
+        "parameters/bm25": 0.0005,
+        "parameters/bge_m3": 0.0004950495049504951
+      }
+    },
+    {
+      "case_id": "frontieror-belvaux2000",
+      "group_id": "grp-9e90912f800a",
+      "score": 0.0009863945578231293,
+      "contributions": {
+        "sets/bge_m3": 0.0004761904761904762,
+        "parameters/bge_m3": 0.0005102040816326531
+      }
+    },
+    {
+      "case_id": "frontieror-gschwind2021",
+      "group_id": "grp-8ab7397ef26b",
+      "score": 0.0009708737864077671,
+      "contributions": {
+        "objective/bge_m3": 0.0009708737864077671
+      }
+    },
+    {
+      "case_id": "pyomo_gallery-max_flow_interdict",
+      "group_id": "grp-46b1c6dfe152",
+      "score": 0.0009523809523809524,
+      "contributions": {
+        "objective/bm25": 0.0009523809523809524
+      }
+    },
+    {
+      "case_id": "gamslib-cube",
+      "group_id": "grp-0423442d6abc",
+      "score": 0.000942982456140351,
+      "contributions": {
+        "sets/bm25": 0.0005263157894736842,
+        "parameters/bm25": 0.0004166666666666667
+      }
+    },
+    {
+      "case_id": "gamspy_examples-PutCall",
+      "group_id": "grp-bdcdb85b51e8",
+      "score": 0.0009345794392523365,
+      "contributions": {
+        "objective/bm25": 0.0009345794392523365
+      }
+    },
+    {
+      "case_id": "gamslib-whouse",
+      "group_id": "grp-f2634dc3ad28",
+      "score": 0.0009090909090909091,
+      "contributions": {
+        "objective/bge_m3": 0.0009090909090909091
+      }
+    },
+    {
+      "case_id": "gurobi_examples-marketing_campaign_optimization",
+      "group_id": "grp-cbb9e655bcf1",
+      "score": 0.0009009009009009009,
+      "contributions": {
+        "objective/bm25": 0.0009009009009009009
+      }
+    },
+    {
+      "case_id": "gamslib-tfordy",
+      "group_id": "grp-ab8be9176e33",
+      "score": 0.0008849557522123895,
+      "contributions": {
+        "objective/bm25": 0.0008849557522123895
+      }
+    },
+    {
+      "case_id": "pulp_examples-stochastic_gemstone",
+      "group_id": "grp-ebb187cebaa7",
+      "score": 0.0008403361344537816,
+      "contributions": {
+        "objective/bm25": 0.0008403361344537816
+      }
+    },
+    {
+      "case_id": "gurobi_examples-battery_scheduling",
+      "group_id": "grp-9bb2a1803cef",
+      "score": 0.0007042253521126761,
+      "contributions": {
+        "sets/bge_m3": 0.0007042253521126761
+      }
+    },
+    {
+      "case_id": "gamslib-copper",
+      "group_id": "grp-f49f1bc7e6df",
+      "score": 0.000625,
+      "contributions": {
+        "sets/bm25": 0.000625
+      }
+    },
+    {
+      "case_id": "jump_tutorials-sudoku",
+      "group_id": "grp-7a0c909d0190",
+      "score": 0.0006172839506172839,
+      "contributions": {
+        "sets/bm25": 0.0006172839506172839
+      }
+    },
+    {
+      "case_id": "docplex_examples-lifegame",
+      "group_id": "grp-b04127e77b04",
+      "score": 0.0006097560975609756,
+      "contributions": {
+        "sets/bm25": 0.0006097560975609756
+      }
+    },
+    {
+      "case_id": "python_mip-jssp",
+      "group_id": "grp-d0874799ac99",
+      "score": 0.0005681818181818183,
+      "contributions": {
+        "sets/bge_m3": 0.0005681818181818183
+      }
+    },
+    {
+      "case_id": "ortools_examples-assignment_teams_mip",
+      "group_id": "grp-00d7177c8375",
+      "score": 0.0005617977528089888,
+      "contributions": {
+        "sets/bm25": 0.0005617977528089888
+      }
+    },
+    {
+      "case_id": "gamslib-tablelayout",
+      "group_id": "grp-805ccc7290d7",
+      "score": 0.0005555555555555556,
+      "contributions": {
+        "sets/bm25": 0.0005555555555555556
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-eoq_en",
+      "group_id": "grp-a92a2708e8e0",
+      "score": 0.0005434782608695652,
+      "contributions": {
+        "parameters/bm25": 0.0005434782608695652
+      }
+    },
+    {
+      "case_id": "gamslib-kand",
+      "group_id": "grp-d2e5c7ba965d",
+      "score": 0.0005263157894736842,
+      "contributions": {
+        "parameters/bm25": 0.0005263157894736842
+      }
+    },
+    {
+      "case_id": "gamslib-korpet",
+      "group_id": "grp-d6fe6fc461e5",
+      "score": 0.0005,
+      "contributions": {
+        "sets/bge_m3": 0.0005
+      }
+    },
+    {
+      "case_id": "miplib_nl-bienst1",
+      "group_id": "grp-8c63468ba4ec",
+      "score": 0.0005,
+      "contributions": {
+        "sets/bm25": 0.0005
+      }
+    },
+    {
+      "case_id": "frontieror-li2020",
+      "group_id": "grp-12fa602d93db",
+      "score": 0.0004950495049504951,
+      "contributions": {
+        "parameters/bm25": 0.0004950495049504951
+      }
+    },
+    {
+      "case_id": "gamslib-mine",
+      "group_id": "grp-f5c202c0bbc3",
+      "score": 0.0004901960784313725,
+      "contributions": {
+        "sets/bm25": 0.0004901960784313725
+      }
+    },
+    {
+      "case_id": "gamslib-sparta",
+      "group_id": "grp-8b3166c8317e",
+      "score": 0.0004807692307692308,
+      "contributions": {
+        "sets/bge_m3": 0.0004807692307692308
+      }
+    },
+    {
+      "case_id": "pyscipopt_examples-mctransp",
+      "group_id": "grp-8b23cda7f36d",
+      "score": 0.0004807692307692308,
+      "contributions": {
+        "parameters/bge_m3": 0.0004807692307692308
+      }
+    },
+    {
+      "case_id": "gamslib-mws",
+      "group_id": "grp-87a50a90108a",
+      "score": 0.0004761904761904762,
+      "contributions": {
+        "sets/bm25": 0.0004761904761904762
+      }
+    },
+    {
+      "case_id": "gamslib-coexx",
+      "group_id": "grp-11effa55f9d7",
+      "score": 0.00046728971962616824,
+      "contributions": {
+        "sets/bm25": 0.00046728971962616824
+      }
+    },
+    {
+      "case_id": "gamslib-lop",
+      "group_id": "grp-6062b74d18d6",
+      "score": 0.00046728971962616824,
+      "contributions": {
+        "parameters/bge_m3": 0.00046728971962616824
+      }
+    },
+    {
+      "case_id": "frontieror-wang2019",
+      "group_id": "grp-577b3d3b189b",
+      "score": 0.000462962962962963,
+      "contributions": {
+        "parameters/bm25": 0.000462962962962963
+      }
+    },
+    {
+      "case_id": "gamslib-nebrazil",
+      "group_id": "grp-48e478033afb",
+      "score": 0.00045454545454545455,
+      "contributions": {
+        "sets/bm25": 0.00045454545454545455
+      }
+    },
+    {
+      "case_id": "gamslib-mexss",
+      "group_id": "grp-4b8534aa164f",
+      "score": 0.00045045045045045046,
+      "contributions": {
+        "sets/bm25": 0.00045045045045045046
+      }
+    },
+    {
+      "case_id": "gamspy_examples-Horizon",
+      "group_id": "grp-63f93561e994",
+      "score": 0.00044642857142857147,
+      "contributions": {
+        "parameters/bm25": 0.00044642857142857147
+      }
+    },
+    {
+      "case_id": "docplex_examples-chicago_coffee_shops",
+      "group_id": "grp-1531f532f50e",
+      "score": 0.00044247787610619474,
+      "contributions": {
+        "parameters/bm25": 0.00044247787610619474
+      }
+    },
+    {
+      "case_id": "gamslib-westmip",
+      "group_id": "grp-422fe7ee8d68",
+      "score": 0.0004385964912280702,
+      "contributions": {
+        "sets/bge_m3": 0.0004385964912280702
+      }
+    },
+    {
+      "case_id": "pyomo_gallery-multi_commodity_flow_interdict",
+      "group_id": "grp-a9db9ba917b4",
+      "score": 0.0004347826086956522,
+      "contributions": {
+        "sets/bge_m3": 0.0004347826086956522
+      }
+    },
+    {
+      "case_id": "pulp_examples-wedding_seating",
+      "group_id": "grp-b6b4a90abe30",
+      "score": 0.00043103448275862074,
+      "contributions": {
+        "parameters/bm25": 0.00043103448275862074
+      }
+    },
+    {
+      "case_id": "frontieror-zetina2019",
+      "group_id": "grp-294bdfcc97e7",
+      "score": 0.00042735042735042735,
+      "contributions": {
+        "sets/bm25": 0.00042735042735042735
+      }
+    },
+    {
+      "case_id": "gamslib-thai",
+      "group_id": "grp-16eb5bb20913",
+      "score": 0.00042735042735042735,
+      "contributions": {
+        "parameters/bm25": 0.00042735042735042735
+      }
+    },
+    {
+      "case_id": "gamspy_examples-clsp",
+      "group_id": "grp-7c26df701db7",
+      "score": 0.0004237288135593221,
+      "contributions": {
+        "sets/bge_m3": 0.0004237288135593221
+      }
+    },
+    {
+      "case_id": "gamspy_examples-StochDedicationBL",
+      "group_id": "grp-771bca206f92",
+      "score": 0.0004166666666666667,
+      "contributions": {
+        "sets/bge_m3": 0.0004166666666666667
+      }
+    }
+  ],
+  "removed_same_group": []
+}

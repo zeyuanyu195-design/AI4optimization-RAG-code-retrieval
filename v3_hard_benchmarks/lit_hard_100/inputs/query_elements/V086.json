@@ -1,0 +1,64 @@
+{
+  "elements": {
+    "sets": "Customers I={1,...,8}\nCandidate tours K={1,2,3}\nTravel-time scenarios S={1,2,3}",
+    "parameters": "C[i][j]: travel cost on arc (i,j), i,j in {0,...,8}\nt[s][i][j]: travel time on arc (i,j) in scenario s\np[s]: scenario probability, p=(0.1,0.1,0.8)\ne[i]: early time at customer i\nl[i]: late time at customer i\npenalty rate = 6 per minute of late arrival",
+    "variables": "x[k][i][j] in {0,1}: tour k traverses arc (i,j)\ny[k][i] in {0,1}: customer i is served by tour k\na[k][i] >= 0: arrival time at customer i on tour k\nw[k][i] >= 0: waiting time at customer i on tour k\nT[k][i] >= 0: departure/start-of-service time at customer i on tour k\nL[k][i] >= 0: lateness at customer i on tour k",
+    "objective": "Minimize sum_{k,i,j} C[i][j] x[k][i][j] + 6 * sum_s p[s] * sum_{k,i in I} L_s[k][i]",
+    "constraints": "sum_k y[k][i] = 1 for all i in I\nsum_{i in I} y[k][i] <= 4 for all k in K\nsum_j x[k][0][j] = 1 and sum_i x[k][i][0] = 1 for all k in K\nsum_j x[k][j][i] = y[k][i] and sum_j x[k][i][j] = y[k][i] for all k in K, i in I\nSubtour elimination on each selected tour k\na_s[k][j] >= T_s[k][i] + t[s][i][j] - M(1 - x[k][i][j]) for all k,s,(i,j)\nT_s[k][i] = max(a_s[k][i], e[i]) for all k,s,i in I\nL_s[k][i] >= a_s[k][i] - l[i] for all k,s,i in I\nT_s[k][0] = 0 and a_s[k][0] = 0 for all k,s\nArrival times and lateness are scenario-dependent, while tour selection is scenario-independent"
+  },
+  "families": {
+    "sets": [
+      "Customers I={1,...,8}",
+      "Candidate tours K={1,2,3}",
+      "Travel-time scenarios S={1,2,3}"
+    ],
+    "parameters": [
+      "C[i][j]: travel cost on arc (i,j), i,j in {0,...,8}",
+      "t[s][i][j]: travel time on arc (i,j) in scenario s",
+      "p[s]: scenario probability, p=(0.1,0.1,0.8)",
+      "e[i]: early time at customer i",
+      "l[i]: late time at customer i",
+      "penalty rate = 6 per minute of late arrival"
+    ],
+    "variables": [
+      "x[k][i][j] in {0,1}: tour k traverses arc (i,j)",
+      "y[k][i] in {0,1}: customer i is served by tour k",
+      "a[k][i] >= 0: arrival time at customer i on tour k",
+      "w[k][i] >= 0: waiting time at customer i on tour k",
+      "T[k][i] >= 0: departure/start-of-service time at customer i on tour k",
+      "L[k][i] >= 0: lateness at customer i on tour k"
+    ],
+    "objective": [
+      "Minimize sum_{k,i,j} C[i][j] x[k][i][j] + 6 * sum_s p[s] * sum_{k,i in I} L_s[k][i]"
+    ],
+    "constraints": [
+      "sum_k y[k][i] = 1 for all i in I",
+      "sum_{i in I} y[k][i] <= 4 for all k in K",
+      "sum_j x[k][0][j] = 1 and sum_i x[k][i][0] = 1 for all k in K",
+      "sum_j x[k][j][i] = y[k][i] and sum_j x[k][i][j] = y[k][i] for all k in K, i in I",
+      "Subtour elimination on each selected tour k",
+      "a_s[k][j] >= T_s[k][i] + t[s][i][j] - M(1 - x[k][i][j]) for all k,s,(i,j)",
+      "T_s[k][i] = max(a_s[k][i], e[i]) for all k,s,i in I",
+      "L_s[k][i] >= a_s[k][i] - l[i] for all k,s,i in I",
+      "T_s[k][0] = 0 and a_s[k][0] = 0 for all k,s",
+      "Arrival times and lateness are scenario-dependent, while tour selection is scenario-independent"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Customers I={NUM,...,NUM} Candidate tours K={NUM,NUM,NUM} Travel-time scenarios S={NUM,NUM,NUM}",
+    "parameters": "C[i][j]: travel cost on arc (i,j), i,j in {NUM,...,NUM} t[s][i][j]: travel time on arc (i,j) in scenario s p[s]: scenario probability, p=(NUM,NUM,NUM) e[i]: early time at customer i l[i]: late time at customer i penalty rate = NUM per minute of late arrival",
+    "variables": "x[k][i][j] in BINARY_DOMAIN : tour k traverses arc (i,j) y[k][i] in BINARY_DOMAIN : customer i is served by tour k a[k][i] >= 0: arrival time at customer i on tour k w[k][i] >= 0: waiting time at customer i on tour k T[k][i] >= 0: departure/start-of-service time at customer i on tour k L[k][i] >= 0: lateness at customer i on tour k",
+    "objective": "Minimize sum_{k,i,j} C[i][j] x[k][i][j] + NUM * sum_s p[s] * sum_{k,i in I} L_s[k][i]",
+    "constraints": "sum_k y[k][i] = 1 for all i in I sum_{i in I} y[k][i] <= NUM for all k in K sum_j x[k][0][j] = 1 and sum_i x[k][i][0] = 1 for all k in K sum_j x[k][j][i] = y[k][i] and sum_j x[k][i][j] = y[k][i] for all k in K, i in I Subtour elimination on each selected tour k a_s[k][j] >= T_s[k][i] + t[s][i][j] - M(1 - x[k][i][j]) for all k,s,(i,j) T_s[k][i] = max(a_s[k][i], e[i]) for all k,s,i in I L_s[k][i] >= a_s[k][i] - l[i] for all k,s,i in I T_s[k][0] = 0 and a_s[k][0] = 0 for all k,s Arrival times and lateness are scenario-dependent, while tour selection is scenario-independent"
+  }
+}

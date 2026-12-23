@@ -1,0 +1,59 @@
+{
+  "elements": {
+    "sets": "H = set of hubs, indexed by i,j\nP = set of passenger requests, indexed by p\nN = set of all points (hubs plus request endpoints), indexed by a,b",
+    "parameters": "xy[a] = coordinates of point a in km\nhub[i] = whether point i is a hub\norigin[p], destination[p] = endpoint coordinates of request p\npassengers[p] = half passenger count for request p\nlink_cost[i,j] = 32 * 4.50 * Manhattan(i,j) for directed hub link i->j\ntaxi_fare[p] = 1.96 * passengers[p] * Manhattan(origin[p],destination[p])\ntime_per_km = 90 seconds\nshuttle_leg_penalty = 30 seconds per shuttle leg\nobjective weights: 0.99 for cost, 0.01 for time",
+    "variables": "x[i,j] ∈ {0,1} for distinct hubs i,j: whether directed shuttle link i->j is opened\ny[p] ∈ {0,1}: whether request p uses a shuttle path (vs taxi only)\nz[p,i,j] ≥ 0: passenger flow of request p on opened shuttle link i->j\nt[p] ≥ 0: total passenger travel seconds for request p",
+    "objective": "minimize 0.99 * (sum_{i,j} link_cost[i,j]*x[i,j] + sum_p taxi_fare[p]*(1-y[p])) + 0.01 * sum_p passengers[p]*t[p]",
+    "constraints": "sum_j x[i,j] = sum_j x[j,i] for every hub i (in/out degree balance)\nz[p,i,j] ≤ passengers[p] * x[i,j] for every request p and hub link i->j (flow only on opened links)\nsum_j z[p,i,j] - sum_j z[p,j,i] = passengers[p]*(1-y[p])*(1_{i=origin[p]} - 1_{i=destination[p]}) for every request p and hub i (flow conservation)\nt[p] = 90 * Manhattan(origin[p],destination[p]) + 30 * (number of shuttle legs used by p) for every request p; exact leg count depends on the chosen shuttle path and is not fully specified by the data"
+  },
+  "families": {
+    "sets": [
+      "H = set of hubs, indexed by i,j",
+      "P = set of passenger requests, indexed by p",
+      "N = set of all points (hubs plus request endpoints), indexed by a,b"
+    ],
+    "parameters": [
+      "xy[a] = coordinates of point a in km",
+      "hub[i] = whether point i is a hub",
+      "origin[p], destination[p] = endpoint coordinates of request p",
+      "passengers[p] = half passenger count for request p",
+      "link_cost[i,j] = 32 * 4.50 * Manhattan(i,j) for directed hub link i->j",
+      "taxi_fare[p] = 1.96 * passengers[p] * Manhattan(origin[p],destination[p])",
+      "time_per_km = 90 seconds",
+      "shuttle_leg_penalty = 30 seconds per shuttle leg",
+      "objective weights: 0.99 for cost, 0.01 for time"
+    ],
+    "variables": [
+      "x[i,j] ∈ {0,1} for distinct hubs i,j: whether directed shuttle link i->j is opened",
+      "y[p] ∈ {0,1}: whether request p uses a shuttle path (vs taxi only)",
+      "z[p,i,j] ≥ 0: passenger flow of request p on opened shuttle link i->j",
+      "t[p] ≥ 0: total passenger travel seconds for request p"
+    ],
+    "objective": [
+      "minimize 0.99 * (sum_{i,j} link_cost[i,j]*x[i,j] + sum_p taxi_fare[p]*(1-y[p])) + 0.01 * sum_p passengers[p]*t[p]"
+    ],
+    "constraints": [
+      "sum_j x[i,j] = sum_j x[j,i] for every hub i (in/out degree balance)",
+      "z[p,i,j] ≤ passengers[p] * x[i,j] for every request p and hub link i->j (flow only on opened links)",
+      "sum_j z[p,i,j] - sum_j z[p,j,i] = passengers[p]*(1-y[p])*(1_{i=origin[p]} - 1_{i=destination[p]}) for every request p and hub i (flow conservation)",
+      "t[p] = 90 * Manhattan(origin[p],destination[p]) + 30 * (number of shuttle legs used by p) for every request p; exact leg count depends on the chosen shuttle path and is not fully specified by the data"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "H = set of hubs, indexed by i,j P = set of passenger requests, indexed by p N = set of all points (hubs plus request endpoints), indexed by a,b",
+    "parameters": "xy[a] = coordinates of point a in km hub[i] = whether point i is a hub origin[p], destination[p] = endpoint coordinates of request p passengers[p] = half passenger count for request p link_cost[i,j] = NUM * NUM * Manhattan(i,j) for directed hub link i->j taxi_fare[p] = NUM * passengers[p] * Manhattan(origin[p],destination[p]) time_per_km = NUM seconds shuttle_leg_penalty = NUM seconds per shuttle leg objective weights: NUM for cost, NUM for time",
+    "variables": "x[i,j] in BINARY_DOMAIN for distinct hubs i,j: whether directed shuttle link i->j is opened y[p] in BINARY_DOMAIN : whether request p uses a shuttle path (vs taxi only) z[p,i,j] >= 0: passenger flow of request p on opened shuttle link i->j t[p] >= 0: total passenger travel seconds for request p",
+    "objective": "minimize NUM * (sum_{i,j} link_cost[i,j]*x[i,j] + sum_p taxi_fare[p]*(NUM-y[p])) + NUM * sum_p passengers[p]*t[p]",
+    "constraints": "sum_j x[i,j] = sum_j x[j,i] for every hub i (in/out degree balance) z[p,i,j] <= passengers[p] * x[i,j] for every request p and hub link i->j (flow only on opened links) sum_j z[p,i,j] - sum_j z[p,j,i] = passengers[p]*(1-y[p])*(1_{i=origin[p]} - 1_{i=destination[p]}) for every request p and hub i (flow conservation) t[p] = NUM * Manhattan(origin[p],destination[p]) + NUM * (number of shuttle legs used by p) for every request p; exact leg count depends on the chosen shuttle path and is not fully specified by the data"
+  }
+}

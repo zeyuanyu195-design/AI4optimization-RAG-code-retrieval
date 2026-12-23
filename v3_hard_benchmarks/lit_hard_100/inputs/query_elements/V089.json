@@ -1,0 +1,60 @@
+{
+  "elements": {
+    "sets": "N = {A1, B1, A2, B2}: nodes indexed in order, where A and B are regions and 1,2 are periods\nT = {1,2}: periods\nR = {A,B}: regions",
+    "parameters": "d_n: nominal load at node n, with d = (100, 60, 80, 120) for n = A1, B1, A2, B2\nG_n: generation capacity at node n, with G = (97, 78, 117, 126)\nC^inter = 22: maximum electricity flow between regions in each period, each direction\nalpha = 0.30: maximum fraction of nominal load that a node can delegate to each of its two neighbors\nL_n: set of two neighbors of node n: one across regions in the same period and one within the same region in the other period; both time directions allowed\nw_n in [-1,1]: independent load-change factor at node n, so load change is w_n * lambda * d_n",
+    "variables": "lambda >= 0: common nonnegative stress parameter, bounded above by 2\np_n >= 0: generation dispatch at node n\nf_t^AB >= 0 and f_t^BA >= 0: electricity flow between regions in period t in each direction\nx_{n,m} >= 0: load delegated from node n to neighbor m in L_n, bounded by alpha*d_n\ny_n: net load at node n after delegation and receipt, y_n = d_n(1 + w_n lambda) - sum_{m in L_n} x_{n,m} + sum_{m: n in L_m} x_{m,n}",
+    "objective": "Maximize lambda, the largest common load-stress parameter up to 2 such that all extreme independent load changes w_n in {-1,1} can be served by revised dispatch",
+    "constraints": "0 <= p_n <= G_n for all n in N\n0 <= x_{n,m} <= alpha*d_n for all n in N and m in L_n\n0 <= f_t^AB <= C^inter and 0 <= f_t^BA <= C^inter for t in T\nFor each period t and extreme load-change vector w in {-1,1}^4: p_{A,t} - f_t^AB + f_t^BA = y_{A,t}\nFor each period t and extreme load-change vector w in {-1,1}^4: p_{B,t} + f_t^AB - f_t^BA = y_{B,t}\nFor each extreme w in {-1,1}^4: y_n = d_n(1 + w_n lambda) - sum_{m in L_n} x_{n,m} + sum_{m: n in L_m} x_{m,n} for all n in N\nlambda <= 2"
+  },
+  "families": {
+    "sets": [
+      "N = {A1, B1, A2, B2}: nodes indexed in order, where A and B are regions and 1,2 are periods",
+      "T = {1,2}: periods",
+      "R = {A,B}: regions"
+    ],
+    "parameters": [
+      "d_n: nominal load at node n, with d = (100, 60, 80, 120) for n = A1, B1, A2, B2",
+      "G_n: generation capacity at node n, with G = (97, 78, 117, 126)",
+      "C^inter = 22: maximum electricity flow between regions in each period, each direction",
+      "alpha = 0.30: maximum fraction of nominal load that a node can delegate to each of its two neighbors",
+      "L_n: set of two neighbors of node n: one across regions in the same period and one within the same region in the other period; both time directions allowed",
+      "w_n in [-1,1]: independent load-change factor at node n, so load change is w_n * lambda * d_n"
+    ],
+    "variables": [
+      "lambda >= 0: common nonnegative stress parameter, bounded above by 2",
+      "p_n >= 0: generation dispatch at node n",
+      "f_t^AB >= 0 and f_t^BA >= 0: electricity flow between regions in period t in each direction",
+      "x_{n,m} >= 0: load delegated from node n to neighbor m in L_n, bounded by alpha*d_n",
+      "y_n: net load at node n after delegation and receipt, y_n = d_n(1 + w_n lambda) - sum_{m in L_n} x_{n,m} + sum_{m: n in L_m} x_{m,n}"
+    ],
+    "objective": [
+      "Maximize lambda, the largest common load-stress parameter up to 2 such that all extreme independent load changes w_n in {-1,1} can be served by revised dispatch"
+    ],
+    "constraints": [
+      "0 <= p_n <= G_n for all n in N",
+      "0 <= x_{n,m} <= alpha*d_n for all n in N and m in L_n",
+      "0 <= f_t^AB <= C^inter and 0 <= f_t^BA <= C^inter for t in T",
+      "For each period t and extreme load-change vector w in {-1,1}^4: p_{A,t} - f_t^AB + f_t^BA = y_{A,t}",
+      "For each period t and extreme load-change vector w in {-1,1}^4: p_{B,t} + f_t^AB - f_t^BA = y_{B,t}",
+      "For each extreme w in {-1,1}^4: y_n = d_n(1 + w_n lambda) - sum_{m in L_n} x_{n,m} + sum_{m: n in L_m} x_{m,n} for all n in N",
+      "lambda <= 2"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "N = {A1, B1, A2, B2}: nodes indexed in order, where A and B are regions and NUM,NUM are periods T = {NUM,NUM}: periods R = {A,B}: regions",
+    "parameters": "d_n: nominal load at node n, with d = (NUM, NUM, NUM, NUM) for n = A1, B1, A2, B2 G_n: generation capacity at node n, with G = (NUM, NUM, NUM, NUM) C^inter = NUM: maximum electricity flow between regions in each period, each direction alpha = NUM: maximum fraction of nominal load that a node can delegate to each of its two neighbors L_n: set of two neighbors of node n: one across regions in the same period and one within the same region in the other period; both time directions allowed w_n in [-NUM,NUM]: independent load-change factor at node n, so load change is w_n * lambda * d_n",
+    "variables": "lambda >= 0: common nonnegative stress parameter, bounded above by NUM p_n >= 0: generation dispatch at node n f_t^AB >= 0 and f_t^BA >= 0: electricity flow between regions in period t in each direction x_{n,m} >= 0: load delegated from node n to neighbor m in L_n, bounded by alpha*d_n y_n: net load at node n after delegation and receipt, y_n = d_n(1 + w_n lambda) - sum_{m in L_n} x_{n,m} + sum_{m: n in L_m} x_{m,n}",
+    "objective": "Maximize lambda, the largest common load-stress parameter up to NUM such that all extreme independent load changes w_n in {-NUM,NUM} can be served by revised dispatch",
+    "constraints": "0 <= p_n <= G_n for all n in N 0 <= x_{n,m} <= alpha*d_n for all n in N and m in L_n 0 <= f_t^AB <= C^inter and 0 <= f_t^BA <= C^inter for t in T For each period t and extreme load-change vector w in {-1,1}^NUM: p_{A,t} - f_t^AB + f_t^BA = y_{A,t} For each period t and extreme load-change vector w in {-1,1}^NUM: p_{B,t} + f_t^AB - f_t^BA = y_{B,t} For each extreme w in {-1,1}^NUM: y_n = d_n(1 + w_n lambda) - sum_{m in L_n} x_{n,m} + sum_{m: n in L_m} x_{m,n} for all n in N lambda <= NUM"
+  }
+}

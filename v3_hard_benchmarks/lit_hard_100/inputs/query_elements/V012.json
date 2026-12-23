@@ -1,0 +1,61 @@
+{
+  "elements": {
+    "sets": "P = {1,2,3}: products\nD = {1,...,T}: days in a repeating display cycle, with T chosen by the retailer",
+    "parameters": "r_p: unit selling price of product p; r=(6,16,17)\na_p: normal appeal score of product p; a=(1.3,-0.6,0.3)\nb_p: same-product-displayed-yesterday penalty for product p; b=(0.5,0.8,0.9)\nT: cycle length, a positive integer chosen by the retailer",
+    "variables": "x_{d,p} ∈ {0,1}: whether product p is displayed on day d\ny_{d,p} ∈ {0,1}: whether product p was displayed on the previous day, with y_{1,p}=x_{T,p}\nu_{d,p} ∈ {0,1}: indicator that product p is displayed on day d and was not displayed on the previous day\nv_{d,p} ∈ {0,1}: indicator that product p is displayed on day d and was displayed on the previous day\nw_{d,p} ≥ 0: choice weight of product p on day d\nZ_d ≥ 0: total choice weight on day d including the no-purchase option\nq_{d,p} ≥ 0: purchase probability of product p on day d\nR: average daily expected revenue over the repeating cycle",
+    "objective": "maximize R, the sustainable average daily expected revenue over the repeating display cycle",
+    "constraints": "u_{d,p} ≤ x_{d,p}, u_{d,p} ≤ 1−y_{d,p}, u_{d,p} ≥ x_{d,p}−y_{d,p} for all d,p\nv_{d,p} = x_{d,p}−u_{d,p} for all d,p\nw_{d,p} = exp(a_p−b_p v_{d,p}) for all d,p\nZ_d = 1 + Σ_p w_{d,p} for all d\nq_{d,p} = w_{d,p}/Z_d for all d,p\nR = (1/T) Σ_d Σ_p r_p q_{d,p}\ny_{1,p} = x_{T,p} for all p; y_{d,p}=x_{d−1,p} for d=2,...,T and all p\nT is a positive integer chosen by the retailer; cycle length is finite"
+  },
+  "families": {
+    "sets": [
+      "P = {1,2,3}: products",
+      "D = {1,...,T}: days in a repeating display cycle, with T chosen by the retailer"
+    ],
+    "parameters": [
+      "r_p: unit selling price of product p; r=(6,16,17)",
+      "a_p: normal appeal score of product p; a=(1.3,-0.6,0.3)",
+      "b_p: same-product-displayed-yesterday penalty for product p; b=(0.5,0.8,0.9)",
+      "T: cycle length, a positive integer chosen by the retailer"
+    ],
+    "variables": [
+      "x_{d,p} ∈ {0,1}: whether product p is displayed on day d",
+      "y_{d,p} ∈ {0,1}: whether product p was displayed on the previous day, with y_{1,p}=x_{T,p}",
+      "u_{d,p} ∈ {0,1}: indicator that product p is displayed on day d and was not displayed on the previous day",
+      "v_{d,p} ∈ {0,1}: indicator that product p is displayed on day d and was displayed on the previous day",
+      "w_{d,p} ≥ 0: choice weight of product p on day d",
+      "Z_d ≥ 0: total choice weight on day d including the no-purchase option",
+      "q_{d,p} ≥ 0: purchase probability of product p on day d",
+      "R: average daily expected revenue over the repeating cycle"
+    ],
+    "objective": [
+      "maximize R, the sustainable average daily expected revenue over the repeating display cycle"
+    ],
+    "constraints": [
+      "u_{d,p} ≤ x_{d,p}, u_{d,p} ≤ 1−y_{d,p}, u_{d,p} ≥ x_{d,p}−y_{d,p} for all d,p",
+      "v_{d,p} = x_{d,p}−u_{d,p} for all d,p",
+      "w_{d,p} = exp(a_p−b_p v_{d,p}) for all d,p",
+      "Z_d = 1 + Σ_p w_{d,p} for all d",
+      "q_{d,p} = w_{d,p}/Z_d for all d,p",
+      "R = (1/T) Σ_d Σ_p r_p q_{d,p}",
+      "y_{1,p} = x_{T,p} for all p; y_{d,p}=x_{d−1,p} for d=2,...,T and all p",
+      "T is a positive integer chosen by the retailer; cycle length is finite"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "P = {NUM,NUM,NUM}: products D = {NUM,...,T}: days in a repeating display cycle, with T chosen by the retailer",
+    "parameters": "r_p: unit selling price of product p; r=(NUM,NUM,NUM) a_p: normal appeal score of product p; a=(NUM,-NUM,NUM) b_p: same-product-displayed-yesterday penalty for product p; b=(NUM,NUM,NUM) T: cycle length, a positive integer chosen by the retailer",
+    "variables": "x_{d,p} in BINARY_DOMAIN : whether product p is displayed on day d y_{d,p} in BINARY_DOMAIN : whether product p was displayed on the previous day, with y_{1,p}=x_{T,p} u_{d,p} in BINARY_DOMAIN : indicator that product p is displayed on day d and was not displayed on the previous day v_{d,p} in BINARY_DOMAIN : indicator that product p is displayed on day d and was displayed on the previous day w_{d,p} >= 0: choice weight of product p on day d Z_d >= 0: total choice weight on day d including the no-purchase option q_{d,p} >= 0: purchase probability of product p on day d R: average daily expected revenue over the repeating cycle",
+    "objective": "maximize R, the sustainable average daily expected revenue over the repeating display cycle",
+    "constraints": "u_{d,p} <= x_{d,p}, u_{d,p} <= 1-y_{d,p}, u_{d,p} >= x_{d,p}-y_{d,p} for all d,p v_{d,p} = x_{d,p}-u_{d,p} for all d,p w_{d,p} = exp(a_p-b_p v_{d,p}) for all d,p Z_d = 1 + Σ_p w_{d,p} for all d q_{d,p} = w_{d,p}/Z_d for all d,p R = (1/T) Σ_d Σ_p r_p q_{d,p} y_{1,p} = x_{T,p} for all p; y_{d,p}=x_{d-1,p} for d=NUM,...,T and all p T is a positive integer chosen by the retailer; cycle length is finite"
+  }
+}

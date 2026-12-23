@@ -1,0 +1,58 @@
+{
+  "elements": {
+    "sets": "Cells i,j ∈ {0,...,8} arranged in a 3×3 grid in row-major order\nNeighbors N(i) of each cell i (orthogonally adjacent cells)\nTime steps t = 1,...,T with T = 11",
+    "parameters": "Weights w_i for i ∈ {0,...,7} (cell 8 excluded as start): w = [instance values]\nTotal weight W = sum of w_i over i ≠ 8\nPrior probability p_i = w_i / W for the weed being in cell i, i ≠ 8; p_8 = 0\nMove cost c = 0.5 per step including detection move\nDetection reward r = 1\nDiscount factor δ = 0.95; step t discounted by δ^(t-1)\nStart cell s = 8\nHorizon T = 11 steps",
+    "variables": "x_t ∈ {0,...,8}: cell visited at step t, with x_0 = 8\nDetection indicator d_t ∈ {0,1}: whether the weed is detected at step t (d_t = 1 iff weed is at x_t and not detected earlier)\nSearch policy: sequence of visited cells (x_1,...,x_T) possibly adaptive to non-detection observations",
+    "objective": "Maximize expected discounted net reward E[ sum_{t=1}^{T} δ^(t-1) ( r·d_t − c ) ] over search policies guaranteeing detection by step T for every possible weed location, with c=0.5, r=1, δ=0.95",
+    "constraints": "x_0 = 8 (start at cell 8)\nx_t ∈ N(x_{t−1}) for all t = 1,...,T (orthogonal adjacency each move)\nFor every possible weed cell i ≠ 8, there exists t ≤ T with x_t = i (guaranteed detection within 11 steps)\nd_t = 1 iff weed is at x_t and d_{t'} = 0 for all t' < t (detection ends search)\nRevisits of cells are allowed; no restriction preventing repeated visits"
+  },
+  "families": {
+    "sets": [
+      "Cells i,j ∈ {0,...,8} arranged in a 3×3 grid in row-major order",
+      "Neighbors N(i) of each cell i (orthogonally adjacent cells)",
+      "Time steps t = 1,...,T with T = 11"
+    ],
+    "parameters": [
+      "Weights w_i for i ∈ {0,...,7} (cell 8 excluded as start): w = [3,1,1,2,8,2,40,2]",
+      "Total weight W = sum of w_i over i ≠ 8",
+      "Prior probability p_i = w_i / W for the weed being in cell i, i ≠ 8; p_8 = 0",
+      "Move cost c = 0.5 per step including detection move",
+      "Detection reward r = 1",
+      "Discount factor δ = 0.95; step t discounted by δ^(t-1)",
+      "Start cell s = 8",
+      "Horizon T = 11 steps"
+    ],
+    "variables": [
+      "x_t ∈ {0,...,8}: cell visited at step t, with x_0 = 8",
+      "Detection indicator d_t ∈ {0,1}: whether the weed is detected at step t (d_t = 1 iff weed is at x_t and not detected earlier)",
+      "Search policy: sequence of visited cells (x_1,...,x_T) possibly adaptive to non-detection observations"
+    ],
+    "objective": [
+      "Maximize expected discounted net reward E[ sum_{t=1}^{T} δ^(t-1) ( r·d_t − c ) ] over search policies guaranteeing detection by step T for every possible weed location, with c=0.5, r=1, δ=0.95"
+    ],
+    "constraints": [
+      "x_0 = 8 (start at cell 8)",
+      "x_t ∈ N(x_{t−1}) for all t = 1,...,T (orthogonal adjacency each move)",
+      "For every possible weed cell i ≠ 8, there exists t ≤ T with x_t = i (guaranteed detection within 11 steps)",
+      "d_t = 1 iff weed is at x_t and d_{t'} = 0 for all t' < t (detection ends search)",
+      "Revisits of cells are allowed; no restriction preventing repeated visits"
+    ]
+  },
+  "active_fields": [
+    "sets",
+    "parameters",
+    "variables",
+    "objective",
+    "constraints"
+  ],
+  "format_valid": true,
+  "semantic_accuracy": "not_certified",
+  "policy": "five_content_fields_only_no_evidence_gate",
+  "normalized_elements": {
+    "sets": "Cells i,j in {NUM,...,NUM} arranged in a NUM×NUM grid in row-major order Neighbors N(i) of each cell i (orthogonally adjacent cells) Time steps t = NUM,...,T with T = NUM",
+    "parameters": "Weights w_i for i in {NUM,...,NUM} (cell NUM excluded as start): w = [instance values] Total weight W = sum of w_i over i ≠ NUM Prior probability p_i = w_i / W for the weed being in cell i, i ≠ NUM; p_8 = NUM Move cost c = NUM per step including detection move Detection reward r = NUM Discount factor δ = NUM; step t discounted by δ^(t-NUM) Start cell s = NUM Horizon T = NUM steps",
+    "variables": "x_t in {0,...,NUM}: cell visited at step t, with x_0 = NUM Detection indicator d_t in BINARY_DOMAIN : whether the weed is detected at step t (d_t = 1 iff weed is at x_t and not detected earlier) Search policy: sequence of visited cells (x_1,...,x_T) possibly adaptive to non-detection observations",
+    "objective": "Maximize expected discounted net reward E[ sum_{t=NUM}^{T} δ^(t-NUM) ( r·d_t - c ) ] over search policies guaranteeing detection by step T for every possible weed location, with c=NUM, r=NUM, δ=NUM",
+    "constraints": "x_0 = NUM (start at cell NUM) x_t in N(x_{t-1}) for all t = 1,...,T (orthogonal adjacency each move) For every possible weed cell i ≠ NUM, there exists t <= T with x_t = i (guaranteed detection within NUM steps) d_t = 1 iff weed is at x_t and d_{t'} = 0 for all t' < t (detection ends search) Revisits of cells are allowed; no restriction preventing repeated visits"
+  }
+}
